@@ -31,7 +31,7 @@
       <span class="clock" id="sb-clock">0'</span>
     </div>
     <div id="crosshair">
-      <svg viewBox="0 0 64 64" width="64" height="64">
+      <svg viewBox="0 0 64 64" width="96" height="96">
         <circle cx="32" cy="32" r="26" class="ring-bg"/>
         <circle cx="32" cy="32" r="26" class="ring" id="power-ring"/>
         <line x1="32" y1="24" x2="32" y2="29"/><line x1="32" y1="35" x2="32" y2="40"/>
@@ -53,8 +53,8 @@
     <div id="tactic-tag"></div>
     <div id="actions">
       <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
-      <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
       <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
+      <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
@@ -111,6 +111,10 @@
         <div class="seg" data-opt="view"><button data-v="fps" class="on">First person</button><button data-v="broadcast">Broadcast</button></div></div>
       <div class="row"><label>Theme</label>
         <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
+      <div class="row"><label>Graphics</label>
+        <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
+      <div class="row"><label>Pixel mode</label>
+        <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
       <div class="row"><label>Player switching</label>
         <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
       <p class="note"><b>Smart:</b> you get the teammate who wins the ball, or the defender closest to stopping the attack. Your own passes and shots never switch you. <b>Manual:</b> only when you press Tab. <b>One player:</b> stay with the striker.</p>
@@ -168,7 +172,10 @@
       <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
       <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>
-      <div class="row"><label>Graphics</label><select id="gfx"><option value="high">High (bloom, sharp shadows)</option><option value="low">Low (faster)</option></select></div>
+      <div class="row"><label>Graphics</label>
+        <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
+      <div class="row"><label>Pixel mode</label>
+        <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
       <div class="row"><label>Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
       <div class="row"><label>Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
       <button id="resume" class="primary">Resume</button>

@@ -240,7 +240,7 @@ const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))
  * space it is modelled in, weights(x, y, z) => [[bone, weight], ...], offset].
  * Parts that share a slot share a material.
  */
-function skinned(parts, slots) {
+export function skinned(parts, slots) {
   const pos = [], nor = [], uv = [], si = [], sw = [], idx = [];
   const out = new THREE.BufferGeometry();
   slots.forEach((slot, m) => {

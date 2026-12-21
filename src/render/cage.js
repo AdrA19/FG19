@@ -89,6 +89,7 @@ export function buildCage(scene, glowTex) {
   court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
   const street = add(new THREE.PlaneGeometry(400, 400), std({ color: '#777570', roughness: 1 }), 0, -0.03, 0);
   street.rotation.x = -Math.PI / 2; street.receiveShadow = true;
+  street.material.depthWrite = false; street.renderOrder = -1; // under the court, never through it
 
   // Fence: posts, rails, mesh and a low painted wall
   const steel = std({ color: '#4c5257', roughness: 0.45, metalness: 0.5 });

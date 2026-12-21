@@ -28,7 +28,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics quality, touch cam, volume) |
+| Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics, pixel mode, touch cam, volume) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
@@ -49,6 +49,14 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
+
+## Graphics
+
+On the menu and the pause screen:
+
+- **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
+- **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
+- **Pixel mode**: big square pixels and fewer colours. It works with any of the three.
 
 ## Ball control
 

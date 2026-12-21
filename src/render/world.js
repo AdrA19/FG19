@@ -194,6 +194,8 @@ function buildStadium(scene, renderer, clubs) {
   scene.add(pitch);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: '#2a3b2a', roughness: 1 }));
   apron.rotation.x = -Math.PI / 2; apron.position.y = -0.02;
+  // Drawn before the pitch and out of the depth buffer, so it can't bleed through the grass.
+  apron.material.depthWrite = false; apron.renderOrder = -1;
   scene.add(apron);
 
   const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 });
@@ -353,7 +355,9 @@ export function buildWorld(renderer, clubs = null) {
         #include <colorspace_fragment>
       }`,
   });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
+  sky.renderOrder = -3; // sky, then stars, then the ground around the pitch
+  scene.add(sky);
   const starPos = [];
   for (let i = 0; i < 1500; i++) {
     const t = Math.random() * Math.PI * 2, u = 0.15 + Math.random() * 0.85;
@@ -363,6 +367,7 @@ export function buildWorld(renderer, clubs = null) {
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false }));
+  stars.renderOrder = -2;
   scene.add(stars);
 
   // Lights: floodlights at night, sunshine by day (levels are set in setDay)

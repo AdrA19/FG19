@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
 import { HAIR as HAIR_STYLES, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, UPPER, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
+import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 
 const SKINS = ['#eebf9b', '#d59d75', '#a16845', '#74462d', '#e3b08d', '#573625', '#bf835b'];
@@ -163,8 +164,33 @@ function labelTexture(n, color, highlight) {
 }
 
 // ------------------------------------------------------------ view
+/** Materials for every part of a detailed player. */
+function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor }) {
+  const mat = (color, rough = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+  const cloth = { roughness: 0.78, bumpMap: foldsTexture(), bumpScale: 6 };
+  const skin = mat(skinColor, 0.55);
+  const face = new THREE.MeshStandardMaterial({ map: faceTexture(skinColor, hairColor, pick(EYES, 4.3), [0, 0.5, 0, 0.85, 0.3][Math.floor(seed * 6.1) % 5]), roughness: 0.55 });
+  const hair = mat(hairColor, 0.72, { map: strandTexture() });
+  const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
+  const plainShirt = mat(shirtColor, 0.78, { ...cloth, side: THREE.DoubleSide });
+  const trim = mat(isGK ? '#191919' : club.trim, 0.8, { side: THREE.DoubleSide });
+  const shorts = new THREE.MeshStandardMaterial({ map: shortsTexture(shortsColor, isGK ? shirtColor : shortsColor === club.trim ? club.shirt : club.trim), side: THREE.DoubleSide, ...cloth });
+  const plainShorts = mat(shortsColor, 0.78, cloth);
+  const socks = mat(socksColor, 0.85);
+  const sockTrim = mat(isGK ? shirtColor : socksColor === club.trim ? club.shirt : club.trim, 0.85);
+  const boots = mat(pick(BOOTS, 3.7), 0.32, { metalness: 0.05 });
+  const dark = mat('#1b1b1b', 0.5);
+  const glove = mat('#e9ff3b', 0.6);
+
+  return {
+    shirt, sleeve: plainShirt, cuff: isGK ? plainShirt : trim, trim, arm: isGK ? plainShirt : skin, hand: isGK ? glove : skin, skin, face, hair,
+    shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
+  };
+}
+
 export class PlayerView {
-  constructor(player, club, scene) {
+  /** blocks: the boxy ultra low model. */
+  constructor(player, club, scene, blocks = false) {
     this.p = player;
     const isGK = player.role === ROLE.GK;
     const seed = Math.abs(Math.sin(player.team * 31.7 + player.index * 7.31) * 1000);
@@ -172,28 +198,9 @@ export class PlayerView {
     const shirtColor = isGK ? club.gk : club.shirt;
     const shortsColor = isGK ? '#1d1d1d' : club.shorts;
     const socksColor = isGK ? '#1d1d1d' : club.socks;
-    const mat = (color, rough = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-    const cloth = { roughness: 0.78, bumpMap: foldsTexture(), bumpScale: 6 };
     const skinColor = pick(SKINS, 1.3);
     const hairColor = pick(DARK_SKINS.includes(skinColor) ? DARK_HAIR : HAIR, 2.1);
-    const skin = mat(skinColor, 0.55);
-    const face = new THREE.MeshStandardMaterial({ map: faceTexture(skinColor, hairColor, pick(EYES, 4.3), [0, 0.5, 0, 0.85, 0.3][Math.floor(seed * 6.1) % 5]), roughness: 0.55 });
-    const hair = mat(hairColor, 0.72, { map: strandTexture() });
-    const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
-    const plainShirt = mat(shirtColor, 0.78, { ...cloth, side: THREE.DoubleSide });
-    const trim = mat(isGK ? '#191919' : club.trim, 0.8, { side: THREE.DoubleSide });
-    const shorts = new THREE.MeshStandardMaterial({ map: shortsTexture(shortsColor, isGK ? shirtColor : shortsColor === club.trim ? club.shirt : club.trim), side: THREE.DoubleSide, ...cloth });
-    const plainShorts = mat(shortsColor, 0.78, cloth);
-    const socks = mat(socksColor, 0.85);
-    const sockTrim = mat(isGK ? shirtColor : socksColor === club.trim ? club.shirt : club.trim, 0.85);
-    const boots = mat(pick(BOOTS, 3.7), 0.32, { metalness: 0.05 });
-    const dark = mat('#1b1b1b', 0.5);
-    const glove = mat('#e9ff3b', 0.6);
-
-    const slots = {
-      shirt, sleeve: plainShirt, cuff: isGK ? plainShirt : trim, trim, arm: isGK ? plainShirt : skin, hand: isGK ? glove : skin, skin, face,
-      shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
-    };
+    const look = { player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor };
 
     // Skeleton, posed by the animator. `body` leans, falls and dives as a whole.
     const root = new THREE.Group();
@@ -208,20 +215,33 @@ export class PlayerView {
     this.root = root; this.body = body; this.bones = bones;
     root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(Object.values(bones));
-    const skinnedMesh = (geo, names) => {
-      const m = new THREE.SkinnedMesh(geo, names.map((n) => slots[n]));
-      m.castShadow = m.receiveShadow = true;
+    const skinnedMesh = (geo, material) => {
+      const m = new THREE.SkinnedMesh(geo, material);
+      m.castShadow = m.receiveShadow = !blocks;
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2); // roomy enough for dives
       root.add(m);
       m.bind(skeleton, new THREE.Matrix4());
       return m;
     };
-    this.lower = skinnedMesh(LOWER, LOWER_SLOTS);
-    this.upper = skinnedMesh(UPPER, UPPER_SLOTS); // hidden in first person
-    const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
-    this.hair = new THREE.Mesh(style.geo, hair);
-    this.hair.castShadow = this.hair.receiveShadow = true;
-    if (style.bun) { const bun = new THREE.Mesh(BUN, hair); bun.position.set(-0.14, 0.035, 0); this.hair.add(bun); }
+    // `upper` and `hair` are hidden in first person.
+    if (blocks) {
+      const trim = isGK ? '#191919' : club.trim;
+      const geo = blockBody({
+        shirt: shirtColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
+        hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: pick(BOOTS, 3.7),
+      });
+      this.lower = skinnedMesh(geo.lower, blockMaterial);
+      this.upper = skinnedMesh(geo.upper, blockMaterial);
+      this.hair = new THREE.Group();
+    } else {
+      const slots = kit(look);
+      this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
+      this.upper = skinnedMesh(UPPER, UPPER_SLOTS.map((n) => slots[n]));
+      const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
+      this.hair = new THREE.Mesh(style.geo, slots.hair);
+      this.hair.castShadow = this.hair.receiveShadow = true;
+      if (style.bun) { const bun = new THREE.Mesh(BUN, slots.hair); bun.position.set(-0.14, 0.035, 0); this.hair.add(bun); }
+    }
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
     // Small differences in build.

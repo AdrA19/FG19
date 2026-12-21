@@ -4,10 +4,12 @@ import { CLUBS } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
+import { buildBlockWorld } from './render/blocks.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PlayerView } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch } from './touch.js';
@@ -24,7 +26,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', pixel: 'off', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -41,9 +43,11 @@ renderer.toneMappingExposure = 1.05;
 // One scene per arena, built the first time it is needed.
 const worlds = {};
 const arenaFor = () => (settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
+const blocky = () => settings.graphics === 'ultra';
 function worldFor(arena) {
   setArena(arena);
-  return worlds[arena] ||= buildWorld(renderer, [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]]);
+  const clubs = [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]];
+  return blocky() ? (worlds[`${arena} blocks`] ||= buildBlockWorld(clubs)) : (worlds[arena] ||= buildWorld(renderer, clubs));
 }
 let world = worldFor(arenaFor());
 let { scene } = world;
@@ -56,17 +60,39 @@ composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// Pixel mode: a tiny picture scaled up in hard squares, with few colours and a
+// checker pattern between shades.
+const retro = new ShaderPass({
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float checker = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) * 0.5 - 0.25;
+      gl_FragColor = vec4(floor(c * 15.0 + 0.5 + checker) / 15.0, 1.0);
+    }`,
+});
+composer.addPass(retro);
+const pixelMode = () => settings.pixel === 'on';
 function applyQuality() {
-  const high = settings.graphics !== 'low';
-  renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 1);
+  const high = settings.graphics === 'high';
+  bloom.enabled = high;
+  retro.enabled = pixelMode();
+  // Smooth before shrinking to big pixels, or thin pitch lines break up.
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = pixelMode() ? 4 : 0; t.dispose(); }
+  document.body.classList.toggle('pixel', pixelMode());
   world.sun.shadow.mapSize.set(high ? 4096 : 1024, high ? 4096 : 1024);
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   resize();
 }
 function resize() {
+  // One pixel-mode square is a whole number of screen pixels.
+  const ratio = pixelMode() ? 1 / Math.max(2, Math.round(innerHeight / 270)) : settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1;
+  renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(innerWidth, innerHeight);
+  // Same whole-pixel size as the canvas.
+  composer.setPixelRatio(1);
+  composer.setSize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -88,11 +114,15 @@ function setVenue() {
   const next = worldFor(arenaFor());
   if (next === world) return;
   for (const v of views) scene.remove(v.root);
-  views = [];
   world = next;
   scene = renderPass.scene = world.scene;
   applyQuality();
   applyTheme();
+  makeViews();
+}
+/** Player models for the current match, in the current graphics style. */
+function makeViews() {
+  views = running ? match.players.map((p) => new PlayerView(p, match.teams[p.team].club, scene, blocky())) : [];
 }
 
 const input = new Input(canvas);
@@ -115,7 +145,8 @@ function startMatch() {
     tactics: [{ ...settings.tactics }, null],
   });
   for (const v of views) scene.remove(v.root);
-  views = match.players.map((p) => new PlayerView(p, clubs[p.team], scene));
+  running = true;
+  makeViews();
   controller = new HumanController(match, input, settings);
   viewMode = settings.view;
   $('sb-home').textContent = clubs[0].short; $('sb-home').style.setProperty('--c', clubs[0].shirt);
@@ -203,6 +234,8 @@ function initMenu() {
         // The same option can appear in both the menu and the pause screen.
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
+        if (key === 'graphics') setVenue();
+        if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
         if (key === 'switching' && match) applySwitching();
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
@@ -227,9 +260,8 @@ function initMenu() {
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); saveSettings(); applySettings(); });
   };
   bind('sens', 'sensitivity'); bind('fov', 'fov'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean);
-  $('gfx').addEventListener('change', () => { settings.graphics = $('gfx').value; saveSettings(); applyQuality(); });
 }
-function syncPauseUI() { $('sens').value = settings.sensitivity; $('fov').value = settings.fov; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('gfx').value = settings.graphics; }
+function syncPauseUI() { $('sens').value = settings.sensitivity; $('fov').value = settings.fov; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; }
 function applySettings() { audio.setVolume(settings.volume); }
 initMenu();
 
@@ -359,7 +391,10 @@ function syncScene(dt) {
   }
   // Ball
   const b = match.ball;
-  world.ballMesh.position.set(b.pos.x, b.pos.y, b.pos.z);
+  // Drawn larger from the broadcast camera, still resting on the grass.
+  const big = fps ? 1 : 1.35;
+  world.ballMesh.scale.setScalar(big);
+  world.ballMesh.position.set(b.pos.x, b.pos.y + BALL_R * (big - 1), b.pos.z);
   const onGround = b.pos.y < BALL_R + 0.02;
   if (onGround) tmpV.set(b.vel.z, 0, -b.vel.x).divideScalar(BALL_R);
   else tmpV.set(b.spin.x, b.spin.y, b.spin.z);
@@ -371,7 +406,7 @@ function syncScene(dt) {
   }
   world.blob.position.set(b.pos.x, 0.012, b.pos.z);
   const hs = Math.max(0.3, 1 - b.pos.y / 6);
-  world.blob.scale.setScalar(1 + b.pos.y * 0.25);
+  world.blob.scale.setScalar(big * (1 + b.pos.y * 0.25));
   world.blob.material.opacity = 0.35 * hs;
 
   // Shadow camera follows the action
@@ -384,20 +419,21 @@ function syncScene(dt) {
   if (pc) { world.ring.position.set(pc.pos.x, 0.02, pc.pos.z); world.ring.rotation.z += dt * 2; }
   // Controlled player marker (broadcast)
   world.marker.visible = !fps && !!h;
+  world.marker.scale.setScalar(1.8);
   world.meRing.visible = !fps && !!h;
   if (h) {
     // Shrinks in on the new player after a switch.
     world.meRing.position.set(h.pos.x, 0.025, h.pos.z);
     world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.35));
   }
-  if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.5 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
+  if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.75 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
   // Crosshair landing marker on the goal mouth
   const aiming = fps ? controller.aimValid
     : controller.cursor && controller.context === 'attack';
-  world.aimDot.scale.setScalar(fps ? 1 : 2.4);
   world.aimDot.visible = !!aiming;
   if (aiming) {
     const a = fps ? controller.aimPoint : controller.cursor;
+    world.aimDot.scale.setScalar(fps ? Math.max(1.5, Math.hypot(a.x - h.pos.x, a.z - h.pos.z) * 0.075) : 4);
     world.aimDot.position.set(a.x, Math.max(a.y, 0.03), a.z);
     if (a.y === 0) world.aimDot.rotation.set(-Math.PI / 2, 0, 0);
     else world.aimDot.rotation.set(0, Math.PI / 2, 0);
@@ -579,7 +615,7 @@ function frame(now) {
   } else {
     // Menu backdrop: slow orbit
     const t = now / 1000;
-    const cage = world === worlds.cage;
+    const cage = arenaFor() === 'cage';
     camera.position.set(Math.cos(t * 0.05) * (cage ? 25 : 55), cage ? 9 : 24, Math.sin(t * 0.05) * (cage ? 18 : 42));
     camera.lookAt(0, 0, 0);
   }
@@ -588,7 +624,7 @@ function frame(now) {
   // Crowd bounces when excited
   const ex = Math.min(1.5, audio.excite) * (running ? 1 : 0);
   for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
-  if (settings.graphics !== 'low') composer.render(); else renderer.render(scene, camera);
+  if (settings.graphics === 'high' || pixelMode()) composer.render(); else renderer.render(scene, camera);
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

@@ -1,0 +1,259 @@
+import * as THREE from 'three';
+import {
+  HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
+  CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R, CAGE_H, ARENA,
+} from '../sim/constants.js';
+import { skinned } from './body.js';
+
+// Ultra low graphics: everything is a coloured box. No textures, no shadows,
+// and the whole venue is a single draw call.
+const CUBE = new THREE.BoxGeometry(1, 1, 1);
+
+/** Collects boxes, then draws them all at once. */
+class Blocks {
+  list = [];
+  /** Centre, size, colour, turn about y. */
+  add(x, y, z, w, h, d, color, yaw = 0) { this.list.push([x, y, z, w, h, d, color, yaw]); }
+  mesh() {
+    const m = new THREE.InstancedMesh(CUBE, new THREE.MeshLambertMaterial(), this.list.length);
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    this.list.forEach(([x, y, z, w, h, d, color, yaw], i) => {
+      o.position.set(x, y, z); o.scale.set(w, h, d); o.rotation.y = yaw; o.updateMatrix();
+      m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color));
+    });
+    m.frustumCulled = false;
+    return m;
+  }
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const SKINS = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31'];
+
+function markings(b, color) {
+  const w = 0.14, y = 0.01;
+  const lineX = (x0, x1, z) => b.add((x0 + x1) / 2, y, z, Math.abs(x1 - x0) + w, 0.02, w, color);
+  const lineZ = (z0, z1, x) => b.add(x, y, (z0 + z1) / 2, w, 0.02, Math.abs(z1 - z0) + w, color);
+  const rect = (x0, z0, x1, z1) => { lineX(x0, x1, z0); lineX(x0, x1, z1); lineZ(z0, z1, x0); lineZ(z0, z1, x1); };
+  const arc = (cx, cz, r, a0, a1) => {
+    const n = Math.max(4, Math.ceil((r * (a1 - a0)) / 0.5));
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((i + 0.5) / n) * (a1 - a0);
+      b.add(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r, w, 0.02, (r * (a1 - a0)) / n + 0.03, color, -a);
+    }
+  };
+  rect(-HALF_L, -HALF_W, HALF_L, HALF_W);
+  lineZ(-HALF_W, HALF_W, 0);
+  arc(0, 0, CIRCLE_R, 0, Math.PI * 2);
+  b.add(0, y, 0, 0.45, 0.02, 0.45, color);
+  for (const s of [-1, 1]) {
+    const gx = s * HALF_L;
+    rect(gx, -BOX_W / 2, gx - s * BOX_DEPTH, BOX_W / 2);
+    b.add(gx - s * PEN_SPOT, y, 0, 0.35, 0.02, 0.35, color);
+    if (ARENA === 'cage') continue;
+    rect(gx, -SIX_W / 2, gx - s * SIX_DEPTH, SIX_W / 2);
+    const a = Math.acos((BOX_DEPTH - PEN_SPOT) / CIRCLE_R), mid = s < 0 ? 0 : Math.PI;
+    arc(gx - s * PEN_SPOT, 0, CIRCLE_R, mid - a, mid + a);
+  }
+}
+
+function goals(b) {
+  const white = '#ffffff', net = '#c9d4de', t = POST_R * 2, n = 0.035, gap = 0.5;
+  for (const s of [-1, 1]) {
+    const gx = s * HALF_L, bx = gx + s * GOAL_DEPTH, mx = gx + (s * GOAL_DEPTH) / 2;
+    for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
+      b.add(gx, GOAL_H / 2, z, t, GOAL_H, t, white);
+      for (let y = 0; y <= GOAL_H; y += gap) b.add(mx, y, z, GOAL_DEPTH, n, n, net);
+      for (let x = gap; x <= GOAL_DEPTH; x += gap) b.add(gx + s * x, GOAL_H / 2, z, n, GOAL_H, n, net);
+    }
+    b.add(gx, GOAL_H, 0, t, t, GOAL_W + t, white);
+    for (let z = -GOAL_W / 2; z <= GOAL_W / 2; z += gap) { b.add(bx, GOAL_H / 2, z, n, GOAL_H, n, net); b.add(mx, GOAL_H, z, GOAL_DEPTH, n, n, net); }
+    for (let y = 0; y <= GOAL_H; y += gap) b.add(bx, y, 0, n, n, GOAL_W, net);
+  }
+}
+
+function stadium(b, clubs) {
+  b.add(0, -0.6, 0, 400, 1, 400, '#4c6b41');
+  b.add(0, -0.06, 0, HALF_L * 2 + 20, 0.1, HALF_W * 2 + 16, '#2f8a3a');
+  const stripes = 18, sw = (HALF_L * 2) / stripes;
+  for (let i = 0; i < stripes; i += 2) b.add(-HALF_L + (i + 0.5) * sw, -0.045, 0, sw, 0.1, HALF_W * 2 + 6, '#3c9c46');
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    b.add(sx * HALF_L, 0.75, sz * HALF_W, 0.07, 1.5, 0.07, '#ffffff');
+    b.add(sx * HALF_L + 0.2, 1.35, sz * HALF_W, 0.4, 0.3, 0.05, '#ffcf33');
+  }
+  const ads = ['#0b3d91', '#1c1c1c', '#b3122e', '#0e6b3a'];
+  let k = 0;
+  for (let x = -HALF_L; x < HALF_L; x += 7.5) for (const s of [-1, 1]) b.add(x + 3.75, 0.45, s * BOARD_Z, 7.4, 0.9, 0.2, ads[k++ >> 1 & 3]);
+  for (let z = -HALF_W; z < HALF_W; z += 8.5) for (const s of [-1, 1]) b.add(s * BOARD_X, 0.45, z + 4.25, 0.2, 0.9, 8.4, ads[k++ >> 1 & 3]);
+
+  // Stepped stands with a boxy crowd
+  const home = clubs[0].shirt, away = clubs[1].shirt;
+  const shirts = [home, home, home, away, '#e6e6e6', '#3d5a80', '#f2c230', '#2a2a2a'];
+  const ROWS = 11, depth = 2, rise = 1.5;
+  for (const side of [0, 1, 2, 3]) {
+    const alongX = side < 2, s = side % 2 ? 1 : -1;
+    const len = (alongX ? HALF_L : HALF_W) * 2 + 20, edge = (alongX ? BOARD_Z : BOARD_X) + 4;
+    const put = (u, y, out, w, h, d, color) => (alongX ? b.add(u, y, s * (edge + out), w, h, d, color) : b.add(s * (edge + out), y, u, d, h, w, color));
+    for (let r = 0; r < ROWS; r++) {
+      const top = 1.2 + r * rise, out = r * depth + depth / 2;
+      put(0, top / 2, out, len, top, depth, r % 2 ? '#8d8f94' : '#7c7e84');
+      for (let u = -len / 2 + 1; u < len / 2; u += 1.7) {
+        if (Math.random() < 0.12) continue;
+        const x = u + Math.random() * 0.4;
+        put(x, top + 0.5, out, 0.95, 1, 0.6, pick(shirts));
+        put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS));
+      }
+    }
+    const back = ROWS * depth;
+    put(0, 12, back + 0.5, len, 24, 1, '#8f9298');
+    put(0, 24, back / 2 + 4, len, 0.6, back - 6, '#c9c6bb');
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    b.add(sx * (HALF_L + 24), 20, sz * (HALF_W + 30), 1.6, 40, 1.6, '#8f9298');
+    b.add(sx * (HALF_L + 23), 42, sz * (HALF_W + 29), 8, 5, 1.2, '#fff6dd', sx * sz * 0.7);
+  }
+}
+
+function cage(b) {
+  b.add(0, -0.6, 0, 400, 1, 400, '#77756f');
+  b.add(0, -0.06, 0, HALF_L * 2 + 1.2, 0.1, HALF_W * 2 + 1.2, '#4d7ba3');
+  for (const s of [-1, 1]) b.add(s * (HALF_L - BOX_DEPTH / 2), -0.045, 0, BOX_DEPTH, 0.1, BOX_W, '#c96a4a');
+  const paint = ['#191919', '#D97757', '#6A9BCC', '#FAF9F5', '#788C5D'], steel = '#4c5257';
+  let k = 0;
+  const g = GOAL_W / 2 + 0.1;
+  const side = (alongX, at, a, c, low) => {
+    const len = c - a, mid = (a + c) / 2;
+    const put = (u, y, w, h, color, t = 0.08) => (alongX ? b.add(u, y, at, w, h, t, color) : b.add(at, y, u, t, h, w, color));
+    if (low < 1) { const n = Math.max(1, Math.round(len / 4)); for (let i = 0; i < n; i++) put(a + (len * (i + 0.5)) / n, 0.45, len / n - 0.03, 0.9, paint[k++ % 5]); }
+    for (let y = Math.max(0.95, low); y <= CAGE_H + 0.01; y += 1) put(mid, y, len, 0.04, steel, 0.04);
+    for (let u = a; u <= c + 0.01; u += 2) put(u, (CAGE_H + low) / 2, 0.08, CAGE_H - low, steel);
+  };
+  for (const s of [-1, 1]) {
+    side(true, s * (HALF_W + 0.12), -HALF_L, HALF_L, 0);
+    side(false, s * (HALF_L + 0.12), -HALF_W, -g, 0); side(false, s * (HALF_L + 0.12), g, HALF_W, 0);
+    side(false, s * (HALF_L + 0.12), -g, g, GOAL_H + 0.08);
+  }
+  // Flats around the square, with window blocks facing the court
+  const walls = ['#b5684f', '#cbb89a', '#8f9aa3', '#d9d2c0', '#a5583f', '#7f8b78'], heights = [16, 22, 13, 27, 18, 24, 15, 20];
+  let n = 0;
+  const flat = (x, z, w, d) => {
+    const h = heights[(n * 3) % 8], alongX = Math.abs(z) > Math.abs(x) * 0.7;
+    b.add(x, h / 2, z, w, h, d, walls[n++ % 6]);
+    const face = alongX ? z - Math.sign(z) * d / 2 : x - Math.sign(x) * w / 2;
+    for (let y = 2.5; y < h - 1; y += 3.5) for (let u = -7; u <= 7; u += 3.5) {
+      const c = Math.random() < 0.4 ? '#ffd38a' : '#46586a';
+      if (alongX) b.add(x + u, y, face, 1.5, 1.8, 0.3, c); else b.add(face, y, z + u, 0.3, 1.8, 1.5, c);
+    }
+  };
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) flat(-55 + i * 22, s * 40, 20, 16);
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) flat(s * 60, -21 + i * 21, 16, 19);
+  for (const [x, z] of [[-28, -21], [-14, -23], [6, -22], [22, -23], [30, -18], [-30, 19], [27, 21]]) {
+    b.add(x, 1.5, z, 0.5, 3, 0.5, '#5b4331'); b.add(x, 4, z, 3, 2.4, 3, '#5f8d45'); b.add(x, 5.6, z, 1.8, 1, 1.8, '#6b9a4e');
+  }
+  for (let i = 0; i < 56; i++) {
+    const s = i % 2 ? 1 : -1, u = Math.random() * 2 - 1, off = 1 + Math.random() * 1.6;
+    const [x, z] = i % 4 < 2 ? [u * (HALF_L - 1), s * (HALF_W + off)] : [s * (HALF_L + off + 1.4), u * (HALF_W - 1)];
+    b.add(x, 0.4, z, 0.4, 0.8, 0.3, pick(['#2b3440', '#3d3d3a', '#5a4a3a']));
+    b.add(x, 1.12, z, 0.5, 0.65, 0.32, pick(['#D97757', '#6A9BCC', '#788C5D', '#E8E6DC', '#e0b94f']));
+    b.add(x, 1.6, z, 0.28, 0.3, 0.28, pick(SKINS));
+  }
+}
+
+/** Same interface as buildWorld in world.js. */
+export function buildBlockWorld(clubs) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color();
+  const b = new Blocks();
+  if (ARENA === 'cage') cage(b); else stadium(b, clubs);
+  markings(b, '#ffffff');
+  goals(b);
+  scene.add(b.mesh());
+  const sky = new Blocks();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
+    sky.add(Math.cos(a) * r, y, Math.sin(a) * r, 40, 6, 22, '#ffffff'); sky.add(Math.cos(a) * r + 6, y + 6, Math.sin(a) * r, 20, 6, 14, '#ffffff');
+  }
+  const clouds = sky.mesh();
+  scene.add(clouds);
+
+  const hemi = new THREE.HemisphereLight('#ffffff', '#c4ccc0', 1.8);
+  const sun = new THREE.DirectionalLight('#ffffff', 2);
+  sun.position.set(-30, 60, 25);
+  scene.add(hemi, sun, sun.target);
+
+  const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra })); scene.add(m); return m; };
+  const flat = (m) => { m.rotation.x = -Math.PI / 2; return m; };
+  /** Square outline; `half` is the distance from the centre to an outer edge. */
+  const frame = (half, thick) => new THREE.RingGeometry((half - thick) * Math.SQRT2, half * Math.SQRT2, 4, 1, Math.PI / 4);
+  const clear = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+
+  // A cube of a ball: white, with a coloured pair of faces so you see it roll.
+  const faces = ['#D97757', '#D97757', '#ffffff', '#ffffff', '#ffffff', '#ffffff'].map((color) => new THREE.MeshLambertMaterial({ color }));
+  const size = BALL_R * 1.7;
+  const ballMesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), faces);
+  scene.add(ballMesh);
+  const blob = flat(part(new THREE.PlaneGeometry(BALL_R * 2.2, BALL_R * 2.2), '#000000', { ...clear, opacity: 0.35 }));
+  const ring = flat(part(frame(0.75, 0.2), '#D97757', clear));
+  ring.visible = false;
+  const marker = part(new THREE.BoxGeometry(0.35, 0.35, 0.35), '#D97757');
+  marker.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+  const meRing = flat(part(frame(0.6, 0.12), '#FAF9F5', clear));
+  const aimDot = part(frame(0.2, 0.08), '#ffffff', { ...clear, opacity: 0.8, depthTest: false });
+  aimDot.renderOrder = 10;
+  aimDot.visible = false;
+
+  return {
+    scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
+    setDay(day) {
+      scene.background.set(day ? '#8cc4ee' : '#0b1430');
+      hemi.color.set(day ? '#ffffff' : '#aebfff'); hemi.intensity = day ? 1.9 : 1.15;
+      sun.intensity = day ? 2.2 : 1.7;
+      clouds.visible = day;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- players
+const all = (bone) => () => [[bone, 1]];
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const upper = [
+  ['shirt', box(0.25, 0.66, 0.42), 'chest', all('chest'), [0, -0.03, 0]],
+  ['trim', box(0.26, 0.05, 0.2), 'chest', all('chest'), [0, 0.31, 0]],
+  ['skin', box(0.25, 0.27, 0.25), 'head', all('head'), [0, 0, 0]],
+  ['skin', box(0.05, 0.06, 0.05), 'head', all('head'), [0.14, -0.02, 0]],
+  ['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]],
+  ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]],
+];
+const lower = [['shorts', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 0]]];
+[-1, 1].forEach((side, i) => {
+  upper.push(
+    ['dark', box(0.02, 0.05, 0.05), 'head', all('head'), [0.125, 0.03, side * 0.06]],
+    ['shirt', box(0.15, 0.24, 0.14), `arm${i}`, all(`arm${i}`), [0, -0.06, side * 0.06]],
+    ['arm', box(0.11, 0.16, 0.1), `arm${i}`, all(`arm${i}`), [0, -0.24, side * 0.06]],
+    ['arm', box(0.1, 0.25, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
+    ['hand', box(0.11, 0.11, 0.11), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
+  );
+  lower.push(
+    ['shorts', box(0.23, 0.28, 0.18), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
+    ['skin', box(0.15, 0.24, 0.14), `leg${i}`, all(`leg${i}`), [0, -0.33, 0]],
+    ['socks', box(0.14, 0.4, 0.13), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
+    ['boots', box(0.2, 0.11, 0.13), `foot${i}`, all(`foot${i}`), [0.02, -0.02, 0]],
+    ['boots', box(0.1, 0.08, 0.13), `toe${i}`, all(`toe${i}`), [0.06, 0.015, 0]],
+  );
+});
+const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
+const UPPER = skinned(upper, UPPER_SLOTS), LOWER = skinned(lower, LOWER_SLOTS);
+export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+/** Boxy body in one player's colours: { upper, lower }, one material each. */
+export function blockBody(colors) {
+  const paint = (geo, slots) => {
+    const g = geo.clone(), c = new THREE.Color(), rgb = new Float32Array(g.attributes.position.count * 3);
+    for (const { start, count, materialIndex } of geo.groups) {
+      c.set(colors[slots[materialIndex]]);
+      for (let i = start; i < start + count; i++) c.toArray(rgb, g.index.array[i] * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    g.clearGroups();
+    return g;
+  };
+  return { upper: paint(UPPER, UPPER_SLOTS), lower: paint(LOWER, LOWER_SLOTS) };
+}
