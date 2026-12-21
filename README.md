@@ -32,6 +32,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
+| H | Show / hide the controls panel (the controls for your situation are bolded) |
 | Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics quality, touch cam, volume) |
 
 **Dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.

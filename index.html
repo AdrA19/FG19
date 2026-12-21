@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Touchline — First-Person Football</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
@@ -39,6 +42,30 @@
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
+    <div id="controls-panel">
+      <h3>Controls <small>H to hide</small></h3>
+      <div class="group">Move</div>
+      <div class="ctl"><kbd>W A S D</kbd>Move · strafe</div>
+      <div class="ctl"><kbd>Mouse</kbd>Look and aim</div>
+      <div class="ctl" data-ctx="sprint"><kbd>Shift</kbd>Sprint, longer touches</div>
+      <div class="ctl" data-ctx="ball"><kbd>X</kbd>Close control</div>
+      <div class="ctl"><kbd>Space</kbd>Jump · header</div>
+      <div class="group">On the ball</div>
+      <div class="ctl" data-ctx="ball"><kbd>L-click</kbd>Shoot where you aim</div>
+      <div class="ctl" data-ctx="ball"><kbd>R-click</kbd>Pass to ringed player</div>
+      <div class="ctl" data-ctx="ball"><kbd>C / M-click</kbd>Lofted pass · cross</div>
+      <div class="ctl" data-ctx="ball"><kbd>Q / E</kbd>Curl left · right</div>
+      <div class="group">Defending</div>
+      <div class="ctl" data-ctx="defend"><kbd>F</kbd>Tackle · slide (sprinting)</div>
+      <div class="ctl" data-ctx="defend"><kbd>L-click</kbd>Tackle when close</div>
+      <div class="group">Team</div>
+      <div class="ctl"><kbd>Tab / Z</kbd>Switch player</div>
+      <div class="ctl" data-ctx="mate"><kbd>R</kbd>Call for the ball</div>
+      <div class="ctl"><kbd>1 – 5</kbd>Mentality</div>
+      <div class="ctl"><kbd>T</kbd>Tactics</div>
+      <div class="ctl"><kbd>V</kbd>Switch camera</div>
+      <div class="ctl"><kbd>Esc</kbd>Pause · settings</div>
+    </div>
   </div>
 
   <div id="menu" class="overlay">
@@ -80,6 +107,7 @@
           <tr><td>T</td><td>Tactics panel (pauses the match)</td></tr>
           <tr><td>R</td><td>Call for the ball</td></tr>
           <tr><td>V</td><td>Toggle first person / broadcast camera</td></tr>
+          <tr><td>H</td><td>Show / hide the controls panel</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>
         </table>
       </details>

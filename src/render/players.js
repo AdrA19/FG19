@@ -41,7 +41,7 @@ function labelTexture(n, color, highlight) {
   const g = c.getContext('2d');
   g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2);
   g.fillStyle = color; g.fill();
-  g.lineWidth = 5; g.strokeStyle = highlight ? '#ffe14d' : 'rgba(255,255,255,0.9)'; g.stroke();
+  g.lineWidth = 5; g.strokeStyle = highlight ? '#D97757' : 'rgba(250,249,245,0.95)'; g.lineWidth = highlight ? 8 : 5; g.stroke();
   g.fillStyle = '#fff';
   g.font = 'bold 28px Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';

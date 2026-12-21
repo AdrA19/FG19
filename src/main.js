@@ -133,6 +133,7 @@ addEventListener('keydown', (e) => {
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
   if (e.code === 'Escape' && viewMode !== 'fps') setPaused(!paused);
   if (e.code === 'KeyP') setPaused(!paused);
+  if (e.code === 'KeyH') $('controls-panel').classList.toggle('hidden');
   if (e.code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
     if (viewMode === 'fps') input.lock(); else input.unlock();
@@ -358,7 +359,7 @@ function updateHUD(dt) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
     $('stamina-fill').style.width = `${h.stamina * 100}%`;
-    $('stamina-fill').style.background = h.stamina < 0.25 ? '#ff4d4d' : '#6dff8a';
+    $('stamina-fill').style.background = h.stamina < 0.25 ? '#D97757' : '#788C5D';
   }
 
   toastTimer -= dt;
@@ -401,8 +402,20 @@ function updateHUD(dt) {
     }
   } else arrow.classList.add('hidden');
 
+  // Highlight the controls that matter right now.
+  if (h) {
+    const o = match.ball.owner;
+    const ctx = {
+      ball: o === h || !!match.canReach(h),
+      defend: !!(o && o.team !== h.team),
+      mate: !!(o && o.team === h.team && o !== h),
+      sprint: !!h.input.sprint,
+    };
+    for (const el of controlRows) el.classList.toggle('active', !!ctx[el.dataset.ctx]);
+  }
   drawMinimap();
 }
+const controlRows = [...document.querySelectorAll('#controls-panel .ctl[data-ctx]')];
 
 function drawMinimap() {
   const W = 240, H = 156, pad = 6;
@@ -412,7 +425,7 @@ function drawMinimap() {
   const X = (x) => pad + (x * flip + HALF_L) * sx;
   const Z = (z) => pad + (z * flip + HALF_W) * sz;
   mm.clearRect(0, 0, W, H);
-  mm.strokeStyle = 'rgba(255,255,255,0.45)'; mm.lineWidth = 1;
+  mm.strokeStyle = 'rgba(250,249,245,0.7)'; mm.lineWidth = 1;
   mm.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
   mm.beginPath(); mm.moveTo(X(0), pad); mm.lineTo(X(0), H - pad); mm.stroke();
   mm.beginPath(); mm.arc(X(0), Z(0), 9.15 * sx, 0, Math.PI * 2); mm.stroke();
@@ -425,17 +438,17 @@ function drawMinimap() {
     mm.fillStyle = p.role === 'GK' ? club.gk : club.shirt;
     mm.beginPath(); mm.arc(X(p.pos.x), Z(p.pos.z), p.isHuman ? 4.2 : 3.2, 0, Math.PI * 2); mm.fill();
     if (p.isHuman) {
-      mm.strokeStyle = '#ffe14d'; mm.lineWidth = 2; mm.stroke();
+      mm.strokeStyle = '#D97757'; mm.lineWidth = 2.5; mm.stroke();
       // view cone
       const yaw = viewMode === 'fps' ? controller.yaw : p.yaw;
       const ang = Math.atan2(Math.sin(yaw) * flip, Math.cos(yaw) * flip);
-      mm.fillStyle = 'rgba(255,225,77,0.25)';
+      mm.fillStyle = 'rgba(217,119,87,0.35)';
       mm.beginPath(); mm.moveTo(X(p.pos.x), Z(p.pos.z));
       mm.arc(X(p.pos.x), Z(p.pos.z), 22, ang - 0.6, ang + 0.6); mm.closePath(); mm.fill();
     } else { mm.strokeStyle = 'rgba(0,0,0,0.6)'; mm.lineWidth = 1; mm.stroke(); }
   }
   const b = match.ball.pos;
-  mm.fillStyle = '#fff';
+  mm.fillStyle = '#FAF9F5';
   mm.beginPath(); mm.arc(X(b.x), Z(b.z), 2.6, 0, Math.PI * 2); mm.fill();
 }
 

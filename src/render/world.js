@@ -404,7 +404,7 @@ export function buildWorld(renderer, clubs = null) {
   // Pass-target ring
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 0.75, 32),
-    new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: '#D97757', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
@@ -412,7 +412,7 @@ export function buildWorld(renderer, clubs = null) {
   // Controlled-player marker (for broadcast cam)
   const marker = new THREE.Mesh(
     new THREE.ConeGeometry(0.25, 0.45, 3),
-    new THREE.MeshBasicMaterial({ color: '#ffe14d' }),
+    new THREE.MeshBasicMaterial({ color: '#D97757' }),
   );
   marker.rotation.x = Math.PI;
   scene.add(marker);
