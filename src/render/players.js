@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { GEO, HAIR as HAIR_STYLES, HEAD_TOP, HEAD_BOTTOM } from './body.js';
+import { HAIR as HAIR_STYLES, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, UPPER, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
+import { Animator } from './animate.js';
 
 const SKINS = ['#eebf9b', '#d59d75', '#a16845', '#74462d', '#e3b08d', '#573625', '#bf835b'];
 const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
+const DARK_SKINS = ['#a16845', '#74462d', '#573625'], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -17,24 +19,41 @@ function colorTexture(c) {
   return t;
 }
 
-// Cloth folds, shared by every kit as a bump map.
+// Cloth folds, shared by every kit as a bump map. Half floats: 8 bits would
+// show up as contour lines on the shirts.
 let folds = null;
 function foldsTexture() {
   if (folds) return folds;
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
-  g.filter = 'blur(5px)';
-  for (let i = 0; i < 46; i++) {
-    const x = Math.random() * 256, y = Math.random() * 256, l = 30 + Math.random() * 60;
-    g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)';
-    g.lineWidth = 4 + Math.random() * 8;
-    for (const ox of [-256, 0, 256]) { // tile sideways
-      g.beginPath(); g.moveTo(x + ox, y); g.quadraticCurveTo(x + ox + 20, y + l * 0.4, x + ox + (i % 3 - 1) * 26, y + l); g.stroke();
+  const N = 128, T = Math.PI * 2, data = new Uint16Array(N * N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N;
+      const bend = 0.6 * Math.sin(T * (u + v * 0.7)) + 0.35 * Math.sin(T * (2 * u - v * 1.6));
+      const h = 0.5 * Math.sin(T * (3 * u + bend + v * 1.2)) * Math.sin(T * (v * 1.5 + u)) + 0.3 * Math.sin(T * (5 * u - v * 2.5 + bend * 1.3)) + 0.25 * Math.sin(T * (v * 4 + 2 * u + bend));
+      data[y * N + x] = THREE.DataUtils.toHalfFloat(0.5 + h * 0.4);
     }
   }
-  folds = new THREE.CanvasTexture(c);
+  folds = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.HalfFloatType);
   folds.wrapS = THREE.RepeatWrapping;
+  folds.magFilter = THREE.LinearFilter;
+  folds.minFilter = THREE.LinearMipmapLinearFilter;
+  folds.generateMipmaps = true;
+  folds.needsUpdate = true;
   return folds;
+}
+
+// Strands, shared by every head of hair and tinted by its colour.
+let strands = null;
+function strandTexture() {
+  if (strands) return strands;
+  const [c, g] = canvas(512, 128);
+  g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 700; i++) {
+    const x = Math.random() * 512, l = 215 * Math.random() + 40 | 0;
+    g.strokeStyle = `rgba(${l},${l},${l},0.45)`; g.lineWidth = 0.6 + Math.random() * 1.6;
+    g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 8, 64, x + (Math.random() - 0.5) * 24, 128); g.stroke();
+  }
+  return (strands = colorTexture(c));
 }
 
 // u = 0.25 is the chest, 0.75 the back, 0 / 0.5 the sides.
@@ -112,7 +131,7 @@ function faceTexture(skin, hair, eye, beard) {
   }
   for (const s of [-1, 1]) {
     const x = cx + s * 70, y = Y(0.016);
-    g.fillStyle = '#f3efe9'; g.beginPath(); g.ellipse(x, y, 27, 12.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e4ddd5'; g.beginPath(); g.ellipse(x, y, 26, 11.5, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = eye; g.beginPath(); g.arc(x, y, 11.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#0d0a08'; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 4, y - 4, 2.6, 0, Math.PI * 2); g.fill();
@@ -154,14 +173,15 @@ export class PlayerView {
     const shortsColor = isGK ? '#1d1d1d' : club.shorts;
     const socksColor = isGK ? '#1d1d1d' : club.socks;
     const mat = (color, rough = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-    const cloth = { roughness: 0.78, bumpMap: foldsTexture(), bumpScale: 0.5 };
-    const skinColor = pick(SKINS, 1.3), hairColor = pick(HAIR, 2.1);
+    const cloth = { roughness: 0.78, bumpMap: foldsTexture(), bumpScale: 6 };
+    const skinColor = pick(SKINS, 1.3);
+    const hairColor = pick(DARK_SKINS.includes(skinColor) ? DARK_HAIR : HAIR, 2.1);
     const skin = mat(skinColor, 0.55);
     const face = new THREE.MeshStandardMaterial({ map: faceTexture(skinColor, hairColor, pick(EYES, 4.3), [0, 0.5, 0, 0.85, 0.3][Math.floor(seed * 6.1) % 5]), roughness: 0.55 });
-    const hair = mat(hairColor, 0.85);
+    const hair = mat(hairColor, 0.72, { map: strandTexture() });
     const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
     const plainShirt = mat(shirtColor, 0.78, { ...cloth, side: THREE.DoubleSide });
-    const trim = mat(isGK ? '#191919' : club.trim, 0.8);
+    const trim = mat(isGK ? '#191919' : club.trim, 0.8, { side: THREE.DoubleSide });
     const shorts = new THREE.MeshStandardMaterial({ map: shortsTexture(shortsColor, isGK ? shirtColor : shortsColor === club.trim ? club.shirt : club.trim), side: THREE.DoubleSide, ...cloth });
     const plainShorts = mat(shortsColor, 0.78, cloth);
     const socks = mat(socksColor, 0.85);
@@ -170,83 +190,45 @@ export class PlayerView {
     const dark = mat('#1b1b1b', 0.5);
     const glove = mat('#e9ff3b', 0.6);
 
-    const add = (parent, geo, material, x = 0, y = 0, z = 0, shadow = true) => {
-      const m = new THREE.Mesh(geo, material);
-      m.position.set(x, y, z);
-      m.castShadow = shadow;
-      m.receiveShadow = shadow;
-      parent.add(m);
-      return m;
+    const slots = {
+      shirt, sleeve: plainShirt, cuff: isGK ? plainShirt : trim, trim, arm: isGK ? plainShirt : skin, hand: isGK ? glove : skin, skin, face,
+      shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
     };
 
+    // Skeleton, posed by the animator. `body` leans, falls and dives as a whole.
     const root = new THREE.Group();
-    const body = new THREE.Group();
+    const body = new THREE.Bone();
     root.add(body);
-    this.root = root; this.body = body;
-
-    // Hips (pelvis yaw sway) and legs
-    const hips = new THREE.Group();
-    hips.position.y = 0.95;
-    body.add(hips);
-    this.hips = hips;
-    add(hips, GEO.pelvis, plainShorts);
-    this.legs = [];
-    for (const side of [-1, 1]) {
-      const hip = new THREE.Group();
-      hip.position.set(0, -0.06, side * 0.092);
-      add(hip, GEO.shortLeg, shorts);
-      add(hip, GEO.thigh, skin);
-      const knee = new THREE.Group();
-      knee.position.y = -0.44;
-      add(knee, GEO.shin, socks);
-      add(knee, GEO.sockTop, sockTrim, 0, 0, 0, false);
-      const ankle = new THREE.Group();
-      ankle.position.y = -0.41;
-      add(ankle, GEO.boot, boots);
-      add(ankle, GEO.sole, dark, 0, 0, 0, false);
-      knee.add(ankle);
-      hip.add(knee);
-      hips.add(hip);
-      this.legs.push({ hip, knee, ankle });
+    const bones = {};
+    for (const [name, [parent, x, y, z]] of Object.entries(BONES)) {
+      const b = bones[name] = new THREE.Bone();
+      b.position.set(x, y, z);
+      (parent ? bones[parent] : body).add(b);
     }
-
-    // Spine: torso, arms, head (hidden in first person)
-    const spine = new THREE.Group();
-    hips.add(spine);
-    this.spine = spine;
-    add(spine, GEO.torso, shirt);
-    add(spine, GEO.collar, trim, 0, 0, 0, false);
-    const neckG = new THREE.Group();
-    neckG.position.y = 0.62;
-    spine.add(neckG);
-    add(neckG, GEO.neck, skin);
-    const head = new THREE.Group();
-    head.position.y = 0.17;
-    neckG.add(head);
-    this.head = head;
-    add(head, GEO.head, face);
-    add(head, GEO.nose, skin, 0.1, -0.012, 0, false);
-    for (const s of [-1, 1]) add(head, GEO.ear, skin, -0.012, 0, s * 0.088, false);
+    this.root = root; this.body = body; this.bones = bones;
+    root.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(Object.values(bones));
+    const skinnedMesh = (geo, names) => {
+      const m = new THREE.SkinnedMesh(geo, names.map((n) => slots[n]));
+      m.castShadow = m.receiveShadow = true;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2); // roomy enough for dives
+      root.add(m);
+      m.bind(skeleton, new THREE.Matrix4());
+      return m;
+    };
+    this.lower = skinnedMesh(LOWER, LOWER_SLOTS);
+    this.upper = skinnedMesh(UPPER, UPPER_SLOTS); // hidden in first person
     const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
-    add(head, style.geo, hair);
-    if (style.bun) add(head, GEO.bun, hair, -0.14, 0.035, 0);
-
-    this.arms = [];
-    for (const side of [-1, 1]) {
-      const shoulder = new THREE.Group();
-      shoulder.position.set(0, 0.53, side * 0.205);
-      add(shoulder, GEO.sleeve, plainShirt);
-      if (!isGK) add(shoulder, GEO.cuff, trim, 0, 0, 0, false);
-      add(shoulder, GEO.upperArm, isGK ? plainShirt : skin);
-      const elbow = new THREE.Group();
-      elbow.position.y = -0.3;
-      add(elbow, GEO.foreArm, isGK ? plainShirt : skin);
-      const h = add(elbow, GEO.hand, isGK ? glove : skin, 0, -0.245, 0);
-      if (isGK) h.scale.set(1.35, 1.25, 2);
-      shoulder.add(elbow);
-      spine.add(shoulder);
-      this.arms.push({ shoulder, elbow, side });
-    }
+    this.hair = new THREE.Mesh(style.geo, hair);
+    this.hair.castShadow = this.hair.receiveShadow = true;
+    if (style.bun) { const bun = new THREE.Mesh(BUN, hair); bun.position.set(-0.14, 0.035, 0); this.hair.add(bun); }
+    bones.head.add(this.hair);
+    if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
+    // Small differences in build.
+    const size = isGK ? 1.04 : 0.965 + (seed * 3.1 % 1) * 0.07;
+    root.scale.set(size * (0.98 + (seed * 1.7 % 1) * 0.05), size, size * (0.97 + (seed * 2.3 % 1) * 0.07));
+    this.animator = new Animator(player);
+    this.last = null;
 
     // Floating number label
     this.labelColor = shirtColor;
@@ -260,7 +242,7 @@ export class PlayerView {
     scene.add(root);
   }
 
-  setFirstPerson(on) { this.spine.visible = !on; }
+  setFirstPerson(on) { this.upper.visible = this.hair.visible = !on; }
 
   setHighlight(on) {
     if (on === this.labelHighlighted) return;
@@ -270,89 +252,44 @@ export class PlayerView {
     this.labelMat.needsUpdate = true;
   }
 
-  update(cam, showLabel, ball, time) {
+  /** charge: 0..1 while this player winds up a kick. */
+  update(cam, showLabel, ball, time, charge = 0) {
     const p = this.p;
     const r = this.root;
     r.position.set(p.pos.x, p.pos.y, p.pos.z);
     r.rotation.y = -p.yaw;
-    const sp = Math.hypot(p.vel.x, p.vel.z);
-    const run = Math.min(1, sp / 7.5);
-    const ph = p.animPhase;
-    const b = this.body;
-    b.rotation.set(0, 0, 0);
-    b.position.set(0, 0, 0);
+    const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, time - this.last));
+    this.last = time;
+    const q = this.animator.update(dt, time, ball, charge);
+    const B = this.bones;
+    this.body.position.set(q.bx, q.by, 0);
+    this.body.rotation.set(q.brx, 0, q.brz);
+    B.hips.rotation.set(q.px, q.py, q.pz);
+    B.waist.rotation.set(q.sx, q.sy, q.sz);
+    B.chest.rotation.set(q.cx, q.cy, q.cz);
+    for (const i of [0, 1]) {
+      const side = i ? 1 : -1;
+      B[`leg${i}`].rotation.set(q[`l${i}a`], q[`l${i}w`], q[`l${i}h`]);
+      B[`knee${i}`].rotation.z = q[`l${i}k`];
+      B[`foot${i}`].rotation.z = q[`l${i}f`];
+      B[`toe${i}`].rotation.z = q[`l${i}t`];
+      B[`arm${i}`].rotation.set(-side * q[`a${i}o`], q[`a${i}w`], q[`a${i}s`]);
+      B[`elbow${i}`].rotation.z = q[`a${i}e`];
+      B[`hand${i}`].rotation.z = 0.12;
+    }
 
-    // ---- running cycle
-    const swing = Math.sin(ph) * (0.12 + 0.88 * run);
-    let l0 = swing, l1 = -swing;
-    let k0 = -(0.15 + Math.max(0, -Math.cos(ph)) * (0.25 + 1.35 * run));
-    let k1 = -(0.15 + Math.max(0, Math.cos(ph)) * (0.25 + 1.35 * run));
-    let an0 = Math.max(0, Math.sin(ph)) * 0.4 * run, an1 = Math.max(0, -Math.sin(ph)) * 0.4 * run;
-    let a0 = -swing * 0.85, a1 = swing * 0.85;
-    let e0 = -(0.35 + run * 1.0), e1 = -(0.35 + run * 1.0);
-    let armOut = 0.12;
-    let lean = -run * 0.2;
-    let crouch = 0;
-    this.hips.rotation.y = Math.sin(ph) * 0.18 * run;
-    this.spine.rotation.y = -Math.sin(ph) * 0.3 * run;
-    this.spine.rotation.z = lean;
-    b.position.y = Math.abs(Math.cos(ph)) * 0.06 * run - 0.03 * run;
-    // idle breathing
-    if (sp < 0.3) this.spine.rotation.z = Math.sin(time * 1.7 + p.index) * 0.02;
-
-    if (p.kickAnim > 0) {
-      const u = 1 - p.kickAnim;
-      const kickRot = u < 0.35 ? -0.9 * (u / 0.35) : -0.9 + 2.3 * Math.min(1, (u - 0.35) / 0.3);
-      const kneeRot = u < 0.35 ? -1.4 * (u / 0.35) : -1.4 * Math.max(0, 1 - (u - 0.35) / 0.25);
-      if (p.kickSide > 0) { l1 = kickRot; k1 = kneeRot; l0 = -0.1; k0 = -0.3; an1 = -0.4; } else { l0 = kickRot; k0 = kneeRot; l1 = -0.1; k1 = -0.3; an0 = -0.4; }
-      armOut = 0.6;
-      this.spine.rotation.y = (p.kickSide > 0 ? 0.35 : -0.35) * Math.sin(u * Math.PI);
-    }
-    if (p.slide > 0) {
-      b.rotation.z = 1.05; b.position.y = -0.58;
-      l0 = 1.4; l1 = 1.0; k0 = 0; k1 = -0.9; armOut = 0.9; e0 = e1 = -0.3;
-    }
-    if (p.dive > 0 || (p.role === ROLE.GK && p.stun > 0 && !p.onGround)) {
-      const right = { x: -Math.sin(p.yaw), z: Math.cos(p.yaw) };
-      const lat = Math.sign(p.diveDir.x * right.x + p.diveDir.z * right.z) || 1;
-      b.rotation.x = lat * 1.3;
-      b.position.y = 0.4;
-      a0 = a1 = Math.PI; armOut = 0.15; e0 = e1 = -0.1;
-      l0 = 0.3; l1 = -0.2; k0 = -0.4; k1 = -0.2;
-    } else if (p.role === ROLE.GK && p.stun > 0.2 && p.onGround) {
-      b.rotation.x = 1.45; b.position.y = 0.15;
-    }
-    if (p.stun > 0.6 && p.role !== ROLE.GK && p.slide <= 0) { b.rotation.z = -1.45; b.position.y = 0.22; }
-    if (p.celebrate > 0) {
-      a0 = a1 = Math.PI * 0.92; armOut = 0.45; e0 = e1 = -0.2;
-      b.position.y = Math.abs(Math.sin(p.celebrate * 7)) * 0.35;
-    }
-    if (p.holding) { a0 = a1 = -1.2; armOut = 0.12; e0 = e1 = -0.9; }
-    else if (p.role === ROLE.GK && p.dive <= 0 && sp < 3 && p.celebrate <= 0 && p.stun <= 0) {
-      // Keeper's set position: crouched, gloves ready.
-      crouch = 0.14; a0 = a1 = -0.45; armOut = 0.55; e0 = e1 = -0.7;
-      l0 = l1 = 0.35; k0 = k1 = -0.7; an0 = an1 = 0.35; this.spine.rotation.z = -0.25;
-    }
-    b.position.y -= crouch;
-
-    const L = this.legs;
-    L[0].hip.rotation.z = l0; L[0].knee.rotation.z = k0; L[0].ankle.rotation.z = an0;
-    L[1].hip.rotation.z = l1; L[1].knee.rotation.z = k1; L[1].ankle.rotation.z = an1;
-    const A = this.arms;
-    A[0].shoulder.rotation.z = a0; A[1].shoulder.rotation.z = a1;
-    A[0].elbow.rotation.z = -e0; A[1].elbow.rotation.z = -e1;
-    for (const arm of A) arm.shoulder.rotation.x = -arm.side * armOut;
-
-    // Head tracks the ball
-    if (ball && this.spine.visible) {
+    // Head and neck track the ball.
+    if (ball && this.upper.visible) {
       const dx = ball.x - p.pos.x, dz = ball.z - p.pos.z;
       let rel = Math.atan2(dz, dx) - p.yaw;
-      while (rel > Math.PI) rel -= Math.PI * 2;
-      while (rel < -Math.PI) rel += Math.PI * 2;
-      const yaw = Math.max(-1.1, Math.min(1.1, rel));
-      const dist = Math.hypot(dx, dz);
-      const pitch = Math.max(-0.6, Math.min(0.5, Math.atan2(ball.y - 1.7, dist)));
-      this.head.rotation.set(0, -yaw - this.spine.rotation.y, pitch);
+      rel -= Math.round(rel / (Math.PI * 2)) * Math.PI * 2;
+      const k = 1 - Math.exp(-9 * dt);
+      const yaw = Math.max(-1.25, Math.min(1.25, rel)) + q.py + q.sy + q.cy;
+      const pitch = Math.max(-0.6, Math.min(0.5, Math.atan2(ball.y - 1.7, Math.hypot(dx, dz)))) - (q.pz + q.sz + q.cz) * 0.8;
+      this.lookYaw = (this.lookYaw || 0) + (yaw - (this.lookYaw || 0)) * k;
+      this.lookPitch = (this.lookPitch || 0) + (pitch - (this.lookPitch || 0)) * k;
+      B.neck.rotation.set(0, -this.lookYaw * 0.4, this.lookPitch * 0.4);
+      B.head.rotation.set(0, -this.lookYaw * 0.6, this.lookPitch * 0.6);
     }
 
     this.label.visible = showLabel;

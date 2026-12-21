@@ -57,6 +57,7 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; }
 #crosshair svg { overflow: visible; }
 #crosshair line { stroke: var(--light); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 2px rgba(25,25,25,0.8)); }
+#crosshair .dot { fill: var(--light); stroke: rgba(25,25,25,0.7); stroke-width: 1; }
 #crosshair .ring-bg { fill: none; stroke: rgba(250, 249, 245, 0.28); stroke-width: 4; }
 #crosshair .ring { fill: none; stroke: var(--orange); stroke-width: 4; stroke-dasharray: 163.4; stroke-dashoffset: 163.4; transform: rotate(-90deg); transform-origin: 32px 32px; stroke-linecap: round; }
 #crosshair.hot .ring { stroke: var(--orange-press); }

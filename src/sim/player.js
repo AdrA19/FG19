@@ -3,6 +3,15 @@ import { G, JOG_SPEED, SPRINT_SPEED, DRIBBLE_FACTOR, RUN_X, RUN_Z } from './cons
 
 export const ROLE = { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
 
+/** Strides (left + right) per second at a running speed; drives the leg animation. */
+export function strideRate(v) {
+  const at = [[0, 0.8], [1.5, 0.95], [4, 1.4], [7, 1.75], [9.5, 2.15]];
+  let i = 1;
+  while (i < at.length - 1 && v > at[i][0]) i++;
+  const [a, fa] = at[i - 1], [b, fb] = at[i];
+  return fa + (fb - fa) * Math.min(1, (v - a) / (b - a));
+}
+
 export class Player {
   constructor({ team, index, role, number, home, name, attrs }) {
     this.team = team; // 0 or 1
@@ -35,6 +44,7 @@ export class Player {
     this.tackleCd = 0;
     this.kickAnim = 0; // 0..1 kick animation progress (renderer)
     this.kickSide = 1;
+    this.kickKind = 'shot'; // what the leg is doing (renderer)
     this.jumpV = 0;
     this.dive = 0; // goalkeeper dive timer
     this.diveDir = new V3();
@@ -125,7 +135,7 @@ export class Player {
     this.pos.x = clamp(this.pos.x, -RUN_X, RUN_X);
     this.pos.z = clamp(this.pos.z, -RUN_Z, RUN_Z);
 
-    this.animPhase += dt * (2 + sp * 1.55);
+    this.animPhase += dt * Math.PI * 2 * strideRate(sp);
   }
 
   jump() {

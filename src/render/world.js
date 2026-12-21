@@ -375,7 +375,7 @@ export function buildWorld(renderer, clubs = null) {
   const sc = sun.shadow.camera;
   sc.left = -35; sc.right = 35; sc.top = 35; sc.bottom = -35; sc.near = 10; sc.far = 160;
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target);
   // Floodlight fill from the other corners (no shadows, keeps it cheap)
   const fills = [];
@@ -466,6 +466,13 @@ export function buildWorld(renderer, clubs = null) {
   );
   marker.rotation.x = Math.PI;
   scene.add(marker);
+  // ...and a ring at their feet
+  const meRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.5, 0.6, 40),
+    new THREE.MeshBasicMaterial({ color: '#FAF9F5', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  meRing.rotation.x = -Math.PI / 2;
+  scene.add(meRing);
   // Shot aim marker (where the crosshair hits)
   const aimDot = new THREE.Mesh(
     new THREE.RingGeometry(0.12, 0.2, 20),
@@ -492,5 +499,5 @@ export function buildWorld(renderer, clubs = null) {
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats: venue.crowdMats || [], setDay, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: venue.crowdMats || [], setDay, skyTime: skyMat.uniforms.time };
 }

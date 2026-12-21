@@ -89,7 +89,7 @@ export class Match {
 
   // One predicted ball trajectory per tick, shared by all AI queries.
   predictBall(t, out = new V3()) {
-    if (this.pathTick !== this.tick) {
+    if (this.pathTick !== this.tick || !this.path) {
       this.pathTick = this.tick;
       if (!this.path) { this.path = []; for (let i = 0; i <= 30; i++) this.path.push(new V3()); }
       const sim = this.pathBall || (this.pathBall = new Ball());
@@ -439,6 +439,7 @@ export class Match {
     if (b.lastTouch !== p) this.touch(p);
     if (sp > 1 && p.touchCd <= 0) {
       p.touchCd = 2.4 / (sp + 2);
+      if (p.kickAnim <= 0) p.kickKind = 'touch';
       p.kickAnim = Math.max(p.kickAnim, 0.3);
       p.kickSide = -p.kickSide || 1;
       this.emit('dribble', { player: p });
@@ -484,6 +485,7 @@ export class Match {
     if (b.pos.y < BALL_R + 0.05) b.pos.y = BALL_R;
     b.spin.set(0, 0, 0);
     this.touch(p);
+    if (p.kickAnim <= 0) p.kickKind = 'touch';
     p.kickAnim = Math.max(p.kickAnim, 0.35);
     p.kickSide = -p.kickSide || 1;
     this.emit('dribble', { player: p });
@@ -693,6 +695,7 @@ export class Match {
 
     p.noTouch = 0.28;
     p.kickAnim = 1;
+    p.kickKind = header ? 'header' : kind;
     p.kickSide = this.rng() < 0.75 ? 1 : -1;
     this.touch(p);
     this.snapshotOffside(p);
@@ -717,6 +720,7 @@ export class Match {
     if (p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return false;
     p.tackleCd = 0.9;
     p.kickAnim = 0.8;
+    p.kickKind = 'tackle';
     const b = this.ball;
     const o = b.owner;
     const d = p.pos.distXZ(b.pos);
@@ -937,18 +941,35 @@ export class Match {
     return best;
   }
 
-  // Smart switching: hand over the best placed defender once an opponent has
-  // clearly got away from yours. Your own passes and shots never change who
-  // you control, and neither does a duel you are already in.
+  // Smart switching: you get the teammate who wins the ball, and the best
+  // placed defender when the opponents (or a loose ball) have got away from
+  // yours. Your own passes and shots never change who you control, and neither
+  // does a duel you are already in.
   autoSwitch() {
     const h = this.human, o = this.ball.owner;
     if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    if (!o || o.team === h.team || o.role === ROLE.GK) return;
-    if (this.time - (this.lastSwitch ?? -9) < 2 || this.time - (this.teams[o.team].wonAt ?? -9) < 0.4) return;
-    if (this.lastKick.player === h && this.time - this.lastKick.time < 2) return;
-    if (h.slide > 0 || h.pos.distXZ(this.ball.pos) < 6 * SCALE) return;
+    // Your pass or shot is still your move until the other team gets the ball,
+    // and a player you picked by hand stays yours for a moment.
+    if (this.lastKick.player === h && this.lastKick.time !== this.ownKick) { this.ownKick = this.lastKick.time; this.ownMove = true; }
+    if (o && o.team !== h.team) this.ownMove = false;
+    if (this.ownMove || o === h || o?.role === ROLE.GK) return;
+    const since = this.time - (this.lastSwitch ?? -9);
+    if (h.slide > 0 || since < 1.5 || this.time - (this.pickedAt ?? -9) < 3 || (this.lastKick.player === h && this.time - this.lastKick.time < 1.5)) return;
+    const won = this.time - (this.teams[this.lastOwnerTeam ?? 0].wonAt ?? -9);
+    if (this.lastOwnerTeam === h.team) {
+      // A teammate has won it: play on with them.
+      const next = o || (this.passTarget?.role !== ROLE.GK && this.passTarget);
+      if (next && next !== h && next.team === h.team && won > 0.25) this.autoTo(next);
+      return;
+    }
+    if (won < 0.4 || h.pos.distXZ(this.ball.pos) < 4 * SCALE) return;
     const best = this.bestSwitch([h]);
-    if (best && this.switchCost(h) - this.switchCost(best) > 0.8) { this.setHuman(best); this.lastSwitch = this.time; }
+    if (best && this.switchCost(h) - this.switchCost(best) > 0.7) this.autoTo(best);
+  }
+
+  autoTo(p) {
+    this.setHuman(p);
+    this.lastSwitch = this.time;
   }
 
   /**
@@ -961,7 +982,9 @@ export class Match {
     this.switchSeen.push(this.human);
     let best = pick || this.bestSwitch(this.switchSeen);
     if (!best) { this.switchSeen = [this.human]; best = this.bestSwitch(this.switchSeen); }
-    if (best) { this.setHuman(best); this.lastSwitch = this.time; }
+    if (!best) return;
+    this.pickedAt = this.time;
+    this.setHuman(best); this.lastSwitch = this.time;
   }
 
   // Assisted pass target for a direction (unit XZ vector).

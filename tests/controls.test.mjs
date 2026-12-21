@@ -146,6 +146,16 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   const beaten = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[5].pos.set(6 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); });
   beaten.m.autoSwitch();
   check(beaten.m.human === beaten.mates[3], 'should take over the goal-side defender');
+  // The ball running loose past you counts too, not only an opponent on it.
+  const loose = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); s.m.ball.owner = null; });
+  loose.m.autoSwitch();
+  check(loose.m.human === loose.mates[3], 'should take over the defender nearest a loose ball');
+  // A teammate winning it hands you the ball; receiving your own pass does not.
+  for (const own of [false, true]) {
+    const won = smart((s, t) => { t[6].pos.set(10, 0, 5); give(s.m, t[6]); s.m.teams[0].wonAt = 99; s.m.lastKick = { time: 90, player: own ? s.h : s.foe }; });
+    won.m.autoSwitch();
+    check((won.m.human === won.mates[6]) === !own, own ? 'your own pass switched player' : 'should take over the teammate who won the ball');
+  }
   // Pressure stays held across the switch.
   beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
   beaten.c.update(1 / 60, true);

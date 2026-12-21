@@ -163,6 +163,7 @@ export class HumanController {
     h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight') || stick.sprint;
     h.input.closeControl = inp.down('KeyX');
 
+    const aim = this.computeAim(fps);
     const playing = m.state === 'play' || (m.state === 'restart' && m.restart && m.restart.taker === h);
     if (!playing) { this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
 
@@ -195,7 +196,6 @@ export class HumanController {
         this.charge = null;
       }
     }
-    const aim = this.computeAim(fps);
 
     // Pass candidate for the HUD highlight
     const cursor = fps ? null : this.cursor;

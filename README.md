@@ -1,6 +1,6 @@
 # FG 19 — First-Person Football
 
-An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you take over the best placed defender or switch with Tab, or lock to one player in Pro mode. A classic broadcast camera is there too.
+An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim with a crosshair that is always on screen, and control one player at a time: you take over the best placed defender or switch with Tab, or stay with one player. A classic broadcast camera is there too.
 
 Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
@@ -38,7 +38,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
-**Player switching** is *Smart* by default: when an opponent has the ball and gets away from your player, you take over the best placed defender. Passing and shooting never switch you. Choose *Manual* in the menu or on the pause screen to change only with Tab.
+**Player switching** is *Smart* by default: you get the teammate who wins the ball, and the best placed defender when the other team (or a loose ball) has got away from your player. Your own passes and shots never switch you. Choose *Manual* (only Tab) or *One player* (stay with the striker) in the menu or on the pause screen.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 

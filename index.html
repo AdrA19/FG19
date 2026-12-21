@@ -36,6 +36,7 @@
         <circle cx="32" cy="32" r="26" class="ring" id="power-ring"/>
         <line x1="32" y1="24" x2="32" y2="29"/><line x1="32" y1="35" x2="32" y2="40"/>
         <line x1="24" y1="32" x2="29" y2="32"/><line x1="35" y1="32" x2="40" y2="32"/>
+        <circle cx="32" cy="32" r="1.8" class="dot"/>
       </svg>
       <div id="curl-ind"></div>
     </div>
@@ -110,11 +111,9 @@
         <div class="seg" data-opt="view"><button data-v="fps" class="on">First person</button><button data-v="broadcast">Broadcast</button></div></div>
       <div class="row"><label>Theme</label>
         <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
-      <div class="row"><label>Control</label>
-        <div class="seg" data-opt="control"><button data-v="switch" class="on">Whole team</button><button data-v="lock">Pro (striker only)</button></div></div>
       <div class="row"><label>Player switching</label>
-        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button></div></div>
-      <p class="note"><b>Smart:</b> when an opponent gets away from your player, you take over the best placed defender. Passing and shooting never switch you. <b>Manual:</b> only when you press Tab.</p>
+        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
+      <p class="note"><b>Smart:</b> you get the teammate who wins the ball, or the defender closest to stopping the attack. Your own passes and shots never switch you. <b>Manual:</b> only when you press Tab. <b>One player:</b> stay with the striker.</p>
       <div class="row" data-show="match cage"><label>Half length</label>
         <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240" class="on">4 min</button><button data-v="360">6 min</button></div></div>
       <div class="row"><label>Opponent</label>
@@ -165,7 +164,7 @@
       <div class="row"><label>Ball control</label>
         <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
       <div class="row"><label>Player switching</label>
-        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button></div></div>
+        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
       <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
       <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>

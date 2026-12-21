@@ -24,7 +24,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', control: 'switch', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -111,7 +111,7 @@ function startMatch() {
   match = new Match({
     arena: arenaFor(), practice: settings.mode === 'practice' ? settings.practiceVs : null, stickyBall: settings.ballControl !== 'advanced',
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
-    playerLock: settings.control === 'lock', autoSwitch: settings.switching === 'smart', clubs, seed: (Math.random() * 1e9) | 0,
+    playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, null],
   });
   for (const v of views) scene.remove(v.root);
@@ -124,7 +124,7 @@ function startMatch() {
   $('result').classList.add('hidden');
   $('hud').classList.remove('hidden');
   document.body.dataset.playing = settings.mode;
-  document.body.classList.toggle('pro', settings.control === 'lock');
+  document.body.classList.toggle('pro', settings.switching === 'off');
   running = true; paused = false;
   audio.start(); audio.setVolume(settings.volume);
   audio.whistle();
@@ -145,6 +145,11 @@ input.onLockChange = (locked) => {
   if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && match.state !== 'fulltime') setPaused(true);
 };
 let tacticsOpen = false;
+function applySwitching() {
+  match.opts.autoSwitch = settings.switching === 'smart';
+  match.opts.playerLock = settings.switching === 'off';
+  document.body.classList.toggle('pro', settings.switching === 'off');
+}
 function toggleTactics(on) {
   if (!running) return;
   tacticsOpen = on;
@@ -199,7 +204,7 @@ function initMenu() {
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
         if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
-        if (key === 'switching' && match) match.opts.autoSwitch = settings.switching === 'smart';
+        if (key === 'switching' && match) applySwitching();
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
       });
     }
@@ -349,7 +354,7 @@ function syncScene(dt) {
     const isMe = v.p === h;
     v.setFirstPerson(fps && isMe && camState.blend > 0.6);
     const showLabel = fps ? (!isMe && v.p.team === h?.team) : false;
-    v.update(camera, showLabel, match.ball.pos, performance.now() / 1000);
+    v.update(camera, showLabel, match.ball.pos, performance.now() / 1000, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
   // Ball
@@ -379,9 +384,15 @@ function syncScene(dt) {
   if (pc) { world.ring.position.set(pc.pos.x, 0.02, pc.pos.z); world.ring.rotation.z += dt * 2; }
   // Controlled player marker (broadcast)
   world.marker.visible = !fps && !!h;
+  world.meRing.visible = !fps && !!h;
+  if (h) {
+    // Shrinks in on the new player after a switch.
+    world.meRing.position.set(h.pos.x, 0.025, h.pos.z);
+    world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.35));
+  }
   if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.5 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
   // Crosshair landing marker on the goal mouth
-  const aiming = fps ? controller.charge && controller.charge.action === 'shot' && controller.aimValid
+  const aiming = fps ? controller.aimValid
     : controller.cursor && controller.context === 'attack';
   world.aimDot.scale.setScalar(fps ? 1 : 2.4);
   world.aimDot.visible = !!aiming;
