@@ -76,6 +76,50 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--slate)
 kbd { font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--slate); background: var(--ivory); border: 1px solid var(--light-gray); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; white-space: nowrap; flex: none; min-width: 52px; text-align: center; }
 #controls-panel.compact .ctl:not(.active), #controls-panel.compact .group { display: none; }
 
+/* Action buttons: labels follow attack / defend */
+#actions { position: absolute; right: 272px; bottom: 16px; display: flex; align-items: flex-end; gap: 8px; }
+.act { --p: 0; position: relative; width: 66px; height: 66px; margin: 0 0 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); color: var(--slate); font-family: var(--serif); font-size: 12.5px; font-weight: 700; box-shadow: var(--card-shadow), inset 0 0 0 3px var(--c); pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --c: var(--orange); }
+.act[data-action=pass], .act[data-action=call] { --c: var(--green); }
+.act[data-action=lob], .act[data-action=switch] { --c: var(--blue); }
+.act[data-action=slide] { --c: var(--slate); }
+.act b { position: relative; }
+.act i { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.act i::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.45; transform: scaleY(var(--p)); transform-origin: bottom; }
+.act.down { transform: scale(0.94); box-shadow: inset 0 0 0 6px var(--c); }
+.act.off { visibility: hidden; }
+.act kbd { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); }
+@media (max-width: 1180px) { body:not(.touch) #actions { bottom: 190px; right: 16px; } }
+
+/* Touch play */
+#touch-ui { display: none; }
+#view { touch-action: none; }
+.touch #touch-ui { display: block; }
+.touch #controls-panel, .touch .act kbd, .touch #tactic-tag { display: none; }
+#stick { position: absolute; left: 100px; top: calc(100% - 100px); width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; background: rgba(250, 249, 245, 0.18); border: 2px solid rgba(250, 249, 245, 0.55); }
+#stick.live { background: rgba(250, 249, 245, 0.28); }
+#stick.sprint { border-color: var(--orange); }
+#stick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: var(--card-shadow); }
+#touch-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+#touch-top button { pointer-events: auto; min-height: 40px; padding: 0 14px; font-family: var(--serif); font-size: 14px; font-weight: 600; color: var(--slate); background: rgba(255, 255, 255, 0.94); border: 1px solid var(--light-gray); border-radius: 8px; }
+.touch #minimap { top: 12px; right: 12px; bottom: auto; width: 150px; height: 98px; }
+.touch #scoreboard { top: 12px; left: 12px; font-size: 13px; }
+.touch #scoreboard span { padding: 6px 8px; }
+.touch #scoreboard .team { min-width: 0; }
+.touch #player-card { top: 54px; left: 12px; bottom: auto; padding: 4px 8px; }
+.touch #pc-num { font-size: 18px; width: 28px; }
+.touch #stamina { width: 90px; }
+.touch #hint { bottom: 122px; font-size: 13px; }
+.touch #toast { font-size: 34px; }
+.touch #feetcam-frame { width: 180px; height: 102px; }
+.touch #actions { right: 18px; bottom: 18px; width: 178px; height: 168px; display: block; }
+.touch .act { position: absolute; font-size: 14px; margin: 0; width: 76px; height: 76px; }
+.touch .act[data-slot="0"] { right: 0; bottom: 0; width: 88px; height: 88px; }
+.touch .act[data-slot="1"] { right: 98px; bottom: 0; }
+.touch .act[data-slot="2"] { right: 22px; bottom: 96px; width: 70px; height: 70px; }
+@media (orientation: portrait) {
+  .touch #touch-ui::after { content: "Turn your phone sideways to play"; position: absolute; top: 40%; left: 50%; transform: translateX(-50%); background: var(--ivory); padding: 8px 14px; border-radius: 8px; white-space: nowrap; }
+}
+
 /* ------------------------------------------------------------ menus */
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(25, 25, 25, 0.45); z-index: 10; }
 .panel { width: min(580px, 94vw); max-height: 94vh; overflow: auto; background: var(--ivory); color: var(--slate); border: 1px solid var(--light-gray); padding: 28px 32px; border-radius: 12px; box-shadow: 0 20px 60px rgba(25, 25, 25, 0.3); }

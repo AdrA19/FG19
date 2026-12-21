@@ -217,7 +217,7 @@ export class Match {
     this.controlBall(dt);
     const ot = this.ball.owner ? this.ball.owner.team : null;
     if (ot !== null && ot !== this.lastOwnerTeam) this.teams[ot].wonAt = this.time;
-    if (ot !== null) this.lastOwnerTeam = ot;
+    if (ot !== null) { this.lastOwnerTeam = ot; this.passTarget = null; }
     if (this.tick % 600 === 0) for (const t of this.teams) if (t.id !== this.opts.humanTeam && this.opts.aiAdapts !== false) adaptAI(this, t);
     this.ball.step(dt);
     this.keeperSaves(dt);

@@ -1,4 +1,4 @@
-// Raw keyboard / mouse state with pointer lock support.
+// Raw keyboard / mouse / touch state with pointer lock support.
 export class Input {
   constructor(el) {
     this.el = el;
@@ -7,6 +7,8 @@ export class Input {
     this.released = new Set();
     this.mouse = { dx: 0, dy: 0, buttons: new Set(), pressed: new Set(), released: new Set() };
     this.locked = false;
+    this.touch = false; // playing with fingers: no pointer lock, on-screen stick
+    this.stick = { x: 0, y: 0, sprint: false }; // y up = forward
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -14,7 +16,7 @@ export class Input {
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
-    addEventListener('blur', () => { this.keys.clear(); this.mouse.buttons.clear(); });
+    addEventListener('blur', () => this.releaseAll());
     el.addEventListener('mousedown', (e) => { this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); });
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -29,8 +31,19 @@ export class Input {
     });
   }
 
+  /** On-screen buttons act as extra keys. */
+  virtual(code, on) {
+    if (on) { this.keys.add(code); this.pressed.add(code); }
+    else if (this.keys.delete(code)) this.released.add(code);
+  }
+
+  releaseAll() {
+    this.keys.clear(); this.mouse.buttons.clear();
+    this.stick.x = this.stick.y = 0; this.stick.sprint = false;
+  }
+
   lock() {
-    if (!this.el.requestPointerLock) return;
+    if (this.touch || !this.el.requestPointerLock) return;
     const plain = () => { try { const r = this.el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* needs a user gesture */ } };
     try {
       const r = this.el.requestPointerLock({ unadjustedMovement: true });

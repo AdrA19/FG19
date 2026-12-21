@@ -21,9 +21,6 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | W A S D | Move (strafe in first person) |
 | Shift | Sprint (heavier touches, drains stamina) |
 | X | Close control / shield |
-| Left click / J | Hold & release: shoot where you aim. Also volleys, headers, and a tackle when you're next to the ball carrier |
-| Right click / K | Hold & release: ground pass to the teammate you're looking at (the yellow ring) |
-| Middle click / C / L | Lofted pass / cross |
 | Q / E (hold) | Curl the next kick left / right |
 | F | Tackle; slide tackle while sprinting |
 | Space | Jump (headers) |
@@ -34,6 +31,18 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | V | Toggle first person / broadcast camera |
 | H | Show / hide the controls panel (the controls for your situation are bolded) |
 | Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics quality, touch cam, volume) |
+
+**The three action buttons change with the situation** (they're shown on screen, next to the minimap):
+
+| Button | You have the ball | A teammate has it | Opponents have it |
+| --- | --- | --- | --- |
+| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle; tap next to the carrier to tackle at once |
+| Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
+| Middle click / C / L | **Lofted**: pass or cross | Switch player | **Switch** player |
+
+Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
+
+**On a phone or tablet** (landscape): left thumb moves, pushing to the edge sprints; drag on the right half to look; the same three buttons are at the bottom right.
 
 **Dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.
 

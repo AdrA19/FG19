@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Touchline — First-Person Football</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +42,15 @@
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
+    <div id="actions">
+      <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
+      <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
+      <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
+    </div>
+    <div id="touch-ui">
+      <div id="stick"><div id="stick-knob"></div></div>
+      <div id="touch-top"><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
+    </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
       <div class="group">Move</div>
@@ -50,20 +59,21 @@
       <div class="ctl" data-ctx="sprint"><kbd>Shift</kbd>Sprint, longer touches</div>
       <div class="ctl" data-ctx="ball"><kbd>X</kbd>Close control</div>
       <div class="ctl"><kbd>Space</kbd>Jump · header</div>
-      <div class="group">On the ball</div>
-      <div class="ctl" data-ctx="ball"><kbd>L-click</kbd>Shoot where you aim</div>
-      <div class="ctl" data-ctx="ball"><kbd>R-click</kbd>Pass to ringed player</div>
-      <div class="ctl" data-ctx="ball"><kbd>C / M-click</kbd>Lofted pass · cross</div>
+      <div class="group">Attacking</div>
+      <div class="ctl" data-ctx="ball"><kbd>L-click</kbd>Hard shot (hold)</div>
+      <div class="ctl" data-ctx="ball"><kbd>R-click</kbd>Low pass (ringed)</div>
+      <div class="ctl" data-ctx="ball"><kbd>C / M-click</kbd>Lofted ball · cross</div>
       <div class="ctl" data-ctx="ball"><kbd>Q / E</kbd>Curl left · right</div>
       <div class="group">Defending</div>
-      <div class="ctl" data-ctx="defend"><kbd>F</kbd>Tackle · slide (sprinting)</div>
-      <div class="ctl" data-ctx="defend"><kbd>L-click</kbd>Tackle when close</div>
+      <div class="ctl" data-ctx="defend"><kbd>L-click</kbd>Pressure (hold)</div>
+      <div class="ctl" data-ctx="defend"><kbd>R-click</kbd>Slide tackle</div>
+      <div class="ctl" data-ctx="defend"><kbd>C / M-click</kbd>Switch player</div>
       <div class="group">Team</div>
       <div class="ctl"><kbd>Tab / Z</kbd>Switch player</div>
-      <div class="ctl" data-ctx="mate"><kbd>R</kbd>Call for the ball</div>
+      <div class="ctl" data-ctx="mate"><kbd>R / R-click</kbd>Call for the ball</div>
       <div class="ctl"><kbd>1 – 5</kbd>Mentality</div>
       <div class="ctl"><kbd>T</kbd>Tactics</div>
-      <div class="ctl"><kbd>V</kbd>Switch camera</div>
+      <div class="ctl"><kbd>V</kbd>Camera</div>
       <div class="ctl"><kbd>Esc</kbd>Pause · settings</div>
     </div>
   </div>
@@ -96,11 +106,12 @@
           <tr><td>W A S D</td><td>Move (strafe in first person)</td></tr>
           <tr><td>Shift</td><td>Sprint (heavier touches)</td></tr>
           <tr><td>X</td><td>Close control / shield</td></tr>
-          <tr><td>Left click / J</td><td>Hold &amp; release: shoot where you aim · volleys &amp; headers · tackle when near the carrier</td></tr>
-          <tr><td>Right click / K</td><td>Hold &amp; release: ground pass to the teammate you look at</td></tr>
-          <tr><td>Middle click / C / L</td><td>Lofted pass / cross</td></tr>
+          <tr><td>Left click / J</td><td><b>Attacking:</b> hard shot where you aim (hold for power), volleys, headers<br><b>Defending:</b> hold for pressure (closes down and tackles), tap to tackle</td></tr>
+          <tr><td>Right click / K</td><td><b>Attacking:</b> low pass to the teammate you look at<br><b>Defending:</b> slide tackle<br><b>Teammate has it:</b> call for the ball</td></tr>
+          <tr><td>Middle click / C / L</td><td><b>Attacking:</b> lofted pass / cross<br><b>Otherwise:</b> switch player</td></tr>
           <tr><td>Q / E (hold)</td><td>Curl left / right on the next kick</td></tr>
           <tr><td>F</td><td>Tackle · slide when sprinting</td></tr>
+          <tr><td>Touch screen</td><td>Left thumb moves (push to the edge to sprint) · drag on the right to look · three action buttons</td></tr>
           <tr><td>Space</td><td>Jump (headers)</td></tr>
           <tr><td>Tab / Z</td><td>Switch to the teammate best placed for the ball</td></tr>
           <tr><td>1 – 5</td><td>Quick mentality: park the bus … all-out attack</td></tr>

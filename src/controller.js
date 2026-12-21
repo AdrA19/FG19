@@ -1,8 +1,21 @@
-import { V3, clamp, dirFromYaw } from './sim/vec.js';
+import { V3, clamp, dirFromYaw, angleDiff } from './sim/vec.js';
 import { HEAD_H, GOAL_W } from './sim/constants.js';
 
 const CHARGE_TIME = 0.95; // seconds to full power
 const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
+const TACKLE_RANGE = 1.45;
+
+// Three action buttons whose meaning follows the situation.
+const SLOTS = [
+  { btn: 0, keys: ['KeyJ', 'Act0'] },
+  { btn: 2, keys: ['KeyK', 'Act1'] },
+  { btn: 1, keys: ['KeyC', 'KeyL', 'Act2'] },
+];
+export const ACTIONS = {
+  attack: ['shot', 'pass', 'lob'],
+  support: ['shot', 'call', 'switch'],
+  defend: ['press', 'slide', 'switch'],
+};
 
 /**
  * Turns keyboard/mouse into intents for the human-controlled player.
@@ -17,7 +30,9 @@ export class HumanController {
     this.settings = settings;
     this.yaw = 0;
     this.pitch = -0.08;
-    this.charge = null; // { action, t }
+    this.charge = null; // { action, slot, t }
+    this.press = null; // { slot, near } while Pressure is held
+    this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
     this.lastHuman = null;
     this.aimPoint = new V3();
@@ -26,6 +41,25 @@ export class HumanController {
   }
 
   get power() { return this.charge ? clamp(this.charge.t / CHARGE_TIME, 0, 1) : 0; }
+
+  slotHit(i) { const s = SLOTS[i]; return this.input.btnHit(s.btn) || s.keys.some((k) => this.input.hit(k)); }
+  slotDown(i) { const s = SLOTS[i]; return this.input.btn(s.btn) || s.keys.some((k) => this.input.down(k)); }
+
+  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
+  readContext(h) {
+    const m = this.m, b = m.ball, o = b.owner;
+    if (m.state === 'restart' && m.restart) {
+      if (m.restart.taker === h) return 'attack';
+      return m.restart.taker && m.restart.taker.team === h.team ? 'support' : 'defend';
+    }
+    if (o) return o === h ? 'attack' : o.team === h.team ? 'support' : 'defend';
+    if (m.canReach(h)) return 'attack';
+    if (m.lastOwnerTeam !== h.team) return 'defend';
+    // Our loose ball: yours if it was played to you or you are closest.
+    if (m.passTarget) return m.passTarget === h ? 'attack' : 'support';
+    const d = h.pos.distXZ(b.pos);
+    return m.teams[h.team].players.some((p) => p !== h && p.pos.distXZ(b.pos) < d) ? 'support' : 'attack';
+  }
 
   // Camera look ray in first person.
   eye(out = new V3()) {
@@ -81,7 +115,9 @@ export class HumanController {
         this.pitch = -0.12;
       }
       this.charge = null;
+      this.press = null;
     }
+    this.context = this.readContext(h);
 
     if (fps) {
       const s = this.settings.sensitivity * 0.0022;
@@ -96,8 +132,9 @@ export class HumanController {
     }
 
     // Movement
-    const fwdKey = (inp.down('KeyW') ? 1 : 0) - (inp.down('KeyS') ? 1 : 0);
-    const rightKey = (inp.down('KeyD') ? 1 : 0) - (inp.down('KeyA') ? 1 : 0);
+    const stick = inp.stick;
+    const fwdKey = (inp.down('KeyW') ? 1 : 0) - (inp.down('KeyS') ? 1 : 0) + stick.y;
+    const rightKey = (inp.down('KeyD') ? 1 : 0) - (inp.down('KeyA') ? 1 : 0) + stick.x;
     const mv = h.input.move;
     if (fps) {
       const f = dirFromYaw(this.yaw);
@@ -106,47 +143,48 @@ export class HumanController {
       // Backpedalling and strafing are slower than running forward.
       const scale = fwdKey > 0 ? 1 : 0.7;
       const l = mv.lenXZ();
-      if (l > 0) mv.scale(scale / l);
+      if (l > 0) mv.scale((scale * Math.min(1, l)) / l);
       h.input.faceYaw = this.yaw;
     } else {
       // Broadcast camera looks toward -z: screen up = -z, screen right = +x
-      const up = (inp.down('KeyW') || inp.down('ArrowUp') ? 1 : 0) - (inp.down('KeyS') || inp.down('ArrowDown') ? 1 : 0);
-      const rt = (inp.down('KeyD') || inp.down('ArrowRight') ? 1 : 0) - (inp.down('KeyA') || inp.down('ArrowLeft') ? 1 : 0);
+      const up = (inp.down('KeyW') || inp.down('ArrowUp') ? 1 : 0) - (inp.down('KeyS') || inp.down('ArrowDown') ? 1 : 0) + stick.y;
+      const rt = (inp.down('KeyD') || inp.down('ArrowRight') ? 1 : 0) - (inp.down('KeyA') || inp.down('ArrowLeft') ? 1 : 0) + stick.x;
       mv.set(rt, 0, -up);
       const l = mv.lenXZ();
-      if (l > 0) mv.scale(1 / l);
+      if (l > 1) mv.scale(1 / l);
       h.input.faceYaw = null;
       this.yaw = h.yaw;
     }
-    h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight');
+    h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight') || stick.sprint;
     h.input.closeControl = inp.down('KeyX');
 
     const playing = m.state === 'play' || (m.state === 'restart' && m.restart && m.restart.taker === h);
-    if (!playing) { this.charge = null; this.buffered = null; this.passCandidate = null; return; }
+    if (!playing) { this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
 
     // Context actions
     if (inp.hit('Space')) h.jump();
     if (inp.hit('Tab') || inp.hit('KeyZ')) m.switchToBest();
     if (inp.hit('KeyR')) m.requestPass(h);
-    if (inp.hit('KeyF')) this.defend(h, true);
+    if (inp.hit('KeyF')) this.tackleKey(h);
 
-    // Kicks: hold to charge, release to strike.
+    // The three action buttons. A button keeps the meaning it had when it was
+    // pressed, so winning the ball mid-press never turns into a stray shot.
     const curl = (inp.down('KeyE') ? 1 : 0) - (inp.down('KeyQ') ? 1 : 0);
-    const starts = [
-      ['shot', inp.btnHit(0) || inp.hit('KeyJ')],
-      ['pass', inp.btnHit(2) || inp.hit('KeyK')],
-      ['lob', inp.btnHit(1) || inp.hit('KeyC') || inp.hit('KeyL')],
-    ];
-    for (const [action, hit] of starts) {
-      if (!hit) continue;
-      // Without the ball, a click near the carrier is a tackle.
-      if (action === 'shot' && this.defend(h, false)) continue;
-      this.charge = { action, t: 0 };
+    for (let slot = 0; slot < 3; slot++) {
+      if (!this.slotHit(slot)) continue;
+      const action = ACTIONS[this.context][slot];
+      if (action === 'press') this.startPress(h, slot);
+      else if (action === 'slide') this.slide(h);
+      else if (action === 'switch') m.switchToBest();
+      else if (action === 'call') m.requestPass(h);
+      else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
     }
+    if (m.human !== h) return; // switched: the new player takes over next frame
+    if (this.press) this.updatePress(h, dt, fps);
+    if (fps && h.slide > 0) this.turnTo(h.yaw, dt * 6);
     if (this.charge) {
       this.charge.t += dt;
-      const held = { shot: inp.btn(0) || inp.down('KeyJ'), pass: inp.btn(2) || inp.down('KeyK'), lob: inp.btn(1) || inp.down('KeyC') || inp.down('KeyL') }[this.charge.action];
-      if (!held) {
+      if (!this.slotDown(this.charge.slot)) {
         this.buffered = { action: this.charge.action, power: this.power, curl, until: m.time + BUFFER_TIME };
         this.charge = null;
       }
@@ -182,20 +220,55 @@ export class HumanController {
     }
   }
 
-  // Tackle if an opponent has the ball close by. Returns true if attempted.
-  defend(h, force) {
-    const m = this.m;
-    const o = m.ball.owner;
-    if (o && o.team !== h.team && o.pos.distXZ(h.pos) < 2.0) {
-      if (h.input.sprint && h.vel.lenXZ() > 5 && force) m.slideTackle(h);
-      else m.tackle(h);
-      return true;
+  turnTo(yaw, maxStep) { this.yaw += clamp(angleDiff(this.yaw, yaw), -maxStep, maxStep); }
+
+  startPress(h, slot) {
+    this.press = { slot, near: 0 };
+    // A tap next to the carrier is an immediate standing tackle.
+    if (this.m.ball.owner && h.pos.distXZ(this.m.ball.pos) < TACKLE_RANGE) this.m.tackle(h);
+  }
+
+  /** Pressure: run the player at the ball, goal side, and tackle when close. */
+  updatePress(h, dt, fps) {
+    const m = this.m, b = m.ball, o = b.owner;
+    const over = o ? o.team === h.team : m.lastOwnerTeam === h.team;
+    if (over || !this.slotDown(this.press.slot)) { this.press = null; return; }
+    if (o && o.holding) return; // the keeper has it in hand
+    const d = h.pos.distXZ(b.pos);
+    const t = Math.min(0.7, d / 8);
+    const goal = m.attackGoalX(h.team);
+    const to = o ? b.pos.clone().addScaled(o.vel, t) : m.predictBall(t, new V3());
+    if (o && d > 2.5) to.x -= Math.sign(goal) * 0.8;
+    const dx = to.x - h.pos.x, dz = to.z - h.pos.z;
+    const l = Math.hypot(dx, dz);
+    if (l > 0.05) h.input.move.set(dx / l, 0, dz / l);
+    if (d > 3.5) h.input.sprint = true;
+    h.input.closeControl = false;
+    if (fps) {
+      // Keep the ball in view while closing down; the mouse can still look away.
+      if (!this.input.mouse.dx) this.turnTo(Math.atan2(b.pos.z - h.pos.z, b.pos.x - h.pos.x), dt * 4);
+      h.input.faceYaw = this.yaw;
     }
-    if (force) {
-      if (h.input.sprint && h.vel.lenXZ() > 5) m.slideTackle(h);
-      else if (!o && m.ball.pos.distXZ(h.pos) < 1.5) m.tackle(h);
-      return true;
-    }
-    return false;
+    if (!o || d > TACKLE_RANGE) { this.press.near = 0; return; }
+    // Jockey for a moment, and longer from behind where a tackle risks a foul.
+    this.press.near += dt;
+    const f = dirFromYaw(o.yaw);
+    const behind = f.x * (h.pos.x - o.pos.x) + f.z * (h.pos.z - o.pos.z) < -0.4 * h.pos.distXZ(o.pos);
+    if (this.press.near > (behind ? 1.1 : 0.25) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
+  }
+
+  /** Slide at the ball if it is roughly in front and near, else straight ahead. */
+  slide(h) {
+    const b = this.m.ball;
+    const lead = b.pos.clone().addScaled(b.owner ? b.owner.vel : b.vel, 0.25);
+    const yaw = Math.atan2(lead.z - h.pos.z, lead.x - h.pos.x);
+    if (h.slide <= 0 && h.pos.distXZ(b.pos) < 5 && Math.abs(angleDiff(h.yaw, yaw)) < 1.2) h.yaw = yaw;
+    return this.m.slideTackle(h);
+  }
+
+  // F: standing tackle, or a slide when sprinting.
+  tackleKey(h) {
+    if (h.input.sprint && h.vel.lenXZ() > 5) this.slide(h);
+    else this.m.tackle(h);
   }
 }

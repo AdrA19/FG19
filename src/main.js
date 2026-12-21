@@ -10,7 +10,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { PlayerView } from './render/players.js';
 import { Input } from './input.js';
-import { HumanController } from './controller.js';
+import { initTouch } from './touch.js';
+import { HumanController, ACTIONS } from './controller.js';
 import { Audio } from './audio.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { defaultTactics, describe, MENTALITY } from './sim/tactics.js';
@@ -64,6 +65,7 @@ applyQuality();
 
 const input = new Input(canvas);
 const audio = new Audio();
+initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
@@ -97,6 +99,7 @@ function startMatch() {
 function setPaused(on) {
   if (!running) return;
   paused = on;
+  input.releaseAll();
   $('pause').classList.toggle('hidden', !on);
   if (on) { input.unlock(); syncPauseUI(); }
   else if (viewMode === 'fps') input.lock();
@@ -109,6 +112,7 @@ let tacticsOpen = false;
 function toggleTactics(on) {
   if (!running) return;
   tacticsOpen = on;
+  input.releaseAll();
   $('tactics').classList.toggle('hidden', !on);
   if (on) {
     paused = true;
@@ -339,6 +343,24 @@ function updateFeetCam() {
   feetCamOn = true;
 }
 const mm = $('minimap').getContext('2d');
+const ACTION_LABEL = { shot: 'Hard', pass: 'Low', lob: 'Lofted', press: 'Pressure', slide: 'Slide', switch: 'Switch', call: 'Call' };
+const actionBtns = [...document.querySelectorAll('.act')];
+/** How the hint names an action button: the key, or its label on touch. */
+const key = (slot) => (input.touch ? ACTION_LABEL[ACTIONS[controller.context][slot]] : ['L-click', 'R-click', 'C'][slot]);
+function updateActions(h) {
+  if (!h) return;
+  for (const el of actionBtns) {
+    const slot = Number(el.dataset.slot);
+    const c = controller.charge?.slot === slot ? controller.charge : null;
+    const pressing = controller.press?.slot === slot;
+    // While held, the button shows what it is doing, not the new context.
+    const action = c ? c.action : pressing ? 'press' : ACTIONS[controller.context][slot];
+    if (el.dataset.action !== action) { el.dataset.action = action; el.children[1].textContent = ACTION_LABEL[action]; }
+    el.classList.toggle('down', !!c || pressing || controller.slotDown(slot));
+    el.classList.toggle('off', action === 'switch' && match.opts.playerLock);
+    el.style.setProperty('--p', c ? controller.power : 0);
+  }
+}
 function updateHUD(dt) {
   const [a, b] = match.teams;
   $('sb-score').textContent = `${a.score} - ${b.score}`;
@@ -365,6 +387,8 @@ function updateHUD(dt) {
   toastTimer -= dt;
   if (toastTimer <= 0) $('toast').classList.remove('show');
 
+  updateActions(h);
+
   // Context hint
   hintHold -= dt;
   if (hintHold <= 0) {
@@ -372,13 +396,13 @@ function updateHUD(dt) {
     const r = match.restart;
     if (match.state === 'restart' && r && r.taker === h) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
-      hint = `${names[r.type]} — ${r.type === 'throw' ? 'RMB / C to throw' : 'LMB shoot · RMB pass · C cross'}`;
+      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {
-      hint = `RMB pass to ${controller.passCandidate.number} · C to loft it`;
+      hint = `${key(1)}: low to ${controller.passCandidate.number} · ${key(2)}: lofted`;
     } else if (h && match.ball.owner && match.ball.owner.team !== h.team && match.ball.owner.pos.distXZ(h.pos) < 2.2) {
-      hint = 'LMB / F tackle · Shift+F slide';
+      hint = `${key(0)}: tackle · ${key(1)}: slide`;
     }
     $('hint').textContent = hint;
   }
@@ -404,11 +428,11 @@ function updateHUD(dt) {
 
   // Highlight the controls that matter right now.
   if (h) {
-    const o = match.ball.owner;
+    const c = controller.context;
     const ctx = {
-      ball: o === h || !!match.canReach(h),
-      defend: !!(o && o.team !== h.team),
-      mate: !!(o && o.team === h.team && o !== h),
+      ball: c === 'attack',
+      defend: c === 'defend',
+      mate: c === 'support',
       sprint: !!h.input.sprint,
     };
     for (const el of controlRows) el.classList.toggle('active', !!ctx[el.dataset.ctx]);
@@ -461,7 +485,7 @@ function frame(now) {
   last = now;
   if (running && match) {
     if (!paused) {
-      if (viewMode === 'fps' && !input.locked) { input.mouse.dx = 0; input.mouse.dy = 0; }
+      if (viewMode === 'fps' && !input.locked && !input.touch) { input.mouse.dx = 0; input.mouse.dy = 0; }
       controller.update(dt, viewMode === 'fps');
       acc += dt;
       while (acc >= SIM_DT) { match.update(SIM_DT); acc -= SIM_DT; }
@@ -489,7 +513,7 @@ function frame(now) {
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);
     if (me) me.setFirstPerson(false);
-    const w = 300, hh = 170, x = (innerWidth - w) / 2, y = 12;
+    const w = input.touch ? 180 : 300, hh = input.touch ? 102 : 170, x = (innerWidth - w) / 2, y = 12;
     renderer.setScissorTest(true);
     renderer.setScissor(x, y, w, hh);
     renderer.setViewport(x, y, w, hh);
@@ -504,5 +528,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Hooks for automated testing / debugging.
-window.__touchline = { get match() { return match; }, get controller() { return controller; }, startMatch, settings, setView: (v) => { viewMode = v; } };
+window.__touchline = { get match() { return match; }, get controller() { return controller; }, input, startMatch, settings, setView: (v) => { viewMode = v; } };
 if (new URLSearchParams(location.search).has('autostart')) startMatch();
