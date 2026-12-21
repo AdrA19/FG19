@@ -67,6 +67,4 @@ npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
 
 ## Deploying to GitHub Pages
 
-Either:
-1. **Settings → Pages → Source: GitHub Actions.** The included workflow (`.github/workflows/pages.yml`) runs the tests and publishes on every push to `main`; or
-2. **Settings → Pages → Deploy from a branch**, pick the branch and `/ (root)`. Everything is static, so this works too.
+The site is plain static files served from the repository root: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Every push to `main` republishes it. The `Tests` workflow runs `npm test` on every push and pull request.
