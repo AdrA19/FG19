@@ -1,0 +1,54 @@
+// Raw keyboard / mouse state with pointer lock support.
+export class Input {
+  constructor(el) {
+    this.el = el;
+    this.keys = new Set();
+    this.pressed = new Set(); // keys pressed since last frame
+    this.released = new Set();
+    this.mouse = { dx: 0, dy: 0, buttons: new Set(), pressed: new Set(), released: new Set() };
+    this.locked = false;
+
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+      if (!e.repeat) this.pressed.add(e.code);
+      this.keys.add(e.code);
+    });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
+    addEventListener('blur', () => { this.keys.clear(); this.mouse.buttons.clear(); });
+    el.addEventListener('mousedown', (e) => { this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); });
+    addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      this.mouse.dx += e.movementX || 0;
+      this.mouse.dy += e.movementY || 0;
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === el;
+      if (this.onLockChange) this.onLockChange(this.locked);
+    });
+  }
+
+  lock() {
+    if (!this.el.requestPointerLock) return;
+    const plain = () => { try { const r = this.el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* needs a user gesture */ } };
+    try {
+      const r = this.el.requestPointerLock({ unadjustedMovement: true });
+      if (r && r.catch) r.catch(plain);
+    } catch { plain(); }
+  }
+  unlock() { if (document.exitPointerLock) document.exitPointerLock(); }
+
+  down(code) { return this.keys.has(code); }
+  hit(code) { return this.pressed.has(code); }
+  up(code) { return this.released.has(code); }
+  btn(b) { return this.mouse.buttons.has(b); }
+  btnHit(b) { return this.mouse.pressed.has(b); }
+  btnUp(b) { return this.mouse.released.has(b); }
+
+  endFrame() {
+    this.pressed.clear(); this.released.clear();
+    this.mouse.pressed.clear(); this.mouse.released.clear();
+    this.mouse.dx = 0; this.mouse.dy = 0;
+  }
+}

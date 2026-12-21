@@ -1,0 +1,11 @@
+{
+  "name": "touchline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Touchline: a first-person football game for the browser",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node tests/sim.test.mjs && node tests/tactics.test.mjs"
+  }
+}

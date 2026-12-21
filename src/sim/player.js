@@ -1,0 +1,142 @@
+import { V3, clamp, angleDiff, dirFromYaw } from './vec.js';
+import { G, JOG_SPEED, SPRINT_SPEED, DRIBBLE_FACTOR, HALF_L, HALF_W } from './constants.js';
+
+export const ROLE = { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
+
+export class Player {
+  constructor({ team, index, role, number, home, name, attrs }) {
+    this.team = team; // 0 or 1
+    this.index = index;
+    this.role = role;
+    this.number = number;
+    this.name = name;
+    this.home = home; // formation slot {x, z} in "own goal at -x" metres
+    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, keeper: 0.3 }, attrs);
+
+    this.pos = new V3();
+    this.vel = new V3();
+    this.yaw = 0; // facing direction
+    this.stamina = 1;
+
+    // Intent, written by the AI or by the human controller each tick.
+    this.input = {
+      move: new V3(), // desired XZ direction, magnitude 0..1
+      sprint: false,
+      closeControl: false,
+      faceYaw: null, // explicit facing (FPS look); null = face movement
+    };
+
+    this.isHuman = false;
+    this.noTouch = 0; // seconds before this player may touch the ball again
+    this.stun = 0; // after a failed tackle / being tackled
+    this.slide = 0; // remaining slide-tackle time
+    this.tackleCd = 0;
+    this.kickAnim = 0; // 0..1 kick animation progress (renderer)
+    this.kickSide = 1;
+    this.jumpV = 0;
+    this.dive = 0; // goalkeeper dive timer
+    this.diveDir = new V3();
+    this.holding = false; // goalkeeper has the ball in hands
+    this.celebrate = 0;
+    this.animPhase = Math.random() * 10;
+    // AI scratch state
+    this.ai = { next: 0, target: new V3(), run: 0, decide: 0, wantPass: 0 };
+  }
+
+  get facing() { return dirFromYaw(this.yaw); }
+  get onGround() { return this.pos.y <= 0.0001; }
+
+  maxSpeed(hasBall) {
+    const i = this.input;
+    let s = i.sprint && this.stamina > 0.05 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
+    if (i.closeControl) s = 3.4;
+    if (hasBall) s *= DRIBBLE_FACTOR;
+    // Tired players are slower
+    s *= 0.82 + 0.18 * Math.min(1, this.stamina * 1.6);
+    return s;
+  }
+
+  step(dt, hasBall) {
+    this.noTouch = Math.max(0, this.noTouch - dt);
+    this.tackleCd = Math.max(0, this.tackleCd - dt);
+    this.kickAnim = Math.max(0, this.kickAnim - dt * 3.2);
+    this.celebrate = Math.max(0, this.celebrate - dt);
+
+    const v = this.vel;
+    if (this.slide > 0) {
+      this.slide -= dt;
+      const sp = v.lenXZ();
+      const dec = Math.min(sp, 7 * dt);
+      if (sp > 0) { v.x -= (v.x / sp) * dec; v.z -= (v.z / sp) * dec; }
+    } else if (this.dive > 0) {
+      this.dive -= dt;
+      v.x = this.diveDir.x; v.z = this.diveDir.z;
+      this.diveDir.scale(1 - 2.2 * dt);
+      if (this.dive <= 0) this.stun = 0.6;
+    } else if (this.stun > 0) {
+      this.stun -= dt;
+      v.scale(1 - 6 * dt);
+    } else {
+      const m = this.input.move;
+      const ml = Math.min(1, m.lenXZ());
+      const max = this.maxSpeed(hasBall);
+      const tx = ml > 0.01 ? (m.x / m.lenXZ()) * ml * max : 0;
+      const tz = ml > 0.01 ? (m.z / m.lenXZ()) * ml * max : 0;
+      const dx = tx - v.x, dz = tz - v.z;
+      const dl = Math.hypot(dx, dz);
+      // Accelerate slower than we brake; changing direction at speed costs time.
+      const accelerating = tx * v.x + tz * v.z > 0 && Math.hypot(tx, tz) > v.lenXZ();
+      const a = (accelerating ? 7.5 + 3 * this.attrs.pace : 16) * dt;
+      if (dl <= a) { v.x = tx; v.z = tz; } else { v.x += (dx / dl) * a; v.z += (dz / dl) * a; }
+
+      // Facing
+      let targetYaw = null;
+      if (this.input.faceYaw !== null) targetYaw = this.input.faceYaw;
+      else if (ml > 0.1) targetYaw = Math.atan2(m.z, m.x);
+      if (targetYaw !== null) {
+        if (this.isHuman && this.input.faceYaw !== null) this.yaw = targetYaw;
+        else {
+          const sp = v.lenXZ();
+          const rate = (sp > 6 ? 5 : 11) * dt;
+          const d = angleDiff(this.yaw, targetYaw);
+          this.yaw += clamp(d, -rate, rate);
+        }
+      }
+    }
+
+    // Stamina
+    const sp = v.lenXZ();
+    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055;
+    else this.stamina += dt * (sp < 2 ? 0.05 : 0.025);
+    this.stamina = clamp(this.stamina, 0, 1);
+
+    // Jump
+    if (this.pos.y > 0 || this.jumpV > 0) {
+      this.jumpV -= G * dt;
+      this.pos.y += this.jumpV * dt;
+      if (this.pos.y <= 0) { this.pos.y = 0; this.jumpV = 0; }
+    }
+
+    this.pos.x += v.x * dt;
+    this.pos.z += v.z * dt;
+    // Keep players around the pitch
+    this.pos.x = clamp(this.pos.x, -HALF_L - 4, HALF_L + 4);
+    this.pos.z = clamp(this.pos.z, -HALF_W - 3, HALF_W + 3);
+
+    this.animPhase += dt * (2 + sp * 1.55);
+  }
+
+  jump() {
+    if (this.onGround && this.stun <= 0 && this.slide <= 0) this.jumpV = 4.2;
+  }
+
+  startSlide() {
+    if (this.slide > 0 || this.stun > 0 || !this.onGround) return false;
+    const f = this.facing;
+    const sp = Math.max(this.vel.lenXZ(), 5) + 2.5;
+    this.vel.set(f.x * sp, 0, f.z * sp);
+    this.slide = 0.75;
+    this.tackleCd = 1.4;
+    return true;
+  }
+}
