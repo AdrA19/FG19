@@ -95,7 +95,7 @@ export function buildCage(scene, glowTex) {
   const mesh = meshTexture();
   const post = new THREE.CylinderGeometry(0.05, 0.05, CAGE_H, 8);
   const WALL_H = 0.9;
-  const walls = [['THE CAGE', '#191919', '#D97757'], ['TOUCHLINE', '#D97757', '#FAF9F5'], ['FIVE A SIDE', '#6A9BCC', '#FAF9F5'], ['NO TIME WASTING', '#FAF9F5', '#191919'], ['PLAY FAIR', '#788C5D', '#FAF9F5']]
+  const walls = [['THE CAGE', '#191919', '#D97757'], ['FG 19', '#D97757', '#FAF9F5'], ['FIVE A SIDE', '#6A9BCC', '#FAF9F5'], ['NO TIME WASTING', '#FAF9F5', '#191919'], ['PLAY FAIR', '#788C5D', '#FAF9F5']]
     .map(([t, bg, fg]) => std({ map: wallTexture(t, bg, fg), roughness: 0.7 }));
   let wi = 0;
   const T = 0.09; // the mesh stands just outside the line

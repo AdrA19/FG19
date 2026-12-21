@@ -28,9 +28,30 @@ let ok = true;
 const fail = (msg) => { console.error(msg); ok = false; };
 if (!jog.owner || !sprint.owner || !close.owner) fail('lost the ball while dribbling in open space');
 if (jog.max - jog.min < 0.4) fail('ball looks glued: gap barely changes');
-if (!(sprint.max > jog.max + 0.5)) fail('sprinting should push the ball further ahead');
+if (sprint.max > 2) fail('touches push the ball too far away');
+if (!(sprint.max > jog.max + 0.2)) fail('sprinting should push the ball further ahead');
 if (!(close.max < jog.max)) fail('close control should keep it tighter');
 if (jog.touches < 5) fail('too few touches');
+
+// Stopping or turning sharply must not send the ball running away.
+for (const sprinting of [false, true]) {
+  const m = new Match({ humanTeam: 0, seed: 9 });
+  m.state = 'play'; m.restart = null;
+  const h = m.human; h.pos.set(-20, 0, 0); h.yaw = 0;
+  m.ball.reset(-19.5, 0); m.ball.owner = h;
+  let far = 0;
+  for (let i = 0; i < 720; i++) {
+    for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+    const go = i < 360;
+    h.input.move.set(go && i < 180 ? 1 : 0, 0, go && i >= 180 ? 1 : 0);
+    if (go) h.input.faceYaw = i < 180 ? 0 : Math.PI / 2;
+    h.input.sprint = sprinting;
+    m.update(1 / 120);
+    far = Math.max(far, m.ball.pos.distXZ(h.pos));
+  }
+  console.log('furthest after turn and stop', far.toFixed(2));
+  if (far > 3 || m.ball.owner !== h) fail('ball ran away on a turn or stop');
+}
 
 // Stop moving: the ball is trapped and stays near.
 {

@@ -208,7 +208,7 @@ function buildStadium(scene, renderer, clubs) {
   }
 
   // Advertising boards (the ball bounces off these in the sim)
-  const ads = [['TOUCHLINE', '#0b3d91', '#ffffff'], ['PLAY FAIR', '#1c1c1c', '#ffd21f'], ['FIRST PERSON FOOTBALL', '#b3122e', '#ffffff'], ['GRASSROOTS', '#0e6b3a', '#ffffff']];
+  const ads = [['FG 19', '#0b3d91', '#ffffff'], ['PLAY FAIR', '#1c1c1c', '#ffd21f'], ['FIRST PERSON FOOTBALL', '#b3122e', '#ffffff'], ['GRASSROOTS', '#0e6b3a', '#ffffff']];
   const boardH = 0.9;
   const boardMats = [];
   let ai = 0;

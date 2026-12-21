@@ -389,6 +389,19 @@ export class Match {
     if (o && (o.stun > 0 || o.slide > 0 || o.dive > 0 || o.pos.distXZ(b.pos) > 3.2)) b.owner = null;
     if (this.opts.stickyBall && b.owner) { this.carryBall(b.owner, dt); return; }
 
+    // A dribbled ball checks up instead of running away: beyond a comfortable
+    // distance it quickly loses whatever pace it has on the dribbler.
+    if (b.owner && b.pos.y < BALL_R + 0.05) {
+      const p = b.owner;
+      const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      const reach = p.input.closeControl ? 0.7 : p.input.sprint && p.vel.lenXZ() > 6 ? 1.35 : 0.9;
+      const away = ((b.vel.x - p.vel.x) * dx + (b.vel.z - p.vel.z) * dz) / d;
+      if (d > reach && away > 0) {
+        const cut = away * Math.min(1, 9 * dt) / d;
+        b.vel.x -= dx * cut; b.vel.z -= dz * cut;
+      }
+    }
+
     // Who can get a foot to the ball this tick? Closest foot wins.
     let best = null, bestD = 1e9;
     for (const p of this.players) {
@@ -461,7 +474,7 @@ export class Match {
       p.touchCd = 0.25;
     } else {
       // How far to push it ahead of the player.
-      const push = close ? 0.7 : sprint ? 3.4 + (1 - ctrl) * 1.2 : 1.6 + (1 - ctrl) * 0.6;
+      const push = close ? 0.6 : sprint ? 2.2 + (1 - ctrl) * 0.7 : 1.3 + (1 - ctrl) * 0.4;
       const along = Math.max(0, p.vel.x * dir.x + p.vel.z * dir.z);
       const err = (1 - ctrl) * (close ? 0.05 : sprint ? 0.16 : 0.09) * (this.rng() - 0.5) * 2;
       const ang = Math.atan2(dir.z, dir.x) + err;

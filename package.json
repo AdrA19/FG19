@@ -1,8 +1,8 @@
 {
-  "name": "touchline",
+  "name": "fg19",
   "version": "0.1.0",
   "private": true,
-  "description": "Touchline: a first-person football game for the browser",
+  "description": "FG 19: a first-person football game for the browser",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",
