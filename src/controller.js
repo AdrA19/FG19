@@ -120,7 +120,7 @@ export class HumanController {
         this.pitch = -0.12;
       }
       this.charge = null;
-      this.press = null;
+      if (this.press) this.press.near = 0; // still held: the new player presses
     }
     this.context = this.readContext(h);
 
@@ -168,9 +168,7 @@ export class HumanController {
 
     // Context actions
     if (inp.hit('Space')) h.jump();
-    if (inp.hit('Tab') || inp.hit('KeyZ')) m.switchToBest();
-    if (inp.hit('KeyR')) m.requestPass(h);
-    if (inp.hit('KeyF')) this.tackleKey(h);
+    if (inp.hit('Tab')) this.switchPlayer(h, fps);
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.
@@ -182,7 +180,7 @@ export class HumanController {
       else if (action === 'slide') this.slide(h);
       else if (action === 'switch') {
         // A late second press just after your own kick is not a switch.
-        if (m.lastKick.player !== h || m.time - m.lastKick.time > 1) m.switchToBest();
+        if (m.lastKick.player !== h || m.time - m.lastKick.time > 1) this.switchPlayer(h, fps);
       }
       else if (action === 'call') m.requestPass(h);
       else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
@@ -227,6 +225,12 @@ export class HumanController {
       }
       if (m.kick(h, spec)) this.buffered = null;
     }
+  }
+
+  /** To the teammate under the cursor in broadcast view, else the best placed. */
+  switchPlayer(h, fps) {
+    const at = !fps && this.cursor ? this.mateAt(h, this.cursor) : null;
+    this.m.switchToBest(at && at.role !== 'GK' ? at : null);
   }
 
   /** The teammate under (or right beside) the cursor. */
@@ -297,11 +301,5 @@ export class HumanController {
     const yaw = Math.atan2(lead.z - h.pos.z, lead.x - h.pos.x);
     if (h.slide <= 0 && h.pos.distXZ(b.pos) < 5 && Math.abs(angleDiff(h.yaw, yaw)) < 1.2) h.yaw = yaw;
     return this.m.slideTackle(h);
-  }
-
-  // F: standing tackle, or a slide when sprinting.
-  tackleKey(h) {
-    if (h.input.sprint && h.vel.lenXZ() > 5) this.slide(h);
-    else this.m.tackle(h);
   }
 }

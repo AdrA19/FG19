@@ -902,36 +902,65 @@ export class Match {
   }
 
   // ----------------------------------------------------------- human helpers
-  autoSwitch() {
-    if (!this.human || this.opts.playerLock || !this.opts.autoSwitch) return;
-    const b = this.ball;
-    const hTeam = this.human.team;
-    // Only when an outfield opponent has the ball: your own passes and shots
-    // never change who you control.
-    if (!b.owner || b.owner.team === hTeam || b.owner.role === ROLE.GK) return;
-    if (this.time - (this.lastSwitch || 0) < 1.5) return;
-    const dHuman = this.human.pos.distXZ(b.pos);
-    if (dHuman < 14 * SCALE) return;
-    let best = null, bd = dHuman - 8 * SCALE;
-    for (const p of this.teams[hTeam].players) {
-      if (p.role === ROLE.GK) continue;
-      const d = p.pos.distXZ(b.pos);
-      if (d < bd) { bd = d; best = p; }
+  /**
+   * How long (s) until `p` could be on the ball, lower is better. Counts the
+   * run they are already on and where the ball is going, and marks down
+   * players who are the wrong side of it when we are defending.
+   */
+  switchCost(p) {
+    const b = this.ball, o = b.owner;
+    if (o === p) return -2;
+    if (!o && this.passTarget === p) return -1;
+    const x = p.pos.x + p.vel.x * 0.3, z = p.pos.z + p.vel.z * 0.3;
+    let cost = null, d = 0;
+    for (let t = 0; t <= 3 && cost === null; t += 0.15) {
+      if (o) tmpA.copy(b.pos).addScaled(o.vel, Math.min(t, 1.5));
+      else this.predictBall(t, tmpA);
+      d = Math.hypot(tmpA.x - x, tmpA.z - z);
+      if (d / 7 <= t + 0.15) cost = d / 7;
     }
-    if (best) { this.setHuman(best); this.lastSwitch = this.time; }
+    if (cost === null) cost = 3 + d / 7;
+    if (this.lastOwnerTeam !== p.team) {
+      const beaten = (p.pos.x - b.pos.x) * this.teams[p.team].attackDir;
+      if (beaten > 0) cost += Math.min(1.2, beaten / (6 * SCALE));
+    }
+    return cost + p.stun + (p.slide > 0 ? 1 : 0);
   }
 
-  // Teammate nearest ball (excluding current)
-  switchToBest() {
-    if (!this.human || this.opts.playerLock) return;
-    const b = this.ball;
-    let best = null, bd = 1e9;
+  bestSwitch(skip) {
+    let best = null, bc = Infinity;
     for (const p of this.teams[this.human.team].players) {
-      if (p === this.human || p.role === ROLE.GK) continue;
-      // prefer players goal-side of the ball when defending
-      const d = p.pos.distXZ(b.pos);
-      if (d < bd) { bd = d; best = p; }
+      if (p.role === ROLE.GK || skip.includes(p)) continue;
+      const c = this.switchCost(p);
+      if (c < bc) { bc = c; best = p; }
     }
+    return best;
+  }
+
+  // Smart switching: hand over the best placed defender once an opponent has
+  // clearly got away from yours. Your own passes and shots never change who
+  // you control, and neither does a duel you are already in.
+  autoSwitch() {
+    const h = this.human, o = this.ball.owner;
+    if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
+    if (!o || o.team === h.team || o.role === ROLE.GK) return;
+    if (this.time - (this.lastSwitch ?? -9) < 2 || this.time - (this.teams[o.team].wonAt ?? -9) < 0.4) return;
+    if (this.lastKick.player === h && this.time - this.lastKick.time < 2) return;
+    if (h.slide > 0 || h.pos.distXZ(this.ball.pos) < 6 * SCALE) return;
+    const best = this.bestSwitch([h]);
+    if (best && this.switchCost(h) - this.switchCost(best) > 0.8) { this.setHuman(best); this.lastSwitch = this.time; }
+  }
+
+  /**
+   * Switch by hand: to `pick` if given, else whoever is best placed. Pressing
+   * again quickly moves on to the next best instead of bouncing back.
+   */
+  switchToBest(pick = null) {
+    if (!this.human || this.opts.playerLock) return;
+    if (!this.switchSeen || this.time - (this.lastSwitch ?? -9) > 1.5) this.switchSeen = [];
+    this.switchSeen.push(this.human);
+    let best = pick || this.bestSwitch(this.switchSeen);
+    if (!best) { this.switchSeen = [this.human]; best = this.bestSwitch(this.switchSeen); }
     if (best) { this.setHuman(best); this.lastSwitch = this.time; }
   }
 

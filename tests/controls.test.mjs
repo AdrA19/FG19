@@ -130,6 +130,46 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
+// Smart switching.
+{
+  const smart = (place) => {
+    const s = setup();
+    s.m.opts.autoSwitch = true;
+    const mates = s.m.teams[0].players, dir = s.m.teams[0].attackDir;
+    for (const p of s.m.players) p.pos.set(-48 * dir, 0, p.index * 3 - 15);
+    s.foe.pos.set(0, 0, 0); give(s.m, s.foe);
+    s.m.time = 100; s.m.teams[1].wonAt = 90; s.m.lastKick = { time: 0, player: null };
+    place(s, mates, dir);
+    return { ...s, mates, dir };
+  };
+  // Beaten: a teammate goal side of the ball takes over, not the closer one chasing back.
+  const beaten = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[5].pos.set(6 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); });
+  beaten.m.autoSwitch();
+  check(beaten.m.human === beaten.mates[3], 'should take over the goal-side defender');
+  // Pressure stays held across the switch.
+  beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
+  beaten.c.update(1 / 60, true);
+  check(beaten.c.press && beaten.m.human.input.sprint, 'held pressure should carry over to the new player');
+  // Close to the ball, or just after your own kick: stay.
+  const duel = smart((s, t, dir) => { s.h.pos.set(4 * dir, 0, 0); t[3].pos.set(-1 * dir, 0, 0); });
+  duel.m.autoSwitch();
+  check(duel.m.human === duel.h, 'should not switch out of a duel');
+  const kicked = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); s.m.lastKick = { time: 99, player: s.h }; });
+  kicked.m.autoSwitch();
+  check(kicked.m.human === kicked.h, 'should not switch just after your own kick');
+  // By hand: best, then next best, never bouncing back; and the ball carrier when we have it.
+  const tab = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); t[4].pos.set(-12 * dir, 0, 0); });
+  tab.m.switchToBest(); const first = tab.m.human;
+  tab.m.switchToBest(); const second = tab.m.human;
+  check(first === tab.mates[3] && second === tab.mates[4], 'Tab should go to the best, then the next best');
+  const ours = smart((s, t, dir) => { t[7].pos.set(20, 0, 20); t[3].pos.set(1 * dir, 0, 1); give(s.m, t[7]); });
+  ours.m.switchToBest();
+  check(ours.m.human === ours.mates[7], 'Tab should go to the teammate with the ball');
+  // Broadcast: the teammate under the cursor.
+  const point = smart((s, t) => { t[6].pos.set(30, 0, 20); s.c.cursor = t[6].pos.clone(); });
+  point.inp.press('Tab'); point.c.update(1 / 60, false);
+  check(point.m.human === point.mates[6], 'Tab should pick the teammate under the cursor');
+}
 // Broadcast view: kicks go to the mouse cursor.
 {
   const cast = (key, cursor, ready) => {

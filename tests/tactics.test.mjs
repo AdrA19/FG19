@@ -27,7 +27,7 @@ const defs = m.teams[0].players.filter((p) => p.role === 'DEF').length;
 if (defs !== 5) { console.error('formation change failed', defs); process.exit(1); }
 console.log('formation switch ok');
 
-// Switching is manual by default: passing and set pieces keep the same player.
+// With smart switching off, passing and set pieces keep the same player.
 {
   const m2 = new Match({ humanTeam: 0, seed: 5 });
   m2.setHuman(m2.teams[0].players[2]); // an idle defender: the AI kicks off and plays around them

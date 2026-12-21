@@ -1,6 +1,6 @@
 # FG 19 — First-Person Football
 
-An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you choose when to switch (Tab / Z), or lock to one player in Pro mode. A classic broadcast camera is there too.
+An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you take over the best placed defender or switch with Tab, or lock to one player in Pro mode. A classic broadcast camera is there too.
 
 Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
@@ -22,14 +22,12 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Shift | Sprint (heavier touches, drains stamina) |
 | X | Close control / shield |
 | Q / E (hold) | Curl the next kick left / right |
-| F | Tackle; slide tackle while sprinting |
 | Space | Jump (headers) |
-| Tab / Z | Switch to the teammate best placed for the ball (passing and shooting never change your player; auto-switch in the menu only acts when defending) |
-| R | Call for the ball |
+| Tab | Switch to the best placed teammate; press again for the next one. In broadcast view, point at a teammate to pick them |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
-| H | Show / hide the controls panel (the controls for your situation are bolded) |
+| H | Show / hide the controls panel (it lists what the buttons do in your situation) |
 | Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics quality, touch cam, volume) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
@@ -39,6 +37,8 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle; tap next to the carrier to tackle at once |
 | Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
+
+**Player switching** is *Smart* by default: when an opponent has the ball and gets away from your player, you take over the best placed defender. Passing and shooting never switch you. Choose *Manual* in the menu or on the pause screen to change only with Tab.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 

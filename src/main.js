@@ -24,7 +24,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', control: 'switch', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -111,7 +111,7 @@ function startMatch() {
   match = new Match({
     arena: arenaFor(), practice: settings.mode === 'practice' ? settings.practiceVs : null, stickyBall: settings.ballControl !== 'advanced',
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
-    playerLock: settings.control === 'lock', autoSwitch: settings.autoSwitch === 'on', clubs, seed: (Math.random() * 1e9) | 0,
+    playerLock: settings.control === 'lock', autoSwitch: settings.switching === 'smart', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, null],
   });
   for (const v of views) scene.remove(v.root);
@@ -124,6 +124,7 @@ function startMatch() {
   $('result').classList.add('hidden');
   $('hud').classList.remove('hidden');
   document.body.dataset.playing = settings.mode;
+  document.body.classList.toggle('pro', settings.control === 'lock');
   running = true; paused = false;
   audio.start(); audio.setVolume(settings.volume);
   audio.whistle();
@@ -198,6 +199,7 @@ function initMenu() {
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
         if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
+        if (key === 'switching' && match) match.opts.autoSwitch = settings.switching === 'smart';
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
       });
     }
@@ -497,20 +499,13 @@ function updateHUD(dt) {
     }
   } else arrow.classList.add('hidden');
 
-  // Highlight the controls that matter right now.
+  // The controls panel lists what the buttons do right now.
   if (h) {
-    const c = controller.context;
-    const ctx = {
-      ball: c === 'attack',
-      defend: c === 'defend',
-      mate: c === 'support',
-      sprint: !!h.input.sprint,
-    };
-    for (const el of controlRows) el.classList.toggle('active', !!ctx[el.dataset.ctx]);
+    if (controlsPanel.dataset.ctx !== controller.context) controlsPanel.dataset.ctx = controller.context;
   }
   drawMinimap();
 }
-const controlRows = [...document.querySelectorAll('#controls-panel .ctl[data-ctx]')];
+const controlsPanel = $('controls-panel');
 
 function drawMinimap() {
   const W = 240, H = 156, pad = 6;

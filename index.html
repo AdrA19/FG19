@@ -61,29 +61,35 @@
     </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
-      <div class="group">Move</div>
-      <div class="ctl"><kbd>W A S D</kbd>Move · strafe</div>
+      <div class="ctl"><kbd>W A S D</kbd>Move</div>
       <div class="ctl"><kbd>Mouse</kbd><span class="fps-only">Look and aim</span><span class="cast-only">Aim at the cursor</span></div>
-      <div class="ctl" data-ctx="sprint"><kbd>Shift</kbd>Sprint, longer touches</div>
-      <div class="ctl" data-ctx="ball"><kbd>X</kbd>Close control</div>
+      <div class="ctl"><kbd>Shift</kbd>Sprint</div>
       <div class="ctl"><kbd>Space</kbd>Jump · header</div>
-      <div class="group">Attacking</div>
-      <div class="ctl" data-ctx="ball"><kbd>L-click</kbd>Hard shot (hold)</div>
-      <div class="ctl" data-ctx="ball"><kbd>R-click</kbd>Low pass (ringed)</div>
-      <div class="ctl" data-ctx="ball"><kbd>C / M-click</kbd>Lofted ball · cross</div>
-      <div class="ctl" data-ctx="ball"><kbd>Q / E</kbd>Curl left · right</div>
-      <div class="group">Defending</div>
-      <div class="ctl" data-ctx="defend"><kbd>L-click</kbd>Pressure (hold)</div>
-      <div class="ctl" data-ctx="defend"><kbd>R-click</kbd>Slide tackle</div>
-      <div class="ctl" data-ctx="defend"><kbd>C / M-click</kbd>Switch player</div>
-      <div class="group">Team</div>
-      <div class="ctl"><kbd>Tab / Z</kbd>Switch player</div>
-      <div class="ctl" data-ctx="mate"><kbd>R / R-click</kbd>Call for the ball</div>
-      <div class="ctl practice-only"><kbd>B</kbd>New ball at your feet</div>
-      <div class="ctl match-only"><kbd>1 – 5</kbd>Mentality</div>
-      <div class="ctl"><kbd>T</kbd>Tactics</div>
-      <div class="ctl"><kbd>V</kbd>Camera</div>
-      <div class="ctl"><kbd>Esc</kbd>Pause · settings</div>
+      <div class="ctl whole-team"><kbd>Tab</kbd>Switch player</div>
+      <div class="when" data-ctx="attack">
+        <div class="group">You have the ball</div>
+        <div class="ctl"><kbd>L-click</kbd>Hard shot</div>
+        <div class="ctl"><kbd>R-click</kbd>Low pass</div>
+        <div class="ctl"><kbd>C</kbd>Lofted ball</div>
+        <div class="ctl"><kbd>Q / E</kbd>Curl left / right</div>
+        <div class="ctl"><kbd>X</kbd>Close control</div>
+        <p>Hold a kick for more power.</p>
+      </div>
+      <div class="when" data-ctx="support">
+        <div class="group">Teammate has the ball</div>
+        <div class="ctl"><kbd>R-click</kbd>Call for a pass</div>
+        <div class="ctl"><kbd>L-click</kbd>First-time shot</div>
+        <div class="ctl"><kbd>C</kbd>First-time lofted ball</div>
+      </div>
+      <div class="when" data-ctx="defend">
+        <div class="group">Defending</div>
+        <div class="ctl"><kbd>L-click</kbd>Pressure (hold)</div>
+        <div class="ctl"><kbd>R-click</kbd>Slide tackle</div>
+        <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
+      </div>
+      <div class="keys">
+        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>V</kbd> Camera</span><span><kbd>Esc</kbd> Pause</span>
+      </div>
     </div>
   </div>
 
@@ -106,8 +112,9 @@
         <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
       <div class="row"><label>Control</label>
         <div class="seg" data-opt="control"><button data-v="switch" class="on">Whole team</button><button data-v="lock">Pro (striker only)</button></div></div>
-      <div class="row"><label>Auto-switch player</label>
-        <div class="seg" data-opt="autoSwitch"><button data-v="off" class="on">Off (Tab / Z only)</button><button data-v="on">When defending</button></div></div>
+      <div class="row"><label>Player switching</label>
+        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button></div></div>
+      <p class="note"><b>Smart:</b> when an opponent gets away from your player, you take over the best placed defender. Passing and shooting never switch you. <b>Manual:</b> only when you press Tab.</p>
       <div class="row" data-show="match cage"><label>Half length</label>
         <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240" class="on">4 min</button><button data-v="360">6 min</button></div></div>
       <div class="row"><label>Opponent</label>
@@ -122,25 +129,29 @@
       <details>
         <summary>Controls</summary>
         <table class="controls">
+          <tr><td>W A S D</td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
-          <tr><td>W A S D</td><td>Move (strafe in first person)</td></tr>
-          <tr><td>Shift</td><td>Sprint (heavier touches)</td></tr>
-          <tr><td>X</td><td>Close control / shield</td></tr>
-          <tr><td>Left click / J</td><td><b>Attacking:</b> hard shot where you aim (hold for power), volleys, headers<br><b>Defending:</b> hold for pressure (closes down and tackles), tap to tackle</td></tr>
-          <tr><td>Right click / K</td><td><b>Attacking:</b> low pass to the teammate you look at<br><b>Defending:</b> slide tackle<br><b>Teammate has it:</b> call for the ball</td></tr>
-          <tr><td>Middle click / C / L</td><td><b>Your team has it:</b> lofted pass / cross<br><b>Defending:</b> switch player</td></tr>
-          <tr><td>Q / E (hold)</td><td>Curl left / right on the next kick</td></tr>
-          <tr><td>F</td><td>Tackle · slide when sprinting</td></tr>
-          <tr><td>Touch screen</td><td>Left thumb moves (push to the edge to sprint) · drag on the right to look · three action buttons</td></tr>
-          <tr><td>Space</td><td>Jump (headers)</td></tr>
-          <tr><td>Tab / Z</td><td>Switch to the teammate best placed for the ball</td></tr>
-          <tr><td>1 – 5</td><td>Quick mentality: park the bus … all-out attack</td></tr>
-          <tr><td>T</td><td>Tactics panel (pauses the match)</td></tr>
-          <tr><td>R</td><td>Call for the ball</td></tr>
-          <tr><td>B</td><td>Practice: new ball at your feet</td></tr>
-          <tr><td>V</td><td>Toggle first person / broadcast camera</td></tr>
-          <tr><td>H</td><td>Show / hide the controls panel</td></tr>
-          <tr><td>Esc</td><td>Pause</td></tr>
+          <tr><td>Shift</td><td>Sprint</td></tr>
+          <tr><td>Space</td><td>Jump and head the ball</td></tr>
+          <tr><td>Tab</td><td>Switch to the best placed teammate. Press again for the next one. In broadcast view, point at a teammate to pick them</td></tr>
+        </table>
+        <table class="controls">
+          <tr><th></th><th>With the ball</th><th>Teammate has it</th><th>Defending</th></tr>
+          <tr><td>Left click / J</td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold), tackle (tap)</td></tr>
+          <tr><td>Right click / K</td><td>Low pass</td><td>Call for a pass</td><td>Slide tackle</td></tr>
+          <tr><td>C / L / middle click</td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
+          <tr><td>Q / E</td><td>Curl left / right</td><td></td><td></td></tr>
+          <tr><td>X</td><td>Close control</td><td></td><td></td></tr>
+        </table>
+        <p class="note">Hold a kick for more power, then let go to strike.</p>
+        <table class="controls">
+          <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
+          <tr><td>T</td><td>Tactics</td></tr>
+          <tr><td>V</td><td>First person / broadcast camera</td></tr>
+          <tr><td>B</td><td>New ball (practice)</td></tr>
+          <tr><td>H</td><td>Show or hide the controls panel</td></tr>
+          <tr><td>Esc / P</td><td>Pause</td></tr>
+          <tr><td>Touch screen</td><td>Left thumb moves (push to the edge to sprint), drag on the right to look, three action buttons</td></tr>
         </table>
       </details>
     </div>
@@ -153,6 +164,8 @@
         <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
       <div class="row"><label>Ball control</label>
         <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
+      <div class="row"><label>Player switching</label>
+        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button></div></div>
       <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
       <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>
