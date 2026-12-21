@@ -6,6 +6,7 @@ export class Input {
     this.pressed = new Set(); // keys pressed since last frame
     this.released = new Set();
     this.mouse = { dx: 0, dy: 0, buttons: new Set(), pressed: new Set(), released: new Set() };
+    this.cursor = null; // { x, y } in client pixels, once the mouse has moved
     this.locked = false;
     this.touch = false; // playing with fingers: no pointer lock, on-screen stick
     this.stick = { x: 0, y: 0, sprint: false }; // y up = forward
@@ -21,7 +22,7 @@ export class Input {
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      if (!this.locked) { if (!this.touch) this.cursor = { x: e.clientX, y: e.clientY }; return; }
       this.mouse.dx += e.movementX || 0;
       this.mouse.dy += e.movementY || 0;
     });

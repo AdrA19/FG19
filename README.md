@@ -17,7 +17,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 | Key | Action |
 | --- | --- |
-| Mouse | Look / aim (first person, click the game to lock the mouse) |
+| Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
 | Shift | Sprint (heavier touches, drains stamina) |
 | X | Close control / shield |

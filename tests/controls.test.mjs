@@ -107,6 +107,32 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   s.inp.press('KeyC'); s.tick();
   check(s.m.human !== s.h, 'third button should switch player');
 }
+// Broadcast view: kicks go to the mouse cursor.
+{
+  const cast = (key, cursor, ready) => {
+    const s = setup();
+    if (ready) ready(s);
+    give(s.m, s.h);
+    s.c.cursor = cursor;
+    s.inp.press(key);
+    for (let i = 0; i < 20; i++) { s.c.update(1 / 60, false); s.inp.pressed.clear(); }
+    s.inp.release(key); s.h.noTouch = 0;
+    s.c.update(1 / 60, false);
+    return s;
+  };
+  const angle = (s) => Math.atan2(s.m.ball.vel.z, s.m.ball.vel.x);
+  const at = (x, y, z) => s0.set(x, y, z).clone();
+  const s0 = setup().h.pos.clone();
+  const pass = cast('KeyK', at(5, 0, 12));
+  check(Math.abs(angle(pass) - Math.atan2(12, 4.5)) < 0.15, 'low kick should go toward the cursor');
+  const drive = cast('KeyJ', at(-10, 0, -10));
+  check(Math.abs(angle(drive) - Math.atan2(-10, -10.5)) < 0.15, 'shot should go toward the cursor, even backwards');
+  const mate = cast('KeyK', at(8, 0, -9), (s) => s.m.teams[0].players[5].pos.set(8, 0, -10));
+  check(mate.m.passTarget === mate.m.teams[0].players[5], 'pointing at a teammate should pass to them');
+  const goal = cast('KeyJ', at(52.5, 1.5, 3));
+  check(goal.m.lastKick.kind === 'shot' && Math.abs(angle(goal) - Math.atan2(3, 52)) < 0.1, 'pointing at the goal should shoot there');
+}
+
 check(ACTIONS.defend[2] === 'switch', 'switch slot');
 
 if (!ok) process.exit(1);

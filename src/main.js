@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
 import { CLUBS } from './sim/teams.js';
-import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, setArena } from './sim/constants.js';
+import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -287,6 +287,24 @@ function showResult() {
 // ------------------------------------------------------------------ camera
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
+// Broadcast view: what the mouse is pointing at. The goal mouth first, so you
+// can pick a corner; otherwise the ground.
+const ray = new THREE.Raycaster();
+const cursorAt = new THREE.Vector3();
+function cursorSpot() {
+  if (!input.cursor || input.touch || !match.human) return null;
+  camera.updateMatrixWorld();
+  ray.setFromCamera(tmpV2.set((input.cursor.x / innerWidth) * 2 - 1, 1 - (input.cursor.y / innerHeight) * 2, 0), camera);
+  const { origin: o, direction: d } = ray.ray;
+  const gx = match.attackGoalX(match.human.team);
+  if (Math.abs(d.x) > 1e-4) {
+    const t = (gx - o.x) / d.x, y = o.y + d.y * t, z = o.z + d.z * t;
+    if (t > 0 && y > 0.05 && y < GOAL_H && Math.abs(z) < GOAL_W / 2) return cursorAt.set(gx, y, z);
+  }
+  if (d.y > -0.02) return null;
+  const t = -o.y / d.y;
+  return cursorAt.set(clamp(o.x + d.x * t, -HALF_L, HALF_L), 0, clamp(o.z + d.z * t, -HALF_W, HALF_W));
+}
 function updateCamera(dt) {
   const h = match.human;
   const fps = viewMode === 'fps' && h;
@@ -361,10 +379,12 @@ function syncScene(dt) {
   world.marker.visible = !fps && !!h;
   if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.5 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
   // Crosshair landing marker on the goal mouth
-  const aiming = fps && controller.charge && controller.charge.action === 'shot' && controller.aimValid;
+  const aiming = fps ? controller.charge && controller.charge.action === 'shot' && controller.aimValid
+    : controller.cursor && controller.context === 'attack';
+  world.aimDot.scale.setScalar(fps ? 1 : 2.4);
   world.aimDot.visible = !!aiming;
   if (aiming) {
-    const a = controller.aimPoint;
+    const a = fps ? controller.aimPoint : controller.cursor;
     world.aimDot.position.set(a.x, Math.max(a.y, 0.03), a.z);
     if (a.y === 0) world.aimDot.rotation.set(-Math.PI / 2, 0, 0);
     else world.aimDot.rotation.set(0, Math.PI / 2, 0);
@@ -416,6 +436,7 @@ function updateHUD(dt) {
   $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : `${match.minute}'`;
   const h = match.human;
   const fps = viewMode === 'fps';
+  if (document.body.dataset.view !== viewMode) document.body.dataset.view = viewMode;
   $('crosshair').classList.toggle('hidden', !fps);
   $('powerbar').classList.toggle('hidden', fps || !controller.charge);
   const pw = controller.power;
@@ -536,6 +557,7 @@ function frame(now) {
   if (running && match) {
     if (!paused) {
       if (viewMode === 'fps' && !input.locked && !input.touch) { input.mouse.dx = 0; input.mouse.dy = 0; }
+      controller.cursor = viewMode === 'fps' ? null : cursorSpot();
       controller.update(dt, viewMode === 'fps');
       acc += dt;
       while (acc >= SIM_DT) { match.update(SIM_DT); acc -= SIM_DT; }

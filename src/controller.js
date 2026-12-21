@@ -35,6 +35,7 @@ export class HumanController {
     this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
     this.lastHuman = null;
+    this.cursor = null; // broadcast view: the spot on the pitch (or goal) under the mouse
     this.aimPoint = new V3();
     this.aimValid = false;
     this.passCandidate = null;
@@ -77,6 +78,10 @@ export class HumanController {
   computeAim(fps) {
     const h = this.m.human;
     const gx = this.m.attackGoalX(h.team);
+    if (!fps && this.cursor) {
+      this.aimValid = true;
+      return this.aimPoint.copy(this.cursor);
+    }
     if (!fps) {
       const mv = h.input.move;
       this.aimPoint.set(gx, 0.35 + (this.buffered ? this.buffered.power : this.power) * 1.5, 0);
@@ -192,16 +197,17 @@ export class HumanController {
     const aim = this.computeAim(fps);
 
     // Pass candidate for the HUD highlight
-    const dir = fps ? dirFromYaw(this.yaw) : (mv.lenXZ() > 0.1 ? mv.clone().normalizeXZ() : dirFromYaw(h.yaw));
+    const cursor = fps ? null : this.cursor;
+    const dir = cursor ? new V3(cursor.x - h.pos.x, 0, cursor.z - h.pos.z).normalizeXZ() : fps ? dirFromYaw(this.yaw) : (mv.lenXZ() > 0.1 ? mv.clone().normalizeXZ() : dirFromYaw(h.yaw));
     const wantLob = this.charge?.action === 'lob';
-    this.passCandidate = (m.ball.owner === h || this.charge) ? m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45) : null;
+    this.passCandidate = (m.ball.owner === h || this.charge) ? (cursor && this.mateAt(h, cursor)) || m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45) : null;
 
     if (this.buffered) {
       if (m.time > this.buffered.until) { this.buffered = null; return; }
       const b = this.buffered;
       let spec;
       if (b.action === 'shot') {
-        spec = { kind: 'shot', power: b.power, target: aim.clone(), curl: b.curl };
+        spec = { kind: 'shot', power: b.power, target: cursor ? this.cursorShot(aim, b.power) : aim.clone(), curl: b.curl };
         // Aiming at the ground near your feet = a driven ball along the floor.
         if (aim.y === 0) spec.target.y = 0.1;
       } else if (b.action === 'pass') {
@@ -212,12 +218,36 @@ export class HumanController {
         const r = this.passCandidate;
         if (r) spec = { kind: 'lob', power: b.power, target: r.pos.clone(), receiver: r, curl: b.curl };
         else {
-          const t = fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * b.power);
+          const t = cursor ? cursor.clone() : fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * b.power);
           spec = { kind: 'lob', power: b.power, target: t, curl: b.curl };
         }
       }
       if (m.kick(h, spec)) this.buffered = null;
     }
+  }
+
+  /** The teammate under (or right beside) the cursor. */
+  mateAt(h, at) {
+    let best = null, bd = this.m.cage ? 2 : 3.5;
+    for (const p of this.m.teams[h.team].players) {
+      const d = p === h ? 1e9 : p.pos.distXZ(at);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  // Pointing at the goal hits that spot. Pointing at the grass on the way to
+  // goal shoots on through it; anywhere else is a low drive in that direction.
+  cursorShot(aim, power) {
+    if (aim.y > 0) return aim.clone();
+    const from = this.m.ball.pos, gx = this.m.attackGoalX(this.m.human.team);
+    const dx = aim.x - from.x, dz = aim.z - from.z;
+    if (dx * Math.sign(gx) > 0.2) {
+      const z = from.z + dz * ((gx - from.x) / dx);
+      if (Math.abs(z) < GOAL_W / 2 + 1) return new V3(gx, 0.3 + power * 1.3, clamp(z, -GOAL_W / 2 + 0.3, GOAL_W / 2 - 0.3));
+    }
+    const l = Math.hypot(dx, dz) || 1, far = Math.max(l, 15);
+    return new V3(from.x + (dx / l) * far, 0.1, from.z + (dz / l) * far);
   }
 
   turnTo(yaw, maxStep) { this.yaw += clamp(angleDiff(this.yaw, yaw), -maxStep, maxStep); }
