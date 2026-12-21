@@ -2,11 +2,11 @@ import { ROLE } from './player.js';
 
 // Fictional clubs.
 export const CLUBS = [
-  { name: 'Harbor City', short: 'HBC', shirt: '#1f5fd6', shorts: '#ffffff', socks: '#1f5fd6', gk: '#2dd36f', trim: '#ffffff' },
-  { name: 'Redwood Utd', short: 'RWU', shirt: '#d62b2b', shorts: '#1b1b1b', socks: '#d62b2b', gk: '#f5c518', trim: '#ffffff' },
-  { name: 'Northgate', short: 'NGT', shirt: '#f2f2f2', shorts: '#13254d', socks: '#f2f2f2', gk: '#ff7a1a', trim: '#13254d' },
-  { name: 'Coastline Rovers', short: 'CLR', shirt: '#ffd21f', shorts: '#0d3d2a', socks: '#ffd21f', gk: '#9b5cff', trim: '#0d3d2a' },
-  { name: 'Ironvale', short: 'IRV', shirt: '#6b2fa3', shorts: '#6b2fa3', socks: '#ffffff', gk: '#00c2c7', trim: '#ffffff' },
+  { name: 'Harbor City', pattern: 'sash', short: 'HBC', shirt: '#1f5fd6', shorts: '#ffffff', socks: '#1f5fd6', gk: '#2dd36f', trim: '#ffffff' },
+  { name: 'Redwood Utd', pattern: 'plain', short: 'RWU', shirt: '#d62b2b', shorts: '#1b1b1b', socks: '#d62b2b', gk: '#f5c518', trim: '#ffffff' },
+  { name: 'Northgate', pattern: 'hoops', short: 'NGT', shirt: '#f2f2f2', shorts: '#13254d', socks: '#f2f2f2', gk: '#ff7a1a', trim: '#13254d' },
+  { name: 'Coastline Rovers', pattern: 'half', short: 'CLR', shirt: '#ffd21f', shorts: '#0d3d2a', socks: '#ffd21f', gk: '#9b5cff', trim: '#0d3d2a' },
+  { name: 'Ironvale', pattern: 'stripes', short: 'IRV', shirt: '#6b2fa3', shorts: '#6b2fa3', socks: '#ffffff', gk: '#00c2c7', trim: '#ffffff' },
 ];
 
 const FIRST = ['Alex', 'Rui', 'Tomas', 'Kai', 'Milo', 'Jonah', 'Leo', 'Sami', 'Nico', 'Theo', 'Ivan', 'Omar', 'Luca', 'Ezra', 'Dani', 'Femi', 'Hugo', 'Matej', 'Aris', 'Jude', 'Koa', 'Ilan'];

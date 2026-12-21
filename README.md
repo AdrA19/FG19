@@ -1,6 +1,6 @@
 # Touchline — First-Person Football
 
-An original 11-a-side football game for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you choose when to switch (Tab / Z), or lock to one player in Pro mode. A classic broadcast camera is there too.
+An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you choose when to switch (Tab / Z), or lock to one player in Pro mode. A classic broadcast camera is there too.
 
 Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
@@ -44,7 +44,20 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 **On a phone or tablet** (landscape): left thumb moves, pushing to the edge sprints; drag on the right half to look; the same three buttons are at the bottom right.
 
-**Dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.
+## Modes
+
+- **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
+- **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
+- **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
+
+## Ball control
+
+Pick it on the menu, or change it mid-match on the pause screen. It applies to both teams.
+
+- **Normal** (default): the ball sticks to your feet until you kick it or get tackled.
+- **Advanced**: every touch is loose, as below.
+
+**Advanced dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.
 
 The **touch cam** (a small over-the-shoulder view) pops up when the ball is at your feet but out of your first-person view.
 

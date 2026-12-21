@@ -57,7 +57,7 @@
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
-      <div id="touch-top"><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
+      <div id="touch-top"><button id="t-ball">New ball</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
     </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
@@ -79,7 +79,8 @@
       <div class="group">Team</div>
       <div class="ctl"><kbd>Tab / Z</kbd>Switch player</div>
       <div class="ctl" data-ctx="mate"><kbd>R / R-click</kbd>Call for the ball</div>
-      <div class="ctl"><kbd>1 – 5</kbd>Mentality</div>
+      <div class="ctl practice-only"><kbd>B</kbd>New ball at your feet</div>
+      <div class="ctl match-only"><kbd>1 – 5</kbd>Mentality</div>
       <div class="ctl"><kbd>T</kbd>Tactics</div>
       <div class="ctl"><kbd>V</kbd>Camera</div>
       <div class="ctl"><kbd>Esc</kbd>Pause · settings</div>
@@ -90,6 +91,15 @@
     <div class="panel">
       <h1>TOUCHLINE</h1>
       <p class="sub">First-person football</p>
+      <div class="row"><label>Mode</label>
+        <div class="seg" data-opt="mode"><button data-v="match">Match 11v11</button><button data-v="cage">Cage 5v5</button><button data-v="practice">Practice</button></div></div>
+      <div class="row" data-show="practice"><label>Practice on</label>
+        <div class="seg" data-opt="practiceOn"><button data-v="full">Full pitch</button><button data-v="cage">Cage</button></div></div>
+      <div class="row" data-show="practice"><label>Practice against</label>
+        <div class="seg" data-opt="practiceVs"><button data-v="keeper">Keeper only</button><button data-v="defenders">Keeper + defenders</button></div></div>
+      <div class="row"><label>Ball control</label>
+        <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
+      <p class="note"><b>Normal:</b> the ball sticks to your feet. <b>Advanced:</b> every touch is loose, so you have to control it.</p>
       <div class="row"><label>View</label>
         <div class="seg" data-opt="view"><button data-v="fps" class="on">First person</button><button data-v="broadcast">Broadcast</button></div></div>
       <div class="row"><label>Theme</label>
@@ -98,7 +108,7 @@
         <div class="seg" data-opt="control"><button data-v="switch" class="on">Whole team</button><button data-v="lock">Pro (striker only)</button></div></div>
       <div class="row"><label>Auto-switch player</label>
         <div class="seg" data-opt="autoSwitch"><button data-v="off" class="on">Off (Tab / Z only)</button><button data-v="on">On</button></div></div>
-      <div class="row"><label>Half length</label>
+      <div class="row" data-show="match cage"><label>Half length</label>
         <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240" class="on">4 min</button><button data-v="360">6 min</button></div></div>
       <div class="row"><label>Opponent</label>
         <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="pro" class="on">Pro</button><button data-v="world">World class</button></div></div>
@@ -127,6 +137,7 @@
           <tr><td>1 – 5</td><td>Quick mentality: park the bus … all-out attack</td></tr>
           <tr><td>T</td><td>Tactics panel (pauses the match)</td></tr>
           <tr><td>R</td><td>Call for the ball</td></tr>
+          <tr><td>B</td><td>Practice: new ball at your feet</td></tr>
           <tr><td>V</td><td>Toggle first person / broadcast camera</td></tr>
           <tr><td>H</td><td>Show / hide the controls panel</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>
@@ -140,6 +151,8 @@
       <h2>Paused</h2>
       <div class="row"><label>Theme</label>
         <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
+      <div class="row"><label>Ball control</label>
+        <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
       <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
       <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>

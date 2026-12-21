@@ -2,10 +2,10 @@ import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
 import { Ball, solveElevation } from './ball.js';
 import { Player, ROLE } from './player.js';
 import { makeAttrs, makeName } from './teams.js';
-import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY } from './tactics.js';
+import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
-  CIRCLE_R, PEN_SPOT, BALL_ROLL_DECEL, G, SIM_DT,
+  CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, G, SIM_DT, setArena,
 } from './constants.js';
 import { thinkTeam } from './ai.js';
 
@@ -16,12 +16,24 @@ const DIFFICULTY = {
 };
 
 const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
+const CAGE_NUMBERS = [1, 4, 8, 7, 9];
+// Who takes part in practice (squad indices), by arena. Yours, then theirs.
+const PRACTICE_SQUADS = {
+  full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
+  cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
+};
 const tmpA = new V3();
 const tmpB = new V3();
 
 export class Match {
   constructor(opts = {}) {
-    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, seed: 7, clubs: null, autoSwitch: false }, opts);
+    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, seed: 7, clubs: null, autoSwitch: false,
+      arena: 'full', // 'full' (11-a-side) | 'cage' (5-a-side, walls)
+      practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
+      stickyBall: false, // true: the ball stays at the dribbler's feet
+    }, opts);
+    setArena(this.opts.arena);
+    this.cage = this.opts.arena === 'cage';
     this.rng = makeRng(this.opts.seed);
     this.diff = DIFFICULTY[this.opts.difficulty] || DIFFICULTY.pro;
     this.ball = new Ball();
@@ -47,13 +59,17 @@ export class Match {
       players: [],
       tactics: Object.assign(defaultTactics(), this.opts.tactics ? this.opts.tactics[id] : null),
       wonAt: -10,
+      slots: this.cage ? CAGE_FORMATION : null,
     }));
     for (const team of this.teams) {
       const quality = this.opts.humanTeam === team.id ? 0.82 : this.diff.aiQuality;
-      (FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
+      const squad = PRACTICE_SQUADS[this.opts.arena];
+      const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
+      (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
+        if (picked && !picked.includes(i)) return;
         const attrs = makeAttrs(slot.role, this.rng, quality);
         if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = this.diff.gk;
-        const p = new Player({ team: team.id, index: i, role: slot.role, number: SHIRT_NUMBERS[i], home: { x: slot.x, z: slot.z }, name: makeName(this.rng), attrs });
+        const p = new Player({ team: team.id, index: i, role: slot.role, number: (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i], home: { x: slot.x, z: slot.z }, name: makeName(this.rng), attrs });
         team.players.push(p);
         this.players.push(p);
       });
@@ -62,11 +78,14 @@ export class Match {
     this.human = null;
     if (this.opts.humanTeam !== null && this.opts.humanTeam !== undefined) {
       const t = this.teams[this.opts.humanTeam];
-      this.setHuman(t.players[9]); // the striker
+      this.setHuman(this.striker(t));
     }
     this.kickoffTeam = 0;
     this.setupKickoff(0);
   }
+
+  // Slot 9 is the striker in every formation; the cage's is the last slot.
+  striker(team) { return team.players.find((p) => p.index === (this.cage ? 4 : 9)) || team.players[team.players.length - 1]; }
 
   // One predicted ball trajectory per tick, shared by all AI queries.
   predictBall(t, out = new V3()) {
@@ -100,6 +119,7 @@ export class Match {
 
   // ------------------------------------------------------------------ setup
   setupKickoff(teamId) {
+    if (this.opts.practice) { this.setupPractice(); return; }
     this.kickoffTeam = teamId;
     this.ball.reset(0, 0);
     this.ball.lastTouch = null;
@@ -120,13 +140,52 @@ export class Match {
     }
     // Taker on the ball, partner beside.
     const t = this.teams[teamId];
-    const taker = t.players[9];
+    const taker = this.striker(t);
     taker.pos.set(-0.5 * t.attackDir, 0, 0);
-    t.players[8].pos.set(-1 * t.attackDir, 0, -8 * t.attackDir);
+    t.players[this.cage ? 3 : 8].pos.set(-1 * t.attackDir, 0, (this.cage ? 5 : -8) * t.attackDir);
     this.beginRestart('kickoff', teamId, new V3(0, 0, 0), taker);
   }
 
+  // Practice: you start in front of goal with the ball, everyone else around you.
+  setupPractice() {
+    const mine = this.teams[this.opts.humanTeam];
+    const dir = mine.attackDir;
+    for (const team of this.teams) {
+      for (const p of team.players) {
+        const own = team === mine;
+        const x = p.role === ROLE.GK ? HALF_L - 0.6 : own ? -(HALF_L - BOX_DEPTH * 1.4) : HALF_L - BOX_DEPTH * 0.9;
+        p.pos.set(-x * team.attackDir, 0, p.home.z * 0.7 * team.attackDir);
+        p.vel.set(0, 0, 0);
+        p.yaw = team.attackDir > 0 ? 0 : Math.PI;
+        p.stun = p.slide = p.dive = 0; p.stamina = 1;
+      }
+    }
+    this.human.pos.set(dir * (HALF_L - BOX_DEPTH * 1.7), 0, 0);
+    this.human.yaw = dir > 0 ? 0 : Math.PI;
+    this.emit('reset', {});
+    this.newBall();
+  }
+
+  /** Practice: put a fresh ball at the human's feet, wherever they are. */
+  newBall() {
+    const h = this.human;
+    if (!this.opts.practice || !h) return;
+    for (const p of this.players) { p.holding = false; p.ai.hold = 0; }
+    h.stun = h.slide = h.dive = 0; h.noTouch = 0;
+    h.pos.x = clamp(h.pos.x, -HALF_L + 1.5, HALF_L - 1.5);
+    h.pos.z = clamp(h.pos.z, -HALF_W + 1.5, HALF_W - 1.5);
+    const f = h.facing;
+    this.ball.reset(clamp(h.pos.x + f.x * 0.7, -HALF_L + 0.5, HALF_L - 0.5), clamp(h.pos.z + f.z * 0.7, -HALF_W + 0.5, HALF_W - 0.5));
+    this.ball.owner = h;
+    this.ball.lastTouch = h;
+    this.lastOwnerTeam = h.team;
+    this.passTarget = null; this.passRequest = null; this.restart = null;
+    this.offsideFlags.clear();
+    this.state = 'play'; this.stateTime = 0;
+  }
+
   beginRestart(type, teamId, at, taker = null) {
+    if (this.opts.practice) { this.newBall(); return; }
     const team = this.teams[teamId];
     this.state = 'restart';
     this.stateTime = 0;
@@ -177,7 +236,7 @@ export class Match {
     this.stateTime += dt;
 
     if (this.state === 'goal') {
-      if (this.stateTime > 3.2) this.setupKickoff(this.kickoffTeam);
+      if (this.stateTime > (this.opts.practice ? 1.6 : 3.2)) this.setupKickoff(this.kickoffTeam);
       this.stepPlayers(dt, true);
       this.ball.step(dt);
       return;
@@ -194,7 +253,7 @@ export class Match {
     if (this.state === 'fulltime') { this.stepPlayers(dt, true); return; }
 
     if (this.state === 'play' || (this.state === 'restart' && this.restart.type !== 'kickoff')) {
-      this.clock += dt;
+      if (!this.opts.practice) this.clock += dt;
       if (this.clock >= this.opts.halfSeconds && this.state === 'play') {
         this.emit('whistle', { long: true });
         if (this.half === 1) { this.state = 'halftime'; this.stateTime = 0; this.emit('toast', { text: 'HALF TIME' }); }
@@ -218,12 +277,14 @@ export class Match {
     const ot = this.ball.owner ? this.ball.owner.team : null;
     if (ot !== null && ot !== this.lastOwnerTeam) this.teams[ot].wonAt = this.time;
     if (ot !== null) { this.lastOwnerTeam = ot; this.passTarget = null; }
-    if (this.tick % 600 === 0) for (const t of this.teams) if (t.id !== this.opts.humanTeam && this.opts.aiAdapts !== false) adaptAI(this, t);
+    if (this.tick % 600 === 0) for (const t of this.teams) if (t.id !== this.opts.humanTeam && !this.opts.practice && this.opts.aiAdapts !== false) adaptAI(this, t);
     this.ball.step(dt);
     this.keeperSaves(dt);
     this.bodyDeflections();
     this.checkSlides();
     this.checkOutOfPlay();
+    // Practice: a keeper who has it simply gives it back.
+    if (this.opts.practice && this.ball.owner && this.ball.owner.holding && this.ball.owner.ai.hold > 0.9) this.newBall();
     this.autoSwitch();
   }
 
@@ -276,7 +337,7 @@ export class Match {
       t.pos.x = clamp(t.pos.x, -HALF_L - 1.2, HALF_L + 1.2);
       t.pos.z = clamp(t.pos.z, -HALF_W - 1.2, HALF_W + 1.2);
     }
-    const minDist = r.type === 'throw' ? 2.5 : r.type === 'kickoff' ? CIRCLE_R : 9.15;
+    const minDist = r.type === 'throw' ? 2.5 : r.type === 'kickoff' ? CIRCLE_R : FK_DIST;
     for (const p of this.players) {
       if (p === t) continue;
       if (r.type === 'kickoff') {
@@ -294,6 +355,7 @@ export class Match {
       if (dd < minDist && !(r.type === 'penalty' && p.role === ROLE.GK)) {
         const nx = (p.pos.x - r.at.x) / (dd || 1), nz = (p.pos.z - r.at.z) / (dd || 1);
         p.pos.x = r.at.x + nx * minDist; p.pos.z = r.at.z + nz * minDist;
+        p.pos.x = clamp(p.pos.x, -RUN_X, RUN_X); p.pos.z = clamp(p.pos.z, -RUN_Z, RUN_Z);
       }
     }
     if (r.type === 'penalty') {
@@ -325,6 +387,7 @@ export class Match {
       return;
     }
     if (o && (o.stun > 0 || o.slide > 0 || o.dive > 0 || o.pos.distXZ(b.pos) > 3.2)) b.owner = null;
+    if (this.opts.stickyBall && b.owner) { this.carryBall(b.owner, dt); return; }
 
     // Who can get a foot to the ball this tick? Closest foot wins.
     let best = null, bestD = 1e9;
@@ -333,6 +396,7 @@ export class Match {
       if (p.noTouch > 0 || p.stun > 0 || p.slide > 0 || p.dive > 0) continue;
       const foot = this.footDist(p);
       const keeperHands = p.role === ROLE.GK && this.inOwnBox(p);
+      if (keeperHands && !b.owner && b.vel.len() > 13) continue; // a hard shot has to be saved, see keeperSaves
       const reachY = (keeperHands ? 2.4 : 1.3) + p.pos.y;
       if (foot < 0.78 && b.pos.y < reachY) {
         const score = foot + (this.rng() - 0.5) * 0.25;
@@ -347,6 +411,26 @@ export class Match {
       return;
     }
     this.receive(best);
+  }
+
+  // Normal ball control: the ball stays just in front of the dribbler's feet
+  // until it is kicked or tackled away.
+  carryBall(p, dt) {
+    const b = this.ball;
+    const f = dirFromYaw(p.yaw, tmpA);
+    const sp = p.vel.lenXZ();
+    p.touchCd = Math.max(0, (p.touchCd || 0) - dt);
+    const ahead = p.input.closeControl ? 0.42 : 0.5 + Math.min(0.2, sp * 0.025);
+    const ex = p.pos.x + f.x * ahead - b.pos.x, ez = p.pos.z + f.z * ahead - b.pos.z;
+    b.vel.x = p.vel.x + ex * 16; b.vel.z = p.vel.z + ez * 16;
+    b.spin.set(0, 0, 0);
+    if (b.lastTouch !== p) this.touch(p);
+    if (sp > 1 && p.touchCd <= 0) {
+      p.touchCd = 2.4 / (sp + 2);
+      p.kickAnim = Math.max(p.kickAnim, 0.3);
+      p.kickSide = -p.kickSide || 1;
+      this.emit('dribble', { player: p });
+    }
   }
 
   // Distance from the ball to the player's reach zone (feet slightly ahead).
@@ -460,6 +544,7 @@ export class Match {
   // second-last defender in the opponent half.
   snapshotOffside(kicker) {
     this.offsideFlags.clear();
+    if (this.cage || this.opts.practice) return; // no offside
     const dir = this.teams[kicker.team].attackDir;
     const opp = this.opponents(kicker.team).map((p) => p.pos.x * dir).sort((a, b) => b - a);
     const line = Math.max(opp[1], 0);
@@ -491,7 +576,7 @@ export class Match {
     const b = this.ball;
     if (b.owner === p && p.holding) return 'foot';
     if (b.owner && b.owner.holding) return null;
-    if (p.stun > 0 || p.dive > 0) return null;
+    if (p.stun > 0 || p.dive > 0 || p.noTouch > 0) return null; // noTouch: just kicked it
     const d = p.pos.distXZ(b.pos);
     if (this.footDist(p) < 1.05 && b.pos.y < 1.0 + p.pos.y) return 'foot';
     if (d < 0.95 && b.pos.y >= 1.0 + p.pos.y && b.pos.y < HEAD_H + 0.4 + p.pos.y) return 'head';
@@ -642,7 +727,7 @@ export class Match {
       return true;
     }
     p.stun = 0.45;
-    if (fromBehind && this.rng() < 0.3) this.foul(p, o);
+    if (fromBehind && this.rng() < (this.cage ? 0.06 : 0.3)) this.foul(p, o); // street rules in the cage
     return false;
   }
 
@@ -715,7 +800,7 @@ export class Match {
       if (dh < reachH && b.pos.y < top && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
         const skill = gk.attrs.keeper;
-        const pSave = clamp(skill * 1.1 - Math.max(0, spd - 14) * 0.02 - (diving ? 0.1 : 0) + (dh < 0.5 ? 0.15 : 0), 0.1, 0.97);
+        const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.1 - Math.max(0, spd - 14) * 0.02 - (diving ? 0.1 : 0) + (dh < 0.5 ? 0.15 : 0), 0.1, 0.97);
         if (this.rng() < pSave) {
           this.touch(gk);
           const catchable = spd < 12 + 10 * skill && dh < 1.0 && this.rng() < 0.4 + skill * 0.6;
@@ -749,6 +834,7 @@ export class Match {
       if (d < min && d > 1e-4) {
         const nx = dx / d, nz = dz / d;
         b.pos.x = p.pos.x + nx * min; b.pos.z = p.pos.z + nz * min;
+        if (this.cage) b.collideCage(); // squeezed against the fence
         const rvx = b.vel.x - p.vel.x, rvz = b.vel.z - p.vel.z;
         const vn = rvx * nx + rvz * nz;
         if (vn < 0) {
@@ -778,6 +864,7 @@ export class Match {
         return;
       }
       if (b.owner && b.owner.holding) return;
+      if (this.cage) return; // the walls bring it back
       this.emit('whistle', {});
       if (lastTeam === def) {
         this.beginRestart('corner', 1 - def, new V3(s * (HALF_L - 0.3), 0, Math.sign(p.z || 1) * (HALF_W - 0.3)));
@@ -786,7 +873,7 @@ export class Match {
       }
       return;
     }
-    if (Math.abs(p.z) > HALF_W + BALL_R) {
+    if (!this.cage && Math.abs(p.z) > HALF_W + BALL_R) {
       this.emit('whistle', {});
       this.beginRestart('throw', 1 - lastTeam, new V3(clamp(p.x, -HALF_L + 1, HALF_L - 1), 0, Math.sign(p.z) * (HALF_W - 0.2)));
     }
@@ -819,8 +906,8 @@ export class Match {
     if (this.time - (this.lastSwitch || 0) < 1.5) return;
     if (this.passTarget && this.passTarget.team === hTeam) return;
     const dHuman = this.human.pos.distXZ(b.pos);
-    if (dHuman < 14) return;
-    let best = null, bd = dHuman - 8;
+    if (dHuman < 14 * SCALE) return;
+    let best = null, bd = dHuman - 8 * SCALE;
     for (const p of this.teams[hTeam].players) {
       if (p.role === ROLE.GK) continue;
       const d = p.pos.distXZ(b.pos);

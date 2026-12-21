@@ -8,6 +8,7 @@ export function renderTacticsForm(container, get, set) {
   const row = (label, el, note) => {
     const r = document.createElement('div');
     r.className = 'row';
+    r.dataset.tactic = label;
     const l = document.createElement('label'); l.textContent = label;
     r.append(l, el);
     container.appendChild(r);

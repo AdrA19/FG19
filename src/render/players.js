@@ -1,38 +1,130 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-const SKINS = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31', '#e8b893', '#5c3a26', '#c68a62'];
-const HAIR = ['#1b130d', '#3b2414', '#6b4a2a', '#c9a15d', '#111111', '#7b3d1a', '#2a2a2a'];
-const BOOTS = ['#111111', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
+import { GEO, HAIR as HAIR_STYLES, HEAD_TOP, HEAD_BOTTOM } from './body.js';
+
+const SKINS = ['#eebf9b', '#d59d75', '#a16845', '#74462d', '#e3b08d', '#573625', '#bf835b'];
+const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
+const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
+const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
 // ------------------------------------------------------------ textures
-function shirtTexture(base, trim, number, name, isGK) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-  // subtle fabric shading + side panels
-  const grad = g.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,0.18)'); grad.addColorStop(0.2, 'rgba(0,0,0,0)');
-  grad.addColorStop(0.8, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.18)');
-  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 3) { g.fillStyle = `rgba(255,255,255,${0.025 + Math.random() * 0.02})`; g.fillRect(0, y, 256, 1); }
-  g.fillStyle = trim;
-  g.fillRect(0, 0, 256, 10); // collar band
-  // CylinderGeometry UVs: u=0.25 faces +x (front), u=0.75 the back, u=0/0.5 the sides.
-  if (!isGK) { g.fillRect(0, 0, 5, 256); g.fillRect(251, 0, 5, 256); g.fillRect(125, 0, 6, 256); }
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = trim;
-  g.font = 'bold 24px Arial, sans-serif';
-  g.fillText(String(number), 84, 66); // small chest number
-  g.font = 'bold 92px Arial, sans-serif';
-  g.fillText(String(number), 192, 152);
-  g.font = 'bold 18px Arial, sans-serif';
-  g.fillText(name.split(' ').pop().toUpperCase(), 192, 80);
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function colorTexture(c) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
+}
+
+// Cloth folds, shared by every kit as a bump map.
+let folds = null;
+function foldsTexture() {
+  if (folds) return folds;
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  g.filter = 'blur(5px)';
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, l = 30 + Math.random() * 60;
+    g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)';
+    g.lineWidth = 4 + Math.random() * 8;
+    for (const ox of [-256, 0, 256]) { // tile sideways
+      g.beginPath(); g.moveTo(x + ox, y); g.quadraticCurveTo(x + ox + 20, y + l * 0.4, x + ox + (i % 3 - 1) * 26, y + l); g.stroke();
+    }
+  }
+  folds = new THREE.CanvasTexture(c);
+  folds.wrapS = THREE.RepeatWrapping;
+  return folds;
+}
+
+// u = 0.25 is the chest, 0.75 the back, 0 / 0.5 the sides.
+function shirtTexture(club, base, number, name, isGK) {
+  const S = 512;
+  const [c, g] = canvas(S, S);
+  const trim = isGK ? '#191919' : club.trim;
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  if (!isGK) {
+    g.fillStyle = trim;
+    g.globalAlpha = 0.9;
+    if (club.pattern === 'stripes') for (let i = 0; i < 12; i += 2) g.fillRect((i + 0.5) * S / 12, 0, S / 12, S);
+    else if (club.pattern === 'hoops') for (let i = 1; i < 6; i += 2) g.fillRect(0, S * (0.12 + i * 0.15), S, S * 0.085);
+    else if (club.pattern === 'sash') {
+      for (const x of [0, S / 2]) { g.beginPath(); g.moveTo(x + 40, S * 0.12); g.lineTo(x + 100, S * 0.12); g.lineTo(x + 235, S); g.lineTo(x + 165, S); g.fill(); }
+    } else if (club.pattern === 'half') { g.fillRect(S * 0.25, 0, S * 0.5, S); }
+    g.globalAlpha = 1;
+  }
+  for (let y = 0; y < S; y += 4) { g.fillStyle = 'rgba(255,255,255,0.03)'; g.fillRect(0, y, S, 1); } // knit
+  g.fillStyle = trim;
+  for (const x of [0, S / 2, S]) g.fillRect(x - 6, S * 0.2, 12, S); // side piping
+  g.fillRect(0, S - 9, S, 9); // hem
+  // Print on a plain patch when the pattern would swallow it.
+  const busy = !isGK && club.pattern && club.pattern !== 'plain';
+  const ink = busy ? '#FAF9F5' : trim;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const print = (text, font, x, y, w) => {
+    g.font = font;
+    if (busy) { g.lineWidth = w; g.strokeStyle = '#191919'; g.strokeText(text, x, y); }
+    g.fillStyle = ink; g.fillText(text, x, y);
+  };
+  print(String(number), 'bold 40px Arial, sans-serif', 150, 165, 7);
+  print(name.split(' ').pop().toUpperCase(), 'bold 30px Arial, sans-serif', 384, 150, 7);
+  print(String(number), 'bold 150px Arial, sans-serif', 384, 262, 14);
+  // Crest
+  g.lineWidth = 6; g.strokeStyle = '#191919'; g.fillStyle = ink; g.beginPath(); g.moveTo(92, 146); g.lineTo(118, 146); g.lineTo(118, 168); g.quadraticCurveTo(116, 184, 105, 190); g.quadraticCurveTo(94, 184, 92, 168); g.closePath(); if (busy) g.stroke(); g.fill();
+  g.fillStyle = base; g.beginPath(); g.arc(105, 163, 7, 0, Math.PI * 2); g.fill();
+  return colorTexture(c);
+}
+
+function shortsTexture(base, trim) {
+  const [c, g] = canvas(128, 128);
+  g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = trim;
+  for (const x of [0, 64, 128]) g.fillRect(x - 4, 0, 8, 128);
+  g.fillRect(0, 122, 128, 6);
+  return colorTexture(c);
+}
+
+// The face is painted onto the head: eyes, brows, lips, stubble, blush.
+function faceTexture(skin, hair, eye, beard) {
+  const W = 1024, H = 512;
+  const [c, g] = canvas(W, H);
+  const Y = (y) => ((HEAD_TOP - y) / (HEAD_TOP - HEAD_BOTTOM)) * H;
+  const cx = W * 0.25;
+  g.fillStyle = skin; g.fillRect(0, 0, W, H);
+  const soft = (x, y, rx, ry, color, a) => {
+    g.save(); g.translate(x, y); g.scale(rx, ry);
+    const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    r.addColorStop(0, color); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = a; g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+    g.restore();
+  };
+  for (const s of [-1, 1]) {
+    soft(cx + s * 72, Y(0.02), 62, 38, '#3a1a10', 0.3); // eye socket
+    soft(cx + s * 100, Y(-0.035), 60, 46, '#c2452d', 0.14); // cheek
+  }
+  soft(cx, Y(-0.088), 60, 20, '#3a1a10', 0.22); // under the lip
+  if (beard) {
+    g.save(); g.filter = 'blur(9px)'; g.globalAlpha = beard;
+    g.strokeStyle = hair; g.lineWidth = 46; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx - 205, Y(-0.02)); g.quadraticCurveTo(cx - 160, Y(-0.095), cx, Y(-0.104)); g.quadraticCurveTo(cx + 160, Y(-0.095), cx + 205, Y(-0.02)); g.stroke();
+    g.lineWidth = 15; g.beginPath(); g.moveTo(cx - 52, Y(-0.064)); g.quadraticCurveTo(cx, Y(-0.047), cx + 52, Y(-0.064)); g.stroke();
+    g.restore();
+  }
+  for (const s of [-1, 1]) {
+    const x = cx + s * 70, y = Y(0.016);
+    g.fillStyle = '#f3efe9'; g.beginPath(); g.ellipse(x, y, 27, 12.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = eye; g.beginPath(); g.arc(x, y, 11.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0d0a08'; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 4, y - 4, 2.6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(25,12,8,0.85)'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y + 1, 29, 14, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke(); // lid
+    g.strokeStyle = hair; g.lineWidth = 11; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - s * 30, y - 27); g.quadraticCurveTo(x + s * 6, y - 40, x + s * 38, y - 25); g.stroke(); // brow
+  }
+  g.fillStyle = 'rgba(140,50,42,0.62)';
+  g.beginPath(); g.moveTo(cx - 44, Y(-0.069)); g.quadraticCurveTo(cx - 14, Y(-0.06), cx, Y(-0.0635)); g.quadraticCurveTo(cx + 14, Y(-0.06), cx + 44, Y(-0.069)); g.quadraticCurveTo(cx, Y(-0.084), cx - 44, Y(-0.069)); g.fill();
+  g.strokeStyle = 'rgba(50,14,12,0.7)'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(cx - 44, Y(-0.069)); g.quadraticCurveTo(cx, Y(-0.072), cx + 44, Y(-0.069)); g.stroke();
+  return colorTexture(c);
 }
 
 function labelTexture(n, color, highlight) {
@@ -51,32 +143,6 @@ function labelTexture(n, color, highlight) {
   return t;
 }
 
-// ------------------------------------------------------------ geometry
-const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
-const GEO = {
-  thigh: cap(0.078, 0.3),
-  shin: cap(0.058, 0.32),
-  shortLeg: new THREE.CylinderGeometry(0.098, 0.105, 0.2, 12, 1, true),
-  boot: cap(0.052, 0.15),
-  stud: new THREE.BoxGeometry(0.2, 0.02, 0.07),
-  pelvis: new THREE.CylinderGeometry(0.17, 0.185, 0.24, 14),
-  torso: new THREE.CylinderGeometry(0.205, 0.165, 0.56, 18, 1),
-  shoulders: new THREE.SphereGeometry(0.2, 16, 10),
-  sleeve: new THREE.CylinderGeometry(0.066, 0.06, 0.17, 10),
-  upperArm: cap(0.048, 0.2),
-  foreArm: cap(0.042, 0.2),
-  hand: new THREE.SphereGeometry(0.047, 10, 8),
-  glove: new THREE.SphereGeometry(0.068, 10, 8),
-  neck: new THREE.CylinderGeometry(0.055, 0.062, 0.12, 10),
-  head: new THREE.SphereGeometry(0.112, 20, 16),
-  hairCap: new THREE.SphereGeometry(0.118, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-  afro: new THREE.SphereGeometry(0.15, 16, 12),
-  bun: new THREE.SphereGeometry(0.05, 10, 8),
-  ear: new THREE.SphereGeometry(0.026, 8, 6),
-  eye: new THREE.SphereGeometry(0.014, 8, 6),
-  nose: new THREE.ConeGeometry(0.018, 0.045, 6),
-};
-
 // ------------------------------------------------------------ view
 export class PlayerView {
   constructor(player, club, scene) {
@@ -85,22 +151,30 @@ export class PlayerView {
     const seed = Math.abs(Math.sin(player.team * 31.7 + player.index * 7.31) * 1000);
     const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
     const shirtColor = isGK ? club.gk : club.shirt;
+    const shortsColor = isGK ? '#1d1d1d' : club.shorts;
+    const socksColor = isGK ? '#1d1d1d' : club.socks;
     const mat = (color, rough = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-    const skin = mat(pick(SKINS, 1.3), 0.6);
-    const hair = mat(pick(HAIR, 2.1), 0.9);
-    const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(shirtColor, club.trim, player.number, player.name, isGK), roughness: 0.68 });
-    const plainShirt = mat(shirtColor, 0.7);
-    const shorts = mat(isGK ? '#1d1d1d' : club.shorts, 0.72);
-    const socks = mat(isGK ? '#1d1d1d' : club.socks, 0.8);
-    const boots = mat(pick(BOOTS, 3.7), 0.35, { metalness: 0.1 });
-    const dark = mat('#141414', 0.5);
+    const cloth = { roughness: 0.78, bumpMap: foldsTexture(), bumpScale: 0.5 };
+    const skinColor = pick(SKINS, 1.3), hairColor = pick(HAIR, 2.1);
+    const skin = mat(skinColor, 0.55);
+    const face = new THREE.MeshStandardMaterial({ map: faceTexture(skinColor, hairColor, pick(EYES, 4.3), [0, 0.5, 0, 0.85, 0.3][Math.floor(seed * 6.1) % 5]), roughness: 0.55 });
+    const hair = mat(hairColor, 0.85);
+    const shirt = new THREE.MeshStandardMaterial({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
+    const plainShirt = mat(shirtColor, 0.78, { ...cloth, side: THREE.DoubleSide });
+    const trim = mat(isGK ? '#191919' : club.trim, 0.8);
+    const shorts = new THREE.MeshStandardMaterial({ map: shortsTexture(shortsColor, isGK ? shirtColor : shortsColor === club.trim ? club.shirt : club.trim), side: THREE.DoubleSide, ...cloth });
+    const plainShorts = mat(shortsColor, 0.78, cloth);
+    const socks = mat(socksColor, 0.85);
+    const sockTrim = mat(isGK ? shirtColor : socksColor === club.trim ? club.shirt : club.trim, 0.85);
+    const boots = mat(pick(BOOTS, 3.7), 0.32, { metalness: 0.05 });
+    const dark = mat('#1b1b1b', 0.5);
     const glove = mat('#e9ff3b', 0.6);
 
-    const cast = (m) => { m.castShadow = true; return m; };
     const add = (parent, geo, material, x = 0, y = 0, z = 0, shadow = true) => {
       const m = new THREE.Mesh(geo, material);
       m.position.set(x, y, z);
-      if (shadow) cast(m);
+      m.castShadow = shadow;
+      m.receiveShadow = shadow;
       parent.add(m);
       return m;
     };
@@ -115,23 +189,21 @@ export class PlayerView {
     hips.position.y = 0.95;
     body.add(hips);
     this.hips = hips;
-    const pelvis = add(hips, GEO.pelvis, shorts, 0, -0.02, 0);
-    pelvis.scale.set(0.72, 1, 1);
+    add(hips, GEO.pelvis, plainShorts);
     this.legs = [];
     for (const side of [-1, 1]) {
       const hip = new THREE.Group();
-      hip.position.set(0, -0.06, side * 0.1);
-      add(hip, GEO.shortLeg, shorts, 0, -0.08, 0);
-      add(hip, GEO.thigh, skin, 0, -0.22, 0);
+      hip.position.set(0, -0.06, side * 0.092);
+      add(hip, GEO.shortLeg, shorts);
+      add(hip, GEO.thigh, skin);
       const knee = new THREE.Group();
       knee.position.y = -0.44;
-      add(knee, GEO.shin, socks, 0, -0.2, 0);
+      add(knee, GEO.shin, socks);
+      add(knee, GEO.sockTop, sockTrim, 0, 0, 0, false);
       const ankle = new THREE.Group();
       ankle.position.y = -0.41;
-      const boot = add(ankle, GEO.boot, boots, 0.05, -0.02, 0);
-      boot.rotation.z = Math.PI / 2;
-      boot.scale.set(0.75, 1, 1.05);
-      add(ankle, GEO.stud, dark, 0.05, -0.065, 0, false);
+      add(ankle, GEO.boot, boots);
+      add(ankle, GEO.sole, dark, 0, 0, 0, false);
       knee.add(ankle);
       hip.add(knee);
       hips.add(hip);
@@ -142,47 +214,35 @@ export class PlayerView {
     const spine = new THREE.Group();
     hips.add(spine);
     this.spine = spine;
-    const torso = add(spine, GEO.torso, shirt, 0, 0.33, 0);
-    torso.scale.set(0.66, 1, 1);
-    const shoulders = add(spine, GEO.shoulders, plainShirt, 0, 0.55, 0);
-    shoulders.scale.set(0.62, 0.42, 1.18);
+    add(spine, GEO.torso, shirt);
+    add(spine, GEO.collar, trim, 0, 0, 0, false);
     const neckG = new THREE.Group();
     neckG.position.y = 0.62;
     spine.add(neckG);
-    add(neckG, GEO.neck, skin, 0, 0.02, 0);
+    add(neckG, GEO.neck, skin);
     const head = new THREE.Group();
-    head.position.y = 0.15;
+    head.position.y = 0.17;
     neckG.add(head);
     this.head = head;
-    const skull = add(head, GEO.head, skin);
-    skull.scale.set(1, 1.1, 0.95);
-    for (const s of [-1, 1]) {
-      add(head, GEO.ear, skin, -0.005, 0, s * 0.105, false);
-      add(head, GEO.eye, dark, 0.098, 0.022, s * 0.038, false);
-    }
-    const nose = add(head, GEO.nose, skin, 0.112, -0.005, 0, false);
-    nose.rotation.z = -Math.PI / 2;
-    const style = Math.floor(seed * 5.3) % 5;
-    if (style === 0) { const a = add(head, GEO.afro, hair, -0.02, 0.06, 0); a.scale.set(1, 0.85, 1); }
-    else {
-      // Cap tilted back so it covers the crown and the back of the head.
-      const hc = add(head, GEO.hairCap, hair, -0.012, 0.0, 0);
-      hc.rotation.z = 0.55;
-      if (style === 1) { hc.scale.set(1.06, 1.15, 1.04); add(head, GEO.bun, hair, -0.12, 0.07, 0); }
-      else if (style === 2) hc.scale.set(1.02, 1.02, 1.0); // short crop
-      else hc.scale.set(1.08, 1.2, 1.06);
-    }
+    add(head, GEO.head, face);
+    add(head, GEO.nose, skin, 0.1, -0.012, 0, false);
+    for (const s of [-1, 1]) add(head, GEO.ear, skin, -0.012, 0, s * 0.088, false);
+    const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
+    add(head, style.geo, hair);
+    if (style.bun) add(head, GEO.bun, hair, -0.14, 0.035, 0);
 
     this.arms = [];
     for (const side of [-1, 1]) {
       const shoulder = new THREE.Group();
-      shoulder.position.set(0, 0.53, side * 0.225);
-      add(shoulder, GEO.sleeve, plainShirt, 0, -0.06, 0);
-      add(shoulder, GEO.upperArm, isGK ? plainShirt : skin, 0, -0.16, 0);
+      shoulder.position.set(0, 0.53, side * 0.205);
+      add(shoulder, GEO.sleeve, plainShirt);
+      if (!isGK) add(shoulder, GEO.cuff, trim, 0, 0, 0, false);
+      add(shoulder, GEO.upperArm, isGK ? plainShirt : skin);
       const elbow = new THREE.Group();
       elbow.position.y = -0.3;
-      add(elbow, GEO.foreArm, isGK ? plainShirt : skin, 0, -0.13, 0);
-      add(elbow, isGK ? GEO.glove : GEO.hand, isGK ? glove : skin, 0, -0.27, 0);
+      add(elbow, GEO.foreArm, isGK ? plainShirt : skin);
+      const h = add(elbow, GEO.hand, isGK ? glove : skin, 0, -0.245, 0);
+      if (isGK) h.scale.set(1.35, 1.25, 2);
       shoulder.add(elbow);
       spine.add(shoulder);
       this.arms.push({ shoulder, elbow, side });

@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
   CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R,
+  ARENA,
 } from '../sim/constants.js';
+import { buildCage } from './cage.js';
 
-// Pitch texture: x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
+// Full pitch only (evaluated at load, when the full arena is active): x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
 const EXT_X = HALF_L + 10;
 const EXT_Z = HALF_W + 8;
 const PPM = 20; // pixels per metre
@@ -170,71 +172,8 @@ function ballTexture() {
   return tex;
 }
 
-export function buildWorld(renderer, clubs = null) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color();
-  scene.fog = new THREE.Fog('#000000', 160, 420);
-
-  // Sky dome: stars at night; sun and drifting clouds by day (see setDay).
-  const SUN_DIR = new THREE.Vector3(-30, 60, 25).normalize();
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SUN_DIR }, day: { value: 0 }, time: { value: 0 } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      uniform vec3 top, horizon, sunDir; uniform float day, time; varying vec3 vP;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-      void main(){
-        vec3 d = normalize(vP);
-        float h = clamp(d.y * 1.6, 0.0, 1.0);
-        vec3 c = mix(horizon, top, pow(h, 0.6));
-        if (day > 0.5 && d.y > 0.02) {
-          vec2 p = d.xz / (d.y + 0.25) * 2.2 + time * 0.006;
-          float n = noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.27 + noise(p * 4.3 + 3.0) * 0.15 + noise(p * 8.7) * 0.08;
-          c = mix(c, vec3(0.88), smoothstep(0.5, 0.78, n) * 0.85 * smoothstep(0.02, 0.2, d.y));
-          float s = max(dot(d, sunDir), 0.0);
-          c += vec3(1.0, 0.9, 0.7) * (pow(s, 2500.0) * 6.0 + pow(s, 60.0) * 0.25);
-        }
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
-  const starPos = [];
-  for (let i = 0; i < 1500; i++) {
-    const t = Math.random() * Math.PI * 2, u = 0.15 + Math.random() * 0.85;
-    const r = 480, y = u * r, rr = Math.sqrt(r * r - y * y);
-    starPos.push(Math.cos(t) * rr, y, Math.sin(t) * rr);
-  }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false }));
-  scene.add(stars);
-
-  // Lights: floodlights at night, sunshine by day (levels are set in setDay)
-  const hemi = new THREE.HemisphereLight('#bcd3ff', '#28401f', 0.9);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffffff', 2.4);
-  sun.position.set(-30, 60, 25);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = -35; sc.right = 35; sc.top = 35; sc.bottom = -35; sc.near = 10; sc.far = 160;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
-  scene.add(sun, sun.target);
-  // Floodlight fill from the other corners (no shadows, keeps it cheap)
-  const fills = [];
-  for (const [x, z, i] of [[45, -30, 0.7], [-45, -30, 0.5], [45, 30, 0.5]]) {
-    const l = new THREE.DirectionalLight('#dfe8ff', i);
-    l.position.set(x, 45, z);
-    fills.push([l, i]);
-    scene.add(l);
-  }
-
+// The full pitch in its stadium.
+function buildStadium(scene, renderer, clubs) {
   // Ground
   const pitchMat = new THREE.MeshStandardMaterial({ map: pitchTexture(renderer), roughness: 0.92, metalness: 0 });
   // Blend a tiled grass-blade texture into the painted pitch for close-up detail
@@ -257,53 +196,7 @@ export function buildWorld(renderer, clubs = null) {
   apron.rotation.x = -Math.PI / 2; apron.position.y = -0.02;
   scene.add(apron);
 
-  // Goals
   const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 });
-  const netMat = new THREE.LineBasicMaterial({ color: '#e8eef5', transparent: true, opacity: 0.55 });
-  for (const s of [-1, 1]) {
-    const gx = s * HALF_L;
-    const goal = new THREE.Group();
-    const postGeo = new THREE.CylinderGeometry(POST_R, POST_R, GOAL_H, 12);
-    for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
-      const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(gx, GOAL_H / 2, z);
-      post.castShadow = true;
-      goal.add(post);
-    }
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(POST_R, POST_R, GOAL_W + POST_R * 2, 12), postMat);
-    bar.rotation.x = Math.PI / 2;
-    bar.position.set(gx, GOAL_H, 0);
-    bar.castShadow = true;
-    goal.add(bar);
-    // Net as a line grid: back, roof, sides.
-    const pts = [];
-    const bx = gx + s * GOAL_DEPTH;
-    const step = 0.25;
-    for (let z = -GOAL_W / 2; z <= GOAL_W / 2 + 1e-6; z += step) {
-      pts.push(bx, 0, z, bx, GOAL_H, z); // back verticals
-      pts.push(gx, GOAL_H, z, bx, GOAL_H, z); // roof
-    }
-    for (let y = 0; y <= GOAL_H + 1e-6; y += step) pts.push(bx, y, -GOAL_W / 2, bx, y, GOAL_W / 2);
-    for (let x = 0; x <= GOAL_DEPTH + 1e-6; x += step) {
-      const xx = gx + s * x;
-      pts.push(xx, GOAL_H, -GOAL_W / 2, xx, GOAL_H, GOAL_W / 2);
-      for (const z of [-GOAL_W / 2, GOAL_W / 2]) pts.push(xx, 0, z, xx, GOAL_H, z);
-    }
-    for (const z of [-GOAL_W / 2, GOAL_W / 2]) for (let y = 0; y <= GOAL_H + 1e-6; y += step) pts.push(gx, y, z, bx, y, z);
-    const ng = new THREE.BufferGeometry();
-    ng.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    goal.add(new THREE.LineSegments(ng, netMat));
-    // back frame
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#cfd6dd' });
-    for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, GOAL_DEPTH), frameMat);
-      r.rotation.z = Math.PI / 2;
-      r.position.set(gx + s * GOAL_DEPTH / 2, 0.02, z);
-      goal.add(r);
-    }
-    scene.add(goal);
-  }
-
   // Corner flags
   const flagMat = new THREE.MeshStandardMaterial({ color: '#ffcf33', side: THREE.DoubleSide });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -413,6 +306,136 @@ export function buildWorld(renderer, clubs = null) {
     scene.add(head);
   }
 
+  return {
+    crowdMats,
+    setDay(day) {
+      for (const mt of boardMats) mt.emissiveIntensity = day ? 0.05 : 0.35;
+      for (const g of glows) g.visible = !day;
+      lampMat.emissiveIntensity = day ? 0.1 : 4;
+      stripMat.emissiveIntensity = day ? 0 : 1.1;
+      concrete.color.set(day ? '#a9a89f' : '#3a3f4a');
+      roofMat.color.set(day ? '#d8d5ca' : '#20242c');
+      apron.material.color.set(day ? '#5d7a4c' : '#2a3b2a');
+    },
+  };
+}
+
+/** The scene for the current arena (see setArena in constants.js). */
+export function buildWorld(renderer, clubs = null) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog('#000000', 160, 420);
+
+  // Sky dome: stars at night; sun and drifting clouds by day (see setDay).
+  const SUN_DIR = new THREE.Vector3(-30, 60, 25).normalize();
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SUN_DIR }, day: { value: 0 }, time: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform vec3 top, horizon, sunDir; uniform float day, time; varying vec3 vP;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        vec3 d = normalize(vP);
+        float h = clamp(d.y * 1.6, 0.0, 1.0);
+        vec3 c = mix(horizon, top, pow(h, 0.6));
+        if (day > 0.5 && d.y > 0.02) {
+          vec2 p = d.xz / (d.y + 0.25) * 2.2 + time * 0.006;
+          float n = noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.27 + noise(p * 4.3 + 3.0) * 0.15 + noise(p * 8.7) * 0.08;
+          c = mix(c, vec3(0.88), smoothstep(0.5, 0.78, n) * 0.85 * smoothstep(0.02, 0.2, d.y));
+          float s = max(dot(d, sunDir), 0.0);
+          c += vec3(1.0, 0.9, 0.7) * (pow(s, 2500.0) * 6.0 + pow(s, 60.0) * 0.25);
+        }
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
+  const starPos = [];
+  for (let i = 0; i < 1500; i++) {
+    const t = Math.random() * Math.PI * 2, u = 0.15 + Math.random() * 0.85;
+    const r = 480, y = u * r, rr = Math.sqrt(r * r - y * y);
+    starPos.push(Math.cos(t) * rr, y, Math.sin(t) * rr);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false }));
+  scene.add(stars);
+
+  // Lights: floodlights at night, sunshine by day (levels are set in setDay)
+  const hemi = new THREE.HemisphereLight('#bcd3ff', '#28401f', 0.9);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  sun.position.set(-30, 60, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -35; sc.right = 35; sc.top = 35; sc.bottom = -35; sc.near = 10; sc.far = 160;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target);
+  // Floodlight fill from the other corners (no shadows, keeps it cheap)
+  const fills = [];
+  for (const [x, z, i] of [[45, -30, 0.7], [-45, -30, 0.5], [45, 30, 0.5]]) {
+    const l = new THREE.DirectionalLight('#dfe8ff', i);
+    l.position.set(x, 45, z);
+    fills.push([l, i]);
+    scene.add(l);
+  }
+
+  // Everything specific to the venue; each builder returns { setDay, crowdMats }.
+  const venue = ARENA === 'cage' ? buildCage(scene, glowTexture()) : buildStadium(scene, renderer, clubs);
+
+  // Goals
+  const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 });
+  const netMat = new THREE.LineBasicMaterial({ color: '#e8eef5', transparent: true, opacity: 0.55 });
+  for (const s of [-1, 1]) {
+    const gx = s * HALF_L;
+    const goal = new THREE.Group();
+    const postGeo = new THREE.CylinderGeometry(POST_R, POST_R, GOAL_H, 12);
+    for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(gx, GOAL_H / 2, z);
+      post.castShadow = true;
+      goal.add(post);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(POST_R, POST_R, GOAL_W + POST_R * 2, 12), postMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(gx, GOAL_H, 0);
+    bar.castShadow = true;
+    goal.add(bar);
+    // Net as a line grid: back, roof, sides.
+    const pts = [];
+    const bx = gx + s * GOAL_DEPTH;
+    const step = 0.25;
+    for (let z = -GOAL_W / 2; z <= GOAL_W / 2 + 1e-6; z += step) {
+      pts.push(bx, 0, z, bx, GOAL_H, z); // back verticals
+      pts.push(gx, GOAL_H, z, bx, GOAL_H, z); // roof
+    }
+    for (let y = 0; y <= GOAL_H + 1e-6; y += step) pts.push(bx, y, -GOAL_W / 2, bx, y, GOAL_W / 2);
+    for (let x = 0; x <= GOAL_DEPTH + 1e-6; x += step) {
+      const xx = gx + s * x;
+      pts.push(xx, GOAL_H, -GOAL_W / 2, xx, GOAL_H, GOAL_W / 2);
+      for (const z of [-GOAL_W / 2, GOAL_W / 2]) pts.push(xx, 0, z, xx, GOAL_H, z);
+    }
+    for (const z of [-GOAL_W / 2, GOAL_W / 2]) for (let y = 0; y <= GOAL_H + 1e-6; y += step) pts.push(gx, y, z, bx, y, z);
+    const ng = new THREE.BufferGeometry();
+    ng.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    goal.add(new THREE.LineSegments(ng, netMat));
+    // back frame
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#cfd6dd' });
+    for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, GOAL_DEPTH), frameMat);
+      r.rotation.z = Math.PI / 2;
+      r.position.set(gx + s * GOAL_DEPTH / 2, 0.02, z);
+      goal.add(r);
+    }
+    scene.add(goal);
+  }
+
   // Ball
   const ballMesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_R, 32, 20),
@@ -465,15 +488,9 @@ export function buildWorld(renderer, clubs = null) {
     hemi.intensity = day ? 1.7 : 0.9;
     sun.color.set(day ? '#fff1d6' : '#ffffff'); sun.intensity = day ? 3.4 : 2.4;
     for (const [l, i] of fills) l.intensity = day ? i * 0.35 : i;
-    for (const mt of boardMats) mt.emissiveIntensity = day ? 0.05 : 0.35;
-    for (const g of glows) g.visible = !day;
-    lampMat.emissiveIntensity = day ? 0.1 : 4;
-    stripMat.emissiveIntensity = day ? 0 : 1.1;
-    concrete.color.set(day ? '#a9a89f' : '#3a3f4a');
-    roofMat.color.set(day ? '#d8d5ca' : '#20242c');
-    apron.material.color.set(day ? '#5d7a4c' : '#2a3b2a');
+    venue.setDay(day);
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats, setDay, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats: venue.crowdMats || [], setDay, skyTime: skyMat.uniforms.time };
 }

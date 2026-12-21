@@ -82,6 +82,9 @@ export class Audio {
     this.react(0.8);
   }
 
+  /** Ball rattling the cage. */
+  fence(strength = 5) { this.noiseBurst(0.22, 2600, Math.min(0.3, 0.04 + strength * 0.012), 'bandpass'); }
+
   net() { this.noiseBurst(0.25, 900, 0.18, 'bandpass'); }
 
   whistle(long = false) {

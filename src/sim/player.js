@@ -1,5 +1,5 @@
 import { V3, clamp, angleDiff, dirFromYaw } from './vec.js';
-import { G, JOG_SPEED, SPRINT_SPEED, DRIBBLE_FACTOR, HALF_L, HALF_W } from './constants.js';
+import { G, JOG_SPEED, SPRINT_SPEED, DRIBBLE_FACTOR, RUN_X, RUN_Z } from './constants.js';
 
 export const ROLE = { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
 
@@ -122,8 +122,8 @@ export class Player {
     this.pos.x += v.x * dt;
     this.pos.z += v.z * dt;
     // Keep players around the pitch
-    this.pos.x = clamp(this.pos.x, -HALF_L - 4, HALF_L + 4);
-    this.pos.z = clamp(this.pos.z, -HALF_W - 3, HALF_W + 3);
+    this.pos.x = clamp(this.pos.x, -RUN_X, RUN_X);
+    this.pos.z = clamp(this.pos.z, -RUN_Z, RUN_Z);
 
     this.animPhase += dt * (2 + sp * 1.55);
   }

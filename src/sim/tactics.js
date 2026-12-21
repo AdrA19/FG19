@@ -19,6 +19,9 @@ export const FORMATIONS = {
     s(MID, -19, -12), s(DEF, -35, 10), s(MID, -19, 12), s(FWD, 0, -6), s(FWD, 2, 6), s(MID, -21, 0)],
 };
 
+// Cage football: five a side in a diamond (metres on the small court).
+export const CAGE_FORMATION = [s(GK, -19.4, 0), s(DEF, -11, 0), s(MID, -5, -7), s(MID, -5, 7), s(FWD, 1.5, 0)];
+
 // Mentality presets (quick keys 1-5).
 export const MENTALITY = [
   { key: -2, label: 'Park the bus' },
@@ -43,16 +46,16 @@ export function defaultTactics() {
   return { formation: '4-3-3', mentality: 0, buildup: 'balanced', press: 1, line: 1, width: 1, crosses: true };
 }
 
-export function describe(t) {
-  return `${t.formation} · ${MENTALITY.find((m) => m.key === t.mentality).label} · ${t.buildup} · ${['low', 'mid', 'high'][t.press]} press`;
+export function describe(t, cage = false) {
+  return `${cage ? '1-2-1' : t.formation} · ${MENTALITY.find((m) => m.key === t.mentality).label} · ${t.buildup} · ${['low', 'mid', 'high'][t.press]} press`;
 }
 
 // Re-assign player slots/roles for a team's current formation.
 export function applyFormation(team) {
-  const f = FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3'];
-  team.players.forEach((p, i) => {
-    p.home = { x: f[i].x, z: f[i].z };
-    p.role = f[i].role;
+  const f = team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3'];
+  team.players.forEach((p) => { // p.index, not the position: practice squads have gaps
+    p.home = { x: f[p.index].x, z: f[p.index].z };
+    p.role = f[p.index].role;
   });
 }
 
@@ -68,7 +71,7 @@ export function adaptAI(match, team) {
     t.mentality = want;
     t.press = want > 0 ? 2 : want < 0 ? 0 : 1;
     t.line = want > 0 ? 2 : want < 0 ? 0 : 1;
-    if (want === 2 && t.formation !== '4-2-3-1') { t.formation = '4-2-3-1'; applyFormation(team); }
+    if (want === 2 && !team.slots && t.formation !== '4-2-3-1') { t.formation = '4-2-3-1'; applyFormation(team); }
     match.emit('tactics', { team: team.id, text: `${team.club ? team.club.short : 'Opponent'}: ${MENTALITY.find((m) => m.key === want).label}` });
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
 import { CLUBS } from './sim/teams.js';
-import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W } from './sim/constants.js';
+import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -22,7 +22,7 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -36,13 +36,21 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-const world = buildWorld(renderer, [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]]);
-const { scene } = world;
+// One scene per arena, built the first time it is needed.
+const worlds = {};
+const arenaFor = () => (settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
+function worldFor(arena) {
+  setArena(arena);
+  return worlds[arena] ||= buildWorld(renderer, [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]]);
+}
+let world = worldFor(arenaFor());
+let { scene } = world;
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 600);
 camera.rotation.order = 'YXZ';
 // Post-processing: bloom makes the floodlights and roof strips glow.
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -73,9 +81,21 @@ function applyTheme() {
 prefersDark.addEventListener('change', applyTheme);
 applyTheme();
 
+/** Swap to the arena the current settings ask for (menu and kick-off only). */
+function setVenue() {
+  const next = worldFor(arenaFor());
+  if (next === world) return;
+  for (const v of views) scene.remove(v.root);
+  views = [];
+  world = next;
+  scene = renderPass.scene = world.scene;
+  applyQuality();
+  applyTheme();
+}
+
 const input = new Input(canvas);
 const audio = new Audio();
-initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), look: () => viewMode === 'fps' });
+initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
@@ -85,7 +105,9 @@ const ballQuat = new THREE.Quaternion();
 
 function startMatch() {
   const clubs = [CLUBS[settings.home], CLUBS[settings.away === settings.home ? (settings.home + 1) % CLUBS.length : settings.away]];
+  setVenue();
   match = new Match({
+    arena: arenaFor(), practice: settings.mode === 'practice' ? settings.practiceVs : null, stickyBall: settings.ballControl !== 'advanced',
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
     playerLock: settings.control === 'lock', autoSwitch: settings.autoSwitch === 'on', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, null],
@@ -99,6 +121,7 @@ function startMatch() {
   $('menu').classList.add('hidden');
   $('result').classList.add('hidden');
   $('hud').classList.remove('hidden');
+  document.body.dataset.playing = settings.mode;
   running = true; paused = false;
   audio.start(); audio.setVolume(settings.volume);
   audio.whistle();
@@ -147,6 +170,7 @@ addEventListener('keydown', (e) => {
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
   if (e.code === 'Escape' && viewMode !== 'fps') setPaused(!paused);
   if (e.code === 'KeyP') setPaused(!paused);
+  if (e.code === 'KeyB' && !paused) match.newBall();
   if (e.code === 'KeyH') $('controls-panel').classList.toggle('hidden');
   if (e.code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
@@ -157,6 +181,10 @@ addEventListener('keydown', (e) => {
 canvas.addEventListener('click', () => { if (running && !paused && viewMode === 'fps' && !input.locked) input.lock(); });
 
 // -------------------------------------------------------------- menu UI
+function syncMode() {
+  document.body.dataset.mode = settings.mode;
+  $('start').textContent = settings.mode === 'practice' ? 'Start practice' : 'Kick off';
+}
 function initMenu() {
   for (const seg of document.querySelectorAll('.seg')) {
     const key = seg.dataset.opt;
@@ -167,6 +195,8 @@ function initMenu() {
         // The same option can appear in both the menu and the pause screen.
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
+        if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
+        if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
       });
     }
   }
@@ -177,6 +207,7 @@ function initMenu() {
     sel.addEventListener('change', () => { settings[key] = Number(sel.value); saveSettings(); });
   }
   $('start').addEventListener('click', startMatch);
+  syncMode();
   renderTacticsForm($('menu-tactics'), () => settings.tactics, (patch) => { Object.assign(settings.tactics, patch); saveSettings(); });
   $('tactics-close').addEventListener('click', () => toggleTactics(false));
   $('again').addEventListener('click', () => { $('result').classList.add('hidden'); $('menu').classList.remove('hidden'); running = false; $('hud').classList.add('hidden'); });
@@ -222,6 +253,7 @@ function handleEvents() {
       case 'toast': toast(e.text, 2.2); break;
       case 'fulltime': setTimeout(showResult, 2500); break;
       case 'switch': camState.blend = 0; camState.from.copy(camera.position); break;
+      case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
     }
@@ -229,6 +261,7 @@ function handleEvents() {
   for (const be of match.ball.events) {
     if (be.type === 'post') { audio.post(); toast('WOODWORK!', 1.2); }
     else if (be.type === 'net') audio.net();
+    else if (be.type === 'cage') audio.fence(be.strength);
     else if (be.type === 'bounce' && be.strength > 2) audio.kick(be.strength * 0.4);
   }
   match.ball.events.length = 0;
@@ -275,7 +308,8 @@ function updateCamera(dt) {
   } else {
     const b = match.ball.pos;
     const tx = clamp(b.x * 0.88, -HALF_L + 8, HALF_L - 8);
-    tmpV.set(tx, 19, HALF_W + 15 + b.z * 0.12);
+    if (match.cage) tmpV.set(b.x * 0.5, 15, HALF_W + 13);
+    else tmpV.set(tx, 19, HALF_W + 15 + b.z * 0.12);
     tmpV2.set(clamp(b.x * 0.95, -HALF_L, HALF_L), 0, b.z * 0.55);
     camState.pos.lerp(tmpV, Math.min(1, dt * 2.5));
     camState.look.lerp(tmpV2, Math.min(1, dt * 3));
@@ -376,8 +410,8 @@ function updateActions(h) {
 function updateHUD(dt) {
   const [a, b] = match.teams;
   $('sb-score').textContent = `${a.score} - ${b.score}`;
-  $('tactic-tag').textContent = `Plan: ${describe(match.teams[0].tactics)}  ·  T to change`;
-  $('sb-clock').textContent = match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : `${match.minute}'`;
+  $('tactic-tag').textContent = `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`;
+  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : `${match.minute}'`;
   const h = match.human;
   const fps = viewMode === 'fps';
   $('crosshair').classList.toggle('hidden', !fps);
@@ -415,6 +449,8 @@ function updateHUD(dt) {
       hint = `${key(1)}: low to ${controller.passCandidate.number} · ${key(2)}: lofted`;
     } else if (h && match.ball.owner && match.ball.owner.team !== h.team && match.ball.owner.pos.distXZ(h.pos) < 2.2) {
       hint = `${key(0)}: tackle · ${key(1)}: slide`;
+    } else if (match.opts.practice && match.state === 'play' && h && match.ball.owner !== h) {
+      hint = input.touch ? 'New ball brings one to your feet' : 'B: new ball at your feet';
     }
     $('hint').textContent = hint;
   }
@@ -464,7 +500,7 @@ function drawMinimap() {
   mm.strokeStyle = 'rgba(250,249,245,0.7)'; mm.lineWidth = 1;
   mm.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
   mm.beginPath(); mm.moveTo(X(0), pad); mm.lineTo(X(0), H - pad); mm.stroke();
-  mm.beginPath(); mm.arc(X(0), Z(0), 9.15 * sx, 0, Math.PI * 2); mm.stroke();
+  mm.beginPath(); mm.arc(X(0), Z(0), CIRCLE_R * sx, 0, Math.PI * 2); mm.stroke();
   for (const s of [-1, 1]) {
     const x0 = Math.min(X(s * HALF_L), X(s * (HALF_L - BOX_DEPTH)));
     mm.strokeRect(x0, Z(-BOX_W / 2 * flip), BOX_DEPTH * sx, BOX_W * sz);
@@ -503,7 +539,7 @@ function frame(now) {
       while (acc >= SIM_DT) { match.update(SIM_DT); acc -= SIM_DT; }
       handleEvents();
       const bp = match.ball.pos;
-      const tension = Math.max(0, 1 - (HALF_L - Math.abs(bp.x)) / 30);
+      const tension = Math.max(0, 1 - (HALF_L - Math.abs(bp.x)) / (30 * SCALE));
       audio.update(dt, tension);
     }
     updateCamera(dt);
@@ -513,7 +549,8 @@ function frame(now) {
   } else {
     // Menu backdrop: slow orbit
     const t = now / 1000;
-    camera.position.set(Math.cos(t * 0.05) * 55, 24, Math.sin(t * 0.05) * 42);
+    const cage = world === worlds.cage;
+    camera.position.set(Math.cos(t * 0.05) * (cage ? 25 : 55), cage ? 9 : 24, Math.sin(t * 0.05) * (cage ? 18 : 42));
     camera.lookAt(0, 0, 0);
   }
   input.endFrame();

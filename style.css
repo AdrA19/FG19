@@ -137,6 +137,13 @@ kbd { font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(
 }
 
 /* ------------------------------------------------------------ menus */
+/* Rows that only apply to some modes */
+body:not([data-mode=practice]) [data-show=practice], body[data-mode=practice] [data-show="match cage"],
+body:not([data-playing=practice]) .practice-only, body:not([data-playing=practice]) #t-ball,
+body[data-mode=cage] [data-tactic=Formation], body[data-mode=cage] [data-tactic="Crosses from wide"],
+body[data-playing=practice] .match-only { display: none !important; }
+.panel p.note { font-size: 13px; color: var(--text-3); margin: 0 0 12px; }
+
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(25, 25, 25, 0.45); z-index: 10; }
 .panel { width: min(580px, 94vw); max-height: 94vh; overflow: auto; background: var(--ivory); color: var(--slate); border: 1px solid var(--light-gray); padding: 28px 32px; border-radius: 12px; box-shadow: 0 20px 60px rgba(25, 25, 25, 0.3); }
 .panel h1 { margin: 0; font-size: 48px; font-weight: 700; letter-spacing: 0.02em; color: var(--slate); }

@@ -1,19 +1,26 @@
 import { V3, clamp } from './vec.js';
 import {
   G, BALL_R, BALL_DRAG, BALL_MAGNUS, BALL_RESTITUTION, BALL_ROLL_DECEL,
-  HALF_L, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, POST_RESTITUTION, BOARD_X, BOARD_Z,
+  HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, POST_RESTITUTION, BOARD_X, BOARD_Z,
+  ARENA, CAGE_H,
 } from './constants.js';
 
 const tmp = new V3();
 const tmp2 = new V3();
 
-// Goal frame segments (posts + crossbar) for both ends.
-const FRAME = [];
-for (const s of [-1, 1]) {
-  const gx = s * HALF_L;
-  FRAME.push([new V3(gx, 0, -GOAL_W / 2), new V3(gx, GOAL_H, -GOAL_W / 2)]);
-  FRAME.push([new V3(gx, 0, GOAL_W / 2), new V3(gx, GOAL_H, GOAL_W / 2)]);
-  FRAME.push([new V3(gx, GOAL_H, -GOAL_W / 2), new V3(gx, GOAL_H, GOAL_W / 2)]);
+// Goal frame segments (posts + crossbar) for both ends, per arena.
+let frame = null, frameArena = null;
+function goalFrame() {
+  if (frameArena === ARENA) return frame;
+  frameArena = ARENA;
+  frame = [];
+  for (const s of [-1, 1]) {
+    const gx = s * HALF_L;
+    frame.push([new V3(gx, 0, -GOAL_W / 2), new V3(gx, GOAL_H, -GOAL_W / 2)]);
+    frame.push([new V3(gx, 0, GOAL_W / 2), new V3(gx, GOAL_H, GOAL_W / 2)]);
+    frame.push([new V3(gx, GOAL_H, -GOAL_W / 2), new V3(gx, GOAL_H, GOAL_W / 2)]);
+  }
+  return frame;
 }
 
 function closestOnSegment(p, a, b, out) {
@@ -31,7 +38,7 @@ export class Ball {
     this.spin = new V3(); // angular velocity, rad/s (world axes)
     this.owner = null; // player currently dribbling
     this.lastTouch = null; // last player to touch
-    this.events = []; // 'bounce' | 'post' | 'net' | 'board', consumed by audio/match
+    this.events = []; // 'bounce' | 'post' | 'net' | 'board' | 'cage', consumed by audio/match
   }
 
   reset(x = 0, z = 0) {
@@ -100,7 +107,7 @@ export class Ball {
   }
 
   collideFrame() {
-    for (const [a, b] of FRAME) {
+    for (const [a, b] of goalFrame()) {
       closestOnSegment(this.pos, a, b, tmp);
       tmp2.copy(this.pos).sub(tmp);
       const d = tmp2.len();
@@ -157,7 +164,26 @@ export class Ball {
     }
   }
 
+  // Cage walls and roof: lively rebounds, open only at the goal mouths.
+  collideCage() {
+    const p = this.pos, v = this.vel;
+    const hit = (axis, limit, keep) => {
+      const s = Math.sign(p[axis]);
+      p[axis] = s * limit;
+      if (v[axis] * s <= 0) return;
+      const strength = Math.abs(v[axis]);
+      v.scale(0.94);
+      v[axis] *= -keep;
+      if (strength > 1) this.events.push({ type: 'cage', strength });
+    };
+    if (Math.abs(p.z) > HALF_W - BALL_R) hit('z', HALF_W - BALL_R, 0.72);
+    const inMouth = Math.abs(p.z) < GOAL_W / 2 && p.y < GOAL_H;
+    if (Math.abs(p.x) > HALF_L - BALL_R && !inMouth) hit('x', HALF_L - BALL_R, 0.72);
+    if (p.y > CAGE_H - BALL_R) { p.y = CAGE_H - BALL_R; if (v.y > 0) v.y *= -0.3; }
+  }
+
   collideBoards() {
+    if (ARENA === 'cage') { this.collideCage(); return; }
     const p = this.pos, v = this.vel;
     if (Math.abs(p.x) > BOARD_X && p.y < 1.0) { p.x = Math.sign(p.x) * BOARD_X; v.x *= -0.4; this.events.push({ type: 'board', strength: Math.abs(v.x) }); }
     if (Math.abs(p.z) > BOARD_Z && p.y < 1.0) { p.z = Math.sign(p.z) * BOARD_Z; v.z *= -0.4; this.events.push({ type: 'board', strength: Math.abs(v.z) }); }
