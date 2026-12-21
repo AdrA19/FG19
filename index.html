@@ -13,7 +13,7 @@
     (() => {
       let t; try { t = JSON.parse(localStorage.getItem('touchline.settings.v1')).theme; } catch { /* first visit */ }
       if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.look = t;
     })();
   </script>
   <script type="importmap">

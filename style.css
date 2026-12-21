@@ -21,7 +21,7 @@
   color-scheme: light;
 }
 /* Dark mode: the same names, night values. --ivory = page, --white = cards, --slate = text. */
-:root[data-theme=dark] {
+:root[data-look=dark] {
   --ivory: #191919;
   --white: #262624;
   --slate: #FAF9F5;

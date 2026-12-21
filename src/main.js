@@ -21,12 +21,14 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
+// Storage can be blocked (private windows, embedded pages): play on without it.
+function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
   { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
-  JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
+  loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
-const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
@@ -74,7 +76,7 @@ applyQuality();
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.look = dark ? 'dark' : 'light';
   world.setDay(!dark);
   bloom.strength = dark ? 0.32 : 0.06;
 }
