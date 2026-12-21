@@ -951,38 +951,34 @@ export class Match {
     return best;
   }
 
-  // Smart switching: whoever on your team has the ball is you, and without it
-  // you get the best placed defender once the opponents (or a loose ball) have
-  // got away from yours. A pass or shot never switches you while it travels,
-  // only once a teammate has it, and neither does a duel you are already in.
+  // Smart switching: you are always the outfield player closest to the ball.
+  // A teammate on the ball counts as closest, and so does the one a pass is on
+  // its way to once it is nearer to them than to you. The lead has to be clear
+  // for a moment, so control does not flicker between two players side by side.
   autoSwitch() {
-    const h = this.human, o = this.ball.owner;
+    const h = this.human, b = this.ball, o = b.owner;
     if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    if (this.lastKick.player === h && this.lastKick.time !== this.ownKick) { this.ownKick = this.lastKick.time; this.ownMove = true; }
-    // Who has it, and since when. A dribbler still has it between touches.
-    if (o) { if (this.holder !== o) { this.holder = o; this.heldFrom = this.time; } }
-    else if (this.ball.lastTouch !== this.holder || this.lastKick.player === this.holder && this.lastKick.time >= this.heldFrom) this.holder = null;
-    if (o && o.team !== h.team) this.ownMove = false;
-    if (o === h || h.slide > 0) return;
-    const since = this.time - (this.lastSwitch ?? -9);
-    // A player you picked by hand stays yours for a moment.
-    if (this.time - (this.pickedAt ?? -9) < 3) return;
-    const mate = this.holder;
-    if (mate && mate !== h && mate.team === h.team && mate.role !== ROLE.GK) {
-      if (since > 0.8 && this.time - this.heldFrom > 0.2) this.autoTo(mate);
-      return;
+    if (o === h || h.slide > 0 || (o && o.team === h.team && o.role === ROLE.GK)) { this.nearer = null; return; }
+    const mine = h.pos.distXZ(b.pos);
+    let best = null;
+    if (o && o.team === h.team) best = o;
+    else {
+      const to = !o && this.passTarget;
+      let bd = mine - 1;
+      for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
+        if (p === h || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
+        const d = p.pos.distXZ(b.pos);
+        if (d < bd) { bd = d; best = p; }
+      }
     }
-    if (this.ownMove || this.lastOwnerTeam === h.team || o?.role === ROLE.GK || since < 1.5) return;
-    if (this.lastKick.player === h && this.time - this.lastKick.time < 1.5) return;
-    const won = this.time - (this.teams[this.lastOwnerTeam ?? 0].wonAt ?? -9);
-    if (won < 0.4 || h.pos.distXZ(this.ball.pos) < 4 * SCALE) return;
-    const best = this.bestSwitch([h]);
-    if (best && this.switchCost(h) - this.switchCost(best) > 0.7) this.autoTo(best);
+    if (best !== this.nearer) { this.nearer = best; this.nearerFrom = this.time; }
+    // A player you picked by hand stays yours for a moment.
+    if (!best || this.time - this.nearerFrom < 0.15 || this.time - (this.lastSwitch ?? -9) < 0.5 || this.time - (this.pickedAt ?? -9) < 1.5) return;
+    this.autoTo(best);
   }
 
   autoTo(p) {
     this.setHuman(p);
-    this.ownMove = false;
     this.lastSwitch = this.time;
   }
 

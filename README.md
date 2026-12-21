@@ -39,7 +39,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
-**Player switching** is *Smart* by default: you get the teammate who wins the ball, and the best placed defender when the other team (or a loose ball) has got away from your player. When a teammate receives your pass, you become them; you're never switched while the ball is still travelling. Choose *Manual* (only Tab) or *One player* (stay with the striker) in Settings or on the pause screen.
+**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with Tab and they stay yours for a moment. Choose *Manual* (only Tab) or *One player* (stay with the striker) in Settings or on the pause screen.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 

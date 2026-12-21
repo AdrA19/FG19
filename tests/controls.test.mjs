@@ -128,9 +128,9 @@ for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   s.inp.press('KeyC'); s.tick();
   check(s.m.human !== s.h, 'third button should switch player');
 }
-// Passing, lofting or shooting never changes the player while the ball travels,
-// even when the button is pressed again straight after. With smart switching you
-// become the teammate once they have it.
+// Passing, lofting or shooting leaves you where you are without smart switching,
+// even when the button is pressed again straight after. With it you become the
+// teammate who gets the ball.
 for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', 'KeyC']) {
   const s = setup();
   s.m.opts.autoSwitch = autoSwitch;
@@ -139,11 +139,8 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.release(keyName); give(s.m, s.h); s.h.noTouch = 0; s.tick(2);
   check(s.m.lastKick.player === s.h, `${keyName} should have kicked`);
   s.inp.press(keyName); s.tick(5); s.inp.release(keyName);
-  s.tick(20);
-  check(s.m.human === s.h, `${keyName} changed player (auto-switch ${autoSwitch})`);
+  check(s.m.human === s.h, `${keyName} changed player straight away`);
   const mate = s.m.teams[0].players[5];
-  give(s.m, mate); // a teammate receives it
-  s.inp.press(keyName); s.tick(5); s.inp.release(keyName);
   for (let i = 0; i < 20; i++) { give(s.m, mate); s.tick(); }
   check(s.m.human === (autoSwitch ? mate : s.h), `wrong player after ${keyName} reached a teammate (auto-switch ${autoSwitch})`);
 }
@@ -167,36 +164,42 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
     place(s, mates, dir);
     return { ...s, mates, dir };
   };
-  // Beaten: a teammate goal side of the ball takes over, not the closer one chasing back.
-  const beaten = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[5].pos.set(6 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); });
+  const settle = (s) => { s.m.autoSwitch(); s.m.time += 0.2; s.m.autoSwitch(); };
+  // Defending, or with the ball loose: whoever is closest, but not in a blink.
+  const beaten = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[5].pos.set(9 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); });
   beaten.m.autoSwitch();
-  check(beaten.m.human === beaten.mates[3], 'should take over the goal-side defender');
-  // The ball running loose past you counts too, not only an opponent on it.
+  check(beaten.m.human === beaten.h, 'should wait until the lead is clear');
+  settle(beaten);
+  check(beaten.m.human === beaten.mates[3], 'should take over the closest player');
   const loose = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); s.m.ball.owner = null; });
-  loose.m.autoSwitch();
-  check(loose.m.human === loose.mates[3], 'should take over the defender nearest a loose ball');
-  // A teammate having it makes you them, whether they won it or got your pass.
-  for (const own of [false, true]) {
-    const won = smart((s, t) => { t[6].pos.set(10, 0, 5); give(s.m, t[6]); s.m.teams[0].wonAt = 99; s.m.lastKick = { time: 90, player: own ? s.h : s.foe }; });
-    won.m.autoSwitch();
-    check(won.m.human === won.h, 'should wait until they have it under control');
-    won.m.time += 0.3; won.m.autoSwitch();
-    check(won.m.human === won.mates[6], own ? 'should take over the teammate who got your pass' : 'should take over the teammate who won the ball');
-    // And on with the next one, but not while it is on its way there.
-    won.m.ball.owner = null; won.m.lastKick = { time: won.m.time, player: won.h }; won.m.time += 1; won.m.autoSwitch();
-    check(won.m.human === won.mates[6], 'should not switch while a pass travels');
-  }
+  settle(loose);
+  check(loose.m.human === loose.mates[3], 'should take over the player closest to a loose ball');
+  // Never the goalkeeper.
+  const keeper = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[0].pos.set(1, 0, 0); t[4].pos.set(-12 * dir, 0, 0); });
+  settle(keeper);
+  check(keeper.m.human === keeper.mates[4], 'should skip the goalkeeper');
+  // A teammate on the ball, and the one a pass is on its way to once it is nearer them.
+  const won = smart((s, t) => { t[6].pos.set(10, 0, 5); give(s.m, t[6]); });
+  settle(won);
+  check(won.m.human === won.mates[6], 'should take over the teammate on the ball');
+  const pass = smart((s, t) => { s.h.pos.set(0, 0, 0); t[7].pos.set(20, 0, 0); t[6].pos.set(6, 0, 1); s.m.ball.owner = null; s.m.passTarget = t[7]; s.m.ball.reset(6, 0); });
+  settle(pass);
+  check(pass.m.human === pass.h, 'should not jump to someone the pass goes by');
+  pass.m.ball.reset(13, 0); settle(pass);
+  check(pass.m.human === pass.mates[7], 'should take over the receiver as the pass gets near');
   // Pressure stays held across the switch.
   beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
   beaten.c.update(1 / 60, true);
   check(beaten.c.press && beaten.m.human.input.sprint, 'held pressure should carry over to the new player');
-  // Close to the ball, or just after your own kick: stay.
-  const duel = smart((s, t, dir) => { s.h.pos.set(4 * dir, 0, 0); t[3].pos.set(-1 * dir, 0, 0); });
-  duel.m.autoSwitch();
-  check(duel.m.human === duel.h, 'should not switch out of a duel');
-  const kicked = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); s.m.lastKick = { time: 99, player: s.h }; });
-  kicked.m.autoSwitch();
-  check(kicked.m.human === kicked.h, 'should not switch just after your own kick');
+  // Level with a teammate: stay. Picked by hand: stay for a moment.
+  const level = smart((s, t, dir) => { s.h.pos.set(4 * dir, 0, 0); t[3].pos.set(-3.5 * dir, 0, 0); });
+  settle(level);
+  check(level.m.human === level.h, 'should not flicker between two players side by side');
+  const picked = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); });
+  picked.m.switchToBest(picked.mates[8]); settle(picked);
+  check(picked.m.human === picked.mates[8], 'a hand-picked player should stay for a moment');
+  picked.m.time += 2; settle(picked);
+  check(picked.m.human === picked.mates[3], 'then the closest again');
   // By hand: best, then next best, never bouncing back; and the ball carrier when we have it.
   const tab = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); t[4].pos.set(-12 * dir, 0, 0); });
   tab.m.switchToBest(); const first = tab.m.human;
