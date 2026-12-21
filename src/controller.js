@@ -32,6 +32,7 @@ export class HumanController {
     this.pitch = -0.08;
     this.charge = null; // { action, slot, t }
     this.press = null; // { slot, near } while Pressure is held
+    this.held = null; // the slot Pressure was started with, until it is let go
     this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
     this.lastHuman = null;
@@ -163,6 +164,8 @@ export class HumanController {
     h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight') || stick.sprint;
     h.input.closeControl = inp.down('KeyX');
 
+    if (this.held !== null && !this.slotDown(this.held)) this.held = null;
+    h.input.pressing = this.held !== null;
     const aim = this.computeAim(fps);
     const playing = m.state === 'play' || (m.state === 'restart' && m.restart && m.restart.taker === h);
     if (!playing) { this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
@@ -187,6 +190,8 @@ export class HumanController {
       else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
     }
     if (m.human !== h) return; // switched: the new player takes over next frame
+    // Still held after a restart, a slide or losing the ball again: carry on.
+    if (!this.press && this.held !== null && !this.charge && this.context === 'defend') this.press = { slot: this.held, near: 0 };
     if (this.press) this.updatePress(h, dt, fps);
     if (fps && h.slide > 0) this.turnTo(h.yaw, dt * 6);
     if (this.charge) {
@@ -261,6 +266,7 @@ export class HumanController {
 
   startPress(h, slot) {
     this.press = { slot, near: 0 };
+    this.held = slot;
     // A tap next to the carrier is an immediate standing tackle.
     if (this.m.ball.owner && h.pos.distXZ(this.m.ball.pos) < TACKLE_RANGE) this.m.tackle(h);
   }

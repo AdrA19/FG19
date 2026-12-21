@@ -53,6 +53,19 @@ for (const sprinting of [false, true]) {
   if (far > 3 || m.ball.owner !== h) fail('ball ran away on a turn or stop');
 }
 
+// Players grip the turf: short stops and tight turns, no gliding.
+{
+  const m = new Match({ humanTeam: 0, seed: 9 }), p = m.human;
+  const go = (x, z, n) => { p.input.move.set(x, 0, z); p.input.sprint = true; for (let i = 0; i < n; i++) p.step(1 / 120, false); };
+  p.pos.set(0, 0, 0); go(1, 0, 240);
+  const v = p.vel.x, x0 = p.pos.x;
+  go(0, 0, 60);
+  console.log('sprint', v.toFixed(1), 'stops in', (p.pos.x - x0).toFixed(2));
+  if (v < 7.5 || p.vel.lenXZ() > 0.01 || p.pos.x - x0 > 1.4) fail('player glides to a stop');
+  p.vel.set(v, 0, 0); const x1 = p.pos.x; go(0, 1, 90);
+  if (p.pos.x - x1 > 1.4) fail('player drifts wide on a turn');
+}
+
 // Stop moving: the ball is trapped and stays near.
 {
   const m = new Match({ humanTeam: 0, seed: 9 });

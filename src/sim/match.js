@@ -297,7 +297,7 @@ export class Match {
       if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; }
       const wasSliding = p.slide > 0;
       p.step(dt, this.ball.owner === p);
-      if (wasSliding && p.slide <= 0) p.stun = 0.45;
+      if (wasSliding && p.slide <= 0) p.stun = p.isHuman && p.input.pressing ? 0.12 : 0.45;
     }
     // Player–player collisions
     const ps = this.players;
@@ -400,8 +400,11 @@ export class Match {
       const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
       const reach = p.input.closeControl ? 0.7 : p.input.sprint && p.vel.lenXZ() > 6 ? 1.35 : 0.9;
       const away = ((b.vel.x - p.vel.x) * dx + (b.vel.z - p.vel.z) * dz) / d;
-      if (d > reach && away > 0) {
-        const cut = away * Math.min(1, 9 * dt) / d;
+      // Cutting or stopping drags it back with the sole.
+      const mv = p.input.move, turning = mv.x * dx + mv.z * dz < 0.6 * d * mv.lenXZ() || mv.lenXZ() < 0.15;
+      const drag = turning ? 2.5 : 0;
+      if (d > reach && away > -drag) {
+        const cut = (away + drag) * Math.min(1, (turning ? 26 : 9) * dt) / d;
         b.vel.x -= dx * cut; b.vel.z -= dz * cut;
       }
     }
@@ -659,14 +662,15 @@ export class Match {
     } else if (kind === 'pass') {
       if (spec.receiver) {
         const r = spec.receiver;
-        const lead = dist / 15;
+        const lead = dist / (p.isHuman ? 20 : 15);
         target.set(r.pos.x + r.vel.x * lead * 0.9, 0, r.pos.z + r.vel.z * lead * 0.9);
         dist = Math.hypot(target.x - from.x, target.z - from.z) || 1;
         hx = (target.x - from.x) / dist; hz = (target.z - from.z) / dist;
       }
-      const arrive = 3 + 9 * power;
-      speed = Math.min(30, Math.sqrt(arrive * arrive + 2 * (BALL_ROLL_DECEL + 0.6) * dist) * 1.04);
-      if (!spec.receiver) speed = 7 + 18 * power;
+      // Your own low kicks are struck firmly, even on a tap.
+      const arrive = p.isHuman ? 8 + 11 * power : 3 + 9 * power;
+      speed = Math.min(34, Math.sqrt(arrive * arrive + 2 * (BALL_ROLL_DECEL + 0.6) * dist) * 1.04);
+      if (!spec.receiver) speed = p.isHuman ? 13 + 20 * power : 7 + 18 * power;
       elev = from.y > 0.3 ? -0.05 : 0.02;
       spin.y = -curl * 20;
     } else {

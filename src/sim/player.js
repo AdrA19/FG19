@@ -32,6 +32,7 @@ export class Player {
       move: new V3(), // desired XZ direction, magnitude 0..1
       sprint: false,
       closeControl: false,
+      pressing: false, // holding Pressure: straight back up after a slide
       faceYaw: null, // explicit facing (FPS look); null = face movement
       touchDir: new V3(), // where to knock the ball on the next touch (zero = movement direction)
     };
@@ -94,12 +95,17 @@ export class Player {
       const max = this.maxSpeed(hasBall);
       const tx = ml > 0.01 ? (m.x / m.lenXZ()) * ml * max : 0;
       const tz = ml > 0.01 ? (m.z / m.lenXZ()) * ml * max : 0;
-      const dx = tx - v.x, dz = tz - v.z;
-      const dl = Math.hypot(dx, dz);
-      // Accelerate slower than we brake; changing direction at speed costs time.
-      const accelerating = tx * v.x + tz * v.z > 0 && Math.hypot(tx, tz) > v.lenXZ();
-      const a = (accelerating ? 7.5 + 3 * this.attrs.pace : 16) * dt;
-      if (dl <= a) { v.x = tx; v.z = tz; } else { v.x += (dx / dl) * a; v.z += (dz / dl) * a; }
+      const want = Math.hypot(tx, tz), sp = v.lenXZ();
+      // Studs grip: quick off the mark, slower to reach top speed, and hard
+      // braking and cutting, so nobody drifts wide or glides to a stop.
+      const accel = (13 + 3 * this.attrs.pace) * (1 - 0.5 * Math.min(1, sp / SPRINT_SPEED)) * dt;
+      const grip = 30 * dt;
+      const ux = want > 0 ? tx / want : 0, uz = want > 0 ? tz / want : 0;
+      const along = v.x * ux + v.z * uz; // speed we already have the right way
+      const sx = v.x - ux * along, sz = v.z - uz * along, side = Math.hypot(sx, sz);
+      const keep = side > grip ? 1 - grip / side : 0;
+      const next = along + clamp(want - along, -grip, along < 0 ? grip : accel);
+      v.x = ux * next + sx * keep; v.z = uz * next + sz * keep;
 
       // Facing
       let targetYaw = null;

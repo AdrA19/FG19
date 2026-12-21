@@ -18,9 +18,10 @@ export class Input {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
     addEventListener('blur', () => this.releaseAll());
-    el.addEventListener('mousedown', (e) => { this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); });
+    el.addEventListener('mousedown', (e) => { this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
+    addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
       if (!this.locked) { if (!this.touch) this.cursor = { x: e.clientX, y: e.clientY }; return; }
       // Some browsers report the jump to the locked position as a movement.

@@ -73,14 +73,35 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
     s.tick();
     check(s.c.context === 'defend', 'context should be defend');
     s.inp.press('KeyJ');
-    let won = false;
-    s.tick(60 * 6, () => { won ||= s.m.ball.owner === s.h; if (s.c.charge || s.c.buffered) kicked = true; });
+    let won = false, stuck = 0;
+    s.tick(60 * 6, () => {
+      won ||= s.m.ball.owner === s.h;
+      stuck = s.c.press && s.m.ball.owner === s.h ? stuck + 1 : 0;
+      check(stuck < 3, 'pressure should end once the ball is won');
+      if (s.c.charge || s.c.buffered) kicked = true;
+    });
     if (won) wins++;
-    check(!won || s.c.press === null, 'pressure should end once the ball is won');
   }
   console.log({ pressureWins: `${wins}/10` });
   check(wins >= 6, 'pressure rarely wins the ball');
   check(!kicked, 'held pressure turned into a kick');
+}
+
+// Holding pressure carries on after any other button, a slide included.
+for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
+  const s = setup();
+  s.foe.pos.set(30, 0, 6); give(s.m, s.foe, -0.5);
+  s.tick();
+  s.inp.press('KeyJ'); s.tick(30);
+  s.inp.press(other); s.tick(4); s.inp.release(other);
+  s.tick(65);
+  check(s.c.press && s.h.stun <= 0 && s.h.vel.lenXZ() > 3, `${other} interrupted held pressure`);
+  s.m.state = 'halftime'; s.m.stateTime = -9; s.c.update(1 / 60, true);
+  check(!s.c.press, 'no pressing while play is stopped');
+  s.m.state = 'play'; s.c.update(1 / 60, true);
+  check(s.c.press, 'held pressure should resume when play does');
+  s.inp.release('KeyJ'); s.c.update(1 / 60, true);
+  check(!s.c.press, 'letting go stops the pressure');
 }
 
 // Slide goes at the ball even when not looking straight at it.
