@@ -1,4 +1,4 @@
-import { V3, clamp, dirFromYaw } from './vec.js';
+import { V3, clamp } from './vec.js';
 import { ROLE } from './player.js';
 import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT } from './constants.js';
 
@@ -21,7 +21,6 @@ function faceToward(p, x, z) { return Math.atan2(z - p.pos.z, x - p.pos.x); }
 
 // Earliest point where `p` can meet the loose ball.
 function interceptPoint(m, p, out) {
-  const b = m.ball;
   const speed = 7.2;
   for (let t = 0; t <= 3; t += 0.15) {
     m.predictBall(t, out);

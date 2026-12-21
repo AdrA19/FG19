@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
 import { CLUBS } from './sim/teams.js';
-import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, GOAL_W, BOX_DEPTH, BOX_W } from './sim/constants.js';
+import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
 import { PlayerView } from './render/players.js';
@@ -49,7 +49,7 @@ const audio = new Audio();
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
-const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), from: new THREE.Vector3(), blend: 1, bob: 0 };
+const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), from: new THREE.Vector3(), blend: 1 };
 const ballQuat = new THREE.Quaternion();
 
 function startMatch() {
@@ -224,7 +224,6 @@ function updateCamera(dt) {
 
   if (fps) {
     const sp = Math.hypot(h.vel.x, h.vel.z);
-    camState.bob = sp > 0.5 && h.onGround ? camState.bob : camState.bob * 0.9;
     const bob = Math.sin(h.animPhase * 2) * 0.035 * Math.min(1, sp / 7);
     const sway = Math.cos(h.animPhase) * 0.025 * Math.min(1, sp / 7);
     const f = dirFromYaw(controller.yaw);

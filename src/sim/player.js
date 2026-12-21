@@ -40,7 +40,7 @@ export class Player {
     this.celebrate = 0;
     this.animPhase = Math.random() * 10;
     // AI scratch state
-    this.ai = { next: 0, target: new V3(), run: 0, decide: 0, wantPass: 0 };
+    this.ai = { target: new V3(), run: 0, decide: 0 };
   }
 
   get facing() { return dirFromYaw(this.yaw); }

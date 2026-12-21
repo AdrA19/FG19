@@ -218,7 +218,7 @@ export function buildWorld(renderer) {
   let ai = 0;
   const addBoard = (x, z, len, rotY) => {
     const [t, bg, fg] = ads[ai++ % ads.length];
-    const mat = new THREE.MeshStandardMaterial({ map: boardTexture(t, bg, fg), emissive: '#ffffff', emissiveIntensity: 0.35, emissiveMap: null });
+    const mat = new THREE.MeshStandardMaterial({ map: boardTexture(t, bg, fg), emissive: '#ffffff', emissiveIntensity: 0.35 });
     mat.emissiveMap = mat.map;
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, boardH, 0.15), mat);
     m.position.set(x, boardH / 2, z);

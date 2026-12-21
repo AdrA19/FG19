@@ -1,6 +1,5 @@
 import { V3, clamp, dirFromYaw } from './sim/vec.js';
-import { HALF_L, HALF_W, HEAD_H, GOAL_W } from './sim/constants.js';
-import { ROLE } from './sim/player.js';
+import { HEAD_H, GOAL_W } from './sim/constants.js';
 
 const CHARGE_TIME = 0.95; // seconds to full power
 const BUFFER_TIME = 0.4; // a kick released just before the ball arrives still happens
@@ -24,7 +23,6 @@ export class HumanController {
     this.aimPoint = new V3();
     this.aimValid = false;
     this.passCandidate = null;
-    this.switchTime = -10;
   }
 
   get power() { return this.charge ? clamp(this.charge.t / CHARGE_TIME, 0, 1) : 0; }
@@ -78,7 +76,6 @@ export class HumanController {
     // On switching player, look toward the ball.
     if (h !== this.lastHuman) {
       this.lastHuman = h;
-      this.switchTime = performance.now() / 1000;
       if (fps) {
         this.yaw = Math.atan2(m.ball.pos.z - h.pos.z, m.ball.pos.x - h.pos.x);
         this.pitch = -0.12;

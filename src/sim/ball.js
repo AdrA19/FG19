@@ -42,8 +42,6 @@ export class Ball {
     this.owner = null;
   }
 
-  get onGround() { return this.pos.y <= BALL_R + 0.005 && Math.abs(this.vel.y) < 0.5; }
-
   step(dt) {
     const v = this.vel;
     this.prev.copy(this.pos);
@@ -164,18 +162,9 @@ export class Ball {
     if (Math.abs(p.x) > BOARD_X && p.y < 1.0) { p.x = Math.sign(p.x) * BOARD_X; v.x *= -0.4; this.events.push({ type: 'board', strength: Math.abs(v.x) }); }
     if (Math.abs(p.z) > BOARD_Z && p.y < 1.0) { p.z = Math.sign(p.z) * BOARD_Z; v.z *= -0.4; this.events.push({ type: 'board', strength: Math.abs(v.z) }); }
   }
-
-  // Predict where the ball will be after t seconds (fast, coarse integration).
-  predict(t, out = new V3(), stepDt = 1 / 30) {
-    const sim = PREDICT_BALL;
-    sim.pos.copy(this.pos); sim.prev.copy(this.pos); sim.vel.copy(this.vel); sim.spin.copy(this.spin);
-    let elapsed = 0;
-    while (elapsed < t) { const h = Math.min(stepDt, t - elapsed); sim.step(h); elapsed += h; }
-    sim.events.length = 0;
-    return out.copy(sim.pos);
-  }
 }
 
+// Scratch ball for the trajectory solver.
 const PREDICT_BALL = new Ball();
 
 // Shoot a ball from `from` at `speed` with heading toward `target`, and solve

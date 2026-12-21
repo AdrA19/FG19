@@ -132,9 +132,7 @@ export class Match {
     this.stateTime = 0;
     this.passTarget = null;
     this.offsideFlags.clear();
-    const ballY = type === 'throw' ? 0 : BALL_R;
     this.ball.reset(at.x, at.z);
-    this.ball.pos.y = ballY || BALL_R;
     for (const p of this.players) { p.holding = false; p.slide = 0; p.dive = 0; }
     if (!taker) {
       let best = null, bd = 1e9;
@@ -267,8 +265,7 @@ export class Match {
     const b = this.ball;
     b.vel.set(0, 0, 0);
     b.spin.set(0, 0, 0);
-    if (r.type === 'throw') b.pos.set(r.at.x, BALL_R, r.at.z);
-    else b.pos.set(r.at.x, BALL_R, r.at.z);
+    b.pos.set(r.at.x, BALL_R, r.at.z);
     // Taker can only shuffle around the ball.
     const t = r.taker;
     tmpA.copy(t.pos).sub(r.at); tmpA.y = 0;
@@ -307,10 +304,6 @@ export class Match {
   }
 
   // ----------------------------------------------------------- ball control
-  footPoint(p, out = new V3()) {
-    const f = dirFromYaw(p.yaw, tmpB);
-    return out.set(p.pos.x + f.x * 0.42, BALL_R, p.pos.z + f.z * 0.42);
-  }
 
   controlBall(dt) {
     const b = this.ball;
@@ -669,7 +662,7 @@ export class Match {
     if (this.state !== 'play') return;
     this.emit('whistle', {});
     const at = victim.pos.clone();
-    at.z = clamp(at.z, -HALF_W + 0.5, HALF_W + -0.5);
+    at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
     at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
     if (this.inOwnBox(offender, at)) {
       const gx = this.goalX(offender.team);
