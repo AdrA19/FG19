@@ -172,15 +172,35 @@ function ballTexture() {
 
 export function buildWorld(renderer, clubs = null) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#050a16');
-  scene.fog = new THREE.Fog('#0a1324', 160, 420);
+  scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog('#000000', 160, 420);
 
-  // Night sky: gradient dome + stars
+  // Sky dome: stars at night; sun and drifting clouds by day (see setDay).
+  const SUN_DIR = new THREE.Vector3(-30, 60, 25).normalize();
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#02040b') }, horizon: { value: new THREE.Color('#1c2c52') } },
+    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SUN_DIR }, day: { value: 0 }, time: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.6)), 1.0); }',
+    fragmentShader: `
+      uniform vec3 top, horizon, sunDir; uniform float day, time; varying vec3 vP;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        vec3 d = normalize(vP);
+        float h = clamp(d.y * 1.6, 0.0, 1.0);
+        vec3 c = mix(horizon, top, pow(h, 0.6));
+        if (day > 0.5 && d.y > 0.02) {
+          vec2 p = d.xz / (d.y + 0.25) * 2.2 + time * 0.006;
+          float n = noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.27 + noise(p * 4.3 + 3.0) * 0.15 + noise(p * 8.7) * 0.08;
+          c = mix(c, vec3(0.88), smoothstep(0.5, 0.78, n) * 0.85 * smoothstep(0.02, 0.2, d.y));
+          float s = max(dot(d, sunDir), 0.0);
+          c += vec3(1.0, 0.9, 0.7) * (pow(s, 2500.0) * 6.0 + pow(s, 60.0) * 0.25);
+        }
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
   });
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
   const starPos = [];
@@ -191,9 +211,10 @@ export function buildWorld(renderer, clubs = null) {
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false })));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false }));
+  scene.add(stars);
 
-  // Lights: night match under floodlights
+  // Lights: floodlights at night, sunshine by day (levels are set in setDay)
   const hemi = new THREE.HemisphereLight('#bcd3ff', '#28401f', 0.9);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffffff', 2.4);
@@ -206,9 +227,11 @@ export function buildWorld(renderer, clubs = null) {
   sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
   // Floodlight fill from the other corners (no shadows, keeps it cheap)
+  const fills = [];
   for (const [x, z, i] of [[45, -30, 0.7], [-45, -30, 0.5], [45, 30, 0.5]]) {
     const l = new THREE.DirectionalLight('#dfe8ff', i);
     l.position.set(x, 45, z);
+    fills.push([l, i]);
     scene.add(l);
   }
 
@@ -294,11 +317,13 @@ export function buildWorld(renderer, clubs = null) {
   // Advertising boards (the ball bounces off these in the sim)
   const ads = [['TOUCHLINE', '#0b3d91', '#ffffff'], ['PLAY FAIR', '#1c1c1c', '#ffd21f'], ['FIRST PERSON FOOTBALL', '#b3122e', '#ffffff'], ['GRASSROOTS', '#0e6b3a', '#ffffff']];
   const boardH = 0.9;
+  const boardMats = [];
   let ai = 0;
   const addBoard = (x, z, len, rotY) => {
     const [t, bg, fg] = ads[ai++ % ads.length];
     const mat = new THREE.MeshStandardMaterial({ map: boardTexture(t, bg, fg), emissive: '#ffffff', emissiveIntensity: 0.35 });
     mat.emissiveMap = mat.map;
+    boardMats.push(mat);
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, boardH, 0.15), mat);
     m.position.set(x, boardH / 2, z);
     m.rotation.y = rotY;
@@ -363,6 +388,7 @@ export function buildWorld(renderer, clubs = null) {
   const lampMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 4 });
   const frameMat2 = new THREE.MeshStandardMaterial({ color: '#2b2f38', roughness: 0.6, metalness: 0.4 });
   const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff4dc', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  const glows = [];
   const bulbGeo = new THREE.BoxGeometry(1.2, 0.9, 0.2);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 45), concrete);
@@ -380,6 +406,7 @@ export function buildWorld(renderer, clubs = null) {
       head.add(bulb);
     }
     const glow = new THREE.Sprite(glowMat);
+    glows.push(glow);
     glow.scale.set(18, 18, 1);
     glow.position.set(0, 0, 1);
     head.add(glow);
@@ -425,5 +452,28 @@ export function buildWorld(renderer, clubs = null) {
   aimDot.visible = false;
   scene.add(aimDot);
 
-  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats };
+  /** Day match (light mode) or night match under floodlights (dark mode). */
+  function setDay(day) {
+    skyMat.uniforms.day.value = day ? 1 : 0;
+    skyMat.uniforms.top.value.set(day ? '#2f7fd0' : '#02040b');
+    skyMat.uniforms.horizon.value.set(day ? '#b4d6ee' : '#1c2c52');
+    scene.background.set(day ? '#b4d6ee' : '#050a16');
+    scene.fog.color.set(day ? '#b4d6ee' : '#0a1324');
+    scene.fog.near = day ? 220 : 160; scene.fog.far = day ? 700 : 420;
+    stars.visible = !day;
+    hemi.color.set(day ? '#dcecff' : '#bcd3ff'); hemi.groundColor.set(day ? '#a8a498' : '#28401f');
+    hemi.intensity = day ? 1.7 : 0.9;
+    sun.color.set(day ? '#fff1d6' : '#ffffff'); sun.intensity = day ? 3.4 : 2.4;
+    for (const [l, i] of fills) l.intensity = day ? i * 0.35 : i;
+    for (const mt of boardMats) mt.emissiveIntensity = day ? 0.05 : 0.35;
+    for (const g of glows) g.visible = !day;
+    lampMat.emissiveIntensity = day ? 0.1 : 4;
+    stripMat.emissiveIntensity = day ? 0 : 1.1;
+    concrete.color.set(day ? '#a9a89f' : '#3a3f4a');
+    roofMat.color.set(day ? '#d8d5ca' : '#20242c');
+    apron.material.color.set(day ? '#5d7a4c' : '#2a3b2a');
+  }
+  setDay(false);
+
+  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats, setDay, skyTime: skyMat.uniforms.time };
 }

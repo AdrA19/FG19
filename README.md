@@ -48,6 +48,10 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 The **touch cam** (a small over-the-shoulder view) pops up when the ball is at your feet but out of your first-person view.
 
+## Light and dark
+
+**Light** mode is an ivory interface and a day match in the sun; **dark** mode is a slate interface and a night match under floodlights. Pick one on the menu or the pause screen; **Auto** follows your device.
+
 ## Game plan & tactics
 
 Set before kick-off on the menu, or mid-match with **T** (or quick mentality keys **1–5**). Your AI teammates follow it:

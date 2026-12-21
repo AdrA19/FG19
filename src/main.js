@@ -22,7 +22,7 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, theme: 'auto', volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -62,6 +62,16 @@ function resize() {
 }
 addEventListener('resize', resize);
 applyQuality();
+// Light mode plays by day, dark mode at night. Auto follows the device.
+const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  world.setDay(!dark);
+  bloom.strength = dark ? 0.32 : 0.06;
+}
+prefersDark.addEventListener('change', applyTheme);
+applyTheme();
 
 const input = new Input(canvas);
 const audio = new Audio();
@@ -154,7 +164,9 @@ function initMenu() {
       b.classList.toggle('on', String(settings[key]) === b.dataset.v);
       b.addEventListener('click', () => {
         settings[key] = b.dataset.v; saveSettings();
-        for (const o of seg.querySelectorAll('button')) o.classList.toggle('on', o === b);
+        // The same option can appear in both the menu and the pause screen.
+        for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
+        if (key === 'theme') applyTheme();
       });
     }
   }
@@ -505,6 +517,7 @@ function frame(now) {
     camera.lookAt(0, 0, 0);
   }
   input.endFrame();
+  world.skyTime.value = now / 1000;
   // Crowd bounces when excited
   const ex = Math.min(1.5, audio.excite) * (running ? 1 : 0);
   for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
