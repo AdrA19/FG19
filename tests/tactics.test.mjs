@@ -26,3 +26,20 @@ m.setTactics(0, { formation: '5-3-2' });
 const defs = m.teams[0].players.filter((p) => p.role === 'DEF').length;
 if (defs !== 5) { console.error('formation change failed', defs); process.exit(1); }
 console.log('formation switch ok');
+
+// Switching is manual by default: passing and set pieces keep the same player.
+{
+  const m2 = new Match({ humanTeam: 0, seed: 5 });
+  m2.setHuman(m2.teams[0].players[2]); // an idle defender: the AI kicks off and plays around them
+  const start = m2.human;
+  let teamKicks = 0;
+  for (let i = 0; i < 120 * 90; i++) {
+    m2.update(1 / 120);
+    for (const e of m2.drainEvents()) if (e.type === 'kick' && e.player.team === 0) teamKicks++;
+  }
+  if (teamKicks < 5) { console.error('AI teammates did not play'); process.exit(1); }
+  if (m2.human !== start) { console.error('human was auto-switched'); process.exit(1); }
+  m2.switchToBest();
+  if (m2.human === start) { console.error('manual switch failed'); process.exit(1); }
+  console.log('manual switching ok');
+}

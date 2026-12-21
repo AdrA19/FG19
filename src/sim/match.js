@@ -21,7 +21,7 @@ const tmpB = new V3();
 
 export class Match {
   constructor(opts = {}) {
-    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, seed: 7, clubs: null, autoSwitch: true }, opts);
+    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, seed: 7, clubs: null, autoSwitch: false }, opts);
     this.rng = makeRng(this.opts.seed);
     this.diff = DIFFICULTY[this.opts.difficulty] || DIFFICULTY.pro;
     this.ball = new Ball();
@@ -153,7 +153,7 @@ export class Match {
     taker.pos.set(at.x - toward.x * 0.7, 0, at.z - toward.z * 0.7);
     taker.vel.set(0, 0, 0);
     taker.yaw = Math.atan2(toward.z, toward.x);
-    if (team.id === this.opts.humanTeam && !this.opts.playerLock && taker.role !== ROLE.GK) this.setHuman(taker);
+    if (team.id === this.opts.humanTeam && this.opts.autoSwitch && !this.opts.playerLock && taker.role !== ROLE.GK) this.setHuman(taker);
     this.restart = { type, team: teamId, at: at.clone(), taker };
     const labels = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
     this.emit('restart', { kind: type, team: teamId, text: labels[type] });
@@ -590,8 +590,8 @@ export class Match {
       this.stateTime = 0;
       this.restart = null;
     }
-    // In team mode, control follows the pass.
-    if (p.isHuman && spec.receiver && !this.opts.playerLock && spec.receiver.role !== ROLE.GK) this.setHuman(spec.receiver);
+    // With auto-switch on, control follows the pass.
+    if (p.isHuman && spec.receiver && this.opts.autoSwitch && !this.opts.playerLock && spec.receiver.role !== ROLE.GK) this.setHuman(spec.receiver);
     return true;
   }
 

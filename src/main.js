@@ -17,7 +17,7 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, invertY: false, volume: 0.6, view: 'fps', control: 'switch', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, invertY: false, volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -56,7 +56,7 @@ function startMatch() {
   const clubs = [CLUBS[settings.home], CLUBS[settings.away === settings.home ? (settings.home + 1) % CLUBS.length : settings.away]];
   match = new Match({
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
-    playerLock: settings.control === 'lock', clubs, seed: (Math.random() * 1e9) | 0,
+    playerLock: settings.control === 'lock', autoSwitch: settings.autoSwitch === 'on', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, null],
   });
   for (const v of views) scene.remove(v.root);

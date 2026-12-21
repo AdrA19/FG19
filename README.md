@@ -1,6 +1,6 @@
 # Touchline — First-Person Football
 
-An original 11-a-side football game for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and switch between teammates (or lock to one player in Pro mode). A classic broadcast camera is there too.
+An original 11-a-side football game for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim shots with the crosshair, and control one player at a time: you choose when to switch (Tab / Z), or lock to one player in Pro mode. A classic broadcast camera is there too.
 
 Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
@@ -27,7 +27,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Q / E (hold) | Curl the next kick left / right |
 | F | Tackle; slide tackle while sprinting |
 | Space | Jump (headers) |
-| Tab / Z | Switch to the teammate best placed for the ball |
+| Tab / Z | Switch to the teammate best placed for the ball (the only way you change player, unless you turn auto-switch on in the menu) |
 | R | Call for the ball |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
