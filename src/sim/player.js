@@ -98,8 +98,9 @@ export class Player {
       const want = Math.hypot(tx, tz), sp = v.lenXZ();
       // Studs grip: quick off the mark, slower to reach top speed, and hard
       // braking and cutting, so nobody drifts wide or glides to a stop.
-      const accel = (13 + 3 * this.attrs.pace) * (1 - 0.5 * Math.min(1, sp / SPRINT_SPEED)) * dt;
-      const grip = 30 * dt;
+      // The player you control answers faster still.
+      const accel = ((this.isHuman ? 26 : 13) + 3 * this.attrs.pace) * (1 - 0.5 * Math.min(1, sp / SPRINT_SPEED)) * dt;
+      const grip = (this.isHuman ? 45 : 30) * dt;
       const ux = want > 0 ? tx / want : 0, uz = want > 0 ? tz / want : 0;
       const along = v.x * ux + v.z * uz; // speed we already have the right way
       const sx = v.x - ux * along, sz = v.z - uz * along, side = Math.hypot(sx, sz);

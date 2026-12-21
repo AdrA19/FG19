@@ -968,16 +968,18 @@ export class Match {
       for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
         if (p === h || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
         const d = p.pos.distXZ(b.pos);
-        if (d < bd) { bd = d; best = p; }
+        // Straight back to the last one only for a clear reason.
+        if (d < (p === this.leftPlayer && this.time - this.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
       }
     }
     if (best !== this.nearer) { this.nearer = best; this.nearerFrom = this.time; }
     // A player you picked by hand stays yours for a moment.
-    if (!best || this.time - this.nearerFrom < 0.15 || this.time - (this.lastSwitch ?? -9) < 0.5 || this.time - (this.pickedAt ?? -9) < 1.5) return;
+    if (!best || this.time - this.nearerFrom < 0.03 || this.time - (this.lastSwitch ?? -9) < 0.25 || this.time - (this.pickedAt ?? -9) < 1.5) return;
     this.autoTo(best);
   }
 
   autoTo(p) {
+    this.leftPlayer = this.human;
     this.setHuman(p);
     this.lastSwitch = this.time;
   }

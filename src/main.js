@@ -171,7 +171,7 @@ initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(tr
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
-const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), from: new THREE.Vector3(), blend: 1 };
+const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
 function startMatch(forLeague = false) {
@@ -203,7 +203,7 @@ function startMatch(forLeague = false) {
   audio.start(); audio.setVolume(settings.volume);
   audio.whistle();
   if (viewMode === 'fps') input.lock();
-  camState.blend = 1;
+  camState.cut = true;
 }
 
 /** Teams in scoreboard order: home side first. */
@@ -261,7 +261,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
     if (viewMode === 'fps') input.lock(); else input.unlock();
-    camState.blend = 0; camState.from.copy(camera.position);
+    camState.cut = true;
   }
 });
 // Scroll wheel zooms; each view remembers its own zoom.
@@ -270,8 +270,8 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (!running || paused) return;
   // Wheels report pixels, lines or pages.
-  const step = clamp(e.deltaY * [1, 33, 400][e.deltaMode], -120, 120);
-  zoom[viewMode] = clamp(zoom[viewMode] * Math.exp(-step * 0.0015), 0.75, 4);
+  const step = clamp(e.deltaY * [1, 33, 400][e.deltaMode], -240, 240);
+  zoom[viewMode] = clamp(zoom[viewMode] * Math.exp(-step * 0.0025), 0.75, 4);
   settings.zoom = zoom; saveSettings();
 }, { passive: false });
 canvas.addEventListener('click', () => { if (running && !paused && viewMode === 'fps' && !input.locked) input.lock(); });
@@ -418,7 +418,6 @@ function handleEvents() {
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
         break;
       }
-      case 'switch': camState.blend = 0; camState.from.copy(camera.position); break;
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
@@ -475,8 +474,10 @@ function cursorSpot() {
 function updateCamera(dt) {
   const h = match.human;
   const fps = viewMode === 'fps' && h;
-  const targetFov = (fps ? FOV + (h.input.sprint && Math.hypot(h.vel.x, h.vel.z) > 6 ? 7 : 0) : 42) / zoom[viewMode];
-  camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+  // Zoom answers at once; only the slight widening at a sprint eases in.
+  const rushing = fps && h.input.sprint && Math.hypot(h.vel.x, h.vel.z) > 6;
+  camState.rush += ((rushing ? 7 : 0) - camState.rush) * Math.min(1, dt * 8);
+  camera.fov = (fps ? FOV + camState.rush : 42) / zoom[viewMode];
   camera.updateProjectionMatrix();
 
   if (fps) {
@@ -487,10 +488,7 @@ function updateCamera(dt) {
     let y = h.pos.y + HEAD_H - 0.06 + bob;
     if (h.slide > 0) y -= 0.9;
     tmpV.set(h.pos.x + f.x * 0.12 - f.z * sway, y, h.pos.z + f.z * 0.12 + f.x * sway);
-    // Smooth hop between players on switch
-    camState.blend = Math.min(1, camState.blend + dt / 0.35);
-    const k = 1 - Math.pow(1 - camState.blend, 3);
-    camera.position.lerpVectors(camState.from, tmpV, k);
+    camera.position.copy(tmpV);
     camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : 0);
   } else {
     const b = match.ball.pos;
@@ -498,10 +496,10 @@ function updateCamera(dt) {
     if (match.cage) tmpV.set(b.x * 0.5, 15, HALF_W + 13);
     else tmpV.set(tx, 19, HALF_W + 15 + b.z * 0.12);
     tmpV2.set(clamp(b.x * 0.95, -HALF_L, HALF_L), 0, b.z * 0.55);
-    camState.pos.lerp(tmpV, Math.min(1, dt * 2.5));
-    camState.look.lerp(tmpV2, Math.min(1, dt * 3));
-    camState.blend = Math.min(1, camState.blend + dt / 0.6);
-    camera.position.lerpVectors(camState.from, camState.pos, 1 - Math.pow(1 - camState.blend, 3));
+    camState.pos.lerp(tmpV, camState.cut ? 1 : Math.min(1, dt * 9));
+    camState.look.lerp(tmpV2, camState.cut ? 1 : Math.min(1, dt * 11));
+    camState.cut = false;
+    camera.position.copy(camState.pos);
     camera.lookAt(camState.look);
   }
 }
@@ -533,7 +531,7 @@ function syncScene(dt) {
   const fps = viewMode === 'fps';
   for (const v of views) {
     const isMe = v.p === h;
-    v.setFirstPerson(fps && isMe && camState.blend > 0.6);
+    v.setFirstPerson(fps && isMe);
     const showLabel = fps ? (!isMe && v.p.team === h?.team) : false;
     v.update(camera, showLabel, match.ball.pos, performance.now() / 1000, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
@@ -551,7 +549,7 @@ function syncScene(dt) {
   if (h) {
     // Shrinks in on the new player after a switch.
     world.meRing.position.set(h.pos.x, 0.025, h.pos.z);
-    world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.35));
+    world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.15));
   }
   if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.75 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
   // Crosshair landing marker on the goal mouth
