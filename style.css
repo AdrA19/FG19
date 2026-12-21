@@ -1,5 +1,5 @@
 /* Sonion theme: ivory and white panels, slate text, clay-orange accent.
-   Source Serif 4 for text, JetBrains Mono for labels, keys and numbers. */
+   One font for everything: Source Serif 4, or JetBrains Mono in pixel mode. */
 :root {
   --ivory: #FAF9F5;
   --white: #FFFFFF;
@@ -13,8 +13,7 @@
   --green: #788C5D;
   --mid-gray: #B0AEA5;
   --light-gray: #E8E6DC;
-  --serif: "Source Serif 4", Georgia, serif;
-  --mono: "JetBrains Mono", "Courier New", monospace;
+  --font: "Source Serif 4", Georgia, serif;
   --card-shadow: 0 2px 10px rgba(25, 25, 25, 0.12);
   --glass: rgba(255, 255, 255, 0.94);
   --light: #FAF9F5; /* text on orange or over the pitch, in both themes */
@@ -35,11 +34,25 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #191919; color: var(--slate); font-family: var(--serif); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #191919; color: var(--slate); font-family: var(--font); }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { display: none !important; }
 body[data-view=broadcast] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2256%22 viewBox=%220 0 56 56%22 fill=%22none%22 stroke-linecap=%22round%22%3E%3Cg stroke=%22%23191919%22 stroke-width=%227%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2217%22/%3E%3Cpath d=%22M28 4v12M28 40v12M4 28h12M40 28h12%22/%3E%3C/g%3E%3Cg stroke=%22%23FAF9F5%22 stroke-width=%223.5%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2217%22/%3E%3Cpath d=%22M28 4v12M28 40v12M4 28h12M40 28h12%22/%3E%3C/g%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%223.5%22 fill=%22%23D97757%22/%3E%3C/svg%3E") 28 28, crosshair; }
 .pixel #view { image-rendering: pixelated; }
+.pixel { --font: "JetBrains Mono", "Courier New", monospace; }
+/* Its letters are wider. */
+.pixel #menu nav button { font-size: 14px; padding: 0 11px; }
+.pixel #menu nav .brand { font-size: 19px; }
+.pixel .hero h1 { letter-spacing: -0.08em; font-size: clamp(64px, 12vw, 168px); }
+.pixel .hero p { font-size: clamp(15px, 1.5vw, 19px); }
+.pixel .cta button { font-size: 16px !important; }
+.pixel .modes b { font-size: 20px; }
+.pixel .modes span, .pixel #home-league p, .pixel table.league, .pixel .lg-list { font-size: 13px; }
+.pixel .seg button, .pixel select { font-size: 12px; }
+.pixel .row label { font-size: 14px; }
+.pixel #controls-panel { width: 256px; font-size: 11.5px; }
+.pixel .act { font-size: 11px; }
+.pixel #hint { font-size: 13px; }
 body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only { display: none; }
 
 /* ------------------------------------------------------------ HUD */
@@ -48,12 +61,12 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
   background: var(--glass); color: var(--slate); border: 1px solid var(--light-gray);
   border-radius: 8px; box-shadow: var(--card-shadow);
 }
-#scoreboard { position: absolute; top: 16px; left: 16px; display: flex; align-items: stretch; overflow: hidden; font-family: var(--mono); font-weight: 700; font-size: 15px; }
+#scoreboard { position: absolute; top: 16px; left: 16px; display: flex; align-items: stretch; overflow: hidden; font-family: var(--font); font-weight: 700; font-size: 15px; }
 #scoreboard span { padding: 7px 12px; }
 #scoreboard .team { min-width: 58px; text-align: center; border-bottom: 3px solid var(--c, var(--mid-gray)); }
 #scoreboard .score { background: var(--orange); color: var(--light); font-variant-numeric: tabular-nums; }
 #scoreboard .clock { background: var(--ivory); color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; border-left: 1px solid var(--light-gray); }
-#tactic-tag { position: absolute; top: 62px; left: 16px; font-family: var(--mono); font-size: 11px; color: var(--text-3); padding: 4px 9px; }
+#tactic-tag { position: absolute; top: 62px; left: 16px; font-family: var(--font); font-size: 11px; color: var(--text-3); padding: 4px 9px; }
 
 #crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 96px; height: 96px; }
 #crosshair svg { overflow: visible; }
@@ -63,16 +76,16 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #crosshair .ring { fill: none; stroke: var(--orange); stroke-width: 4; stroke-dasharray: 163.4; stroke-dashoffset: 163.4; transform: rotate(-90deg); transform-origin: 32px 32px; stroke-linecap: round; }
 #crosshair.hot .ring { stroke: var(--orange-press); }
 #crosshair.reach line { stroke: var(--orange); }
-#curl-ind { position: absolute; top: 102px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--light); text-shadow: 0 1px 3px rgba(25,25,25,0.9); white-space: nowrap; }
+#curl-ind { position: absolute; top: 102px; left: 50%; transform: translateX(-50%); font-family: var(--font); font-size: 12px; font-weight: 700; color: var(--light); text-shadow: 0 1px 3px rgba(25,25,25,0.9); white-space: nowrap; }
 
 #powerbar { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); width: 260px; height: 10px; background: rgba(250,249,245,0.6); border: 1px solid var(--light-gray); border-radius: 5px; overflow: hidden; }
 #powerfill { height: 100%; width: 0; background: linear-gradient(90deg, var(--green), var(--orange) 75%, var(--orange-press)); }
 
 #ball-arrow { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; color: var(--orange); font-size: 26px; text-align: center; line-height: 34px; text-shadow: 0 0 6px rgba(25,25,25,0.6); }
-#ball-dist { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--light); text-shadow: 0 1px 3px rgba(25,25,25,0.9); }
+#ball-dist { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-family: var(--font); font-size: 11px; font-weight: 700; color: var(--light); text-shadow: 0 1px 3px rgba(25,25,25,0.9); }
 
 #player-card { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
-#pc-num { font-family: var(--mono); font-size: 24px; font-weight: 700; width: 40px; text-align: center; color: var(--orange); }
+#pc-num { font-family: var(--font); font-size: 24px; font-weight: 700; width: 40px; text-align: center; color: var(--orange); }
 #pc-name { font-weight: 600; font-size: 15px; margin-bottom: 5px; }
 #stamina { width: 130px; height: 6px; background: var(--light-gray); border-radius: 3px; overflow: hidden; }
 #stamina-fill { height: 100%; background: var(--green); width: 100%; }
@@ -84,13 +97,13 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #hint:empty { display: none; }
 
 #feetcam-frame { position: absolute; bottom: 12px; left: 50%; width: 300px; height: 170px; transform: translateX(-50%); border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
-#feetcam-frame span { position: absolute; top: 4px; left: 8px; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--slate); background: var(--glass); padding: 1px 6px; border-radius: 4px; }
+#feetcam-frame span { position: absolute; top: 4px; left: 8px; font-family: var(--font); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--slate); background: var(--glass); padding: 1px 6px; border-radius: 4px; }
 
 /* Controls panel on the right side (H to hide) */
 #controls-panel { position: absolute; right: 16px; top: 16px; width: 236px; padding: 10px 12px 8px; font-size: 13px; }
 #controls-panel h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
-#controls-panel h3 small { font-family: var(--mono); font-size: 10px; font-weight: 400; color: var(--muted); }
-#controls-panel .group { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange); margin: 8px 0 3px; }
+#controls-panel h3 small { font-family: var(--font); font-size: 10px; font-weight: 400; color: var(--muted); }
+#controls-panel .group { font-family: var(--font); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange); margin: 8px 0 3px; }
 #controls-panel .ctl { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; color: var(--text-2); line-height: 1.3; }
 #controls-panel .when { display: none; }
 #controls-panel .when p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
@@ -98,11 +111,11 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #controls-panel .when .ctl { color: var(--slate); }
 #controls-panel .keys { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--light-gray); font-size: 12px; color: var(--text-2); }
 #controls-panel .keys kbd { min-width: 0; }
-kbd { font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--slate); background: var(--ivory); border: 1px solid var(--light-gray); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; white-space: nowrap; flex: none; min-width: 52px; text-align: center; }
+kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(--slate); background: var(--ivory); border: 1px solid var(--light-gray); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; white-space: nowrap; flex: none; min-width: 52px; text-align: center; }
 
 /* Action buttons: labels follow attack / defend */
 #actions { position: absolute; right: 272px; bottom: 16px; display: flex; align-items: flex-end; gap: 8px; }
-.act { --p: 0; position: relative; width: 66px; height: 66px; margin: 0 0 22px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--slate); font-family: var(--serif); font-size: 12.5px; font-weight: 700; box-shadow: var(--card-shadow), inset 0 0 0 3px var(--c); pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --c: var(--orange); }
+.act { --p: 0; position: relative; width: 66px; height: 66px; margin: 0 0 22px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--slate); font-family: var(--font); font-size: 12.5px; font-weight: 700; box-shadow: var(--card-shadow), inset 0 0 0 3px var(--c); pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --c: var(--orange); }
 .act[data-action=pass], .act[data-action=call] { --c: var(--green); }
 .act[data-action=lob], .act[data-action=switch] { --c: var(--blue); }
 .act[data-action=slide] { --c: var(--slate); }
@@ -124,7 +137,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(
 #stick.sprint { border-color: var(--orange); }
 #stick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: var(--card-shadow); }
 #touch-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
-#touch-top button { pointer-events: auto; min-height: 40px; padding: 0 14px; font-family: var(--serif); font-size: 14px; font-weight: 600; color: var(--slate); background: var(--glass); border: 1px solid var(--light-gray); border-radius: 8px; }
+#touch-top button { pointer-events: auto; min-height: 40px; padding: 0 14px; font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--slate); background: var(--glass); border: 1px solid var(--light-gray); border-radius: 8px; }
 .touch #minimap { top: 12px; right: 12px; bottom: auto; width: 150px; height: 98px; }
 .touch #scoreboard { top: 12px; left: 12px; font-size: 13px; }
 .touch #scoreboard span { padding: 6px 8px; }
@@ -156,21 +169,21 @@ body.pro .whole-team { display: none !important; }
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(25, 25, 25, 0.45); z-index: 10; }
 .panel { width: min(580px, 94vw); max-height: 94vh; overflow: auto; background: var(--ivory); color: var(--slate); border: 1px solid var(--light-gray); padding: 28px 32px; border-radius: 12px; box-shadow: 0 20px 60px rgba(25, 25, 25, 0.3); }
 .panel h2 { margin: 0 0 16px; font-weight: 700; }
-.sub { margin: 10px 0 22px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; font-family: var(--mono); font-size: 12px; }
+.sub { margin: 10px 0 22px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; font-family: var(--font); font-size: 12px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0; }
 .row label { color: var(--text-2); font-size: 15px; }
 .seg { display: flex; border-radius: 7px; overflow: hidden; border: 1px solid var(--light-gray); background: var(--white); }
-.seg button { background: transparent; color: var(--text-2); border: 0; border-left: 1px solid var(--light-gray); padding: 7px 11px; cursor: pointer; font-family: var(--serif); font-size: 14px; }
+.seg button { background: transparent; color: var(--text-2); border: 0; border-left: 1px solid var(--light-gray); padding: 7px 11px; cursor: pointer; font-family: var(--font); font-size: 14px; }
 .seg button:first-child { border-left: 0; }
 .seg button:hover { background: var(--ivory); }
 .seg button.on { background: var(--orange); color: var(--light); font-weight: 600; }
-select { background: var(--white); color: var(--slate); border: 1px solid var(--light-gray); border-radius: 6px; padding: 5px 8px; font-family: var(--serif); font-size: 14px; }
+select { background: var(--white); color: var(--slate); border: 1px solid var(--light-gray); border-radius: 6px; padding: 5px 8px; font-family: var(--font); font-size: 14px; }
 input[type=checkbox] { accent-color: var(--orange); width: 20px; height: 20px; }
 /* The fill (--f, set by main.js) and the knob both reach the very ends. */
 input[type=range] { -webkit-appearance: none; appearance: none; width: 220px; height: 28px; margin: 0; padding: 0; background: linear-gradient(90deg, var(--orange) var(--f, 50%), var(--light-gray) 0) center / 100% 6px no-repeat; cursor: pointer; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 3px var(--ivory); }
 input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 3px var(--ivory); }
-button.primary, button.secondary { width: 100%; margin-top: 16px; padding: 12px; font-family: var(--serif); font-weight: 700; font-size: 17px; border: 0; border-radius: 8px; cursor: pointer; background: var(--orange); color: var(--light); }
+button.primary, button.secondary { width: 100%; margin-top: 16px; padding: 12px; font-family: var(--font); font-weight: 700; font-size: 17px; border: 0; border-radius: 8px; cursor: pointer; background: var(--orange); color: var(--light); }
 button.primary:hover { background: var(--orange-press); }
 button.secondary { background: var(--white); color: var(--slate); border: 1px solid var(--light-gray); margin-top: 8px; }
 button.secondary:hover { background: var(--light-gray); }
@@ -179,13 +192,13 @@ summary { cursor: pointer; color: var(--text-3); font-weight: 600; }
 table.controls { width: 100%; border-collapse: collapse; margin-top: 8px; }
 table.controls td { padding: 5px 6px; border-bottom: 1px solid var(--light-gray); color: var(--text-2); }
 table.controls th { color: var(--slate); padding: 5px 6px; text-align: left; font-size: 12px; font-weight: 700; border-bottom: 1px solid var(--light-gray); }
-table.controls td:first-child { white-space: nowrap; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--orange); width: 1%; }
-#result-score { font-family: var(--mono); font-size: 38px; font-weight: 700; text-align: center; margin-bottom: 12px; }
-#result-stats td:nth-child(2) { color: var(--muted); font-family: var(--serif); font-weight: 400; }
-#error { position: fixed; bottom: 10px; left: 10px; right: 10px; background: var(--orange-press); color: var(--light); padding: 10px; font-family: var(--mono); z-index: 20; white-space: pre-wrap; }
+table.controls td:first-child { white-space: nowrap; font-family: var(--font); font-size: 12px; font-weight: 700; color: var(--orange); width: 1%; }
+#result-score { font-family: var(--font); font-size: 38px; font-weight: 700; text-align: center; margin-bottom: 12px; }
+#result-stats td:nth-child(2) { color: var(--muted); font-family: var(--font); font-weight: 400; }
+#error { position: fixed; bottom: 10px; left: 10px; right: 10px; background: var(--orange-press); color: var(--light); padding: 10px; font-family: var(--font); z-index: 20; white-space: pre-wrap; }
 .tactics-form .row { margin: 8px 0; }
 .tactics-form .seg button { padding: 6px 9px; font-size: 13px; }
-.tactics-form .note { font-size: 12px; color: var(--muted); margin: 2px 0 6px; font-family: var(--mono); }
+.tactics-form .note { font-size: 12px; color: var(--muted); margin: 2px 0 6px; font-family: var(--font); }
 
 /* ------------------------------------------------------------ home and its screens */
 #menu { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; }
@@ -197,7 +210,7 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--mono); f
 #menu :focus-visible, .panel :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 #menu nav { position: sticky; top: 0; z-index: 2; flex: none; display: flex; gap: 4px; align-items: stretch; padding: 0 max(4vw, 16px); background: color-mix(in srgb, var(--ivory) 97%, transparent); /* fully solid, Chrome can cut the same strip off the bottom of the canvas */ border-bottom: 1px solid var(--light-gray); overflow-x: auto; scrollbar-width: none; }
-#menu nav button { flex: none; min-height: 52px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; font: 600 16px var(--serif); color: var(--text-3); cursor: pointer; }
+#menu nav button { flex: none; min-height: 52px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; font: 600 16px var(--font); color: var(--text-3); cursor: pointer; }
 #menu nav button:hover { color: var(--slate); }
 #menu nav button[aria-current] { color: var(--slate); border-bottom-color: var(--orange); }
 #menu nav .brand { font-size: 21px; font-weight: 700; color: var(--slate); margin-right: auto; padding-left: 0; border-bottom-color: transparent !important; }
@@ -216,7 +229,7 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--mono); f
 .crest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .crest-row svg { width: 34px; height: 34px; }
 .modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 12px; overflow: hidden; background: var(--ivory); box-shadow: 0 16px 48px rgba(25, 25, 25, 0.28); }
-.modes button { text-align: left; min-height: 88px; padding: 16px 20px; background: none; border: 0; border-left: 1px solid var(--light-gray); color: var(--slate); font-family: var(--serif); cursor: pointer; }
+.modes button { text-align: left; min-height: 88px; padding: 16px 20px; background: none; border: 0; border-left: 1px solid var(--light-gray); color: var(--slate); font-family: var(--font); cursor: pointer; }
 .modes button:first-child { border-left: 0; }
 .modes b { display: block; font-size: 23px; }
 .modes span { font-size: 15px; color: var(--text-3); }
@@ -252,17 +265,17 @@ table.league tr.me td { background: color-mix(in srgb, var(--orange) 20%, var(--
 .lg-list li.me { font-weight: 700; }
 .lg-list span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lg-list small { color: var(--text-3); font-size: 14px; }
-.form i { display: inline-block; width: 22px; height: 22px; line-height: 22px; margin-left: 4px; border-radius: 5px; text-align: center; font: 700 12px/22px var(--mono); color: #FAF9F5; background: #5E5D59; }
+.form i { display: inline-block; width: 22px; height: 22px; line-height: 22px; margin-left: 4px; border-radius: 5px; text-align: center; font: 700 12px/22px var(--font); color: #FAF9F5; background: #5E5D59; }
 .form i.w { background: #55683d; } .form i.l { background: #a8472a; }
 .clubs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
-.clubs button { padding: 14px 8px; background: var(--white); color: var(--slate); border: 2px solid var(--light-gray); border-radius: 10px; font-family: var(--serif); cursor: pointer; }
+.clubs button { padding: 14px 8px; background: var(--white); color: var(--slate); border: 2px solid var(--light-gray); border-radius: 10px; font-family: var(--font); cursor: pointer; }
 .clubs button:hover { border-color: var(--muted); }
 .clubs button.on { border-color: var(--orange); }
 .clubs svg { width: 64px; height: 64px; }
 .clubs b { display: block; font-size: 16px; }
 .clubs small { color: var(--text-3); font-size: 13px; }
 .league-set { margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--light-gray); }
-button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--serif); color: var(--text-3); text-decoration: underline; cursor: pointer; }
+button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--font); color: var(--text-3); text-decoration: underline; cursor: pointer; }
 #pause-settings { margin-top: 18px; }
 
 @media (max-width: 860px) {

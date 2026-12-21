@@ -23,11 +23,14 @@ export class Input {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
       if (!this.locked) { if (!this.touch) this.cursor = { x: e.clientX, y: e.clientY }; return; }
+      // Some browsers report the jump to the locked position as a movement.
+      if (this.justLocked) { this.justLocked = false; return; }
       this.mouse.dx += e.movementX || 0;
       this.mouse.dy += e.movementY || 0;
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === el;
+      this.justLocked = this.locked;
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   }

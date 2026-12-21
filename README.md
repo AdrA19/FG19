@@ -58,7 +58,7 @@ In Settings and on the pause screen:
 
 - **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
-- **Pixel mode**: big square pixels and fewer colours. It works with any of the three.
+- **Pixel mode**: big square pixels and fewer colours. It works with any of the three. Text switches from Source Serif 4 to JetBrains Mono.
 
 ## Ball control
 
