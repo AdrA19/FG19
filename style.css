@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#scoreboard { position: absolute; top: 16px; left: 16px; display: flex; align-items: stretch; background: rgba(8, 12, 22, 0.85); border-radius: 6px; overflow: hidden; font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#scoreboard span { padding: 7px 12px; }
+#scoreboard .team { min-width: 56px; text-align: center; border-bottom: 3px solid var(--c, #888); }
+#scoreboard .score { background: #fff; color: #0b1020; font-variant-numeric: tabular-nums; }
+#scoreboard .clock { background: #1d2740; font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
+
+#crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; }
+#crosshair svg { overflow: visible; }
+#crosshair line { stroke: #fff; stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
+#crosshair .ring-bg { fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 4; }
+#crosshair .ring { fill: none; stroke: #ffe14d; stroke-width: 4; stroke-dasharray: 163.4; stroke-dashoffset: 163.4; transform: rotate(-90deg); transform-origin: 32px 32px; stroke-linecap: round; }
+#crosshair.hot .ring { stroke: #ff4d4d; }
+#crosshair.reach line { stroke: #6dff8a; }
+#curl-ind { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #ffe14d; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+
+#powerbar { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); width: 260px; height: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; overflow: hidden; }
+#powerfill { height: 100%; width: 0; background: linear-gradient(90deg, #6dff8a, #ffe14d 70%, #ff4d4d); }
+
+#ball-arrow { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; color: #fff; font-size: 26px; text-align: center; line-height: 34px; text-shadow: 0 0 6px #000; }
+#ball-dist { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; }
+
+#player-card { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; background: rgba(8,12,22,0.8); padding: 8px 12px; border-radius: 6px; }
+#pc-num { font-size: 26px; font-weight: 800; width: 40px; text-align: center; }
+#pc-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+#stamina { width: 130px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; }
+#stamina-fill { height: 100%; background: #6dff8a; width: 100%; }
+
+#minimap { position: absolute; right: 16px; bottom: 16px; background: rgba(10, 40, 18, 0.75); border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; }
+#toast { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); font-size: 54px; font-weight: 900; letter-spacing: 0.06em; text-shadow: 0 4px 20px rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+#toast.show { opacity: 1; }
+#hint { position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14px; background: rgba(0,0,0,0.45); padding: 5px 12px; border-radius: 4px; white-space: nowrap; }
+#hint:empty { display: none; }
+#tactic-tag { position: absolute; top: 60px; left: 16px; font-size: 12px; background: rgba(8,12,22,0.7); padding: 4px 9px; border-radius: 4px; opacity: 0.9; }
+
+.overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,25,50,0.75), rgba(3,6,12,0.92)); z-index: 10; }
+.panel { width: min(560px, 94vw); max-height: 94vh; overflow: auto; background: rgba(12, 18, 32, 0.95); border: 1px solid rgba(255,255,255,0.12); padding: 26px 30px; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+.panel h1 { margin: 0; font-size: 46px; letter-spacing: 0.12em; font-weight: 900; background: linear-gradient(90deg, #6dff8a, #ffe14d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.panel h2 { margin: 0 0 16px; }
+.sub { margin: 2px 0 20px; opacity: 0.75; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0; }
+.row label { opacity: 0.85; font-size: 14px; }
+.seg { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+.seg button { background: transparent; color: #fff; border: 0; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 13px; }
+.seg button.on { background: #ffe14d; color: #111; font-weight: 700; }
+select, input[type=range] { background: #1a2440; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; padding: 5px 8px; font: inherit; }
+button.primary, #quit { width: 100%; margin-top: 16px; padding: 12px; font: inherit; font-weight: 800; font-size: 16px; letter-spacing: 0.06em; border: 0; border-radius: 6px; cursor: pointer; background: #ffe14d; color: #111; }
+#quit { background: #26324f; color: #fff; margin-top: 8px; }
+details { margin-top: 16px; font-size: 13px; }
+summary { cursor: pointer; opacity: 0.85; }
+table.controls { width: 100%; border-collapse: collapse; margin-top: 8px; }
+table.controls td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+table.controls td:first-child { white-space: nowrap; font-weight: 700; color: #ffe14d; width: 1%; }
+#result-score { font-size: 40px; font-weight: 900; text-align: center; margin-bottom: 12px; }
+#error { position: fixed; bottom: 10px; left: 10px; right: 10px; background: #a00; padding: 10px; font-family: monospace; z-index: 20; white-space: pre-wrap; }
+#feetcam-frame { position: absolute; bottom: 12px; left: 50%; width: 300px; height: 170px; transform: translateX(-50%); border: 2px solid rgba(255,255,255,0.5); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+#feetcam-frame span { position: absolute; top: 4px; left: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; opacity: 0.8; }
+.tactics-form .row { margin: 8px 0; }
+.tactics-form .seg button { padding: 6px 9px; font-size: 12px; }
+.tactics-form .note { font-size: 12px; opacity: 0.65; margin: 2px 0 6px; }

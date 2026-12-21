@@ -1,0 +1,74 @@
+import { ROLE } from './player.js';
+
+const { GK, DEF, MID, FWD } = ROLE;
+const s = (role, x, z) => ({ role, x, z });
+
+// Formation slots for a team attacking +x with the ball on the centre spot.
+// Slot i is always filled by player index i, so changing formation mid-match
+// just moves people (and can change their role).
+export const FORMATIONS = {
+  '4-3-3': [s(GK, -50, 0), s(DEF, -31, -21), s(DEF, -34, -7), s(DEF, -34, 7), s(DEF, -31, 21),
+    s(MID, -16, -13), s(MID, -20, 0), s(MID, -16, 13), s(FWD, 2, -20), s(FWD, 6, 0), s(FWD, 2, 20)],
+  '4-4-2': [s(GK, -50, 0), s(DEF, -31, -21), s(DEF, -34, -7), s(DEF, -34, 7), s(DEF, -31, 21),
+    s(MID, -14, -22), s(MID, -18, -6), s(MID, -18, 6), s(FWD, 3, -5), s(FWD, 4, 5), s(MID, -14, 22)],
+  '4-2-3-1': [s(GK, -50, 0), s(DEF, -31, -21), s(DEF, -34, -7), s(DEF, -34, 7), s(DEF, -31, 21),
+    s(MID, -22, -7), s(MID, -22, 7), s(MID, -8, 0), s(FWD, -4, -20), s(FWD, 6, 0), s(FWD, -4, 20)],
+  '3-5-2': [s(GK, -50, 0), s(MID, -14, -26), s(DEF, -34, -11), s(DEF, -35, 0), s(DEF, -34, 11),
+    s(MID, -18, -9), s(MID, -21, 0), s(MID, -18, 9), s(FWD, 3, -6), s(FWD, 4, 6), s(MID, -14, 26)],
+  '5-3-2': [s(GK, -50, 0), s(DEF, -30, -24), s(DEF, -35, -10), s(DEF, -36, 0), s(DEF, -30, 24),
+    s(MID, -19, -12), s(DEF, -35, 10), s(MID, -19, 12), s(FWD, 0, -6), s(FWD, 2, 6), s(MID, -21, 0)],
+};
+
+// Mentality presets (quick keys 1-5).
+export const MENTALITY = [
+  { key: -2, label: 'Park the bus' },
+  { key: -1, label: 'Defensive' },
+  { key: 0, label: 'Balanced' },
+  { key: 1, label: 'Attacking' },
+  { key: 2, label: 'All-out attack' },
+];
+
+export const BUILDUP = {
+  possession: 'Possession — short, safe passing',
+  balanced: 'Balanced',
+  direct: 'Direct — long balls in behind',
+  counter: 'Counter — break fast when we win it',
+};
+
+export const PRESS = ['Stand off — hold shape', 'Press in our half', 'High press — hunt the ball'];
+export const LINE = ['Deep line', 'Normal line', 'High line'];
+export const WIDTH = ['Narrow', 'Balanced', 'Wide'];
+
+export function defaultTactics() {
+  return { formation: '4-3-3', mentality: 0, buildup: 'balanced', press: 1, line: 1, width: 1, crosses: true };
+}
+
+export function describe(t) {
+  return `${t.formation} · ${MENTALITY.find((m) => m.key === t.mentality).label} · ${t.buildup} · ${['low', 'mid', 'high'][t.press]} press`;
+}
+
+// Re-assign player slots/roles for a team's current formation.
+export function applyFormation(team) {
+  const f = FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3'];
+  team.players.forEach((p, i) => {
+    p.home = { x: f[i].x, z: f[i].z };
+    p.role = f[i].role;
+  });
+}
+
+// The AI opponent adapts its plan to the score and clock.
+export function adaptAI(match, team) {
+  const t = team.tactics;
+  const diff = team.score - match.teams[1 - team.id].score;
+  const late = match.half === 2 && match.clock > match.opts.halfSeconds * 0.55;
+  let want = 0;
+  if (diff < 0) want = late ? 2 : 1;
+  else if (diff > 0 && late) want = -1;
+  if (want !== t.mentality) {
+    t.mentality = want;
+    t.press = want > 0 ? 2 : want < 0 ? 0 : 1;
+    t.line = want > 0 ? 2 : want < 0 ? 0 : 1;
+    if (want === 2 && t.formation !== '4-2-3-1') { t.formation = '4-2-3-1'; applyFormation(team); }
+    match.emit('tactics', { team: team.id, text: `${team.club ? team.club.short : 'Opponent'}: ${MENTALITY.find((m) => m.key === want).label}` });
+  }
+}

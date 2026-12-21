@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Touchline — First-Person Football</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="scoreboard">
+      <span class="team" id="sb-home">HOME</span>
+      <span class="score" id="sb-score">0 - 0</span>
+      <span class="team" id="sb-away">AWAY</span>
+      <span class="clock" id="sb-clock">0'</span>
+    </div>
+    <div id="crosshair">
+      <svg viewBox="0 0 64 64" width="64" height="64">
+        <circle cx="32" cy="32" r="26" class="ring-bg"/>
+        <circle cx="32" cy="32" r="26" class="ring" id="power-ring"/>
+        <line x1="32" y1="24" x2="32" y2="29"/><line x1="32" y1="35" x2="32" y2="40"/>
+        <line x1="24" y1="32" x2="29" y2="32"/><line x1="35" y1="32" x2="40" y2="32"/>
+      </svg>
+      <div id="curl-ind"></div>
+    </div>
+    <div id="powerbar"><div id="powerfill"></div></div>
+    <div id="ball-arrow">&#9650;<span id="ball-dist"></span></div>
+    <div id="player-card">
+      <div id="pc-num">9</div>
+      <div><div id="pc-name">Name</div><div id="stamina"><div id="stamina-fill"></div></div></div>
+    </div>
+    <canvas id="minimap" width="240" height="156"></canvas>
+    <div id="feetcam-frame" class="hidden"><span>TOUCH CAM</span></div>
+    <div id="toast"></div>
+    <div id="hint"></div>
+    <div id="tactic-tag"></div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>TOUCHLINE</h1>
+      <p class="sub">First-person football</p>
+      <div class="row"><label>View</label>
+        <div class="seg" data-opt="view"><button data-v="fps" class="on">First person</button><button data-v="broadcast">Broadcast</button></div></div>
+      <div class="row"><label>Control</label>
+        <div class="seg" data-opt="control"><button data-v="switch" class="on">Whole team</button><button data-v="lock">Pro (striker only)</button></div></div>
+      <div class="row"><label>Half length</label>
+        <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240" class="on">4 min</button><button data-v="360">6 min</button></div></div>
+      <div class="row"><label>Opponent</label>
+        <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="pro" class="on">Pro</button><button data-v="world">World class</button></div></div>
+      <div class="row"><label>Your club</label><select id="club-home"></select></div>
+      <div class="row"><label>Opponent club</label><select id="club-away"></select></div>
+      <details id="plan-details" open>
+        <summary>Game plan &amp; tactics</summary>
+        <div id="menu-tactics" class="tactics-form"></div>
+      </details>
+      <button id="start" class="primary">Kick off</button>
+      <details>
+        <summary>Controls</summary>
+        <table class="controls">
+          <tr><td>Mouse</td><td>Look / aim (first person)</td></tr>
+          <tr><td>W A S D</td><td>Move (strafe in first person)</td></tr>
+          <tr><td>Shift</td><td>Sprint (heavier touches)</td></tr>
+          <tr><td>X</td><td>Close control / shield</td></tr>
+          <tr><td>Left click / J</td><td>Hold &amp; release: shoot where you aim · volleys &amp; headers · tackle when near the carrier</td></tr>
+          <tr><td>Right click / K</td><td>Hold &amp; release: ground pass to the teammate you look at</td></tr>
+          <tr><td>Middle click / C / L</td><td>Lofted pass / cross</td></tr>
+          <tr><td>Q / E (hold)</td><td>Curl left / right on the next kick</td></tr>
+          <tr><td>F</td><td>Tackle · slide when sprinting</td></tr>
+          <tr><td>Space</td><td>Jump (headers)</td></tr>
+          <tr><td>Tab / Z</td><td>Switch to the teammate best placed for the ball</td></tr>
+          <tr><td>1 – 5</td><td>Quick mentality: park the bus … all-out attack</td></tr>
+          <tr><td>T</td><td>Tactics panel (pauses the match)</td></tr>
+          <tr><td>R</td><td>Call for the ball</td></tr>
+          <tr><td>V</td><td>Toggle first person / broadcast camera</td></tr>
+          <tr><td>Esc</td><td>Pause</td></tr>
+        </table>
+      </details>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h2>Paused</h2>
+      <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
+      <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
+      <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>
+      <div class="row"><label>Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
+      <div class="row"><label>Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
+      <button id="resume" class="primary">Resume</button>
+      <button id="quit">Quit to menu</button>
+    </div>
+  </div>
+
+  <div id="tactics" class="overlay hidden">
+    <div class="panel">
+      <h2>Tactics</h2>
+      <p class="sub" id="tactics-score"></p>
+      <div id="game-tactics" class="tactics-form"></div>
+      <button id="tactics-close" class="primary">Back to the match</button>
+    </div>
+  </div>
+
+  <div id="result" class="overlay hidden">
+    <div class="panel">
+      <h2>Full time</h2>
+      <div id="result-score"></div>
+      <table id="result-stats" class="controls"></table>
+      <button id="again" class="primary">Play again</button>
+    </div>
+  </div>
+
+  <div id="error" class="hidden"></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
