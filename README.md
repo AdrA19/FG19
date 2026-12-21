@@ -19,6 +19,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | --- | --- |
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
+| Scroll wheel | Zoom in and out (each view keeps its own zoom) |
 | Shift | Sprint (heavier touches, drains stamina) |
 | X | Close control / shield |
 | Q / E (hold) | Curl the next kick left / right |
@@ -28,7 +29,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics, pixel mode, touch cam, volume) |
+| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode, touch cam, volume) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
@@ -38,7 +39,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
-**Player switching** is *Smart* by default: you get the teammate who wins the ball, and the best placed defender when the other team (or a loose ball) has got away from your player. Your own passes and shots never switch you. Choose *Manual* (only Tab) or *One player* (stay with the striker) in the menu or on the pause screen.
+**Player switching** is *Smart* by default: you get the teammate who wins the ball, and the best placed defender when the other team (or a loose ball) has got away from your player. When a teammate receives your pass, you become them; you're never switched while the ball is still travelling. Choose *Manual* (only Tab) or *One player* (stay with the striker) in Settings or on the pause screen.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 
@@ -46,13 +47,14 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 ## Modes
 
+- **League**: pick one of eight clubs and play a 7 or 14 match season, home and away. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
 ## Graphics
 
-On the menu and the pause screen:
+In Settings and on the pause screen:
 
 - **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
@@ -60,7 +62,7 @@ On the menu and the pause screen:
 
 ## Ball control
 
-Pick it on the menu, or change it mid-match on the pause screen. It applies to both teams.
+Pick it in Settings, or change it mid-match on the pause screen. It applies to both teams.
 
 - **Normal** (default): the ball sticks to your feet until you kick it or get tackled.
 - **Advanced**: every touch is loose, as below.
@@ -71,11 +73,11 @@ The **touch cam** (a small over-the-shoulder view) pops up when the ball is at y
 
 ## Light and dark
 
-**Light** mode is an ivory interface and a day match in the sun; **dark** mode is a slate interface and a night match under floodlights. Pick one on the menu or the pause screen; **Auto** follows your device.
+**Light** mode is an ivory interface and a day match in the sun; **dark** mode is a slate interface and a night match under floodlights. Pick one in Settings or on the pause screen; **Auto** follows your device.
 
 ## Game plan & tactics
 
-Set before kick-off on the menu, or mid-match with **T** (or quick mentality keys **1–5**). Your AI teammates follow it:
+Set before kick-off under Game plan, or mid-match with **T** (or quick mentality keys **1–5**). Your AI teammates follow it:
 
 - **Formation:** 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2 (changes roles and positions live)
 - **Mentality:** how high the whole block sits, how often players make runs, how keen they are to shoot from range
@@ -91,6 +93,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `ball.js`: gravity, quadratic drag, Magnus effect (curl, dip, float), bounce/spin interaction, posts and crossbar, nets, advertising boards; a trajectory solver so the ball goes where the crosshair points
   - `player.js`: acceleration/braking, turning, sprint and stamina, jumps, slides, keeper dives
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
+  - `league.js`: fixtures, results, table and scorers for a season
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.

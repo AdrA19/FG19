@@ -1,7 +1,7 @@
 import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
 import { Ball, solveElevation } from './ball.js';
 import { Player, ROLE } from './player.js';
-import { makeAttrs, makeName } from './teams.js';
+import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
@@ -15,7 +15,6 @@ const DIFFICULTY = {
   world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.92 },
 };
 
-const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
 const CAGE_NUMBERS = [1, 4, 8, 7, 9];
 // Who takes part in practice (squad indices), by arena. Yours, then theirs.
 const PRACTICE_SQUADS = {
@@ -44,6 +43,7 @@ export class Match {
     this.stateTime = 0;
     this.events = [];
     this.players = [];
+    this.goals = []; // { team, index, minute }: index is null for an own goal
     this.lastKick = { time: -10, player: null, kind: null };
     this.passTarget = null;
     this.passRequest = null; // {player, time} human calling for the ball
@@ -62,14 +62,19 @@ export class Match {
       slots: this.cage ? CAGE_FORMATION : null,
     }));
     for (const team of this.teams) {
-      const quality = this.opts.humanTeam === team.id ? 0.82 : this.diff.aiQuality;
+      const edge = ((team.club?.rating ?? 80) - 80) / 100;
+      const quality = (this.opts.humanTeam === team.id ? 0.82 : this.diff.aiQuality) + edge;
+      const known = CLUBS.indexOf(team.club);
+      const names = known < 0 ? null : squadNames(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
         if (picked && !picked.includes(i)) return;
         const attrs = makeAttrs(slot.role, this.rng, quality);
-        if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = this.diff.gk;
-        const p = new Player({ team: team.id, index: i, role: slot.role, number: (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i], home: { x: slot.x, z: slot.z }, name: makeName(this.rng), attrs });
+        if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = Math.min(0.97, this.diff.gk + edge);
+        const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
+        const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
+        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs });
         team.players.push(p);
         this.players.push(p);
       });
@@ -902,6 +907,7 @@ export class Match {
     if (this.lastKick.kind === 'shot' && this.lastKick.player && this.lastKick.player.team === teamId) this.stats[teamId].onTarget++;
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
+    this.goals.push({ team: teamId, index: scorer ? scorer.index : null, minute: this.minute });
     this.emit('goal', { team: teamId, scorer, own: !scorer });
   }
 
@@ -941,27 +947,30 @@ export class Match {
     return best;
   }
 
-  // Smart switching: you get the teammate who wins the ball, and the best
-  // placed defender when the opponents (or a loose ball) have got away from
-  // yours. Your own passes and shots never change who you control, and neither
-  // does a duel you are already in.
+  // Smart switching: whoever on your team has the ball is you, and without it
+  // you get the best placed defender once the opponents (or a loose ball) have
+  // got away from yours. A pass or shot never switches you while it travels,
+  // only once a teammate has it, and neither does a duel you are already in.
   autoSwitch() {
     const h = this.human, o = this.ball.owner;
     if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    // Your pass or shot is still your move until the other team gets the ball,
-    // and a player you picked by hand stays yours for a moment.
     if (this.lastKick.player === h && this.lastKick.time !== this.ownKick) { this.ownKick = this.lastKick.time; this.ownMove = true; }
+    // Who has it, and since when. A dribbler still has it between touches.
+    if (o) { if (this.holder !== o) { this.holder = o; this.heldFrom = this.time; } }
+    else if (this.ball.lastTouch !== this.holder || this.lastKick.player === this.holder && this.lastKick.time >= this.heldFrom) this.holder = null;
     if (o && o.team !== h.team) this.ownMove = false;
-    if (this.ownMove || o === h || o?.role === ROLE.GK) return;
+    if (o === h || h.slide > 0) return;
     const since = this.time - (this.lastSwitch ?? -9);
-    if (h.slide > 0 || since < 1.5 || this.time - (this.pickedAt ?? -9) < 3 || (this.lastKick.player === h && this.time - this.lastKick.time < 1.5)) return;
-    const won = this.time - (this.teams[this.lastOwnerTeam ?? 0].wonAt ?? -9);
-    if (this.lastOwnerTeam === h.team) {
-      // A teammate has won it: play on with them.
-      const next = o || (this.passTarget?.role !== ROLE.GK && this.passTarget);
-      if (next && next !== h && next.team === h.team && won > 0.25) this.autoTo(next);
+    // A player you picked by hand stays yours for a moment.
+    if (this.time - (this.pickedAt ?? -9) < 3) return;
+    const mate = this.holder;
+    if (mate && mate !== h && mate.team === h.team && mate.role !== ROLE.GK) {
+      if (since > 0.8 && this.time - this.heldFrom > 0.2) this.autoTo(mate);
       return;
     }
+    if (this.ownMove || this.lastOwnerTeam === h.team || o?.role === ROLE.GK || since < 1.5) return;
+    if (this.lastKick.player === h && this.time - this.lastKick.time < 1.5) return;
+    const won = this.time - (this.teams[this.lastOwnerTeam ?? 0].wonAt ?? -9);
     if (won < 0.4 || h.pos.distXZ(this.ball.pos) < 4 * SCALE) return;
     const best = this.bestSwitch([h]);
     if (best && this.switchCost(h) - this.switchCost(best) > 0.7) this.autoTo(best);
@@ -969,6 +978,7 @@ export class Match {
 
   autoTo(p) {
     this.setHuman(p);
+    this.ownMove = false;
     this.lastSwitch = this.time;
   }
 

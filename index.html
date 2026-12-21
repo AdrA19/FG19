@@ -64,6 +64,7 @@
       <h3>Controls <small>H to hide</small></h3>
       <div class="ctl"><kbd>W A S D</kbd>Move</div>
       <div class="ctl"><kbd>Mouse</kbd><span class="fps-only">Look and aim</span><span class="cast-only">Aim at the cursor</span></div>
+      <div class="ctl"><kbd>Scroll</kbd>Zoom</div>
       <div class="ctl"><kbd>Shift</kbd>Sprint</div>
       <div class="ctl"><kbd>Space</kbd>Jump · header</div>
       <div class="ctl whole-team"><kbd>Tab</kbd>Switch player</div>
@@ -94,46 +95,90 @@
     </div>
   </div>
 
-  <div id="menu" class="overlay">
-    <div class="panel">
-      <h1>FG 19</h1>
-      <p class="sub">First-person football</p>
-      <div class="row"><label>Mode</label>
-        <div class="seg" data-opt="mode"><button data-v="match">Match 11v11</button><button data-v="cage">Cage 5v5</button><button data-v="practice">Practice</button></div></div>
-      <div class="row" data-show="practice"><label>Practice on</label>
-        <div class="seg" data-opt="practiceOn"><button data-v="full">Full pitch</button><button data-v="cage">Cage</button></div></div>
-      <div class="row" data-show="practice"><label>Practice against</label>
-        <div class="seg" data-opt="practiceVs"><button data-v="keeper">Keeper only</button><button data-v="defenders">Keeper + defenders</button></div></div>
-      <div class="row"><label>Ball control</label>
-        <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
-      <p class="note"><b>Normal:</b> the ball sticks to your feet. <b>Advanced:</b> every touch is loose, so you have to control it.</p>
-      <div class="row"><label>View</label>
-        <div class="seg" data-opt="view"><button data-v="fps" class="on">First person</button><button data-v="broadcast">Broadcast</button></div></div>
-      <div class="row"><label>Theme</label>
-        <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
-      <div class="row"><label>Graphics</label>
-        <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
-      <div class="row"><label>Pixel mode</label>
-        <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-      <div class="row"><label>Player switching</label>
-        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
-      <p class="note"><b>Smart:</b> you get the teammate who wins the ball, or the defender closest to stopping the attack. Your own passes and shots never switch you. <b>Manual:</b> only when you press Tab. <b>One player:</b> stay with the striker.</p>
-      <div class="row" data-show="match cage"><label>Half length</label>
-        <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240" class="on">4 min</button><button data-v="360">6 min</button></div></div>
-      <div class="row"><label>Opponent</label>
-        <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="pro" class="on">Pro</button><button data-v="world">World class</button></div></div>
-      <div class="row"><label>Your club</label><select id="club-home"></select></div>
-      <div class="row"><label>Opponent club</label><select id="club-away"></select></div>
-      <details id="plan-details" open>
-        <summary>Game plan &amp; tactics</summary>
+  <div id="menu" data-screen="home">
+    <nav>
+      <button class="brand" data-go="home">FG 19</button>
+      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="plan">Game plan</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
+    </nav>
+
+    <section class="home" data-for="home">
+      <div class="hero">
+        <h1>FG 19</h1>
+        <p>Football through your player’s eyes.</p>
+        <div class="cta"><button id="home-main" class="primary"></button><button id="home-second" class="secondary"></button></div>
+      </div>
+      <aside id="home-league"></aside>
+      <div class="modes">
+        <button data-mode="league"><b>League</b><span>Eight clubs, one title</span></button>
+        <button data-mode="match"><b>Match</b><span>11v11 on the full pitch</span></button>
+        <button data-mode="cage"><b>Cage</b><span>5v5, play it off the walls</span></button>
+        <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
+      </div>
+    </section>
+
+    <section class="sheet" data-for="play">
+        <h2>Play</h2>
+        <div class="row"><label>Mode</label>
+          <div class="seg" data-opt="mode"><button data-v="match">Match 11v11</button><button data-v="cage">Cage 5v5</button><button data-v="practice">Practice</button></div></div>
+        <div class="row" data-show="practice"><label>Practice on</label>
+          <div class="seg" data-opt="practiceOn"><button data-v="full">Full pitch</button><button data-v="cage">Cage</button></div></div>
+        <div class="row" data-show="practice"><label>Practice against</label>
+          <div class="seg" data-opt="practiceVs"><button data-v="keeper">Keeper only</button><button data-v="defenders">Keeper + defenders</button></div></div>
+        <div class="row"><label for="club-home">Your club</label><select id="club-home"></select></div>
+        <div class="row"><label for="club-away">Opponent</label><select id="club-away"></select></div>
+        <div class="row"><label>Opponent level</label>
+          <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row" data-show="match cage"><label>Half length</label>
+          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        <button id="start" class="primary">Kick off</button>
+    </section>
+
+    <section class="sheet wide" data-for="league">
+        <div id="league-body"></div>
+        <div class="league-set">
+        <div class="row"><label>Opponent level</label>
+          <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Half length</label>
+          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        </div>
+    </section>
+
+    <section class="sheet" data-for="plan">
+        <h2>Game plan</h2>
+        <p class="note">Your teammates follow this in every match. Press T to change it while you play.</p>
         <div id="menu-tactics" class="tactics-form"></div>
-      </details>
-      <button id="start" class="primary">Kick off</button>
-      <details>
-        <summary>Controls</summary>
+    </section>
+
+    <section class="sheet" data-for="settings">
+        <h2>Settings</h2>
+        <div id="settings-form">
+        <div class="row menu-only"><label>View</label>
+          <div class="seg" data-opt="view"><button data-v="fps">First person</button><button data-v="broadcast">Broadcast</button></div></div>
+        <div class="row"><label>Ball control</label>
+          <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
+        <p class="note"><b>Normal:</b> the ball sticks to your feet. <b>Advanced:</b> every touch is loose, so you have to control it.</p>
+        <div class="row"><label>Player switching</label>
+          <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
+        <p class="note"><b>Smart:</b> you’re always the teammate with the ball, including the one who receives your pass. Without it, you get the defender closest to stopping the attack. <b>Manual:</b> only when you press Tab. <b>One player:</b> stay with the striker.</p>
+        <div class="row"><label>Theme</label>
+          <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
+        <div class="row"><label>Graphics</label>
+          <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
+        <div class="row"><label>Pixel mode</label>
+          <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+        <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
+        <div class="row"><label for="invert">Invert Y</label><input type="checkbox" id="invert"></div>
+        <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
+        <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
+        </div>
+    </section>
+
+    <section class="sheet" data-for="controls">
+        <h2>Controls</h2>
         <table class="controls">
           <tr><td>W A S D</td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
+          <tr><td>Scroll wheel</td><td>Zoom in and out</td></tr>
           <tr><td>Shift</td><td>Sprint</td></tr>
           <tr><td>Space</td><td>Jump and head the ball</td></tr>
           <tr><td>Tab</td><td>Switch to the best placed teammate. Press again for the next one. In broadcast view, point at a teammate to pick them</td></tr>
@@ -156,30 +201,15 @@
           <tr><td>Esc / P</td><td>Pause</td></tr>
           <tr><td>Touch screen</td><td>Left thumb moves (push to the edge to sprint), drag on the right to look, three action buttons</td></tr>
         </table>
-      </details>
-    </div>
+    </section>
   </div>
 
   <div id="pause" class="overlay hidden">
     <div class="panel">
       <h2>Paused</h2>
-      <div class="row"><label>Theme</label>
-        <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
-      <div class="row"><label>Ball control</label>
-        <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
-      <div class="row"><label>Player switching</label>
-        <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
-      <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
-      <div class="row"><label>Field of view</label><input type="range" id="fov" min="60" max="110" step="1"></div>
-      <div class="row"><label>Invert Y</label><input type="checkbox" id="invert"></div>
-      <div class="row"><label>Graphics</label>
-        <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
-      <div class="row"><label>Pixel mode</label>
-        <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-      <div class="row"><label>Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
-      <div class="row"><label>Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
       <button id="resume" class="primary">Resume</button>
-      <button id="quit">Quit to menu</button>
+      <button id="quit" class="secondary">Quit to home</button>
+      <div id="pause-settings"></div>
     </div>
   </div>
 
@@ -197,7 +227,9 @@
       <h2>Full time</h2>
       <div id="result-score"></div>
       <table id="result-stats" class="controls"></table>
+      <p id="result-league" class="note"></p>
       <button id="again" class="primary">Play again</button>
+      <button id="result-home" class="secondary">Home</button>
     </div>
   </div>
 

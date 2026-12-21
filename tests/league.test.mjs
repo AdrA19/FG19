@@ -1,0 +1,65 @@
+// League seasons: fixtures, results, table, scorers and saving.
+import assert from 'node:assert/strict';
+import { CLUBS, squadNames } from '../src/sim/teams.js';
+import { FORMATIONS, BUILDUP } from '../src/sim/tactics.js';
+import { Match } from '../src/sim/match.js';
+import { newLeague, playRound, table, fixture, finished, topScorers, isLeague, nextSeason, position } from '../src/sim/league.js';
+
+const N = CLUBS.length;
+for (const c of CLUBS) assert(FORMATIONS[c.plan.formation] && BUILDUP[c.plan.buildup], `${c.name} has a bad plan`);
+assert.equal(new Set(CLUBS.map((c) => c.short)).size, N);
+
+for (const legs of [1, 2]) for (let seed = 1; seed <= 20; seed++) {
+  const l = newLeague({ club: seed % N, legs, seed });
+  assert.equal(l.rounds.length, (N - 1) * legs);
+  const pairs = {}, homes = Array(N).fill(0);
+  for (const ms of l.rounds) {
+    assert.equal(new Set(ms.flatMap((m) => [m.home, m.away])).size, N, 'every club plays once a round');
+    for (const m of ms) { pairs[`${m.home}-${m.away}`] = (pairs[`${m.home}-${m.away}`] || 0) + 1; homes[m.home]++; }
+  }
+  for (let a = 0; a < N; a++) for (let b = 0; b < a; b++) {
+    const x = pairs[`${a}-${b}`] || 0, y = pairs[`${b}-${a}`] || 0;
+    assert(legs === 2 ? x === 1 && y === 1 : x + y === 1, 'each pair meets the right number of times');
+  }
+  assert(homes.every((h) => Math.abs(h - l.rounds.length / 2) <= 1.5), `uneven home games ${homes}`);
+  while (!finished(l)) {
+    assert(fixture(l));
+    playRound(l);
+  }
+  const t = table(l), sum = (k) => t.reduce((n, r) => n + r[k], 0);
+  assert(t.every((r) => r.p === l.rounds.length && r.w + r.d + r.l === r.p && r.pts === r.w * 3 + r.d));
+  assert.equal(sum('gf'), sum('ga'));
+  assert.equal(sum('gf'), Object.values(l.goals).reduce((a, b) => a + b, 0), 'every goal has a scorer');
+  assert.equal(l.titles, position(l) === 1 ? 1 : 0);
+  assert.equal(fixture(l), null);
+  const before = JSON.stringify(l); playRound(l); assert.equal(JSON.stringify(l), before, 'nothing after the last round');
+  assert(isLeague(JSON.parse(before)), 'survives saving');
+}
+
+// Your own result counts as played, home or away, with your scorers.
+for (let club = 0; club < N; club++) {
+  const l = newLeague({ club, seed: 5 });
+  while (!finished(l)) playRound(l, { for: 2, against: 0, scorers: [{ club, index: 9 }, { club, index: 9 }] });
+  const top = table(l)[0];
+  assert.equal(top.club, club); assert.equal(top.pts, 21); assert.equal(top.gf, 14); assert.equal(top.ga, 0);
+  const s = topScorers(l, 50).find((x) => x.club === club);
+  assert.equal(s.goals, 14); assert.equal(s.number, 9); assert.equal(s.name, squadNames(club)[9]);
+  assert.equal(l.titles, 1);
+  const next = nextSeason(l, 9);
+  assert(next.season === 2 && next.titles === 1 && next.round === 0 && next.club === club);
+}
+for (const bad of [null, {}, { v: 1, club: 99 }, { v: 1, club: 0, rounds: [[{ home: 0, away: 42 }]], round: 0, goals: {} }]) assert(!isLeague(bad));
+
+// Better clubs do better over many seasons.
+const pts = CLUBS.map(() => 0);
+for (let seed = 1; seed <= 200; seed++) { const l = newLeague({ club: 0, legs: 2, seed }); while (!finished(l)) playRound(l); for (const r of table(l)) pts[r.club] += r.pts / 200; }
+const at = (short) => pts[CLUBS.findIndex((c) => c.short === short)];
+assert(at('DSK') > at('NGT') + 3 && at('NGT') > at('SLT') + 3, `ratings should matter: ${pts.map((p) => p.toFixed(1))}`);
+
+// A match knows who scored, under the club's own names.
+const m = new Match({ clubs: [CLUBS[5], CLUBS[7]], tactics: [CLUBS[5].plan, CLUBS[7].plan], humanTeam: 0, seed: 3 });
+assert.equal(m.teams[0].players.find((p) => p.number === 9).name, squadNames(5)[9]);
+m.ball.lastTouch = m.teams[0].players[9]; m.scoreGoal(0);
+m.ball.lastTouch = m.teams[0].players[1]; m.scoreGoal(1);
+assert.deepEqual(m.goals.map((g) => [g.team, g.index]), [[0, 9], [1, null]]);
+console.log('league ok', CLUBS.map((c, i) => `${c.short} ${pts[i].toFixed(1)}`).join(' '));

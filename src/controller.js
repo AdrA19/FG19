@@ -112,20 +112,20 @@ export class HumanController {
     const h = m.human;
     if (!h) return;
 
-    // On switching player, look toward the ball.
+    // On switching player, look toward the ball, or ahead if they have it.
     if (h !== this.lastHuman) {
       this.lastHuman = h;
       if (fps) {
-        this.yaw = Math.atan2(m.ball.pos.z - h.pos.z, m.ball.pos.x - h.pos.x);
+        this.yaw = m.ball.owner === h ? h.yaw : Math.atan2(m.ball.pos.z - h.pos.z, m.ball.pos.x - h.pos.x);
         this.pitch = -0.12;
       }
-      this.charge = null;
+      this.charge = this.buffered = null;
       if (this.press) this.press.near = 0; // still held: the new player presses
     }
     this.context = this.readContext(h);
 
     if (fps) {
-      const s = this.settings.sensitivity * 0.0022;
+      const s = this.settings.sensitivity * 0.0022 / (this.zoom || 1); // finer when zoomed in
       this.yaw += inp.mouse.dx * s;
       this.pitch -= inp.mouse.dy * s * (this.settings.invertY ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.35, 1.2);

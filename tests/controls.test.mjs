@@ -107,8 +107,9 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   s.inp.press('KeyC'); s.tick();
   check(s.m.human !== s.h, 'third button should switch player');
 }
-// Passing, lofting or shooting never changes the player, even when the button
-// is pressed again straight after, or with auto-switch on.
+// Passing, lofting or shooting never changes the player while the ball travels,
+// even when the button is pressed again straight after. With smart switching you
+// become the teammate once they have it.
 for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', 'KeyC']) {
   const s = setup();
   s.m.opts.autoSwitch = autoSwitch;
@@ -117,10 +118,13 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.release(keyName); give(s.m, s.h); s.h.noTouch = 0; s.tick(2);
   check(s.m.lastKick.player === s.h, `${keyName} should have kicked`);
   s.inp.press(keyName); s.tick(5); s.inp.release(keyName);
-  s.tick(60);
-  give(s.m, s.m.teams[0].players[5]); // a teammate receives it
-  s.inp.press(keyName); s.tick(5); s.inp.release(keyName); s.tick(60);
+  s.tick(20);
   check(s.m.human === s.h, `${keyName} changed player (auto-switch ${autoSwitch})`);
+  const mate = s.m.teams[0].players[5];
+  give(s.m, mate); // a teammate receives it
+  s.inp.press(keyName); s.tick(5); s.inp.release(keyName);
+  for (let i = 0; i < 20; i++) { give(s.m, mate); s.tick(); }
+  check(s.m.human === (autoSwitch ? mate : s.h), `wrong player after ${keyName} reached a teammate (auto-switch ${autoSwitch})`);
 }
 // The other team winning it straight after your kick does not turn a late press into a switch.
 {
@@ -150,11 +154,16 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   const loose = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); s.m.ball.owner = null; });
   loose.m.autoSwitch();
   check(loose.m.human === loose.mates[3], 'should take over the defender nearest a loose ball');
-  // A teammate winning it hands you the ball; receiving your own pass does not.
+  // A teammate having it makes you them, whether they won it or got your pass.
   for (const own of [false, true]) {
     const won = smart((s, t) => { t[6].pos.set(10, 0, 5); give(s.m, t[6]); s.m.teams[0].wonAt = 99; s.m.lastKick = { time: 90, player: own ? s.h : s.foe }; });
     won.m.autoSwitch();
-    check((won.m.human === won.mates[6]) === !own, own ? 'your own pass switched player' : 'should take over the teammate who won the ball');
+    check(won.m.human === won.h, 'should wait until they have it under control');
+    won.m.time += 0.3; won.m.autoSwitch();
+    check(won.m.human === won.mates[6], own ? 'should take over the teammate who got your pass' : 'should take over the teammate who won the ball');
+    // And on with the next one, but not while it is on its way there.
+    won.m.ball.owner = null; won.m.lastKick = { time: won.m.time, player: won.h }; won.m.time += 1; won.m.autoSwitch();
+    check(won.m.human === won.mates[6], 'should not switch while a pass travels');
   }
   // Pressure stays held across the switch.
   beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
