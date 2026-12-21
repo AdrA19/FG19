@@ -24,7 +24,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Q / E (hold) | Curl the next kick left / right |
 | F | Tackle; slide tackle while sprinting |
 | Space | Jump (headers) |
-| Tab / Z | Switch to the teammate best placed for the ball (the only way you change player, unless you turn auto-switch on in the menu) |
+| Tab / Z | Switch to the teammate best placed for the ball (passing and shooting never change your player; auto-switch in the menu only acts when defending) |
 | R | Call for the ball |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
@@ -38,7 +38,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | --- | --- | --- | --- |
 | Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle; tap next to the carrier to tackle at once |
 | Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
-| Middle click / C / L | **Lofted**: pass or cross | Switch player | **Switch** player |
+| Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 

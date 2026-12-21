@@ -212,7 +212,6 @@ export class Match {
     taker.pos.set(at.x - toward.x * 0.7, 0, at.z - toward.z * 0.7);
     taker.vel.set(0, 0, 0);
     taker.yaw = Math.atan2(toward.z, toward.x);
-    if (team.id === this.opts.humanTeam && this.opts.autoSwitch && !this.opts.playerLock && taker.role !== ROLE.GK) this.setHuman(taker);
     this.restart = { type, team: teamId, at: at.clone(), taker };
     const labels = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
     this.emit('restart', { kind: type, team: teamId, text: labels[type] });
@@ -710,8 +709,6 @@ export class Match {
       this.stateTime = 0;
       this.restart = null;
     }
-    // With auto-switch on, control follows the pass.
-    if (p.isHuman && spec.receiver && this.opts.autoSwitch && !this.opts.playerLock && spec.receiver.role !== ROLE.GK) this.setHuman(spec.receiver);
     return true;
   }
 
@@ -909,15 +906,10 @@ export class Match {
     if (!this.human || this.opts.playerLock || !this.opts.autoSwitch) return;
     const b = this.ball;
     const hTeam = this.human.team;
-    // Pick up a loose ball with the closest teammate, or defend with the
-    // player best placed when the opponent has it.
-    if (b.owner && b.owner.team === hTeam && b.owner !== this.human && b.owner.role !== ROLE.GK) {
-      this.setHuman(b.owner);
-      return;
-    }
-    if (b.owner && b.owner.team === hTeam) return;
+    // Only when an outfield opponent has the ball: your own passes and shots
+    // never change who you control.
+    if (!b.owner || b.owner.team === hTeam || b.owner.role === ROLE.GK) return;
     if (this.time - (this.lastSwitch || 0) < 1.5) return;
-    if (this.passTarget && this.passTarget.team === hTeam) return;
     const dHuman = this.human.pos.distXZ(b.pos);
     if (dHuman < 14 * SCALE) return;
     let best = null, bd = dHuman - 8 * SCALE;

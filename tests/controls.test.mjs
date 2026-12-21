@@ -107,6 +107,29 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   s.inp.press('KeyC'); s.tick();
   check(s.m.human !== s.h, 'third button should switch player');
 }
+// Passing, lofting or shooting never changes the player, even when the button
+// is pressed again straight after, or with auto-switch on.
+for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', 'KeyC']) {
+  const s = setup();
+  s.m.opts.autoSwitch = autoSwitch;
+  give(s.m, s.h);
+  s.inp.press(keyName); s.tick(12);
+  s.inp.release(keyName); give(s.m, s.h); s.h.noTouch = 0; s.tick(2);
+  check(s.m.lastKick.player === s.h, `${keyName} should have kicked`);
+  s.inp.press(keyName); s.tick(5); s.inp.release(keyName);
+  s.tick(60);
+  give(s.m, s.m.teams[0].players[5]); // a teammate receives it
+  s.inp.press(keyName); s.tick(5); s.inp.release(keyName); s.tick(60);
+  check(s.m.human === s.h, `${keyName} changed player (auto-switch ${autoSwitch})`);
+}
+// The other team winning it straight after your kick does not turn a late press into a switch.
+{
+  const s = setup();
+  give(s.m, s.foe);
+  s.m.lastKick = { time: s.m.time, player: s.h, kind: 'lob', speed: 10 };
+  s.inp.press('KeyC'); s.tick();
+  check(s.m.human === s.h, 'late press after a kick switched player');
+}
 // Broadcast view: kicks go to the mouse cursor.
 {
   const cast = (key, cursor, ready) => {

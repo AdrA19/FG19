@@ -13,7 +13,7 @@ const SLOTS = [
 ];
 export const ACTIONS = {
   attack: ['shot', 'pass', 'lob'],
-  support: ['shot', 'call', 'switch'],
+  support: ['shot', 'call', 'lob'],
   defend: ['press', 'slide', 'switch'],
 };
 
@@ -180,7 +180,10 @@ export class HumanController {
       const action = ACTIONS[this.context][slot];
       if (action === 'press') this.startPress(h, slot);
       else if (action === 'slide') this.slide(h);
-      else if (action === 'switch') m.switchToBest();
+      else if (action === 'switch') {
+        // A late second press just after your own kick is not a switch.
+        if (m.lastKick.player !== h || m.time - m.lastKick.time > 1) m.switchToBest();
+      }
       else if (action === 'call') m.requestPass(h);
       else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
     }
