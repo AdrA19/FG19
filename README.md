@@ -32,7 +32,9 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
-| Esc / P | Pause (settings: sensitivity, FOV, invert Y, touch cam, volume) |
+| Esc / P | Pause (settings: sensitivity, FOV, invert Y, graphics quality, touch cam, volume) |
+
+**Dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.
 
 The **touch cam** (a small over-the-shoulder view) pops up when the ball is at your feet but out of your first-person view.
 
@@ -56,7 +58,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
-- `vendor/`: Three.js r188 (MIT), vendored so the game needs no CDN.
+- `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly

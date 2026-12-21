@@ -4,6 +4,10 @@ import { CLUBS } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { PlayerView } from './render/players.js';
 import { Input } from './input.js';
 import { HumanController } from './controller.js';
@@ -17,7 +21,7 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
 const settings = Object.assign(
-  { sensitivity: 1, fov: 82, touchCam: true, invertY: false, volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, fov: 82, touchCam: true, graphics: 'high', invertY: false, volume: 0.6, view: 'fps', control: 'switch', autoSwitch: 'off', half: 240, difficulty: 'pro', home: 0, away: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -31,17 +35,32 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-const world = buildWorld(renderer);
+const world = buildWorld(renderer, [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]]);
 const { scene } = world;
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 600);
 camera.rotation.order = 'YXZ';
+// Post-processing: bloom makes the floodlights and roof strips glow.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function applyQuality() {
+  const high = settings.graphics !== 'low';
+  renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 1);
+  world.sun.shadow.mapSize.set(high ? 4096 : 1024, high ? 4096 : 1024);
+  if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+  resize();
+}
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-resize();
+applyQuality();
 
 const input = new Input(canvas);
 const audio = new Audio();
@@ -151,8 +170,9 @@ function initMenu() {
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); saveSettings(); applySettings(); });
   };
   bind('sens', 'sensitivity'); bind('fov', 'fov'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean);
+  $('gfx').addEventListener('change', () => { settings.graphics = $('gfx').value; saveSettings(); applyQuality(); });
 }
-function syncPauseUI() { $('sens').value = settings.sensitivity; $('fov').value = settings.fov; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; }
+function syncPauseUI() { $('sens').value = settings.sensitivity; $('fov').value = settings.fov; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('gfx').value = settings.graphics; }
 function applySettings() { audio.setVolume(settings.volume); }
 initMenu();
 
@@ -256,7 +276,7 @@ function syncScene(dt) {
     const isMe = v.p === h;
     v.setFirstPerson(fps && isMe && camState.blend > 0.6);
     const showLabel = fps ? (!isMe && v.p.team === h?.team) : false;
-    v.update(camera, showLabel);
+    v.update(camera, showLabel, match.ball.pos, performance.now() / 1000);
     v.setHighlight(v.p === controller.passCandidate);
   }
   // Ball
@@ -448,7 +468,10 @@ function frame(now) {
     camera.lookAt(0, 0, 0);
   }
   input.endFrame();
-  renderer.render(scene, camera);
+  // Crowd bounces when excited
+  const ex = Math.min(1.5, audio.excite) * (running ? 1 : 0);
+  for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
+  if (settings.graphics !== 'low') composer.render(); else renderer.render(scene, camera);
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

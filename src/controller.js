@@ -2,7 +2,7 @@ import { V3, clamp, dirFromYaw } from './sim/vec.js';
 import { HEAD_H, GOAL_W } from './sim/constants.js';
 
 const CHARGE_TIME = 0.95; // seconds to full power
-const BUFFER_TIME = 0.4; // a kick released just before the ball arrives still happens
+const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
 
 /**
  * Turns keyboard/mouse into intents for the human-controlled player.

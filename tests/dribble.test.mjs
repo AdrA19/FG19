@@ -1,0 +1,50 @@
+// Dribbling is touch-based: the ball rolls free between touches, sprinting
+// pushes it further, and stopping traps it.
+import { Match } from '../src/sim/match.js';
+
+function run({ sprint = false, close = false, seconds = 3 }) {
+  const m = new Match({ humanTeam: 0, seed: 9 });
+  m.state = 'play'; m.restart = null;
+  for (const p of m.players) if (!p.isHuman) p.pos.set(-40, 0, p.index * 3 - 30 + p.team); // clear the way
+  const h = m.human;
+  h.pos.set(0, 0, 0); h.yaw = 0;
+  m.ball.reset(0.5, 0);
+  m.ball.owner = h;
+  const gaps = [];
+  let touches = 0;
+  for (let i = 0; i < 120 * seconds; i++) {
+    h.input.move.set(1, 0, 0); h.input.faceYaw = 0; h.input.sprint = sprint; h.input.closeControl = close;
+    for (const p of m.players) if (!p.isHuman) { p.input.move.set(0, 0, 0); p.pos.set(-40, 0, p.index * 3 - 30 + p.team); }
+    m.update(1 / 120);
+    for (const e of m.drainEvents()) if (e.type === 'dribble' && e.player === h) touches++;
+    gaps.push(m.ball.pos.x - h.pos.x);
+  }
+  return { touches, min: Math.min(...gaps.slice(60)), max: Math.max(...gaps.slice(60)), owner: m.ball.owner === h, x: h.pos.x };
+}
+
+const jog = run({}), sprint = run({ sprint: true }), close = run({ close: true });
+console.log({ jog, sprint, close });
+let ok = true;
+const fail = (msg) => { console.error(msg); ok = false; };
+if (!jog.owner || !sprint.owner || !close.owner) fail('lost the ball while dribbling in open space');
+if (jog.max - jog.min < 0.4) fail('ball looks glued: gap barely changes');
+if (!(sprint.max > jog.max + 0.5)) fail('sprinting should push the ball further ahead');
+if (!(close.max < jog.max)) fail('close control should keep it tighter');
+if (jog.touches < 5) fail('too few touches');
+
+// Stop moving: the ball is trapped and stays near.
+{
+  const m = new Match({ humanTeam: 0, seed: 9 });
+  m.state = 'play'; m.restart = null;
+  const h = m.human; h.pos.set(0, 0, 0); h.yaw = 0;
+  m.ball.reset(3, 0); m.ball.vel.set(-6, 0, 0); // pass arriving
+  for (let i = 0; i < 240; i++) {
+    h.input.move.set(0, 0, 0);
+    for (const p of m.players) if (!p.isHuman) { p.input.move.set(0, 0, 0); p.pos.set(-40, 0, p.index * 3 - 30 + p.team); }
+    m.update(1 / 120); m.drainEvents();
+  }
+  const d = m.ball.pos.distXZ(h.pos);
+  console.log('trap distance', d.toFixed(2));
+  if (d > 1.6 || m.ball.owner !== h) fail('first touch trap failed');
+}
+process.exit(ok ? 0 : 1);

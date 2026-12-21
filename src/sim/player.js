@@ -24,10 +24,12 @@ export class Player {
       sprint: false,
       closeControl: false,
       faceYaw: null, // explicit facing (FPS look); null = face movement
+      touchDir: new V3(), // where to knock the ball on the next touch (zero = movement direction)
     };
 
     this.isHuman = false;
-    this.noTouch = 0; // seconds before this player may touch the ball again
+    this.noTouch = 0;
+    this.touchCd = 0; // time until the dribbler's next touch // seconds before this player may touch the ball again
     this.stun = 0; // after a failed tackle / being tackled
     this.slide = 0; // remaining slide-tackle time
     this.tackleCd = 0;

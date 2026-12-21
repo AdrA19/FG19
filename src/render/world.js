@@ -7,7 +7,7 @@ import {
 // Pitch texture: x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
 const EXT_X = HALF_L + 10;
 const EXT_Z = HALF_W + 8;
-const PPM = 16; // pixels per metre
+const PPM = 20; // pixels per metre
 
 function pitchTexture(renderer) {
   const W = Math.round(EXT_X * 2 * PPM), H = Math.round(EXT_Z * 2 * PPM);
@@ -69,25 +69,66 @@ function pitchTexture(renderer) {
   return tex;
 }
 
-function crowdTexture() {
+// Seated fans: rows of heads and shoulders in mixed colours over seats.
+function crowdTexture(homeColor, awayColor) {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
+  c.width = 1024; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#1b1e26'; g.fillRect(0, 0, 512, 256);
-  const cols = ['#c93030', '#2457c5', '#e6e6e6', '#f2c230', '#3a3a3a', '#d65b9b', '#43a047', '#7a4f2b', '#f0d0a0'];
-  for (let y = 0; y < 256; y += 8) {
-    for (let x = 0; x < 512; x += 6) {
-      if (Math.random() < 0.12) continue;
+  g.fillStyle = '#15181f'; g.fillRect(0, 0, 1024, 512);
+  const cols = [homeColor, homeColor, homeColor, awayColor, '#e6e6e6', '#2a2a2a', '#3d5a80', '#8d99ae', '#f2c230', '#7a4f2b'];
+  const skins = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31', '#e8b893'];
+  const rowH = 16;
+  for (let y = 0; y < 512; y += rowH) {
+    g.fillStyle = '#23272f'; g.fillRect(0, y + rowH - 4, 1024, 4); // seat row edge
+    for (let x = 2; x < 1024; x += 11) {
+      if (Math.random() < 0.08) { g.fillStyle = '#39404d'; g.fillRect(x, y + 6, 8, 7); continue; } // empty seat
+      const jx = x + (Math.random() - 0.5) * 2, jy = y + 3 + Math.random() * 2;
       g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
-      g.fillRect(x + Math.random() * 2, y + Math.random() * 2, 4, 5);
-      g.fillStyle = '#e0b48a';
-      g.fillRect(x + 1 + Math.random(), y - 1, 2, 2);
+      g.beginPath(); g.ellipse(jx + 4, jy + 9, 5, 5, 0, Math.PI, 0); g.fill();
+      g.fillRect(jx - 1, jy + 9, 10, 4);
+      g.fillStyle = skins[Math.floor(Math.random() * skins.length)];
+      g.beginPath(); g.arc(jx + 4, jy + 2.5, 2.6, 0, Math.PI * 2); g.fill();
+      if (Math.random() < 0.15) { g.fillStyle = cols[Math.floor(Math.random() * 3)]; g.fillRect(jx - 2, jy - 3, 3, 6); } // scarf / raised arm
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
   return tex;
+}
+
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,250,235,1)');
+  r.addColorStop(0.15, 'rgba(255,245,220,0.6)');
+  r.addColorStop(0.5, 'rgba(255,240,210,0.12)');
+  r.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Fine grass detail, tiled many times over the pitch texture.
+function grassDetailTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) {
+    const v = 90 + Math.random() * 90;
+    g.strokeStyle = `rgb(${v},${v},${v})`;
+    g.lineWidth = 1;
+    const x = Math.random() * 256, y = Math.random() * 256;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y - 2 - Math.random() * 4); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
 function boardTexture(text, bg, fg) {
@@ -104,30 +145,53 @@ function boardTexture(text, bg, fg) {
   return tex;
 }
 
+// Modern match-ball look: white with curved coloured panels and seams.
 function ballTexture() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
+  c.width = 512; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#16181d';
-  for (let i = 0; i < 12; i++) {
-    const x = (i % 6) * 44 + (i >= 6 ? 22 : 0) + 10, y = i < 6 ? 34 : 94;
+  g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, 512, 256);
+  const swoosh = (y0, color, phase) => {
+    g.fillStyle = color;
     g.beginPath();
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
-      g.lineTo(x + Math.cos(a) * 13, y + Math.sin(a) * 11);
-    }
+    for (let x = 0; x <= 512; x += 8) g.lineTo(x, y0 + Math.sin(x / 512 * Math.PI * 6 + phase) * 26);
+    for (let x = 512; x >= 0; x -= 8) g.lineTo(x, y0 + 14 + Math.sin(x / 512 * Math.PI * 6 + phase + 0.6) * 22);
     g.fill();
-  }
+  };
+  swoosh(70, '#1d3fbf', 0);
+  swoosh(160, '#e8322b', 2.1);
+  swoosh(116, '#f2c230', 4.2);
+  g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 512 / 6, 0); g.bezierCurveTo(i * 85 + 40, 90, i * 85 - 40, 170, i * 85, 256); g.stroke(); }
+  g.beginPath(); g.moveTo(0, 128); g.lineTo(512, 128); g.stroke();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
-export function buildWorld(renderer) {
+export function buildWorld(renderer, clubs = null) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b1426');
-  scene.fog = new THREE.Fog('#0b1426', 140, 320);
+  scene.background = new THREE.Color('#050a16');
+  scene.fog = new THREE.Fog('#0a1324', 160, 420);
+
+  // Night sky: gradient dome + stars
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color('#02040b') }, horizon: { value: new THREE.Color('#1c2c52') } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.6)), 1.0); }',
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
+  const starPos = [];
+  for (let i = 0; i < 1500; i++) {
+    const t = Math.random() * Math.PI * 2, u = 0.15 + Math.random() * 0.85;
+    const r = 480, y = u * r, rr = Math.sqrt(r * r - y * y);
+    starPos.push(Math.cos(t) * rr, y, Math.sin(t) * rr);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.2, sizeAttenuation: false, fog: false })));
 
   // Lights: night match under floodlights
   const hemi = new THREE.HemisphereLight('#bcd3ff', '#28401f', 0.9);
@@ -141,12 +205,27 @@ export function buildWorld(renderer) {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight('#9fb8ff', 0.6);
-  fill.position.set(40, 40, -30);
-  scene.add(fill);
+  // Floodlight fill from the other corners (no shadows, keeps it cheap)
+  for (const [x, z, i] of [[45, -30, 0.7], [-45, -30, 0.5], [45, 30, 0.5]]) {
+    const l = new THREE.DirectionalLight('#dfe8ff', i);
+    l.position.set(x, 45, z);
+    scene.add(l);
+  }
 
   // Ground
-  const pitchMat = new THREE.MeshStandardMaterial({ map: pitchTexture(renderer), roughness: 0.95, metalness: 0 });
+  const pitchMat = new THREE.MeshStandardMaterial({ map: pitchTexture(renderer), roughness: 0.92, metalness: 0 });
+  // Blend a tiled grass-blade texture into the painted pitch for close-up detail
+  // (it matters in first person, where the grass fills the bottom of the screen).
+  const detail = grassDetailTexture();
+  pitchMat.onBeforeCompile = (shader) => {
+    shader.uniforms.grassDetail = { value: detail };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D grassDetail;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float gd = texture2D(grassDetail, vMapUv * vec2(${(EXT_X * 2 / 1.5).toFixed(1)}, ${(EXT_Z * 2 / 1.5).toFixed(1)})).r;
+        float gd2 = texture2D(grassDetail, vMapUv * vec2(${(EXT_X * 2 / 7).toFixed(1)}, ${(EXT_Z * 2 / 7).toFixed(1)})).r;
+        diffuseColor.rgb *= 0.55 + 0.9 * gd * (0.75 + 0.5 * gd2);`);
+  };
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(EXT_X * 2, EXT_Z * 2), pitchMat);
   pitch.rotation.x = -Math.PI / 2;
   pitch.receiveShadow = true;
@@ -229,10 +308,12 @@ export function buildWorld(renderer) {
   for (let z = -HALF_W; z < HALF_W; z += 17) { addBoard(-BOARD_X, z + 8.5, 16.8, Math.PI / 2); addBoard(BOARD_X, z + 8.5, 16.8, -Math.PI / 2); }
 
   // Stands
-  const crowd = crowdTexture();
+  const crowd = crowdTexture(clubs ? clubs[0].shirt : '#1f5fd6', clubs ? clubs[1].shirt : '#d62b2b');
+  const crowdMats = [];
   const standMat = new THREE.MeshStandardMaterial({ map: crowd, roughness: 1 });
   const concrete = new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 1 });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#20242c', roughness: 0.8, side: THREE.DoubleSide });
+  const stripMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#eaf2ff', emissiveIntensity: 1.1 });
   const stand = (len, depth, height, x, z, rotY) => {
     const g = new THREE.Group();
     const tiers = 2;
@@ -243,6 +324,7 @@ export function buildWorld(renderer) {
       slope.material.map = crowd.clone();
       slope.material.map.repeat.set(len / 24, 1.5);
       slope.material.map.needsUpdate = true;
+      crowdMats.push(slope.material);
       const ang = Math.atan2(h, d);
       slope.rotation.x = -Math.PI / 2 + ang;
       slope.position.set(0, h * t + h / 2 + 1.2, -(d * t + d / 2));
@@ -258,6 +340,16 @@ export function buildWorld(renderer) {
     roof.rotation.x = Math.PI / 2 - 0.12;
     roof.position.set(0, height + 6, -depth / 2 + 1);
     g.add(roof);
+    // Strip of lights along the roof edge
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, 0.4), stripMat);
+    strip.position.set(0, height + 5.6, 3.8);
+    g.add(strip);
+    // Pillars holding up the roof
+    for (let px = -len / 2 + 8; px < len / 2; px += 30) {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, height + 6), concrete);
+      pillar.position.set(px, (height + 6) / 2, -depth - 0.2);
+      g.add(pillar);
+    }
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
     scene.add(g);
@@ -268,20 +360,36 @@ export function buildWorld(renderer) {
   stand(HALF_W * 2 + 20, 20, 15, BOARD_X + 5, 0, -Math.PI / 2);
 
   // Floodlight towers
-  const lampMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 3 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 4 });
+  const frameMat2 = new THREE.MeshStandardMaterial({ color: '#2b2f38', roughness: 0.6, metalness: 0.4 });
+  const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff4dc', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  const bulbGeo = new THREE.BoxGeometry(1.2, 0.9, 0.2);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 45), concrete);
     tower.position.set(sx * (HALF_L + 22), 22.5, sz * (HALF_W + 28));
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 1), lampMat);
-    lamp.position.set(sx * (HALF_L + 21), 45, sz * (HALF_W + 27));
-    lamp.lookAt(0, 0, 0);
-    scene.add(tower, lamp);
+    scene.add(tower);
+    const head = new THREE.Group();
+    head.position.set(sx * (HALF_L + 21), 46, sz * (HALF_W + 27));
+    head.lookAt(0, 0, 0);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 0.6), frameMat2);
+    panel.position.z = -0.35;
+    head.add(panel);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+      const bulb = new THREE.Mesh(bulbGeo, lampMat);
+      bulb.position.set(-3.6 + i * 1.45, -1.65 + j * 1.1, 0);
+      head.add(bulb);
+    }
+    const glow = new THREE.Sprite(glowMat);
+    glow.scale.set(18, 18, 1);
+    glow.position.set(0, 0, 1);
+    head.add(glow);
+    scene.add(head);
   }
 
   // Ball
   const ballMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(BALL_R, 24, 16),
-    new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.45 }),
+    new THREE.SphereGeometry(BALL_R, 32, 20),
+    new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.35 }),
   );
   ballMesh.castShadow = true;
   scene.add(ballMesh);
@@ -317,5 +425,5 @@ export function buildWorld(renderer) {
   aimDot.visible = false;
   scene.add(aimDot);
 
-  return { scene, sun, ballMesh, blob, ring, marker, aimDot };
+  return { scene, sun, ballMesh, blob, ring, marker, aimDot, crowdMats };
 }

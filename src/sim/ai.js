@@ -199,10 +199,17 @@ function carrierThink(m, team, p, dt) {
     }
     ai.sprint = spaceAhead && p.stamina > 0.3;
   }
-  p.input.move.set(ai.target.x, 0, ai.target.z);
-  p.input.sprint = ai.sprint;
+  // Knock it the way we want to go; run to meet the ball between touches,
+  // approaching from behind it so the next touch goes the right way.
+  p.input.touchDir.set(ai.target.x, 0, ai.target.z);
+  const b = m.ball;
+  const bx = b.pos.x + b.vel.x * 0.2 - ai.target.x * 0.35, bz = b.pos.z + b.vel.z * 0.2 - ai.target.z * 0.35;
+  const dx = bx - p.pos.x, dz = bz - p.pos.z, dl = Math.hypot(dx, dz);
+  if (dl > 0.3) p.input.move.set(dx / dl, 0, dz / dl);
+  else p.input.move.set(ai.target.x, 0, ai.target.z);
+  p.input.sprint = ai.sprint && dl > 1.2;
   p.input.faceYaw = null;
-  p.input.closeControl = false;
+  p.input.closeControl = pressure.d < 2.2 && !ai.sprint;
 }
 
 function keeperThink(m, team, gk, dt) {
@@ -369,6 +376,7 @@ export function thinkTeam(m, team, dt) {
   for (const p of team.players) {
     if (p.isHuman) continue;
     p.input.closeControl = false;
+    p.input.touchDir.set(0, 0, 0);
     p.ai.run = Math.max(0, p.ai.run - dt);
     if (p.role === ROLE.GK) { keeperThink(m, team, p, dt); continue; }
     if (p === owner) { carrierThink(m, team, p, dt); continue; }

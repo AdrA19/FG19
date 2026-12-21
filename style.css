@@ -34,7 +34,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; col
 #minimap { position: absolute; right: 16px; bottom: 16px; background: rgba(10, 40, 18, 0.75); border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; }
 #toast { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); font-size: 54px; font-weight: 900; letter-spacing: 0.06em; text-shadow: 0 4px 20px rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #toast.show { opacity: 1; }
-#hint { position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); font-size: 14px; background: rgba(0,0,0,0.45); padding: 5px 12px; border-radius: 4px; white-space: nowrap; }
+#hint { position: absolute; bottom: 194px; left: 50%; transform: translateX(-50%); font-size: 14px; background: rgba(0,0,0,0.45); padding: 5px 12px; border-radius: 4px; white-space: nowrap; }
 #hint:empty { display: none; }
 #tactic-tag { position: absolute; top: 60px; left: 16px; font-size: 12px; background: rgba(8,12,22,0.7); padding: 4px 9px; border-radius: 4px; opacity: 0.9; }
 
