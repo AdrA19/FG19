@@ -543,8 +543,9 @@ function syncScene(dt) {
     v.update(camera, showLabel, match.ball.pos, performance.now() / 1000, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
-  // Drawn larger from the broadcast camera, still resting on the grass.
-  drawBall(match.ball, fps ? 1 : 1.35, dt);
+  // Looks smaller from the broadcast camera, still resting on the grass. Only
+  // the picture: the ball in the sim (and so what counts as a touch) is the same.
+  drawBall(match.ball, fps || pixelMode() ? 1 : 0.75, dt);
   // Pass-target ring
   const pc = controller.passCandidate;
   world.ring.visible = !!pc;
