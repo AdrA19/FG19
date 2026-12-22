@@ -98,7 +98,7 @@ export class Player {
       this.dive -= dt;
       v.x = this.diveDir.x; v.z = this.diveDir.z;
       this.diveDir.scale(1 - 2.2 * dt);
-      if (this.dive <= 0) this.stun = 0.6;
+      if (this.dive <= 0) this.stun = 0.4;
     } else if (this.stun > 0) {
       this.stun -= dt;
       v.scale(1 - 6 * dt);

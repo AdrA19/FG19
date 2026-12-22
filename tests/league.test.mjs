@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CLUBS, LEAGUES, clash, kits, squadNames } from '../src/sim/teams.js';
 import { FORMATIONS, BUILDUP } from '../src/sim/tactics.js';
 import { Match } from '../src/sim/match.js';
-import { newLeague, playRound, table, fixture, finished, topScorers, isLeague, nextSeason, position } from '../src/sim/league.js';
+import { newLeague, playRound, table, fixture, finished, topScorers, isLeague, leaguesToFile, leaguesFromFile, nextSeason, position } from '../src/sim/league.js';
 
 assert.deepEqual(LEAGUES.map((g) => g.clubs.length), [8, 20, 20]);
 for (const c of CLUBS) assert(FORMATIONS[c.plan.formation] && BUILDUP[c.plan.buildup], `${c.name} has a bad plan`);
@@ -55,6 +55,18 @@ for (const club of LEAGUES[0].clubs) {
   assert(next.season === 2 && next.titles === 1 && next.round === 0 && next.club === club);
 }
 for (const bad of [null, {}, { v: 1, club: 99 }, { v: 1, club: 0, rounds: [[{ home: 0, away: 99 }]], round: 0, goals: {} }]) assert(!isLeague(bad));
+
+// To a file and back; anything odd in a file stays out of the game.
+{
+  const mine = {};
+  for (const [i, lg] of LEAGUES.entries()) { const l = newLeague({ club: lg.clubs[3], legs: 1 + (i % 2), seed: 11 + i }); for (let n = 0; n < 4; n++) playRound(l); mine[i] = l; }
+  assert.deepEqual(leaguesFromFile(leaguesToFile(mine)), mine);
+  assert.deepEqual(leaguesFromFile(JSON.stringify(mine[1])), { 1: mine[1] }, 'one league on its own will do');
+  const spoil = (change) => { const l = structuredClone(mine[0]); change(l); return leaguesFromFile(JSON.stringify({ seasons: { 0: l } })); };
+  for (const change of [(l) => { l.season = '<img src=x>'; }, (l) => { l.rounds[0][0].hg = '<b>1</b>'; }, (l) => { l.rounds.pop(); }, (l) => { l.rounds[2][0].home = l.rounds[2][1].home; }, (l) => { l.round = 99; }, (l) => { l.club = 999; }]) assert.deepEqual(spoil(change), {});
+  assert.deepEqual(spoil((l) => { l.extra = 'x'; l.goals['<i>:1'] = 3; }), { 0: mine[0] });
+  for (const text of ['', 'hello', '[]', 'null', '{"seasons":7}']) assert.deepEqual(leaguesFromFile(text), {});
+}
 
 // Better clubs do better over many seasons.
 const pts = LEAGUES[0].clubs.map(() => 0);

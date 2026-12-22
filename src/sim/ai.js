@@ -145,8 +145,8 @@ function shotTarget(m, team, p) {
   const gk = m.teams[1 - team.id].players[0];
   // Aim for the side further from the keeper.
   const side = gk.pos.z > 0 ? -1 : 1;
-  const z = side * (GOAL_W / 2 - 0.45 - m.rng() * 0.8);
-  const y = 0.25 + m.rng() * 1.6;
+  const z = side * (GOAL_W / 2 - 0.4 - m.rng() * 0.55);
+  const y = 0.25 + m.rng() * 1.7;
   return new V3(gx, y, z);
 }
 
@@ -170,9 +170,9 @@ function carrierThink(m, team, p, dt) {
     const T = team.tactics;
     const range = (28 + T.mentality * 2) * SHOOT_SCALE;
     const clear = !m.cage || blockers === 0 || m.rng() < 0.15; // small court: wait for a gap
-    if (angleOk && clear && (distGoal < 13 * SHOOT_SCALE || (distGoal < range && blockers === 0 && m.rng() < 0.6) || (distGoal < range + 5 * SHOOT_SCALE && m.rng() < 0.05 + T.mentality * 0.03))) {
+    if (angleOk && clear && (distGoal < 14 * SHOOT_SCALE || (distGoal < 21 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.6) || (distGoal < range && blockers === 0 && m.rng() < 0.6) || (distGoal < range + 5 * SHOOT_SCALE && m.rng() < 0.05 + T.mentality * 0.03))) {
       const target = shotTarget(m, team, p);
-      const power = clamp(0.55 + distGoal / 45 + m.rng() * 0.15, 0.5, 0.92);
+      const power = clamp(0.62 + distGoal / 45 + m.rng() * 0.15, 0.6, 0.94);
       const curl = Math.abs(p.pos.z) > 6 ? -Math.sign(p.pos.z) * dir * (m.rng() * 0.6) : 0;
       if (m.kick(p, { kind: 'shot', power, target, curl })) return;
     }
@@ -246,14 +246,14 @@ function keeperThink(m, team, gk, dt) {
   gk.input.faceYaw = null;
 
   if (gk.holding || b.owner === gk) {
-    if (!gk.holding) gk.ai.hold = (gk.ai.hold || 0) + dt * 2;
     gk.input.move.set(dir * 0.3, 0, 0);
     gk.input.faceYaw = dir > 0 ? 0 : Math.PI;
-    if ((gk.ai.hold || 0) > 1.4) {
-      const opt = bestPass(m, gk, team);
-      if (opt && opt.mate.pos.distXZ(gk.pos) < 35 && m.rng() < 0.6) m.kick(gk, { kind: opt.kind === 'pass' && opt.lane > 3 ? 'pass' : 'lob', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
-      else m.kick(gk, { kind: 'clear', power: 1, target: new V3(dir * 5, 0, (m.rng() - 0.5) * 40) });
-    }
+    if (gk.holding && gk.ai.hold < 1.2) return;
+    // Give it to someone with room, or wait a moment for one. With the ball at our feet there is no waiting.
+    const opt = bestPass(m, gk, team), near = opt && opt.mate.pos.distXZ(gk.pos) < 35;
+    if (near && opt.kind === 'pass' && opt.lane > 3 && opt.open > 4) m.kick(gk, { kind: 'pass', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
+    else if (near && opt.open > 7) m.kick(gk, { kind: 'lob', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
+    else if (!gk.holding || gk.ai.hold > 2.6) m.kick(gk, { kind: 'clear', power: 1, target: new V3(dir * 5, 0, (m.rng() - 0.5) * 40) });
     return;
   }
   if (gk.dive > 0) return;
@@ -268,58 +268,57 @@ function keeperThink(m, team, gk, dt) {
   // Incoming shot?
   if (!b.owner && b.vel.x * -dir > 5) {
     const t = (gx - b.pos.x) / b.vel.x;
-    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > m.diff.react * (1.3 - gk.attrs.keeper * 0.5)) {
+    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.15, m.diff.react * ((m.time - m.takenAt < 1.5 ? 1.35 : 1.1) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
       const pr = m.predictBall(Math.max(0, t - 0.05), tmp);
-      if (Math.abs(pr.z) < GOAL_W / 2 + 1.2 && pr.y < 3) {
-        const ix = gx + dir * 0.4;
+      if (Math.abs(pr.z) < GOAL_W / 2 + 0.6 && pr.y < 3) {
         // Where along our line will it be when it reaches the keeper's x?
         const tk = clamp((gk.pos.x - b.pos.x) / b.vel.x, 0, 2);
         const at = m.predictBall(tk, tmp2);
-        const lateral = Math.hypot(at.z - gk.pos.z, 0);
-        if (lateral > 0.9 && tk < 0.55 && gk.onGround) { // any sooner and the leap is over before the ball comes
+        const lateral = Math.abs(at.z - gk.pos.z);
+        if (lateral > 0.8 && tk < 0.55 && gk.onGround) { // any sooner and the leap is over before the ball comes
           // Dive!
-          const need = clamp((at.z - gk.pos.z) / Math.max(tk, 0.25), -7.5, 7.5);
-          gk.diveDir.set((at.x - gk.pos.x) * 0.5, 0, need);
+          const leap = 6.6 + 1.6 * gk.attrs.keeper;
+          gk.diveDir.set((at.x - gk.pos.x) * 0.5, 0, clamp((at.z - gk.pos.z) / Math.max(tk, 0.25), -leap, leap));
           gk.dive = 0.85;
           gk.jumpV = clamp(at.y * 2.2, 0.5, 4.5);
           gk.input.move.set(0, 0, 0);
           m.emit('dive', { player: gk });
           return;
         }
-        moveTo(gk, ix, clamp(at.z, -GOAL_W / 2, GOAL_W / 2), { sprint: true, arrive: 0.5, face: faceToward(gk, b.pos.x, b.pos.z) });
+        // Straight across, rather than back to the line: that is the shortest way.
+        moveTo(gk, gk.pos.x, clamp(at.z, -GOAL_W / 2, GOAL_W / 2), { sprint: true, arrive: 0.4, rest: 0.15, face: faceToward(gk, b.pos.x, b.pos.z) });
         if (at.y > 2.0 && lateral < 0.9 && gk.onGround && tk < 0.4) gk.jump();
         return;
       }
     }
   }
 
+  // Come out for a loose ball, but only to get there first: in the box with
+  // the hands, and beyond it to sweep up a long ball behind the defence.
   const ballInBox = Math.abs(b.pos.x - gx) < BOX_DEPTH && Math.abs(b.pos.z) < BOX_W / 2;
-  // Rush out to claim loose balls in the box.
-  if (!b.owner && ballInBox && b.vel.lenXZ() < 14 && m.state !== 'restart') {
-    const mine = gk.pos.distXZ(b.pos);
-    let theirs = 1e9;
-    for (const o of m.opponents(team.id)) theirs = Math.min(theirs, o.pos.distXZ(b.pos));
-    if (mine < theirs + 2 || b.pos.y > 1.6) {
-      interceptPoint(m, gk, tmp);
-      moveTo(gk, tmp.x, tmp.z, { sprint: true, arrive: 0.5 });
-      return;
-    }
+  if (!b.owner && m.state === 'play' && Math.hypot(b.pos.x - gx, b.pos.z) < 35 && b.vel.lenXZ() < 16) {
+    const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < BOX_DEPTH - 0.5 && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
+    const first = (list) => list.reduce((s, p) => (p === gk || p.stun > 0 ? s : Math.min(s, interceptPoint(m, p, tmp2))), 9);
+    const theirs = first(m.opponents(team.id)), ours = first(team.players);
+    const go = hands && ballInBox ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0) && !(ours < mine - 0.3 && ours < theirs - 0.8)
+      : !m.cage && depth < 24 && mine < theirs - 0.8 && mine < ours - 0.3;
+    if (go && mine < 3) { moveTo(gk, tmp.x, tmp.z, { sprint: true, arrive: 0.5 }); return; }
   }
-  // Close down a striker through on goal
+  // Close down a striker through on goal, less so with a defender on them.
   if (b.owner && b.owner.team !== team.id && ballInBox && Math.hypot(b.pos.x - gx, b.pos.z) < 14) {
-    const t = 0.55;
-    moveTo(gk, gx + (b.pos.x - gx) * t, b.pos.z * t, { sprint: true, arrive: 0.8, face: faceToward(gk, b.pos.x, b.pos.z) });
-    if (gk.pos.distXZ(b.pos) < 1.6 && m.rng() < dt * 3) m.tackle(gk);
+    const t = team.players.some((p) => p !== gk && p.stun <= 0 && p.pos.distXZ(b.pos) < 1.6) ? 0.4 : 0.6;
+    moveTo(gk, gx + (b.pos.x - gx) * t, b.pos.z * t, { sprint: true, arrive: 0.6, face: faceToward(gk, b.pos.x, b.pos.z) });
+    if (gk.pos.distXZ(b.pos) < 1.6 && m.rng() < dt * (2 + 4 * gk.attrs.keeper)) m.tackle(gk);
     return;
   }
   // Positioning: on the line between ball and goal centre.
   const bx = b.pos.x - gx, bz = b.pos.z;
   const bd = Math.hypot(bx, bz) || 1;
-  const out = clamp(0.6 + bd * 0.1, 0.6, m.cage ? 2.2 : bd > 45 ? 14 : 5.5);
+  const out = clamp(0.7 + bd * 0.115, 0.7, m.cage ? 2.2 : bd > 45 ? 14 : 5.5);
   let tx = gx + (bx / bd) * out, tz = (bz / bd) * out;
   tz = clamp(tz, -GOAL_W / 2 - 0.3, GOAL_W / 2 + 0.3);
   const near = bd < 25;
-  moveTo(gk, tx, tz, { arrive: 0.7, rest: near ? 0.5 : 1.2, face: faceToward(gk, b.pos.x, b.pos.z) });
+  moveTo(gk, tx, tz, { sprint: near && Math.hypot(tx - gk.pos.x, tz - gk.pos.z) > 1.8, arrive: 0.7, rest: near ? 0.35 : 1.2, face: faceToward(gk, b.pos.x, b.pos.z) });
 }
 
 /**

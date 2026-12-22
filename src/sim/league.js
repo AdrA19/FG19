@@ -30,6 +30,40 @@ export const isLeague = (l) => !!l && l.v === 1 && !!CLUBS[l.club] && Array.isAr
   && l.round >= 0 && l.round <= l.rounds.length && !!l.goals
   && l.rounds.every((ms) => Array.isArray(ms) && ms.every((m) => CLUBS[m.home] && CLUBS[m.away]));
 
+const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+/**
+ * A league read from a file, copied field by field so that nothing else in the
+ * file gets into the game. Null if it isn't a complete, sensible season.
+ */
+export function readLeague(l) {
+  if (!l || typeof l !== 'object' || l.v !== 1 || !whole(l.club, 0, CLUBS.length - 1) || !Array.isArray(l.rounds)) return null;
+  const { clubs } = LEAGUES[CLUBS[l.club].league], legs = l.legs === 2 ? 2 : 1;
+  if (l.rounds.length !== (clubs.length - 1) * legs || !whole(l.round, 0, l.rounds.length) || !whole(l.season, 1, 9999) || !whole(l.titles, 0, 9999) || !whole(l.seed, 0, 1e10)) return null;
+  const rounds = [];
+  for (const [i, ms] of l.rounds.entries()) {
+    if (!Array.isArray(ms) || ms.length !== clubs.length / 2) return null;
+    if (new Set(ms.flatMap((m) => [m?.home, m?.away]).filter((c) => clubs.includes(c))).size !== clubs.length) return null; // everyone plays once
+    if (i < l.round && !ms.every((m) => whole(m.hg, 0, 99) && whole(m.ag, 0, 99))) return null;
+    rounds.push(ms.map((m) => (i < l.round ? { home: m.home, away: m.away, hg: m.hg, ag: m.ag } : { home: m.home, away: m.away })));
+  }
+  const goals = {};
+  for (const [key, n] of Object.entries(l.goals || {})) {
+    const [club, index, more] = key.split(':').map(Number);
+    if (more === undefined && clubs.includes(club) && whole(index, 0, SQUAD_NUMBERS.length - 1) && whole(n, 1, 9999)) goals[`${club}:${index}`] = n;
+  }
+  return { v: 1, club: l.club, legs, seed: l.seed, season: l.season, titles: l.titles, round: l.round, rounds, goals };
+}
+/** Everything worth keeping, as text for a file. `seasons` is by place in LEAGUES. */
+export const leaguesToFile = (seasons) => JSON.stringify({ game: 'FG 19', kind: 'leagues', v: 1, saved: new Date().toISOString(), seasons }, null, 1);
+/** The seasons in such a file, by place in LEAGUES; empty if there are none. */
+export function leaguesFromFile(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return {}; }
+  const out = {};
+  for (const l of Object.values(data?.seasons || { one: data })) { const ok = readLeague(l); if (ok) out[CLUBS[ok.club].league] = ok; }
+  return out;
+}
+
 export const finished = (l) => l.round >= l.rounds.length;
 /** Your match in a round (the next one by default). */
 export const fixture = (l, round = l.round) => l.rounds[round]?.find((m) => m.home === l.club || m.away === l.club) || null;

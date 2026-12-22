@@ -921,23 +921,25 @@ export class Match {
       // Body/hands volume
       const cx = gk.pos.x, cz = gk.pos.z;
       const diving = gk.dive > 0;
-      const reachH = diving ? 1.45 : 0.85;
+      const reachH = diving ? 1.5 : 0.95;
       const top = diving ? 2.2 + gk.pos.y * 0.6 : 2.45 + gk.pos.y;
       const dh = Math.hypot(b.pos.x - cx, b.pos.z - cz);
       if (dh < reachH && b.pos.y < top && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
         const skill = gk.attrs.keeper;
-        const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.1 - Math.max(0, spd - 14) * 0.02 - (diving ? 0.1 : 0) + (dh < 0.5 ? 0.15 : 0), 0.1, 0.97);
+        const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 16) * 0.014 - (diving ? 0.05 : 0) + (dh < 0.5 ? 0.15 : 0), 0.1, 0.9);
         if (this.rng() < pSave) {
           this.touch(gk);
-          const catchable = spd < 12 + 10 * skill && dh < 1.0 && this.rng() < 0.4 + skill * 0.6;
+          const catchable = spd < 13 + 11 * skill && dh < 1.15 && this.rng() < 0.5 + skill * 0.5;
           if (catchable) {
             b.owner = gk; gk.holding = true; gk.ai.hold = 0;
             this.emit('save', { player: gk, caught: true });
           } else {
-            // Parry away from goal.
-            const out = Math.sign(-this.goalX(gk.team));
-            b.vel.set(out * (3 + spd * 0.25), 1.5 + this.rng() * 3, (Math.sign(b.pos.z - cz) || 1) * (2 + this.rng() * spd * 0.3));
+            // Push it wide, away from anyone waiting for a rebound, or round the post if it is close.
+            const gx = this.goalX(gk.team), out = Math.sign(-gx), side = Math.sign(b.pos.z - cz) || 1;
+            const vz = 4 + spd * (0.2 + this.rng() * 0.15), toPost = GOAL_W / 2 + 0.8 - b.pos.z * side, gap = Math.abs(b.pos.x - gx);
+            const round = !this.cage && spd > 14 && toPost < 2.2 && gap > 0.3 && this.rng() < skill;
+            b.vel.set(round ? (-out * gap) / Math.max(0.1, (toPost / vz) * 1.8) : out * (1.5 + spd * 0.1), 1 + this.rng() * 2.5, side * vz);
             b.spin.set(0, 0, 0);
             this.emit('save', { player: gk, caught: false });
           }

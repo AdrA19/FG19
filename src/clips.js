@@ -74,8 +74,9 @@ async function dropClip(id) {
   if (i >= 0) kept.splice(i, 1); else await store('readwrite', (s) => s.delete(id));
 }
 
-export async function downloadClip({ blob, name }) {
-  const filename = `${name}.${ext(blob.type)}`;
+export const downloadClip = ({ blob, name }) => saveFile(blob, `${name}.${ext(blob.type)}`);
+/** Hand over a file. Rejects if that was cancelled. */
+export async function saveFile(blob, filename) {
   const own = await window.claude?.use?.('downloads'); // inside an artifact, links can't save files
   if (own) { await own.save({ filename, data: blob }); return; }
   const a = document.createElement('a'), url = URL.createObjectURL(blob);

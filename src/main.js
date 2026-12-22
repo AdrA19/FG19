@@ -16,10 +16,10 @@ import { initTouch } from './touch.js';
 import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
-import { Film, videoType, formatName, saveClip, downloadClip, clipsScreen } from './clips.js';
+import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen } from './clips.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape } from './squadUI.js';
-import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
+import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { crest } from './crest.js';
 import { statRow } from './cards.js';
@@ -445,7 +445,7 @@ function show(screen) {
   $('menu').scrollTop = 0;
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
-  if (screen === 'league') drawLeague();
+  if (screen === 'league') drawLeague(); else forgetFile();
   if (screen === 'plan') drawPlan();
   if (screen === 'clips') clipsScreen($('clips'));
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
@@ -466,9 +466,40 @@ function drawPlan() {
   renderShape($('menu-pitch'), settings.tactics, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]));
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
+/** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
+function initLeagueFiles() {
+  const note = $('league-file-note'), load = $('league-load'), file = $('league-file');
+  let waiting = null;
+  const say = (text) => { note.textContent = text; };
+  const ask = (found) => { waiting = found; load.textContent = found ? 'Replace my seasons' : 'Load from file'; };
+  const take = (found) => {
+    ask(null);
+    Object.assign(seasons, found);
+    openLeague(found[leagueAt] ? leagueAt : Number(Object.keys(found)[0]));
+    saveLeague(); drawLeague();
+    say(`Loaded: ${Object.values(found).map((l) => `${CLUBS[l.club].name}, season ${l.season}`).join('; ')}.`);
+  };
+  $('league-save').addEventListener('click', () => {
+    if (!Object.keys(seasons).length) { say('There is nothing to save yet. Start a season first.'); return; }
+    saveFile(new Blob([leaguesToFile(seasons)], { type: 'application/json' }), `fg19-leagues-${new Date().toISOString().slice(0, 10)}.json`)
+      .then(() => say('Saved. Load the file here or in another browser to carry on.'), () => say('The file was not saved.'));
+  });
+  load.addEventListener('click', () => { if (waiting) take(waiting); else file.click(); });
+  file.addEventListener('change', async () => {
+    const text = await file.files[0]?.text();
+    file.value = '';
+    if (!text) return;
+    const found = leaguesFromFile(text), names = Object.keys(found).filter((i) => seasons[i]).map((i) => LEAGUES[i].name);
+    if (!Object.keys(found).length) say('That file has no FG 19 league in it.');
+    else if (names.length) { ask(found); say(`This will replace your season in ${names.join(' and ')}. Press “Replace my seasons” to go ahead, or leave this page to keep what you have.`); } else take(found);
+  });
+  return () => { if (waiting) { ask(null); say('Nothing was replaced.'); } };
+}
 const newSeed = () => (Math.random() * 1e9) | 0;
 function startNextSeason() { league = nextSeason(league, newSeed(), pick.legs); saveLeague(); }
+let forgetFile = () => {};
 function initLeague() {
+  forgetFile = initLeagueFiles();
   $('league-body').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
