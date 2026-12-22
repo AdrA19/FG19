@@ -24,4 +24,4 @@ const credits = `## Credits
 
 The code the game is made from, its tests and the full licences are on the [\`source\` branch](https://github.com/AdrA19/FG19/tree/source).
 `;
-writeFileSync(`${to}/README.md`, `${top.split('\n\nPlain static files')[0].trimEnd()}\n\n${play}${keep.join('').trimEnd()}\n\n${credits}`);
+writeFileSync(`${to}/README.md`, `${top.split('\n\nThis is the `source` branch')[0].trimEnd()}\n\n${play}${keep.join('').trimEnd()}\n\n${credits}`);
