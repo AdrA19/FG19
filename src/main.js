@@ -552,7 +552,7 @@ function initLeagueFiles() {
   });
   return () => { if (waiting) { ask(null); say('Nothing was replaced.'); } };
 }
-const cupPick = { club: 0, league: 0 };
+const cupPick = { club: 0, league: 0, open: false };
 function drawCup() { cupScreen($('cup-body'), cup, cupPick); }
 function initCup() {
   cupPick.club = CLUBS[settings.home] ? settings.home : 0; cupPick.league = CLUBS[cupPick.club].league;
@@ -563,13 +563,10 @@ function initCup() {
     if (which) { cupPick.league = Number(which); if (CLUBS[cupPick.club].league !== cupPick.league) cupPick.club = LEAGUES[cupPick.league].clubs[0]; }
     if (club) cupPick.club = Number(club);
     if (action === 'play') { prepareMatch('cup'); return; }
-    if (action === 'start') cup = newCup({ club: cupPick.club, seed: newSeed() });
+    if (action === 'choose') { cupPick.club = cup.club; cupPick.league = CLUBS[cup.club].league; }
+    if (action === 'start') cup = cup ? nextCup({ ...cup, club: cupPick.club }, newSeed()) : newCup({ club: cupPick.club, seed: newSeed() });
     if (action === 'skip') playCupRound(cup);
-    if (action === 'next') cup = nextCup(cup, newSeed());
-    if (action === 'reset') {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really start again? This cup and the number you’ve won will be deleted. Press again to confirm'; return; }
-      cup = null;
-    }
+    if (action) cupPick.open = action === 'choose';
     if (action) { saveCup(); $('menu').scrollTop = 0; }
     drawCup();
   });
@@ -928,7 +925,7 @@ function startGlide() {
 let slowFor = 9; // seconds since the switch
 function pace(dt) {
   slowFor += dt;
-  if (match.state !== 'play' || viewMode !== 'fps') slowFor = 9; // seen from the stand there is nothing to get used to
+  if (match.state !== 'play' || viewMode !== 'fps' || match.auto) slowFor = 9; // seen from the stand, or just watching, there is nothing to get used to
   const ease = (from, secs) => { const u = clamp((slowFor - from) / secs, 0, 1); return u * u * (3 - 2 * u); };
   // Slowest on the way there, still slow for a moment as you arrive, then off again.
   return 0.35 + 0.2 * ease(glide.time, 0.1) + 0.45 * ease(glide.time + 0.12, 0.2);
@@ -1329,7 +1326,9 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
-  $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : controller.follows ? 'locked on the ball' : '';
+  $('curl-ind').textContent = [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
+  $('auto-on').classList.toggle('hidden', !controller.auto); $('auto-on').classList.toggle('resting', !match.auto);
+  $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
   $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';

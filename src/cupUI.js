@@ -13,14 +13,16 @@ function bracket(c) {
   }).join('')}</div></div>`).join('')}</div>`;
 }
 
-/** The Cup screen. `pick`: { club, league } being chosen for a new cup. */
+/** The Cup screen. `pick`: { club, league, open } being chosen for a new cup; open: choosing, though there is a cup already. */
 export function cupScreen(el, c, pick) {
-  if (!c) {
+  if (!c || pick.open) {
+    const busy = c && !cupOver(c);
     el.innerHTML = `<div class="lg-head"><h2>Rooftop Cup</h2><p>16 clubs, 5v5 in the cage, four wins to lift it.</p></div>
       <p class="note">Cage rules: no offside, fouls, penalties, VAR or injuries. If it’s level at full time, the next goal wins.</p>
       <div class="row league-tabs"><label>Choose your club from</label><div class="seg">${LEAGUE_ORDER.map((i) => `<button data-league="${i}"${pick.league === i ? ' class="on"' : ''}>${LEAGUES[i].name}</button>`).join('')}</div></div>
       <div class="clubs small">${LEAGUES[pick.league].clubs.map((i) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${crest(i)}<b>${CLUBS[i].name}</b><small>Rating ${CLUBS[i].rating}</small></button>`).join('')}</div>
-      <button class="primary" data-do="start">Enter the cup as ${CLUBS[pick.club].name}</button>`;
+      ${busy ? `<p class="note">This starts a new cup. The one you are in as ${CLUBS[c.club].name} ends${c.wins ? '; the cups you have won still count' : ''}.</p>` : ''}
+      <div class="cup-buttons"><button class="primary" data-do="start">${busy ? 'Start a new cup' : 'Enter the cup'} as ${CLUBS[pick.club].name}</button>${c ? '<button class="secondary" data-do="back">Back</button>' : ''}</div>`;
     return;
   }
   const tie = myTie(c), side = (club, text) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${text}</small></div>`;
@@ -28,15 +30,16 @@ export function cupScreen(el, c, pick) {
   if (tie) {
     main = `<h3>${c.round === 3 ? 'The final' : `Next: ${one(c.round).replace(/s$/, '')}`}</h3><div class="versus">${side(tie.home, `Rating ${CLUBS[tie.home].rating}`)}<span>v</span>${side(tie.away, `Rating ${CLUBS[tie.away].rating}`)}</div>
       <p class="note">Lose and you’re out. If it’s level at full time, the next goal wins.</p>
-      <div class="cup-buttons"><button class="primary" data-do="play">Play ${one(c.round).replace(/s$/, '')}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button></div>`;
+      <div class="cup-buttons"><button class="primary" data-do="play">Play ${one(c.round).replace(/s$/, '')}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button></div>
+      <div class="cup-buttons"><button class="secondary" data-do="choose">Change team</button></div>`;
   } else {
     const won = champion(c), out = knockedOut(c), by = out && (out.match.home === c.club ? out.match.away : out.match.home);
     main = `<h3>${won === c.club ? 'You won the Rooftop Cup!' : `${CLUBS[won].name} won the cup`}</h3><div class="versus" style="grid-template-columns:1fr">${side(won, 'Winners')}</div>
       <p class="note">${out ? `${CLUBS[by].name} knocked you out in ${one(out.round)}. ` : ''}${c.wins ? `Cups won: ${c.wins}.` : 'No cup yet.'}</p>
-      <div class="cup-buttons"><button class="primary" data-do="next">Enter the next cup</button></div>`;
+      <div class="cup-buttons"><button class="primary" data-do="choose">Choose a team for the next cup</button></div>`;
   }
   el.innerHTML = `<div class="lg-head"><h2>Rooftop Cup</h2><p>${CLUBS[c.club].name}, cup ${c.number}${cupOver(c) ? '' : `, ${ROUNDS[c.round].toLowerCase()}`}${c.wins ? `. Cups won: ${c.wins}` : ''}</p></div>
-    <div class="cup-next">${main}</div>${bracket(c)}<button class="link" data-do="reset">Start again with another club</button>`;
+    <div class="cup-next">${main}</div>${bracket(c)}`;
 }
 
 /** One line for the full-time screen. */

@@ -57,6 +57,7 @@
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
+    <div id="auto-on" class="hidden">Auto play</div>
     <div id="actions">
       <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
       <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
@@ -65,7 +66,7 @@
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
-      <div id="touch-top"><button id="t-lock" class="fps-only" aria-pressed="false">Lock on</button><button id="t-ball">New ball</button><button id="t-replay">Replay</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
+      <div id="touch-top"><button id="t-lock" class="fps-only" aria-pressed="false">Lock on</button><button id="t-auto" aria-pressed="false">Auto</button><button id="t-ball">New ball</button><button id="t-replay">Replay</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
     </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
@@ -100,7 +101,7 @@
         <div class="ctl"><kbd>Space</kbd>Jump · header</div>
       </div>
       <div class="keys">
-        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
+        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>G</kbd> Auto play</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
       </div>
     </div>
   </div>
@@ -265,7 +266,8 @@
           <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
           <tr><td>T</td><td>Tactics</td></tr>
           <tr><td>V</td><td>First person / broadcast camera</td></tr>
-          <tr><td>Tab</td><td>First person: keep looking at the ball. Again: look around yourself</td></tr>
+          <tr><td>G</td><td>Auto play: the computer plays for you. Move or kick and you take over, until you let go for a moment. Again: off</td></tr>
+          <tr><td>Tab</td><td>First person: keep looking at the ball, until you press it again or get the ball</td></tr>
           <tr><td>R</td><td>Replay the last few seconds. During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it</td></tr>
           <tr><td>B</td><td>New ball (practice)</td></tr>
           <tr><td>H</td><td>Show or hide the controls panel</td></tr>

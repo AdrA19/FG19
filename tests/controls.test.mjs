@@ -328,6 +328,17 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.m.ball.owner = null; roll(15, -9); tab(); s.tick(20); check(off() < 0.08, 'and on again when you ask for it');
   tab(); roll(-15, 9); s.m.ball.vel.set(0, 0, 0); const was = s.c.yaw; s.tick(20); check(Math.abs(s.c.yaw - was) < 0.01, 'pressed again: unlocked');
 }
+// Auto play: the computer plays you, until you touch the controls and again a moment after.
+{
+  const m = new Match({ humanTeam: 0, seed: 11, autoSwitch: true }), inp = new FakeInput(), c = new HumanController(m, inp, { sensitivity: 1 });
+  let far = 0, kicks = 0, was = m.human.pos.clone();
+  const run = (secs) => { for (let i = 0; i < secs * 60; i++) { c.update(1 / 60, true); inp.pressed.clear(); m.update(1 / 120); m.update(1 / 120); far += Math.min(1, was.distXZ(m.human.pos)); was = m.human.pos.clone(); kicks += m.drainEvents().filter((e) => e.type === 'kick' && e.player.team === 0).length; } };
+  run(4); check(far < 1 && m.state === 'restart', 'without it, your kick-off waits for you');
+  inp.pressed.add('KeyG'); run(30); check(far > 40 && kicks > 2 && m.auto, `auto play plays (${far.toFixed(0)} m, ${kicks} kicks)`);
+  inp.keys.add('KeyW'); run(0.1); check(!m.auto && m.human.isHuman, 'you take over at once');
+  inp.keys.clear(); run(1); check(!m.auto, 'not back straight away'); run(0.5); check(m.auto && !m.human.isHuman, 'then it carries on');
+  inp.pressed.add('KeyG'); run(0.1); check(!m.auto && m.human.isHuman, 'off again');
+}
 // Taking over someone who has just jumped for the ball: they come down, you only jump when you say so.
 {
   const s = setup(), mate = s.m.teams[0].players[5];

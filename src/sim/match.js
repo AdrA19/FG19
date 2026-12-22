@@ -105,7 +105,7 @@ export class Match {
     }));
     for (const team of this.teams) {
       const edge = ((team.club?.rating ?? 80) - 80) / 100;
-      const quality = (this.opts.humanTeam === team.id ? 0.82 : this.diff.aiQuality) + edge;
+      const ours = this.managed(team.id), quality = (ours ? 0.82 : this.diff.aiQuality) + edge;
       const known = team.club?.id ?? -1;
       const names = known < 0 ? null : squadNames(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
@@ -113,7 +113,7 @@ export class Match {
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
         if (picked && !picked.includes(i)) return;
         const attrs = makeAttrs(positionName({ role: slot.role, home: slot }, this.cage), this.rng, quality);
-        if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
+        if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
         const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
         const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs, squad: SHIRT_NUMBERS.indexOf(number), pos: positionName({ role: slot.role, home: slot }, this.cage) });
@@ -121,7 +121,7 @@ export class Match {
         team.players.push(p);
         this.players.push(p);
       });
-      if (!picked) team.bench = makeBench(this, team, quality, names, team.id !== this.opts.humanTeam && Math.min(0.97, this.keeperDiff.gk + edge));
+      if (!picked) team.bench = makeBench(this, team, quality, names, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);
     }
@@ -129,6 +129,7 @@ export class Match {
     if (this.opts.humanTeam !== null && this.opts.humanTeam !== undefined) {
       this.setHuman(this.atPosition(this.opts.position, this.opts.spot));
     }
+    this.players.forEach((p) => { p.id = p.team * 20 + this.teams[p.team].players.indexOf(p); }); // a name for this place on the pitch, for the network
     this.setupKickoff(this.opts.first); // the other side starts the second half
   }
 
@@ -136,8 +137,8 @@ export class Match {
   striker(team) { return team.players.find((p) => p.index === (this.cage ? 4 : 9)) || team.players[team.players.length - 1]; }
 
   /** The one you play as: position is such as 'LB', spot tells two centre-backs apart. The striker if there is no such thing. */
-  atPosition(position, spot) {
-    const t = this.teams[this.opts.humanTeam];
+  atPosition(position, spot, team = this.opts.humanTeam) {
+    const t = this.teams[team];
     return (position !== 'GK' && playerAt(t.players, position, this.cage, spot)) || this.striker(t);
   }
 
@@ -160,11 +161,33 @@ export class Match {
 
   emit(type, data = {}) { if (this.clock > 0) this.lost += LOST[type] || 0; this.events.push({ type, time: this.time, ...data }); }
 
-  setHuman(p) {
-    if (this.human === p) return;
-    if (this.human) { this.human.isHuman = false; this.human.input.faceYaw = null; }
-    this.human = p;
-    if (p) { p.isHuman = true; p.jumpV = Math.min(0, p.jumpV); this.emit('switch', { player: p }); } // a jump they had just begun is not yours: back down
+  // Playing online there are two people. The match itself holds what there is to
+  // know about you (human, auto, pickedAt...); `friend` holds the same about
+  // the other one: that is the `seat` in the methods below.
+  get seats() { return this.friend ? [this, this.friend] : [this]; }
+  /** The players that are someone's right now. */
+  get people() { return this.seats.map((s) => s.human).filter(Boolean); }
+  /** Does a person run this team? */
+  managed(team) { return team === this.opts.humanTeam || team === (this.friend ? this.friend.team : this.opts.friendTeam); }
+  /** opts: { autoSwitch, playerLock, position, spot }, like your own in this.opts. */
+  addFriend(team, opts) {
+    this.friend = { team, human: null, opts };
+    const p = this.atPosition(opts.position, opts.spot, team), t = this.teams[team];
+    this.setHuman(p === this.human ? t.players.find((q) => q.index === (this.cage ? 3 : 8)) || t.players.find((q) => q !== p && q.role !== ROLE.GK) : p, this.friend);
+  }
+  dropFriend() { this.setHuman(null, this.friend); this.friend = null; this.opts.friendTeam = null; }
+
+  setHuman(p, seat = this) {
+    if (seat.human === p || (p && this.people.includes(p))) return;
+    if (seat.human) { seat.human.isHuman = false; seat.human.input.faceYaw = null; seat.human.input.pressing = false; }
+    seat.human = p;
+    if (p) { p.isHuman = !seat.auto; p.jumpV = Math.min(0, p.jumpV); this.emit('switch', { player: p }); } // a jump they had just begun is not yours: back down
+  }
+  /** Auto play: the computer moves your player, whoever that is. */
+  setAuto(on, seat = this) {
+    seat.auto = on;
+    const p = seat.human;
+    if (p) { p.isHuman = !on; p.input.faceYaw = null; p.input.pressing = false; }
   }
 
   goalX(teamId) { return -this.teams[teamId].attackDir * HALF_L; } // own goal line x
@@ -196,9 +219,9 @@ export class Match {
     // Taker on the ball, partner beside.
     const t = this.teams[teamId];
     // Your team's kick-offs are always yours: with one fixed player it is them, else you become the striker.
-    const mine = this.human && this.human.team === teamId;
-    const taker = mine && this.opts.playerLock ? this.human : this.striker(t);
-    if (mine) this.setHuman(taker);
+    const own = this.seats.filter((s) => s.human?.team === teamId), fixed = own.find((s) => s.opts.playerLock);
+    const taker = fixed ? fixed.human : this.striker(t);
+    for (const s of own) if (!s.opts.playerLock) this.setHuman(taker, s); // the first of two; the other stays who they are
     taker.pos.set(-0.5 * t.attackDir, 0, 0);
     const partner = t.players.find((p) => p.index === (this.cage ? 3 : 8));
     if (partner && partner !== taker) partner.pos.set(-1 * t.attackDir, 0, (this.cage ? 5 : -8) * t.attackDir);
@@ -259,13 +282,14 @@ export class Match {
   pickTaker(type, teamId, at) {
     let best = null, bd = 1e9;
     // Penalties and free kicks you could score from are yours, whoever you are; other free kicks if you are not too far.
-    const h = this.human, yours = h?.team === teamId && h.role !== ROLE.GK && !this.cage;
+    const seat = this.cage ? null : this.seats.filter((s) => s.human?.team === teamId && s.human.role !== ROLE.GK).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
+    const h = seat?.human, yours = !!seat;
     if (yours && (type === 'penalty' || (type === 'freekick' && Math.hypot(this.attackGoalX(teamId) - at.x, at.z) < 32))) return h;
-    const favour = yours && type === 'freekick' && !this.opts.playerLock ? 40 : 12;
+    const favour = yours && type === 'freekick' && !seat.opts.playerLock ? 40 : 12;
     for (const p of this.teams[teamId].players) {
       if ((type === 'goalkick') !== (p.role === ROLE.GK)) continue;
       // Prefer the human for set pieces when they are close enough.
-      const d = p.pos.distXZ(at) - (p.isHuman ? favour : 0);
+      const d = p.pos.distXZ(at) - (this.people.includes(p) ? favour : 0);
       if (d < bd) { bd = d; best = p; }
     }
     return best;
@@ -291,7 +315,8 @@ export class Match {
     taker.pos.set(clamp(at.x - toward.x * 0.7, -RUN_X, RUN_X), 0, clamp(at.z - toward.z * 0.7, -RUN_Z, RUN_Z));
     taker.vel.set(0, 0, 0); taker.jumpV = 0;
     // Smart switching: you are the player on the ball, so yours to take.
-    if (this.opts.autoSwitch && !this.opts.playerLock && this.human?.team === teamId && taker.role !== ROLE.GK) this.setHuman(taker);
+    const next = this.seats.filter((s) => s.opts.autoSwitch && !s.opts.playerLock && s.human?.team === teamId).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
+    if (next && taker.role !== ROLE.GK) this.setHuman(taker, next);
     taker.yaw = Math.atan2(toward.z, toward.x);
     this.restart = { type, team: teamId, at: at.clone(), taker };
     if (type === 'throw') taker.holding = 'over'; // both hands, over the head
@@ -382,7 +407,7 @@ export class Match {
     if (ot !== null) for (const k of ['tight', 'missed', 'onside']) if (this[k] && this[k].team !== ot) this[k] = null; // that attack is over
     if (this.tick % 600 === 0) strains(this);
     if (ot !== null) { this.lastOwnerTeam = ot; this.passTarget = null; }
-    if (this.tick % 600 === 0) for (const t of this.teams) if (t.id !== this.opts.humanTeam && !this.opts.practice && this.opts.aiAdapts !== false) adaptAI(this, t);
+    if (this.tick % 600 === 0) for (const t of this.teams) if (!this.managed(t.id) && !this.opts.practice && this.opts.aiAdapts !== false) adaptAI(this, t);
     this.ball.step(dt);
     this.keeperSaves(dt);
     this.bodyDeflections();
@@ -390,7 +415,7 @@ export class Match {
     this.checkOutOfPlay();
     // Practice: a keeper who has it simply gives it back.
     if (this.opts.practice && this.ball.owner && this.ball.owner.holding && this.ball.owner.ai.hold > 0.9) this.newBall();
-    this.autoSwitch();
+    for (const s of this.seats) this.autoSwitch(s);
   }
 
   /** Nobody is playing: the ball rolls on by itself and the stands stop it. A keeper keeps hold of it. */
@@ -528,9 +553,9 @@ export class Match {
         if (p !== t && p !== gk && Math.abs(p.pos.x - gx) < edge && Math.abs(p.pos.z) < BOX_W / 2 + 0.4) p.pos.x = gx - Math.sign(gx) * edge;
       }
     }
-    if (r.type === 'goalkick' && !this.cage && this.human && this.human.team !== r.team) {
+    if (r.type === 'goalkick' && !this.cage) for (const h of this.people.filter((p) => p.team !== r.team)) {
       // The others run out of the box by themselves; you are walked out of it.
-      const h = this.human, gx = this.goalX(r.team), out = BOX_DEPTH + 0.5 - Math.abs(h.pos.x - gx);
+      const gx = this.goalX(r.team), out = BOX_DEPTH + 0.5 - Math.abs(h.pos.x - gx);
       if (out > 0 && Math.abs(h.pos.z) < BOX_W / 2 + 0.5) h.pos.x -= Math.sign(gx) * Math.min(7 * dt, out);
     }
     // Anyone held back is standing still, not running on the spot.
@@ -1239,10 +1264,10 @@ export class Match {
     return cost + p.stun + (p.slide > 0 ? 1 : 0);
   }
 
-  bestSwitch(skip) {
+  bestSwitch(skip, team) {
     let best = null, bc = Infinity;
-    for (const p of this.teams[this.human.team].players) {
-      if (p.role === ROLE.GK || skip.includes(p)) continue;
+    for (const p of this.teams[team].players) {
+      if (p.role === ROLE.GK || skip.includes(p) || this.people.includes(p)) continue;
       const c = this.switchCost(p);
       if (c < bc) { bc = c; best = p; }
     }
@@ -1253,50 +1278,53 @@ export class Match {
   // A teammate who gets the ball is you at once. So is the one a pass is on its
   // way to, once it is nearer to them than to you. With the ball loose the lead has
   // to be clear for a moment, so control does not flicker between two side by side.
-  autoSwitch() {
-    const h = this.human, b = this.ball, o = b.owner;
-    if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    if (o && o !== h && o.team === h.team && o.role !== ROLE.GK) {
+  autoSwitch(seat = this) {
+    const h = seat.human, b = this.ball, o = b.owner, taken = this.friend ? this.people : [h];
+    if (!h || seat.opts.playerLock || !seat.opts.autoSwitch || this.state !== 'play') return;
+    if (o && !taken.includes(o) && o.team === h.team && o.role !== ROLE.GK) {
+      // Two of you on one team: it goes to whoever is nearer.
+      if (this.friend && this.people.some((q) => q !== h && q.team === h.team && q.pos.distXZ(o.pos) < h.pos.distXZ(o.pos))) return;
       // Unless you just picked someone else while they already had it.
-      if (o !== this.pickedOver || this.time - this.pickedAt > 1.5) this.autoTo(o);
+      if (o !== seat.pickedOver || this.time - seat.pickedAt > 1.5) this.autoTo(o, seat);
       return;
     }
-    if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team)) { this.nearer = null; return; }
+    if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team)) { seat.nearer = null; return; }
     const mine = h.pos.distXZ(b.pos);
     let best = null;
     const to = !o && this.passTarget;
     let bd = mine - 1;
     for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
-      if (p === h || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
+      if (taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
       const d = p.pos.distXZ(b.pos);
       // Straight back to the last one only for a clear reason.
-      if (d < (p === this.leftPlayer && this.time - this.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
+      if (d < (p === seat.leftPlayer && this.time - seat.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
     }
-    if (best !== this.nearer) { this.nearer = best; this.nearerFrom = this.time; }
+    if (best !== seat.nearer) { seat.nearer = best; seat.nearerFrom = this.time; }
     // A player you picked by hand stays yours for a moment.
-    if (!best || this.time - this.nearerFrom < 0.03 || this.time - (this.lastSwitch ?? -9) < 0.25 || this.time - (this.pickedAt ?? -9) < 1.5) return;
-    this.autoTo(best);
+    if (!best || this.time - seat.nearerFrom < 0.03 || this.time - (seat.lastSwitch ?? -9) < 0.25 || this.time - (seat.pickedAt ?? -9) < 1.5) return;
+    this.autoTo(best, seat);
   }
 
-  autoTo(p) {
-    this.leftPlayer = this.human;
-    this.setHuman(p);
-    this.lastSwitch = this.time;
+  autoTo(p, seat) {
+    seat.leftPlayer = seat.human;
+    this.setHuman(p, seat);
+    seat.lastSwitch = this.time;
   }
 
   /**
    * Switch by hand: to `pick` if given, else whoever is best placed. Pressing
    * again quickly moves on to the next best instead of bouncing back.
    */
-  switchToBest(pick = null) {
-    if (!this.human || this.opts.playerLock) return;
-    if (!this.switchSeen || this.time - (this.lastSwitch ?? -9) > 1.5) this.switchSeen = [];
-    this.switchSeen.push(this.human);
-    let best = pick || this.bestSwitch(this.switchSeen);
-    if (!best) { this.switchSeen = [this.human]; best = this.bestSwitch(this.switchSeen); }
+  switchToBest(pick = null, seat = this) {
+    const h = seat.human;
+    if (!h || seat.opts.playerLock) return;
+    if (!seat.switchSeen || this.time - (seat.lastSwitch ?? -9) > 1.5) seat.switchSeen = [];
+    seat.switchSeen.push(h);
+    let best = pick || this.bestSwitch(seat.switchSeen, h.team);
+    if (!best) { seat.switchSeen = [h]; best = this.bestSwitch(seat.switchSeen, h.team); }
     if (!best) return;
-    this.pickedAt = this.time; this.pickedOver = this.ball.owner;
-    this.setHuman(best); this.lastSwitch = this.time;
+    seat.pickedAt = this.time; seat.pickedOver = this.ball.owner;
+    this.setHuman(best, seat); seat.lastSwitch = this.time;
   }
 
   // Assisted pass target for a direction (unit XZ vector).
@@ -1315,6 +1343,14 @@ export class Match {
     }
     return best;
   }
+
+  /** How you switch players, changed in the middle of the match. */
+  setSwitching(opts, seat = this) {
+    Object.assign(seat.opts, opts);
+    if (seat.opts.playerLock) this.setHuman(this.atPosition(seat.opts.position, seat.opts.spot, seat.human.team), seat);
+  }
+
+  jump(p) { p.jump(); }
 
   // Change a team's game plan (pre-match or on the fly).
   setTactics(teamId, patch) {

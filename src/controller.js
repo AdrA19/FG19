@@ -4,6 +4,7 @@ import { HEAD_H, GOAL_W, HALF_L, HALF_W } from './sim/constants.js';
 const CHARGE_TIME = 0.55; // seconds to full power
 const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
 const TACKLE_RANGE = 1.45;
+const HANDS_OFF = 1.2; // auto play: seconds after you last touched the controls until it carries on
 
 // Three action buttons whose meaning follows the situation.
 const SLOTS = [
@@ -137,6 +138,26 @@ export class HumanController {
     this.pitch += (clamp(Math.atan2(b.y - e.y, Math.max(d, 0.5)), -1.1, 1.1) - this.pitch) * k;
   }
 
+  /** Is anything pressed that plays the game? */
+  get playing() {
+    const inp = this.input;
+    return !!(inp.stick.x || inp.stick.y) || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => inp.down(k) || inp.hit(k)) || [0, 1, 2].some((i) => this.slotDown(i) || this.slotHit(i));
+  }
+  /** The computer plays for you while this is on, except for as long as you do it yourself. True if it does right now. */
+  autoPlay(h, dt, fps) {
+    const m = this.m;
+    this.idle = this.playing || this.charge || this.buffered ? 0 : (this.idle ?? HANDS_OFF) + dt;
+    const on = !!this.auto && this.idle >= HANDS_OFF;
+    if (on !== !!m.auto) m.setAuto(on);
+    if (!on) return false;
+    this.charge = this.press = this.buffered = this.held = this.passCandidate = null; this.path.length = 0;
+    if (!fps) { this.yaw = h.yaw; this.computeAim(false); return true; }
+    // You look where they look, unless you look around yourself.
+    if (!this.follows && !this.input.mouse.dx) { const k = 1 - Math.exp(-7 * dt); this.yaw += angleDiff(this.yaw, h.yaw) * k; this.pitch += (-0.08 - this.pitch) * k; }
+    this.computeAim(true);
+    return true;
+  }
+
   update(dt, fps) {
     const m = this.m;
     const inp = this.input;
@@ -149,6 +170,7 @@ export class HumanController {
     this.context = this.readContext(h);
 
     if (fps && inp.hit('Tab')) this.locked = !this.locked;
+    if (inp.hit('KeyG')) { this.auto = !this.auto; this.idle = HANDS_OFF; }
     if (this.hasBall(h)) this.locked = false; // it is yours now: off, until you ask for it again
     this.follows = fps && this.locked && this.ballToWatch();
     if (this.follows) this.watchBall(h, dt);
@@ -163,6 +185,8 @@ export class HumanController {
       if (inp.down('ArrowUp')) this.pitch = Math.min(1.2, this.pitch + dt * 1.5);
       if (inp.down('ArrowDown')) this.pitch = Math.max(-1.35, this.pitch - dt * 1.5);
     }
+
+    if (this.autoPlay(h, dt, fps)) return;
 
     // Movement
     const stick = inp.stick;
@@ -199,7 +223,7 @@ export class HumanController {
 
     // Context actions
     // With the ball you don't jump: it goes up instead, ready for a volley.
-    if (inp.hit('Space')) { if (m.ball.owner === h || m.flick?.p === h) m.flickUp(h); else if (m.state === 'play') h.jump(); }
+    if (inp.hit('Space')) { if (m.ball.owner === h || m.flick?.p === h) m.flickUp(h); else if (m.state === 'play') m.jump(h); }
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.

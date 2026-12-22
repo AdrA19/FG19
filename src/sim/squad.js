@@ -72,13 +72,13 @@ export function swapPlayers(m, teamId, a, b) {
 export function aiSubs(m) {
   if (m.cage || m.opts.practice) return;
   for (const team of m.teams) {
-    if (team.id === m.opts.humanTeam) continue;
+    if (m.managed(team.id)) continue;
     for (const p of team.players.filter((q) => q.hurt === 'injury')) { const on = team.subs > 0 && cover(team, p.role); if (on) swapPlayers(m, team.id, p, on); }
   }
   if (m.half !== 2) return;
   for (const team of m.teams) {
     const made = SUBS - team.subs;
-    if (team.id === m.opts.humanTeam || made >= AI_SUBS || m.clock / m.opts.halfSeconds < 0.15 + made * 0.2) continue;
+    if (m.managed(team.id) || made >= AI_SUBS || m.clock / m.opts.halfSeconds < 0.15 + made * 0.2) continue;
     const tired = team.players.filter((p) => p.role !== ROLE.GK && p.fit < 0.94 && team.bench.some((q) => roleOf(q.natural) === p.role))
       .sort((p, q) => p.fit - p.yellow * 0.05 - (q.fit - q.yellow * 0.05))[0];
     if (tired) swapPlayers(m, team.id, tired, team.bench.find((q) => roleOf(q.natural) === tired.role));
@@ -90,7 +90,7 @@ export function sendOff(m, p) {
   const team = m.teams[p.team], changed = [];
   team.off.push({ ...identity(p), red: true });
   // Someone further up makes way if the hole would be at the back.
-  const spare = () => [...team.players].reverse().sort((a, b) => a.isHuman - b.isHuman)
+  const spare = () => [...team.players].reverse().sort((a, b) => m.people.includes(a) - m.people.includes(b))
     .find((q) => q !== p && q.role === ROLE.FWD) || team.players.findLast((q) => q !== p && q.role === ROLE.MID);
   let out = p;
   if (p.role === ROLE.GK) {
@@ -111,11 +111,13 @@ export function sendOff(m, p) {
   const b = m.ball;
   if (b.owner === out) b.owner = null;
   if (m.passTarget === out) m.passTarget = null;
-  m.passRequest = m.switchSeen = m.leftPlayer = m.nearer = null;
+  m.passRequest = null;
   m.offsideFlags.delete(out);
-  if (m.human === out) {
-    const near = team.players.filter((q) => q.role !== ROLE.GK).sort((x, y) => x.pos.distXZ(b.pos) - y.pos.distXZ(b.pos))[0];
-    m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position, m.opts.spot) : near);
+  for (const seat of m.seats) seat.switchSeen = seat.leftPlayer = seat.nearer = null;
+  for (const seat of m.seats.filter((s) => s.human === out)) {
+    const near = team.players.filter((q) => q.role !== ROLE.GK && !m.people.includes(q)).sort((x, y) => x.pos.distXZ(b.pos) - y.pos.distXZ(b.pos))[0];
+    const same = seat.opts.playerLock && m.atPosition(seat.opts.position, seat.opts.spot, team.id);
+    m.setHuman(same && !m.people.includes(same) ? same : near, seat);
   }
   m.emit('squad', { team: team.id, changed, gone: out });
 }

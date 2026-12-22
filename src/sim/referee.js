@@ -82,7 +82,7 @@ function book(m, p, card) {
   const team = m.teams[p.team], second = card === 'yellow' && p.yellow > 0;
   const off = (card === 'red' || second) && team.players.length > FEWEST;
   m.cards.push({ team: p.team, color: off ? 'red' : 'yellow', name: p.name, minute: m.minute, when: m.minuteText });
-  m.emit('card', { team: p.team, color: off ? 'red' : 'yellow', second: second && off, name: p.name, number: p.number, attrs: p.attrs, mine: p.isHuman });
+  m.emit('card', { team: p.team, color: off ? 'red' : 'yellow', second: second && off, name: p.name, number: p.number, attrs: p.attrs, mine: p === m.human, friends: p === m.friend?.human });
   if (off) sendOff(m, p); else p.yellow = 1;
 }
 

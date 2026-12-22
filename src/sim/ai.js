@@ -343,7 +343,7 @@ function keeperThink(m, team, gk, dt) {
       const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * (m.cage ? 1 : 1.13) * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
       gk.ai.missZ = off(); gk.ai.missY = off() * 0.6;
     }
-    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, (gk.team === m.opts.humanTeam ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
+    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, (m.managed(gk.team) ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
       const pr = m.predictBall(Math.max(0, t - 0.05), tmp);
       if (Math.abs(pr.z) < GOAL_W / 2 + 0.6 && pr.y < 3) {
         const meet = passing(m, gk), wide = Math.abs(meet.side);
@@ -555,7 +555,7 @@ export function thinkTeam(m, team, dt) {
   // It carries on while they pass it around.
   const theirs = owner ? owner.team !== team.id && !owner.holding : m.lastOwnerTeam === 1 - team.id;
   let line = null; // of the last defender but one
-  const rally = theirs && m.human?.team === team.id && m.human.input.pressing;
+  const rally = theirs && m.people.some((h) => h.team === team.id && h.isHuman && h.input.pressing);
 
   // You are running at our goal with nobody in their way: stopping you comes before marking.
   const toGoal = owner ? Math.hypot(owner.pos.x + dir * HALF_L, owner.pos.z) : 99;
