@@ -1,7 +1,7 @@
 import { V3, clamp, dirFromYaw, angleDiff } from './sim/vec.js';
 import { HEAD_H, GOAL_W } from './sim/constants.js';
 
-const CHARGE_TIME = 0.95; // seconds to full power
+const CHARGE_TIME = 0.55; // seconds to full power
 const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
 const TACKLE_RANGE = 1.45;
 
