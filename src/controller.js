@@ -107,22 +107,24 @@ export class HumanController {
     return this.aimPoint.set(o.x + d.x * 40, Math.max(0, o.y + d.y * 40), o.z + d.z * 40);
   }
 
+  /** After a switch: see what the new player was already looking at. */
+  takeOver() {
+    const h = this.m.human;
+    if (!h || h === this.lastHuman) return;
+    this.lastHuman = h;
+    this.yaw = h.yaw;
+    this.pitch = -0.08;
+    this.charge = this.buffered = null;
+    if (this.press) this.press.near = 0; // still held: the new player presses
+  }
+
   update(dt, fps) {
     const m = this.m;
     const inp = this.input;
     const h = m.human;
     if (!h) return;
 
-    // On switching player, look toward the ball, or ahead if they have it.
-    if (h !== this.lastHuman) {
-      this.lastHuman = h;
-      if (fps) {
-        this.yaw = m.ball.owner === h ? h.yaw : Math.atan2(m.ball.pos.z - h.pos.z, m.ball.pos.x - h.pos.x);
-        this.pitch = -0.12;
-      }
-      this.charge = this.buffered = null;
-      if (this.press) this.press.near = 0; // still held: the new player presses
-    }
+    this.takeOver();
     this.context = this.readContext(h);
 
     if (fps) {

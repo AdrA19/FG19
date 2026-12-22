@@ -86,8 +86,10 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 
 #player-card { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
 #pc-num { font-family: var(--font); font-size: 24px; font-weight: 700; width: 40px; text-align: center; color: var(--orange); }
-#pc-name { font-weight: 600; font-size: 15px; margin-bottom: 5px; }
-#stamina { width: 130px; height: 6px; background: var(--light-gray); border-radius: 3px; overflow: hidden; }
+.pc-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 5px; }
+#pc-name { font-weight: 600; font-size: 15px; white-space: nowrap; }
+#pc-pos { font-size: 12px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 4px; background: var(--slate); color: var(--ivory); }
+#stamina { min-width: 130px; height: 6px; background: var(--light-gray); border-radius: 3px; overflow: hidden; }
 #stamina-fill { height: 100%; background: var(--green); width: 100%; }
 
 #minimap { position: absolute; right: 16px; bottom: 16px; background: rgba(120, 140, 93, 0.85); border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
@@ -144,7 +146,7 @@ kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(
 .touch #scoreboard .team { min-width: 0; }
 .touch #player-card { top: 54px; left: 12px; bottom: auto; padding: 4px 8px; }
 .touch #pc-num { font-size: 18px; width: 28px; }
-.touch #stamina { width: 90px; }
+.touch #stamina { min-width: 90px; }
 .touch #hint { bottom: 122px; font-size: 13px; }
 .touch #toast { font-size: 34px; }
 .touch #feetcam-frame { width: 180px; height: 102px; }

@@ -43,3 +43,12 @@ console.log('formation switch ok');
   if (m2.human === start) { console.error('manual switch failed'); process.exit(1); }
   console.log('manual switching ok');
 }
+
+// Position names on the player card.
+{
+  const { FORMATIONS, CAGE_FORMATION, positionName } = await import('../src/sim/tactics.js');
+  const names = (f, cage) => f.map((s) => positionName({ role: s.role, home: s }, cage)).join(' ');
+  const got = [names(FORMATIONS['4-3-3']), names(FORMATIONS['4-2-3-1']), names(CAGE_FORMATION, true)];
+  const want = ['GK LB CB CB RB CM CDM CM LW ST RW', 'GK LB CB CB RB CDM CDM CAM LW ST RW', 'GK CB LM RM ST'];
+  if (got.join() !== want.join()) { console.error('wrong position names', got); process.exit(1); }
+}

@@ -59,6 +59,16 @@ export function applyFormation(team) {
   });
 }
 
+/** A player's position as football shorthand (LB, CDM, ST...), from their slot. */
+export function positionName({ role, home: { x, z } }, cage = false) {
+  const wide = Math.abs(z) >= (cage ? 5 : 20), side = z < 0 ? 'L' : 'R';
+  if (role === GK) return 'GK';
+  if (role === DEF) return wide ? `${side}B` : 'CB';
+  if (role === FWD) return wide ? `${side}W` : 'ST';
+  if (wide) return `${side}M`;
+  return x <= -20 ? 'CDM' : x > -10 ? 'CAM' : 'CM';
+}
+
 // The AI opponent adapts its plan to the score and clock.
 export function adaptAI(match, team) {
   const t = team.tactics;

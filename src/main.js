@@ -18,7 +18,7 @@ import { Audio } from './audio.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { defaultTactics, describe, MENTALITY } from './sim/tactics.js';
+import { defaultTactics, positionName, describe, MENTALITY } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -418,6 +418,7 @@ function handleEvents() {
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
         break;
       }
+      case 'switch': controller.takeOver(); break; // before this frame is drawn
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
@@ -623,6 +624,7 @@ function updateHUD(dt) {
   if (h) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
+    $('pc-pos').textContent = positionName(h, match.cage);
     $('stamina-fill').style.width = `${h.stamina * 100}%`;
     $('stamina-fill').style.background = h.stamina < 0.25 ? '#D97757' : '#788C5D';
   }

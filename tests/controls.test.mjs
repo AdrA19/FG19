@@ -104,6 +104,19 @@ for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   check(!s.c.press, 'letting go stops the pressure');
 }
 
+// Switching looks where the new player was looking, not where you were.
+{
+  const s = setup();
+  give(s.m, s.foe); s.tick();
+  s.c.yaw = 1; s.c.pitch = 0.5;
+  const mate = s.m.teams[0].players[5];
+  mate.yaw = -2;
+  s.m.setHuman(mate); s.c.takeOver();
+  check(s.c.yaw === -2 && s.c.pitch < 0, 'should look where the new player was looking');
+  s.c.update(1 / 60, true);
+  check(Math.abs(s.c.yaw + 2) < 1e-9, 'the look should not jump again');
+}
+
 // Slide goes at the ball even when not looking straight at it.
 {
   const s = setup();
