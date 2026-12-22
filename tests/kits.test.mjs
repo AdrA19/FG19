@@ -45,6 +45,17 @@ for (const empty of [[0, 0, 0, 0], [255, 255, 255, 255]]) {
 }
 check(layoutOf(data, n) === 'lying', 'the newer layout is taken for the older');
 
+// The badge can be taken off: the stripes under it stay, and its middle is found.
+{
+  const d = new Uint8ClampedArray(512 * 512 * 4), put = (x, y, c) => d.set([...c, 255], (y * 512 + x) * 4), stripe = (x) => (Math.floor(Math.abs(x - 255.5) / 40) % 2 ? [200, 30, 60] : [230, 230, 235]);
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) put(x, y, stripe(Math.abs(x - 255.5) + 255.5 + (y < 180 ? y : 0)));
+  for (let y = 214; y < 238; y++) for (let x = 276; x < 296; x++) put(x, y, [0, 160, 0]);
+  const { bare, parts } = readSheet(d, 512), { x, y, w, data: cloth, at } = bare.shirt, green = (r, g, b) => g > r + 40 && g > b + 40;
+  const under = (at[1] * 1024 + at[0]) * 4, over = ((at[1] - y) * w + at[0] - x) * 4;
+  let left = 0; for (let i = 0; i < cloth.length; i += 4) if (green(cloth[i], cloth[i + 1], cloth[i + 2])) left++;
+  check(layoutOf(d, 512) === 'standing' && green(...parts.shirt.slice(under, under + 3)) && !green(...cloth.slice(over, over + 3)) && left === 0, 'the badge on a kit file stays');
+}
+
 // An away kit of your own is worn when the shirts clash, and only then.
 const [a, b] = [CLUBS[0], CLUBS.find((c) => c.id && clash(CLUBS[0], c))], other = CLUBS.find((c) => c.id && !clash(CLUBS[0], c));
 const own = { shirt: '#ff00ff', trim: '#ff00ff', shorts: '#ff00ff', socks: '#ff00ff', pattern: 'plain', art: 'away file' };

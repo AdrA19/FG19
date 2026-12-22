@@ -218,14 +218,10 @@ function hair(style) {
 
 export const HAIR = [
   { thick: 0.009, sides: 0.004 }, // crop
-  { thick: 0.026, sides: 0.004, rough: 0.006, front: 0.082 }, // textured top, faded sides
-  { thick: 0.044, sides: 0.036, rough: 0.004, front: 0.08, back: -0.07 }, // afro
+  { thick: 0.017, sides: 0.004, rough: 0.004, front: 0.08 }, // textured top, faded sides
   { thick: 0.014, sides: 0.01, back: -0.09, side: -0.02, bun: true }, // tied back
-  { thick: 0.03, sides: 0.012, rough: 0.007, side: -0.03, back: -0.1, front: 0.072 }, // long and loose
+  { thick: 0.016, sides: 0.011, rough: 0.004, side: -0.03, back: -0.1, front: 0.072 }, // long and loose
   { thick: 0.003, sides: 0.002 }, // buzz cut
-  { thick: 0.02, sides: 0.004, quiff: 0.022, rough: 0.003, front: 0.08 }, // swept up at the front
-  { thick: 0.032, sides: 0.003, crest: 0.045, rough: 0.005, front: 0.086 }, // strip along the middle
-  { thick: 0.036, sides: 0.006, rough: 0.013, front: 0.08 }, // curls on top
 ].map((style) => ({ ...style, geo: hair(style) }));
 
 // ---------------------------------------------------------------- hands

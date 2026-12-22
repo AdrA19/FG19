@@ -70,6 +70,13 @@ const standing = { // the older one: the shirt upright in the middle, its back a
   },
   socks: (u, v) => [360 + 122 * v, 276 + ((((69 + (0.25 - u) * 97) % 97) + 97) % 97)],
 };
+// Where the badge is drawn: [x0, y0, x1, y1] on the sheet, and which way the
+// stripes run there: 'y' down the sheet, 'x' across it. `one`: the cloth on the
+// near side is enough to go by (at the other there is a hem).
+const BADGES = {
+  lying: { shirt: { box: [347, 153, 372, 177], run: 'x' }, shorts: { box: [374, 462, 398, 488], run: 'y', one: true } },
+  standing: { shirt: { box: [268, 206, 304, 243], run: 'y' }, shorts: { box: [134, 464, 160, 504], run: 'y', one: true } },
+};
 export const LAYOUTS = { lying: { from: lying, collar: [341, 193], cuff: [25, 40] }, standing: { from: standing, collar: [340, 20], cuff: [432, 190] } };
 export const SIZES = { shirt: [1024, 512], sleeves: [512, 128], shorts: [512, 256], socks: [256, 256] };
 
@@ -98,12 +105,12 @@ export function layoutOf(data, n) {
   return across < down / 2 ? 'standing' : 'lying';
 }
 
-/** One part as pixels. `data`: the sheet, n x n, four bytes a pixel. */
-function cutOut(data, n, from, [w, h]) {
+/** One part as pixels, or only [x, y, w, h] of it. `data`: the sheet, n x n, four bytes a pixel. */
+function cutOut(data, n, from, [W, H], [x0, y0, w, h] = [0, 0, W, H]) {
   const out = new Uint8ClampedArray(w * h * 4), k = n / 512;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const [sx, sy] = from((x + 0.5) / w, (y + 0.5) / h), X = clamp(sx * k - 0.5, 0, n - 1.001), Y = clamp(sy * k - 0.5, 0, n - 1.001);
+      const [sx, sy] = from((x0 + x + 0.5) / W, (y0 + y + 0.5) / H), X = clamp(sx * k - 0.5, 0, n - 1.001), Y = clamp(sy * k - 0.5, 0, n - 1.001);
       const i = Math.floor(X), j = Math.floor(Y), fx = X - i, fy = Y - j, at = (j * n + i) * 4, o = (y * w + x) * 4;
       for (let c = 0; c < 3; c++) {
         out[o + c] = (data[at + c] * (1 - fx) + data[at + 4 + c] * fx) * (1 - fy) + (data[at + n * 4 + c] * (1 - fx) + data[at + n * 4 + 4 + c] * fx) * fy;
@@ -133,11 +140,42 @@ export function mainColours(data) {
 }
 
 /**
+ * What to put over the badge of a part, for a club with a logo of its own: the
+ * cloth without it, { x, y, w, h, data }, and the middle of it, `at`.
+ */
+function withoutBadge(data, n, layout, name) {
+  const { box, run, one } = BADGES[layout][name], [x0, y0, x1, y1] = box.map((v) => Math.round(v * n / 512)), clean = data.slice();
+  const near = 2 * n / 512, seen = [[], []];
+  const px = (x, y, c) => data[(Math.round(y) * n + Math.round(x)) * 4 + c];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const k = one ? 0 : run === 'y' ? (y - y0) / (y1 - y0) : (x - x0) / (x1 - x0);
+    let off = 0;
+    for (let c = 0; c < 3; c++) {
+      const a = run === 'y' ? px(x, y0 - near, c) : px(x0 - near, y, c), b = run === 'y' ? px(x, y1 + near / 2, c) : px(x1 + near, y, c), v = a + (b - a) * k;
+      off += Math.abs(v - data[(y * n + x) * 4 + c]); clean[(y * n + x) * 4 + c] = v;
+    }
+    if (off > 110) { seen[0].push(x); seen[1].push(y); }
+  }
+  // Its middle on the sheet, or that of the place for it if there is none.
+  const [mx, my] = seen.map((list, i) => { list.sort((a, b) => a - b); const at = (q) => list[Math.floor((list.length - 1) * q)]; return (list.length > 30 ? (at(0.03) + at(0.97)) / 2 * 512 / n : (box[i] + box[i + 2]) / 2); });
+  // And on the part, with all that the box covers there.
+  const from = LAYOUTS[layout].from[name], [W, H] = SIZES[name];
+  let best = 1e9, at = [0, 0], [l, t, r, b] = [W, H, 0, 0];
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const [sx, sy] = from((x + 0.5) / W, (y + 0.5) / H), d = Math.hypot(sx - mx, sy - my);
+    if (d < best) { best = d; at = [x, y]; }
+    if (sx > box[0] - 2 && sx < box[2] + 2 && sy > box[1] - 2 && sy < box[3] + 2) { l = Math.min(l, x); r = Math.max(r, x + 2); t = Math.min(t, y); b = Math.max(b, y + 2); }
+  }
+  const area = [l, t, r - l, b - t];
+  return { x: l, y: t, w: r - l, h: b - t, at, data: cutOut(clean, n, from, [W, H], area) };
+}
+
+/**
  * A kit from the sheet's pixels: the parts, and the plain colours that stand
  * in for it on cards, in the crowd and in the simplest graphics.
  */
 export function readSheet(data, n) {
-  const layout = LAYOUTS[layoutOf(data, n)], parts = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, cutOut(data, n, layout.from[name], size)]));
+  const way = layoutOf(data, n), layout = LAYOUTS[way], parts = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, cutOut(data, n, layout.from[name], size)]));
   const dot = ([x, y]) => { const at = (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4; return hex([data[at], data[at + 1], data[at + 2]]); };
   const [main, other] = mainColours(parts.shirt), one = (p) => hex(mainColours(parts[p])[0][0]);
   const light = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11;
@@ -145,7 +183,7 @@ export function readSheet(data, n) {
   const back = [0, 0, 0]; let count = 0;
   for (let y = 100; y < 330; y += 5) for (let x = 660; x < 880; x += 5) { for (let c = 0; c < 3; c++) back[c] += parts.shirt[(y * 1024 + x) * 4 + c]; count++; }
   return {
-    parts, collar: dot(layout.collar), cuff: dot(layout.cuff), ink: light(back.map((v) => v / count)) > 140 ? '#17181b' : '#ffffff',
+    parts, bare: { shirt: withoutBadge(data, n, way, 'shirt'), shorts: withoutBadge(data, n, way, 'shorts') }, collar: dot(layout.collar), cuff: dot(layout.cuff), ink: light(back.map((v) => v / count)) > 140 ? '#17181b' : '#ffffff',
     colours: { shirt: hex(main[0]), trim: other ? hex(other[0]) : light(main[0]) > 130 ? '#17181b' : '#ffffff', pattern: other && other[1] > 0.25 ? 'stripes' : 'plain', shorts: one('shorts'), socks: one('socks') },
   };
 }

@@ -46,6 +46,11 @@ function sewKit(data, n) {
     to.getContext('2d').putImageData(new ImageData(sheet.parts[name], w, h), 0, 0);
     sheet.parts[name] = to;
   }
+  for (const b of Object.values(sheet.bare)) {
+    b.cloth = document.createElement('canvas'); b.cloth.width = b.w; b.cloth.height = b.h;
+    b.cloth.getContext('2d').putImageData(new ImageData(b.data, b.w, b.h), 0, 0);
+    delete b.data;
+  }
   return sheet;
 }
 /** A picture file as a kit. Throws a message for the player if it can't be one. */

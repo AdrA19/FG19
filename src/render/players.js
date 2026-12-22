@@ -135,10 +135,24 @@ function shirtTexture(club, base, number, name, isGK) {
   return colorTexture(c);
 }
 
+/** Your own logo in place of the badge drawn on a kit file. */
+function rebadge(g, art, part, club, w, h) {
+  const { cloth, x, y, at } = art.bare[part];
+  if (!club.logo) return;
+  g.drawImage(cloth, x, y);
+  drawCrest(g, club.id, at[0], at[1], w, h);
+}
+function fileShorts(art, club) {
+  const [c, g] = canvas(512, 256);
+  g.drawImage(art.parts.shorts, 0, 0);
+  rebadge(g, art, 'shorts', club, 32, 66);
+  return colorTexture(c);
+}
 /** A shirt from a kit file, with the name and number on the back. */
-function fileShirt(art, number, name) {
+function fileShirt(art, club, number, name) {
   const [c, g] = canvas(1024, 512), surname = name.split(' ').pop().toUpperCase();
   g.drawImage(art.parts.shirt, 0, 0);
+  rebadge(g, art, 'shirt', club, 76, 66);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = art.ink; g.strokeStyle = art.ink === '#ffffff' ? '#17181b' : '#ffffff';
   for (const [text, size, y, w] of [[surname, surname.length > 8 ? 34 : 42, 122, 7], [String(number), 176, 238, 12]]) { g.font = `bold ${size}px Arial, sans-serif`; g.lineWidth = w; g.strokeText(text, 768, y); g.fillText(text, 768, y); }
   return colorTexture(c);
@@ -313,11 +327,11 @@ function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, soc
   const skin = mat(skinColor, 0.62);
   const face = std({ map: faceTexture(skinColor, hairColor, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
   const hair = mat(hairColor, 0.78, { map: strandTexture(), vertexColors: false });
-  const shirt = std({ map: art ? fileShirt(art, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
+  const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
   const edge = (color) => mat(color, 0.8, { side: THREE.DoubleSide }), trim = edge(art ? art.collar : isGK ? '#191919' : club.trim), cuff = art ? edge(art.cuff) : trim;
-  const shorts = std({ map: art ? colorTexture(art.parts.shorts) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
+  const shorts = std({ map: art ? fileShorts(art, club) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
   const plainShorts = mat(shortsColor, 0.78, cloth);
   const second = art ? socksColor : isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
   const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 0.85 }), sockTrim = mat(second, 0.85);
