@@ -272,6 +272,7 @@ canvas.addEventListener('wheel', (e) => {
   // Wheels report pixels, lines or pages.
   const step = clamp(e.deltaY * [1, 33, 400][e.deltaMode], -240, 240);
   zoom[viewMode] = clamp(zoom[viewMode] * Math.exp(-step * 0.0025), 0.75, 4);
+  camState.cut = true;
   settings.zoom = zoom; saveSettings();
 }, { passive: false });
 canvas.addEventListener('click', () => { if (running && !paused && viewMode === 'fps' && !input.locked) input.lock(); });
@@ -454,6 +455,7 @@ function showResult() {
 // ------------------------------------------------------------------ camera
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
+const tmpV3 = new THREE.Vector3();
 // Broadcast view: what the mouse is pointing at. The goal mouth first, so you
 // can pick a corner; otherwise the ground.
 const ray = new THREE.Raycaster();
@@ -493,10 +495,14 @@ function updateCamera(dt) {
     camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : 0);
   } else {
     const b = match.ball.pos;
-    const tx = clamp(b.x * 0.88, -HALF_L + 8, HALF_L - 8);
-    if (match.cage) tmpV.set(b.x * 0.5, 15, HALF_W + 13);
+    // Follows the ball; zooming in (one notch is enough) follows your player.
+    const onMe = h ? clamp((zoom.broadcast - 1) / 0.3, 0, 1) : 0;
+    const fx = b.x + ((h ? h.pos.x : 0) - b.x) * onMe;
+    const tx = clamp(fx * 0.88, -HALF_L + 8, HALF_L - 8);
+    if (match.cage) tmpV.set(fx * 0.5, 15, HALF_W + 13);
     else tmpV.set(tx, 19, HALF_W + 15 + b.z * 0.12);
     tmpV2.set(clamp(b.x * 0.95, -HALF_L, HALF_L), 0, b.z * 0.55);
+    if (h) tmpV2.lerp(tmpV3.set(h.pos.x, 1, h.pos.z), onMe);
     camState.pos.lerp(tmpV, camState.cut ? 1 : Math.min(1, dt * 9));
     camState.look.lerp(tmpV2, camState.cut ? 1 : Math.min(1, dt * 11));
     camState.cut = false;
