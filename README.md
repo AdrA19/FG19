@@ -2,17 +2,10 @@
 
 An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim with a crosshair that is always on screen, and control one player at a time: you are always the player closest to the ball, or stay with one player in the position you like. A classic broadcast camera is there too.
 
-Plain static files, no build step, so it runs straight from **GitHub Pages**.
-
 ## Play
 
-- **Online:** enable GitHub Pages for this repo (see below), then open `https://<user>.github.io/<repo>/`.
-- **Offline:** open the online version once while connected; after that it also starts without internet. Your browser's *Install* or *Add to Home Screen* puts it with your apps. (New files must be listed in `sw.js`; a test checks this.)
-- **Locally:** serve the folder over HTTP (ES modules don't load from `file://`):
-  ```bash
-  python3 -m http.server 8000
-  ```
-  then open http://localhost:8000.
+- **Online:** https://adra19.github.io/FG19/
+- **Offline:** press *Download the game* on the home page, or take `index.html` from here, and open it. The whole game is in that one file.
 
 ## Controls
 
@@ -93,30 +86,6 @@ Set before kick-off under Game plan, or mid-match with **T** (or quick mentality
 
 The AI opponent changes its own plan when it's losing or protecting a lead late on.
 
-## Under the hood
-
-- `src/sim/` is the whole match as plain JavaScript with no rendering, so it runs headless in Node:
-  - `ball.js`: gravity, quadratic drag, Magnus effect (curl, dip, float), bounce/spin interaction, posts and crossbar, nets, advertising boards; a trajectory solver so the ball goes where the crosshair points
-  - `player.js`: acceleration/braking, turning, sprint and stamina, jumps, slides, keeper dives
-  - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
-  - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
-  - `league.js`: fixtures, results, table and scorers for a season
-  - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
-- `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
-- `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
-- `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
-- `index.html`: the whole game packed into one file. It is the website, and also runs when you download it and open it, no server or connection needed. Don't edit it: change `game.html` (the page), `style.css` or `src/`, then `npm run single` makes it again (`single.mjs`; the tests fail if it is an old one). While you work, `npm start` and open `/game.html` to play straight from the source files.
-
-**What you see and hear:** goals, volleys, saves and misses each have their shout across the screen, and the match slows down for a moment when you change players. **What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
-
-```bash
-npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
-```
-
-## Deploying to GitHub Pages
-
-The site is plain static files served from the repository root: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Every push to `main` republishes it. The `Tests` workflow runs `npm test` on every push and pull request.
-
 ## Cards, VAR, injuries and the bench
 
 Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
@@ -124,3 +93,11 @@ Fouls can bring yellow and red cards (two yellows are a red), far more often whe
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
 
 After a foul, or when the ball goes behind, play runs on for a moment before the ball is put down. **Show whose goal and half is whose** in Settings turns the tags over the goals and the names on the minimap off. There are four difficulties: Amateur, Normal, Pro and World class. **Opponent keeper** has the same four levels of its own, apart from the rest of their team.
+
+## Credits
+
+- Crowd sounds: [Free Crowd Cheering Sounds](https://opengameart.org/content/free-crowd-cheering-sounds) by Gregor Quendel (www.gregorquendel.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), edited. Applause: [Applause in a large hall or church](https://opengameart.org/content/applause-in-a-large-hall-or-church), posted by eXpl0it3r, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Samba instruments: FluidR3 by Frank Wen, MIT licence.
+- 3D: [Three.js](https://threejs.org), MIT licence, copyright 2010-2026 three.js authors.
+- Fonts: Source Serif 4 (Google Inc.) and JetBrains Mono (The JetBrains Mono Project Authors), [SIL Open Font License 1.1](https://scripts.sil.org/OFL).
+
+The code the game is made from, its tests and the full licences are on the [`source` branch](https://github.com/AdrA19/FG19/tree/source).
