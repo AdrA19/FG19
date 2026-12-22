@@ -538,6 +538,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 /* Touch: Space's button, for flicking the ball up or jumping */
 #t-flick { display: none; }
 .touch #t-flick { display: block; position: absolute; right: 106px; bottom: 90px; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--slate); box-shadow: inset 0 0 0 3px var(--slate); font: 700 13px var(--font); touch-action: none; }
+#t-lock[aria-pressed=true] { background: var(--orange); color: var(--light); }
 
 /* Rooftop Cup */
 .clubs.small svg { width: 48px; height: 48px; }

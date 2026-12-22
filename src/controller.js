@@ -124,6 +124,17 @@ export class HumanController {
     if (this.press) this.press.near = 0; // still held: the new player presses
   }
 
+  /** Locked on to the ball: not while it is yours or you line up a kick, then you need to look where it should go. */
+  ballToWatch(h) {
+    const m = this.m;
+    return m.ball.owner !== h && !this.charge && !this.buffered && m.flick?.p !== h && m.restart?.taker !== h;
+  }
+  watchBall(h, dt) {
+    const b = this.m.ball.pos, e = this.eye(), dx = b.x - e.x, dz = b.z - e.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-16 * dt);
+    if (d > 0.5) this.yaw += angleDiff(this.yaw, Math.atan2(dz, dx)) * k; // right under you it has no side
+    this.pitch += (clamp(Math.atan2(b.y - e.y, Math.max(d, 0.5)), -1.1, 1.1) - this.pitch) * k;
+  }
+
   update(dt, fps) {
     const m = this.m;
     const inp = this.input;
@@ -135,7 +146,10 @@ export class HumanController {
     this.takeOver();
     this.context = this.readContext(h);
 
-    if (fps) {
+    if (fps && inp.hit('KeyZ')) this.locked = !this.locked;
+    this.follows = fps && this.locked && this.ballToWatch(h);
+    if (this.follows) this.watchBall(h, dt);
+    else if (fps) {
       const s = this.settings.sensitivity * 0.0022 / (this.zoom || 1); // finer when zoomed in
       this.yaw += inp.mouse.dx * s;
       this.pitch -= inp.mouse.dy * s * (this.settings.invertY ? -1 : 1);
