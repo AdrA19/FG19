@@ -39,7 +39,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, control, defend and stamina, shown on the player card; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
-**Your own clubs:** the *Clubs* page changes any club's name, short name, colours and pattern, or gives it home, away and goalkeeper kits from files (the flat 512 x 512 kit sheets of Dream League Soccer). Reset one club or all of them there. It all stays in your browser, and a friend you play online sees your club the way you made it.
+**Your own clubs:** the *Clubs* page changes any club's name, short name, logo, colours and pattern, or gives it home, away and goalkeeper kits from files (the flat 512 x 512 kit sheets of Dream League Soccer, old or new layout); drag them onto the page or pick them. Reset one club or all of them there. It all stays in your browser, and a friend you play online sees your club the way you made it.
 
 **Keepers:** when a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
 
@@ -65,7 +65,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 Play with one friend, each on your own device: open **Online**, press *Get a code* and give them the five letters; they type them in and press *Join*. Play **against each other** (each has a team, with computer teammates) or **together** in one team against the computer, on the full pitch or in the cage.
 
 - **Your profile** on that page has your name, favourite club and position (whom you start as), and your results against friends. Your friend sees your name and results. It is kept in your browser.
-- **Your own kits** go with you: each of you plays in the name, colours and kits you gave your club on the *Clubs* page, and both of you see them. Playing together, both clubs look the way they do for whoever made the game.
+- **Your own kits** go with you: each of you plays in the name, logo, colours and kits you gave your club on the *Clubs* page, and both of you see them. Playing together, both clubs look the way they do for whoever made the game.
 - Both press *Kick off*, and *Start the second half* at half time (after a minute it starts by itself).
 - Pausing or opening the tactics stops the match for both, and it goes on once both press *Resume*. Against each other there are 40 seconds of pause time per match in total; when they are used up the match goes on.
 - If your friend leaves your game, the computer plays on for them. If the one who made the game leaves, the match is over.
