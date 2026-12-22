@@ -20,6 +20,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
+| Z | First person: lock your view on to the ball, press again to unlock. With the ball at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
