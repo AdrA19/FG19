@@ -15,6 +15,9 @@ export function strideRate(v) {
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
+/** Keepers' dives: how long, and how high the feet come off the ground. */
+export const DIVE_TIME = 0.85, DIVE_BASE = 0.3;
+
 export class Player {
   constructor({ team, index, role, number, home, name, attrs, squad = index, pos = null }) {
     this.team = team; // 0 or 1
@@ -26,6 +29,7 @@ export class Player {
     this.natural = pos;
     this.yellow = 0; this.goals = 0;
     this.fit = 1; // legs left: drains over the match and caps stamina
+    this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
     this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
@@ -57,7 +61,7 @@ export class Player {
     this.kickKind = 'shot'; // what the leg is doing (renderer)
     this.jumpV = 0;
     this.dive = 0; // goalkeeper dive timer
-    this.diveDir = new V3();
+    this.diveDir = new V3(); // x, z: how fast; y: how far over they lean once stretched out (radians from upright)
     this.holding = false; // goalkeeper has the ball in hands
     this.celebrate = 0;
     this.animPhase = Math.random() * 10;
@@ -79,6 +83,7 @@ export class Player {
     if (hasBall) s *= DRIBBLE_FACTOR;
     // Tired players are slower
     s *= 0.82 + 0.18 * Math.min(1, this.breath * 1.6);
+    if (this.hurt) s *= this.hurt === 'injury' ? 0.7 : 0.85;
     return s;
   }
 
@@ -87,6 +92,7 @@ export class Player {
     this.tackleCd = Math.max(0, this.tackleCd - dt);
     this.kickAnim = Math.max(0, this.kickAnim - dt * 3.2);
     this.celebrate = Math.max(0, this.celebrate - dt);
+    if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
 
     const v = this.vel;
     if (this.slide > 0) {
@@ -97,12 +103,13 @@ export class Player {
     } else if (this.dive > 0) {
       this.dive -= dt;
       v.x = this.diveDir.x; v.z = this.diveDir.z;
-      this.diveDir.scale(1 - 2.2 * dt);
+      this.diveDir.x *= 1 - 2.2 * dt; this.diveDir.z *= 1 - 2.2 * dt;
       if (this.dive <= 0) this.stun = 0.4;
     } else if (this.stun > 0) {
       this.stun -= dt;
       v.scale(1 - 6 * dt);
     } else {
+      this.diveDir.y = 0; // back on their feet
       const m = this.input.move;
       const ml = Math.min(1, m.lenXZ());
       const max = this.maxSpeed(hasBall);
@@ -158,6 +165,41 @@ export class Player {
     this.pos.z = clamp(this.pos.z, -RUN_Z, RUN_Z);
 
     this.animPhase += dt * Math.PI * 2 * strideRate(sp);
+  }
+
+  /**
+   * Where a keeper's body is while diving, or still on the ground after it: a
+   * line from the feet to the gloves. This is what the ball hits, and what the
+   * renderer draws. Null when standing.
+   */
+  stretch(feet, gloves) {
+    const down = this.dive <= 0;
+    if (this.role !== ROLE.GK || (down && !(this.stun > 0 && this.diveDir.y > 0))) return null;
+    const k = down ? 1 : 1 - Math.exp(-16 * (DIVE_TIME - this.dive)); // as fast as the animation gets there
+    const lean = down ? 1.42 : k * this.diveDir.y, long = 1.75 + 0.35 * k, low = down ? 0.05 : DIVE_BASE * k;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = this.diveSide * long * Math.sin(lean);
+    feet.set(this.pos.x, this.pos.y + low, this.pos.z);
+    gloves.set(this.pos.x - s * side, this.pos.y + low + long * Math.cos(lean), this.pos.z + c * side);
+    return gloves;
+  }
+  /** The line through anyone who is not upright, feet to head: diving, sliding or on the ground. As drawn, see render/animate.js. */
+  lying(feet, head) {
+    if (this.stretch(feet, head)) return head;
+    const sliding = this.slide > 0;
+    if (!sliding && (this.stun <= 0.6 || this.role === ROLE.GK)) return null;
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), [f, fy, h, hy] = sliding ? [0.75, 0.14, -0.88, 0.62] : [-0.45, 0.1, 1.27, 0.28];
+    feet.set(this.pos.x + c * f, this.pos.y + fy, this.pos.z + s * f);
+    head.set(this.pos.x + c * h, this.pos.y + hy, this.pos.z + s * h);
+    return head;
+  }
+  /** 1: over to their right (+90 degrees of yaw), -1: to their left. */
+  get diveSide() { return Math.sign(this.diveDir.z * Math.cos(this.yaw) - this.diveDir.x * Math.sin(this.yaw)) || 1; }
+
+  /** Leap: `x`, `z` is the speed over the ground, `lean` how flat. */
+  startDive(x, z, lean, up) {
+    this.diveDir.set(x, lean, z);
+    this.dive = DIVE_TIME; this.jumpV = up;
+    this.input.move.set(0, 0, 0);
   }
 
   jump() {

@@ -217,7 +217,9 @@ function faceTexture(skin, hair, eye, style, seed) {
       });
     }
   };
-  soft(48, -16, 22, 17, '#d2503a', 0.13); // cheeks
+  soft(47, -14, 20, 13, '#d2503a', 0.12); // cheeks
+  soft(48, -44, 15, 17, shade, 0.2); // hollow of the cheek
+  soft(40, -86, 20, 9, shade, 0.16); // along the jaw
   soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
   soft(0, 52, 44, 20, pale, 0.3); // forehead
   soft(22, 14, 9, 8, shade, 0.28); // beside the bridge of the nose
@@ -275,7 +277,7 @@ function faceTexture(skin, hair, eye, style, seed) {
   return colorTexture(c);
 }
 
-function labelTexture(n, color, highlight) {
+function labelTexture(n, color, highlight, hurt = false) {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const g = c.getContext('2d');
@@ -285,7 +287,10 @@ function labelTexture(n, color, highlight) {
   g.fillStyle = '#fff';
   g.font = 'bold 28px Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(n), 32, 34);
+  if (hurt) { // injured: a red cross on a white square instead of the number
+    g.fillStyle = '#fff'; g.fillRect(8, 8, 48, 48); g.strokeStyle = 'rgba(25,25,25,0.6)'; g.lineWidth = 2; g.strokeRect(8, 8, 48, 48);
+    g.fillStyle = '#d3222a'; g.fillRect(26, 14, 12, 36); g.fillRect(14, 26, 36, 12);
+  } else g.fillText(String(n), 32, 34);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -321,11 +326,13 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
   };
 }
 
+const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
+
 export class PlayerView {
   /** blocks: the boxy ultra low model. */
   constructor(player, club, scene, blocks = false) {
     this.p = player;
-    const isGK = player.role === ROLE.GK;
+    const isGK = this.isGK = player.role === ROLE.GK;
     const seed = Math.abs(Math.sin(club.id * 31.7 + player.squad * 7.31) * 1000); // the same face in every match
     const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
     const shirtColor = isGK ? club.gk : club.shirt;
@@ -353,7 +360,7 @@ export class PlayerView {
     const skinnedMesh = (geo, material) => {
       const m = new THREE.SkinnedMesh(geo, material);
       m.castShadow = m.receiveShadow = !blocks;
-      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2); // roomy enough for dives
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.5); // roomy enough for dives
       root.add(m);
       m.bind(skeleton, new THREE.Matrix4());
       return m;
@@ -400,10 +407,11 @@ export class PlayerView {
   setFirstPerson(on) { this.upper.visible = this.hair.visible = !on; }
 
   setHighlight(on) {
-    if (on === this.labelHighlighted) return;
-    this.labelHighlighted = on;
+    const hurt = this.p.hurt === 'injury';
+    if (on === this.labelHighlighted && hurt === this.labelHurt) return;
+    this.labelHighlighted = on; this.labelHurt = hurt;
     this.labelMat.map.dispose();
-    this.labelMat.map = labelTexture(this.p.number, this.labelColor, on);
+    this.labelMat.map = labelTexture(this.p.number, this.labelColor, on, hurt);
     this.labelMat.needsUpdate = true;
   }
 
@@ -447,6 +455,23 @@ export class PlayerView {
       this.lookPitch = (this.lookPitch || 0) + (pitch - (this.lookPitch || 0)) * k;
       B.neck.rotation.set(0, -this.lookYaw * 0.4, this.lookPitch * 0.4);
       B.head.rotation.set(0, -this.lookYaw * 0.6, this.lookPitch * 0.6);
+    }
+
+    // Keepers reach for the ball with their hands, wherever it comes past.
+    const near = this.isGK && !p.holding && ball ? Math.hypot(ball.x - p.pos.x, ball.z - p.pos.z) : 99;
+    this.reach = (this.reach || 0) + ((near < 3 && p.stun <= 0 ? 1 : 0) - (this.reach || 0)) * (1 - Math.exp(-14 * dt));
+    if (this.reach > 0.02) {
+      const { chest } = B;
+      chest.updateWorldMatrix(true, false);
+      toChest.copy(chest.matrixWorld).invert();
+      for (const i of [0, 1]) {
+        const arm = B[`arm${i}`];
+        aim.copy(ball).applyMatrix4(toChest).sub(arm.position);
+        const w = this.reach * Math.min(1, Math.max(0, (p.dive > 0 ? 1.9 : 1.6) - aim.length()));
+        if (w <= 0) continue;
+        arm.quaternion.slerp(turn.setFromUnitVectors(DOWN, aim.normalize()), w);
+        B[`elbow${i}`].rotation.z *= 1 - w * 0.9;
+      }
     }
 
     this.label.visible = showLabel;

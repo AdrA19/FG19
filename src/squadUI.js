@@ -131,9 +131,9 @@ export function renderShape(el, tactics, club, onMove, face) {
  * the change to the game plan when someone is moved, `face` gives a picture of
  * someone. Returns a function that draws it all again.
  */
-export function renderSquad(pitchEl, el, match, { onPick, onMove, face }) {
+export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = null }) {
   const team = match.teams[0], cage = match.cage;
-  let picked = null, said = '', shown = null;
+  let picked = hurt, said = hurt ? `${hurt.name} is injured. Pick who comes on.` : '', shown = null;
   const slot = (p) => (team.players.includes(p) ? positionName(p, cage) : null);
   const trade = (a, b) => {
     const names = [a.name, b.name];
@@ -229,7 +229,7 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face }) {
       }
     };
     list('Bench', team.bench);
-    list('Off for good', team.off, true);
+    list('Not available', team.off, true);
   }
   draw();
   return draw;

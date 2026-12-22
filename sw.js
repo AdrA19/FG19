@@ -75,6 +75,7 @@ const FILES = [
   'src/sim/ai.js',
   'src/sim/ball.js',
   'src/sim/constants.js',
+  'src/sim/injuries.js',
   'src/sim/league.js',
   'src/sim/match.js',
   'src/sim/player.js',

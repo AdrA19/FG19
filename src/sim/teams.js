@@ -17,7 +17,7 @@ const LEAGUE_CLUBS = [
     ['Emberley Town', 'EMB', 'sash', '#f07818', '#2b2320', '#f07818', '#7fd0ff', '#2b2320', 76, '4-4-2', 'direct', 2, 'Kiln Lane', 1, 'sides', false, 'checks'],
     ['Saltmere', 'SLT', 'hoops', '#f59ac0', '#2a2f5b', '#f59ac0', '#d7f25c', '#2a2f5b', 74, '5-3-2', 'direct', 0, 'The Salt Pans', 1, 'main', false, 'wide'],
   ]],
-  ['Premier Division', 'english', [
+  ['Premier Division', 'british', [
     ['Highbury Reds', 'HGR', 'plain', '#d8141f', '#ffffff', '#d8141f', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
     ['Aston Vale', 'ASV', 'plain', '#741b3a', '#ffffff', '#9fd0f0', '#2dd36f', '#9fd0f0', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
     ['Bourne Bay', 'BNB', 'stripes', '#c81e2b', '#17181b', '#17181b', '#7fd0ff', '#17181b', 81, '4-2-3-1', 'direct', 2, 'Pinecliff Park', 1, 'all', false, 'wide'],
@@ -107,24 +107,24 @@ export const BENCH = [['GK', 12], ['CB', 13], ['LB', 14], ['CDM', 15], ['CM', 16
 export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
 export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
 
-const FIRST = ['Alex', 'Rui', 'Tomas', 'Kai', 'Milo', 'Jonah', 'Leo', 'Sami', 'Nico', 'Theo', 'Ivan', 'Omar', 'Luca', 'Ezra', 'Dani', 'Femi', 'Hugo', 'Matej', 'Aris', 'Jude', 'Koa', 'Ilan'];
-const LAST = {
-  mixed: ['Varga', 'Okoro', 'Lindqvist', 'Moreau', 'Tanaka', 'Silva', 'Brandt', 'Kowal', 'Adeyemi', 'Rossi', 'Novak', 'Haddad', 'Quinn', 'Petrov', 'Castillo', 'Mensah', 'Dahl', 'Ferreira', 'Kaya', 'Walsh', 'Ibsen', 'Duarte'],
-};
-LAST.english = [...LAST.mixed, 'Ashdown', 'Birtles', 'Copeland', 'Draycott', 'Eastwood', 'Fenwick', 'Garside', 'Hollis', 'Kershaw', 'Lockwood', 'Marlow', 'Oakes', 'Pickering', 'Radley', 'Selby', 'Thorne', 'Whitlock', 'Yardley'];
-LAST.spanish = ['Aldana', 'Barrios', 'Cifuentes', 'Domenech', 'Echarri', 'Fuentes', 'Galarza', 'Herrero', 'Ibarra', 'Jurado', 'Lozano', 'Manrique', 'Noguera', 'Olmedo', 'Pastrana', 'Quiroga', 'Robledo', 'Santolaya', 'Tejada', 'Urrutia', 'Valverde', 'Zabala', 'Silva', 'Moreau', 'Okoro', 'Ferreira', 'Rossi', 'Duarte'];
+// Names by league: British, Spanish, or both. [initials, surnames]
+const BRITISH = ['ABCDEFGHIJKLMNORSTW', ['Abbott', 'Ainsworth', 'Ashdown', 'Barlow', 'Bexley', 'Birtles', 'Braithwaite', 'Calloway', 'Cartwright', 'Chadwick', 'Copeland', 'Crompton', 'Dalton', 'Draycott', 'Dunmore', 'Eastwood', 'Ellery', 'Farnham', 'Fenwick', 'Garside', 'Gilchrist', 'Greenhalgh', 'Hadley', 'Hargreave', 'Haworth', 'Hollis', 'Ingham', 'Jessop', 'Kershaw', 'Kirkby', 'Langley', 'Lennox', 'Lockwood', 'Macrae', 'Marlow', 'Merrick', 'Nesbitt', 'Norcott', 'Oakes', 'Ormerod', 'Penhale', 'Pickering', 'Prescott', 'Quigley', 'Radley', 'Rowntree', 'Selby', 'Sheldon', 'Standish', 'Thorne', 'Tranter', 'Tully', 'Upton', 'Wainwright', 'Wetherby', 'Whitlock', 'Winslow', 'Wyndham', 'Yardley']];
+const SPANISH = ['ABCDEFGHIJLMNOPRSTV', ['Aldana', 'Arrieta', 'Baeza', 'Barrientos', 'Bermejo', 'Calderón', 'Cebrián', 'Cifuentes', 'Cordero', 'Domenech', 'Echarri', 'Escudero', 'Espinar', 'Figueroa', 'Fuentes', 'Galarza', 'Garrido', 'Guijarro', 'Herrero', 'Hinojosa', 'Ibarra', 'Iturbe', 'Jurado', 'Lafuente', 'Larrea', 'Ledesma', 'Lozano', 'Maldonado', 'Manrique', 'Marquina', 'Miralles', 'Montalbán', 'Narváez', 'Noguera', 'Ochando', 'Olmedo', 'Orellana', 'Palomares', 'Pastrana', 'Peñalver', 'Quesada', 'Quiroga', 'Requena', 'Rincón', 'Robledo', 'Salcedo', 'Santolaya', 'Sotelo', 'Tejada', 'Tordesillas', 'Ugarte', 'Urrutia', 'Valdemoro', 'Valdivia', 'Vidaurre', 'Yáñez', 'Zabala', 'Zurita']];
+const NAMES = { british: [BRITISH], spanish: [SPANISH], mixed: [BRITISH, SPANISH] };
 
-export function makeName(rng, last = LAST.mixed) {
-  return `${FIRST[Math.floor(rng() * FIRST.length)][0]}. ${last[Math.floor(rng() * last.length)]}`;
+export function makeName(rng, from = 'mixed') {
+  const any = (list) => list[Math.floor(rng() * list.length)];
+  const [initials, last] = any(NAMES[from]);
+  return `${any(initials)}. ${any(last)}`;
 }
 
 /** A club's names, in SQUAD_NUMBERS order (the first eleven start): the same players every match. */
 export function squadNames(clubIndex) {
-  const rng = makeRng((clubIndex + 1) * 7919), last = LAST[LEAGUE_CLUBS[CLUBS[clubIndex].league][1]];
+  const rng = makeRng((clubIndex + 1) * 7919), from = LEAGUE_CLUBS[CLUBS[clubIndex].league][1];
   for (let i = 0; i < 8; i++) rng(); // small seeds start off alike
-  const names = new Set();
-  while (names.size < SQUAD_NUMBERS.length) names.add(makeName(rng, last));
-  return [...names];
+  const names = new Map(); // by surname: no two alike in a club
+  while (names.size < SQUAD_NUMBERS.length) { const name = makeName(rng, from), last = name.slice(3); if (!names.has(last)) names.set(last, name); }
+  return [...names.values()];
 }
 
 // What each position is good at (0..1), before the club's level and a little

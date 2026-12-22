@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CLUBS, LEAGUES, clash, kits, squadNames } from '../src/sim/teams.js';
 import { FORMATIONS, BUILDUP } from '../src/sim/tactics.js';
 import { Match } from '../src/sim/match.js';
-import { newLeague, playRound, table, fixture, finished, topScorers, isLeague, leaguesToFile, leaguesFromFile, nextSeason, position } from '../src/sim/league.js';
+import { newLeague, playRound, table, fixture, finished, topScorers, isLeague, leaguesToFile, leaguesFromFile, nextSeason, position, missing } from '../src/sim/league.js';
 
 assert.deepEqual(LEAGUES.map((g) => g.clubs.length), [8, 20, 20]);
 for (const c of CLUBS) assert(FORMATIONS[c.plan.formation] && BUILDUP[c.plan.buildup], `${c.name} has a bad plan`);
@@ -81,3 +81,19 @@ m.ball.lastTouch = m.teams[0].players[9]; m.scoreGoal(0);
 m.ball.lastTouch = m.teams[0].players[1]; m.scoreGoal(1);
 assert.deepEqual(m.goals.map((g) => [g.team, g.index]), [[0, 9], [1, null]]);
 console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).join(' '));
+
+// Names suit the league, nobody shares a surname in a club, and the injured miss matches.
+{
+  const last = (l) => new Set(LEAGUES[l].clubs.flatMap((c) => squadNames(c).map((n) => n.slice(3))));
+  const [both, british, spanish] = [0, 1, 2].map(last);
+  assert.ok(![...british].some((n) => spanish.has(n)), 'no Spanish names in the British league, or the other way round');
+  assert.ok([...both].some((n) => british.has(n)) && [...both].some((n) => spanish.has(n)));
+  for (const c of CLUBS) assert.equal(new Set(squadNames(c.id).map((n) => n.slice(3))).size, 18);
+  const l = newLeague({ club: 9, seed: 4 });
+  playRound(l, { for: 1, against: 0, scorers: [], hurt: [9], red: [4] });
+  assert.deepEqual([l.out, l.banned], [{ 9: 1 }, { 4: 2 }]);
+  assert.deepEqual(leaguesFromFile(leaguesToFile({ 1: l }))[1], l);
+  assert.deepEqual(missing(l).map((p) => p.banned), [false, true]);
+  playRound(l); assert.deepEqual([l.out, l.banned], [{}, { 4: 1 }]);
+  playRound(l); assert.deepEqual([l.out, l.banned], [{}, {}]);
+}

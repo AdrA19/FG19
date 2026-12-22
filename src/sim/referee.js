@@ -6,6 +6,7 @@ import { V3, clamp, dirFromYaw } from './vec.js';
 import { HALF_L, HALF_W, BOX_DEPTH, BOX_W, PEN_SPOT } from './constants.js';
 import { ROLE } from './player.js';
 import { sendOff } from './squad.js';
+import { injure } from './injuries.js';
 
 const FEWEST = 7; // nobody else is sent off below this
 export const VAR_TIME = 4.5; // seconds, unless the pictures are watched first
@@ -30,8 +31,10 @@ function deserves(m, by, on, { slide, hadBall }, inBox) {
 
 export function foul(m, by, on, how = {}) {
   if (m.state !== 'play') return;
+  if (m.cage) { if (m.ball.owner === on) m.ball.owner = null; return; } // street rules: play on
   m.emit('whistle', {});
   m.stats[by.team].fouls++;
+  injure(m, on, how.slide ? 0.1 : 0.03);
   const at = on.pos.clone();
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
@@ -52,16 +55,16 @@ export function foul(m, by, on, how = {}) {
     if (card === 'red' && m.rng() < 0.4) saidCard = 'yellow';
     else if (card === 'yellow' && m.rng() < 0.05) saidCard = 'red';
   }
-  // Only a foul on the edge of the box is checked for a penalty, and nobody
-  // hears "penalty" until that is settled. Well inside, it is simply given.
-  const boxCheck = tight && (box || saidBox);
+  // A foul on the edge of the box is always checked for a penalty, and most of
+  // those well inside it. Nobody hears "penalty" until that is settled.
+  const boxCheck = (tight && (box || saidBox)) || (box && hasVar(m) && m.rng() < 0.6);
   m.emit('toast', { text: box && !boxCheck ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : 'FOUL' });
-  // A bad one from behind gets a second look even when yellow was right.
-  const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && card === 'yellow' && m.rng() < 0.35);
+  // A slide that took someone down gets a second look even when the first call was right.
+  const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && !boxCheck && m.rng() < (card === 'yellow' ? 0.75 : 0.2));
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
   const said = [];
   if (boxCheck) said.push(box ? 'Penalty given' : 'No penalty: outside the box');
-  if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : 'Yellow card stands') : card === 'red' ? 'Red card' : 'Yellow card, not red');
+  if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : card ? 'Yellow card stands' : 'No card: just a foul') : card === 'red' ? 'Red card' : 'Yellow card, not red');
   review(m, {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
     finish() { book(m, by, card); restart('beginRestart'); },
@@ -93,21 +96,24 @@ export function endReview(m) {
 export function closeCall(m, p, near, flagged) {
   if (!near || !hasVar(m)) return false;
   if (flagged && (near.over > 1.5 || m.rng() >= 0.45)) return false; // well seen
-  if (near.over < -1 && m.rng() < 0.5) return false; // clearly on: only sometimes worth a look
+  if (near.over < -3) { m.onside = { ...near, team: p.team, player: p }; return false; } // clearly on
   if (!m.tight?.off) m.tight = { ...near, off: flagged, team: p.team, player: p };
   return flagged;
 }
 
-/** Look at a goal again if there was a tight offside on the way to it. */
+/**
+ * Look at a goal again: after a tight offside on the way to it, a ball won with
+ * a challenge from behind, and now and then after a pass that was fine.
+ */
 export function goalReview(m, teamId, scorer) {
-  const t = m.tight;
-  m.tight = null;
-  if (!t || t.team !== teamId || m.time - t.time > 15 || !hasVar(m)) return null;
-  return () => review(m, {
-    text: 'Possible offside', time: t.time, player: t.player, line: t.line, changed: t.off,
-    verdict: t.off ? 'No goal: offside' : 'Goal stands: onside',
+  const { tight, missed, onside } = m;
+  m.tight = m.missed = m.onside = null;
+  if (!hasVar(m)) return null;
+  const recent = (t, s) => t && t.team === teamId && m.time - t.time <= s;
+  const look = (text, t, wrong, verdict) => () => review(m, {
+    text, time: t.time, player: t.player, line: t.line, changed: wrong, verdict,
     finish() {
-      if (!t.off) { m.setupKickoff(m.kickoffTeam); return; }
+      if (!wrong) { m.setupKickoff(m.kickoffTeam); return; }
       m.teams[teamId].score--; m.goals.pop();
       if (scorer) scorer.goals--;
       for (const p of m.players) p.celebrate = 0;
@@ -115,4 +121,8 @@ export function goalReview(m, teamId, scorer) {
       m.beginRestart('freekick', 1 - teamId, new V3(t.at.x, 0, clamp(t.at.z, -HALF_W + 1, HALF_W - 1)));
     },
   });
+  if (recent(tight, 15)) return look('Possible offside', tight, tight.off, tight.off ? 'No goal: offside' : 'Goal stands: onside');
+  if (recent(missed, 12)) return look('Possible foul before the goal', missed, missed.foul, missed.foul ? 'No goal: foul in the build-up' : 'Goal stands: fair challenge');
+  if (recent(onside, 15) && m.rng() < 0.5) return look('Possible offside', onside, false, 'Goal stands: onside');
+  return null;
 }

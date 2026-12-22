@@ -50,7 +50,7 @@
     <div id="ball-arrow">&#9650;<span id="ball-dist"></span></div>
     <div id="player-card">
       <div id="pc-face"></div><div id="pc-num">9</div>
-      <div><div class="pc-top"><span id="pc-name">Name</span><i id="pc-card" class="hidden"></i><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
+      <div><div class="pc-top"><span id="pc-name">Name</span><i id="pc-card" class="hidden"></i><i id="pc-hurt" class="hurt hidden" title="Hurt"></i><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
     </div>
     <canvas id="minimap" width="240" height="156"></canvas>
     <div id="feetcam-frame" class="hidden"><span>TOUCH CAM</span></div>
@@ -159,7 +159,7 @@
 
     <section class="sheet wide" data-for="plan">
         <h2>Game plan</h2>
-        <p class="note">Your teammates follow this in every match. Press T to change it while you play.</p>
+        <p class="note">Your teammates follow this in every match. <span class="key-hint">Press T to change it while you play.</span></p>
         <div class="sheet-cols"><div id="menu-pitch" class="team-pitch"></div><div id="menu-tactics" class="tactics-form"></div></div>
     </section>
 
@@ -192,8 +192,10 @@
         <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
         <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
         <div class="row"><label for="sides">Show whose goal and half is whose</label><input type="checkbox" id="sides"></div>
-        <div class="row"><label>VAR</label>
+        <div class="row no-cage"><label>VAR</label>
           <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        <div class="row no-cage"><label>Injuries</label>
+          <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
         <p class="note">Crowd recordings by Gregor Quendel (CC BY 4.0), edited</p>

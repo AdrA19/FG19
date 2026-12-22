@@ -31,7 +31,7 @@ export function renderTacticsForm(container, get, set) {
     return d;
   };
   row('Formation', seg('formation', Object.keys(FORMATIONS).map((f) => [f, f])));
-  row('Mentality', seg('mentality', MENTALITY.map((m, i) => [m.key, String(i + 1), m.label]), Number), 'Keys 1–5 in game: park the bus · defensive · balanced · attacking · all-out');
+  row('Mentality', seg('mentality', MENTALITY.map((m, i) => [m.key, String(i + 1), m.label]), Number), '1 to 5: park the bus · defensive · balanced · attacking · all-out');
   row('Build-up', seg('buildup', Object.entries(BUILDUP).map(([k, v]) => [k, k[0].toUpperCase() + k.slice(1), v])));
   row('Pressing', seg('press', PRESS.map((v, i) => [i, ['Stand off', 'Mid block', 'High press'][i], v]), Number));
   row('Defensive line', seg('line', LINE.map((v, i) => [i, ['Deep', 'Normal', 'High'][i], v]), Number));

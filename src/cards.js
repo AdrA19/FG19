@@ -17,7 +17,7 @@ export const rating = (p, at) => pct(overall(p.attrs, at));
 export const tier = (p, at) => { const v = p.attrs ? rating(p, at) : 0; return v >= 88 ? 'gold' : v >= 80 ? 'silver' : 'bronze'; };
 /** Black or white, whichever reads better on a shirt of this colour. */
 export const inkOn = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#191919' : '#ffffff'; };
-const booked = (p) => (p.red ? '<i class="bk red" title="Sent off"></i>' : p.yellow ? '<i class="bk" title="Booked"></i>' : '');
+const booked = (p) => (p.red ? `<i class="bk red" title="${p.red === 'banned' ? 'Suspended' : 'Sent off'}"></i>` : p.yellow ? '<i class="bk" title="Booked"></i>' : '') + (p.hurt ? `<i class="hurt" title="${p.hurt === 'injury' ? 'Injured' : 'Hurt, but can play on'}"></i>` : '');
 const energy = (p) => (p.fit === undefined ? '' : `<u title="Energy left"><s style="width:${pct(p.fit)}%"${p.fit < 0.8 ? ' class="low"' : ''}></s></u>`);
 export const label = (at, p) => `${at}${p?.attrs ? `<strong>${rating(p, at)}</strong>` : ''}`;
 
@@ -28,12 +28,12 @@ export const statRow = (attrs) => STATS.map(([k, key]) => { const v = pct(attrs[
 export function smallCard(p, { at, role, club, face }) {
   const shirt = at === 'GK' ? club.gk : club.shirt;
   const best = p.attrs ? statsFor(at).map(([k, key]) => [k, pct(p.attrs[key])]).sort((a, b) => b[1] - a[1]).slice(0, 2) : [];
-  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span style="font-size:${Math.min(12, 112 / p.name.length).toFixed(1)}px">${p.name}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
+  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span style="--n:${p.name.length}">${p.name}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
 }
 
 /** The big one, for playing in position `at`. */
 export function bigCard(p, { at, club, face }) {
   const bars = statsFor(at).map(([, key, word]) => { const v = pct(p.attrs[key]); return `<div><span>${word}</span><u><s class="${grade(v)}" style="width:${v}%"></s></u><b>${v}</b></div>`; }).join('');
-  const facts = [p.fit === undefined ? '' : `Energy ${pct(p.fit)}%`, p.goals ? `${p.goals} goal${p.goals > 1 ? 's' : ''}` : '', p.red ? 'Sent off' : p.yellow ? 'Booked' : '', p.natural && p.natural !== at ? `Best as ${p.natural}` : ''].filter(Boolean);
+  const facts = [p.fit === undefined ? '' : `Energy ${pct(p.fit)}%`, p.goals ? `${p.goals} goal${p.goals > 1 ? 's' : ''}` : '', p.red === 'banned' ? 'Suspended' : p.red ? 'Sent off' : p.yellow ? 'Booked' : '', p.hurt === 'injury' ? 'injured, half as good' : p.hurt ? 'hurt, but can play on' : '', p.natural && p.natural !== at ? `Best as ${p.natural}` : ''].filter(Boolean);
   return `<div class="photo ${tier(p, at)}">${face(p)}<em>${label(at, p)}</em>${crest(club.id)}<b>${p.name}</b><span>${p.number}</span></div><div class="bars"><h3>${WORD[at]}</h3>${bars}<p class="note">${facts.join(', ')}</p></div>`;
 }

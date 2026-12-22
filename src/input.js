@@ -18,7 +18,10 @@ export class Input {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
     addEventListener('blur', () => this.releaseAll());
-    el.addEventListener('mousedown', (e) => { this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
+    // The click that only catches the mouse is not a shot. (Where it can't be caught, every click plays.)
+    this.catching = () => false; this.noLock = false;
+    document.addEventListener('pointerlockerror', () => { this.noLock = true; });
+    el.addEventListener('mousedown', (e) => { if (this.catching() && !this.noLock) { e.preventDefault(); return; } this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
     // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
     addEventListener('contextmenu', (e) => e.preventDefault());
@@ -32,6 +35,7 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === el;
       this.justLocked = this.locked;
+      if (this.locked) this.noLock = false;
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   }

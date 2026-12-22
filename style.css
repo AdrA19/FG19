@@ -150,7 +150,9 @@ body.pixel:not(.touch) .act[data-action=press] { font-size: 9px; }
 .act.down { transform: scale(0.94); box-shadow: inset 0 0 0 6px var(--c); }
 .act.off { visibility: hidden; }
 .act kbd { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); }
-@media (max-width: 1180px) { body:not(.touch) #actions { bottom: 190px; right: 16px; } }
+@media (max-width: 830px) { body:not(.touch) #actions { bottom: 190px; right: 16px; } body:not(.touch) #controls-panel { display: none; } } /* no room for both */
+@media (max-height: 590px) { #controls-panel .keys, #controls-panel .when p { display: none !important; } }
+.touch .key-hint { display: none; }
 
 /* Touch play */
 #touch-ui { display: none; }
@@ -326,6 +328,8 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 }
 @media (max-width: 560px) {
   .sheet { padding: 20px 16px; }
+  .sheet table.controls td:first-child { white-space: normal; }
+  .pixel .sheet table.controls { font-size: 11px; } .pixel .sheet table.controls td, .pixel .sheet table.controls th { padding: 5px 3px; overflow-wrap: anywhere; font-size: 11px; }
   .sheet .row { flex-wrap: wrap; }
   .sheet .seg { flex-wrap: wrap; }
   table.league .wide { display: none; }
@@ -344,7 +348,13 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 /* Cards, VAR and the bench */
 .bk { flex: none; display: inline-block; width: 11px; height: 15px; border-radius: 2px; background: #f2c230; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); }
 .bk.red, #booking.red .bk { background: #c8322b; }
-#pc-card { margin-left: auto; }
+@media (max-height: 480px) { #toast { top: 58px; font-size: 26px; padding: 4px 18px; } #hint { bottom: 150px; font-size: 13px; padding: 3px 10px; } #booking { padding: 5px 12px 5px 10px; } #booking b { font-size: 15px; } #booking .bk { width: 21px; height: 30px; } #booking.hurt .bk { width: 28px; height: 28px; } }
+body.cage .no-cage { display: none; } /* street rules: none of that */
+/* Injured: a red cross */
+.hurt:not(#booking) { flex: none; display: inline-block; width: 15px; height: 15px; border-radius: 3px; background: linear-gradient(#c8322b 0 0) center / 9px 3px no-repeat, linear-gradient(#c8322b 0 0) center / 3px 9px no-repeat, #fff; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); vertical-align: -2px; }
+#pc-card { margin-left: auto; } #pc-card.hidden + #pc-hurt { margin-left: auto; }
+.tok .hurt, .squad .hurt { position: absolute; top: 26px; right: 5px; z-index: 1; } .tok .bk + .hurt, .squad .bk + .hurt { right: 22px; }
+#booking.hurt .bk { width: 36px; height: 36px; transform: none; background: linear-gradient(#c8322b 0 0) center / 22px 7px no-repeat, linear-gradient(#c8322b 0 0) center / 7px 22px no-repeat, #fff; }
 #player-card.sent-off #stamina { visibility: hidden; }
 #booking { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 14px; border-radius: 8px; background: var(--glass); color: var(--slate); box-shadow: var(--card-shadow); visibility: hidden; font-family: var(--font); white-space: nowrap; }
 #booking.show { visibility: inherit; }
@@ -374,7 +384,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 .tp svg * { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 /* Player cards: on the pitch and on the bench */
 .gold { --tier: #e6b73f; } .silver { --tier: #c3cad3; } .bronze { --tier: #c98d5e; }
-.tok, .squad button { display: flex; flex-direction: column; align-items: center; width: 78px; padding: 0 0 5px; font: 12px var(--font); color: #fff; text-align: center; background: linear-gradient(#33332f, #191919 60%); border: 0; border-radius: 9px; box-shadow: 0 0 0 2px var(--tier, #c3cad3), 0 4px 10px rgba(0, 0, 0, 0.4); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.tok, .squad button { container-type: inline-size; display: flex; flex-direction: column; align-items: center; width: 78px; padding: 0 0 5px; font: 12px var(--font); color: #fff; text-align: center; background: linear-gradient(#33332f, #191919 60%); border: 0; border-radius: 9px; box-shadow: 0 0 0 2px var(--tier, #c3cad3), 0 4px 10px rgba(0, 0, 0, 0.4); overflow: hidden; user-select: none; -webkit-user-select: none; }
 .tok { position: absolute; transform: translate(-50%, -50%); cursor: grab; touch-action: none; }
 .squad button { position: relative; width: auto; cursor: pointer; }
 .tok.lifted, .squad button.lifted { opacity: 0.4; }
@@ -383,7 +393,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 .tok:hover, .tok.ghost { z-index: 3; }
 .tok.me { box-shadow: 0 0 0 3px var(--orange), 0 4px 10px rgba(0, 0, 0, 0.4); }
 .tok.on, .squad button.on, .squad button:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--light), 0 0 0 6px var(--orange); }
-.face { display: block; width: 100%; height: 48px; object-fit: cover; object-position: 50% 12%; background: #4a4a46; pointer-events: none; }
+.face { display: block; width: 100%; height: 48px; object-fit: cover; object-position: 50% 18%; background: #4a4a46; pointer-events: none; }
 .squad .face { height: 60px; }
 .tok em, .squad em { position: absolute; left: 0; top: 0; display: flex; flex-direction: column-reverse; align-items: center; min-width: 25px; padding: 3px 4px 4px; font-style: normal; font-size: 9px; line-height: 1; font-weight: 700; border-radius: 9px 0 7px 0; }
 .tok em strong, .squad em strong { font-size: 15px; }
@@ -392,7 +402,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 .tok em.MID, .squad em.MID, .tp-key i.MID { background: #2f6690; }
 .tok em.DEF, .squad em.DEF, .tp-key i.DEF { background: #4d5a2c; }
 .tok > b, .squad button > b { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; font-size: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
-.tok > span, .squad button > span { box-sizing: border-box; width: 100%; padding: 3px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.2; }
+.tok > span, .squad button > span { box-sizing: border-box; width: 100%; padding: 3px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(12px, calc((100cqw - 10px) * 1.42 / var(--n))); } /* long names shrink to fit */
 .tok small, .squad small { font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .tok small i, .squad small i { margin-right: 2px; font-style: normal; font-weight: 400; font-size: 8px; opacity: 0.8; }
 .tok u, .squad u { width: calc(100% - 14px); height: 4px; margin-top: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }

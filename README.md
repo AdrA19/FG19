@@ -55,7 +55,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **Tutorial**: short lessons on the practice pitch, from looking around to tackling and tactics. Each one waits until you have done it (N skips it).
 - **League**: 48 made-up clubs in three leagues (the FG League, the Premier Division and the Liga Primera). Pick one and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season. *Save to file* on the League page writes your seasons to a JSON file, and *Load from file* brings them back, in any browser.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
-- **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
+- **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. Street rules: no offside, free kicks, penalties, VAR or injuries.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
 ## Saved replays
@@ -113,9 +113,9 @@ npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
 
 The site is plain static files served from the repository root: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Every push to `main` republishes it. The `Tests` workflow runs `npm test` on every push and pull request.
 
-## Cards, VAR and the bench
+## Cards, VAR, injuries and the bench
 
-Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards and tight offsides before a goal, and can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
+Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards, and offsides or fouls on the way to a goal. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
 
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
 

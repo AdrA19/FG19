@@ -6,6 +6,8 @@ import { makeRng } from './vec.js';
 // How often each position scores when a match is worked out (squad order, the first eleven).
 const SCORER_WEIGHT = [0, 0.3, 0.5, 0.5, 0.3, 1.2, 0.8, 2, 3, 5, 3];
 
+const INJURED = 1, BANNED = 2; // matches missed
+
 /** The club decides which league it is. legs: 1 = play everyone once, 2 = home and away. */
 export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0 }) {
   const rng = makeRng(seed);
@@ -22,7 +24,7 @@ export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0 }) 
     }));
   }
   if (legs === 2) rounds.push(...rounds.map((ms) => ms.map((m) => ({ home: m.away, away: m.home }))));
-  return { v: 1, club, legs, seed, season, titles, round: 0, rounds, goals: {} };
+  return { v: 1, club, legs, seed, season, titles, round: 0, rounds, goals: {}, out: {}, banned: {} };
 }
 
 /** Is this really a saved league (and not something older or broken)? */
@@ -51,7 +53,9 @@ export function readLeague(l) {
     const [club, index, more] = key.split(':').map(Number);
     if (more === undefined && clubs.includes(club) && whole(index, 0, SQUAD_NUMBERS.length - 1) && whole(n, 1, 9999)) goals[`${club}:${index}`] = n;
   }
-  return { v: 1, club: l.club, legs, seed: l.seed, season: l.season, titles: l.titles, round: l.round, rounds, goals };
+  // Your injured and suspended: place in the squad, and for how many matches.
+  const missing = (list) => Object.fromEntries(Object.entries(list || {}).filter(([i, n]) => whole(Number(i), 0, SQUAD_NUMBERS.length - 1) && whole(n, 1, 9)).map(([i, n]) => [Number(i), n]));
+  return { v: 1, club: l.club, legs, seed: l.seed, season: l.season, titles: l.titles, round: l.round, rounds, goals, out: missing(l.out), banned: missing(l.banned) };
 }
 /** Everything worth keeping, as text for a file. `seasons` is by place in LEAGUES. */
 export const leaguesToFile = (seasons) => JSON.stringify({ game: 'FG 19', kind: 'leagues', v: 1, saved: new Date().toISOString(), seasons }, null, 1);
@@ -84,6 +88,9 @@ export function table(l) {
 }
 export const position = (l, club = l.club) => table(l).findIndex((r) => r.club === club) + 1;
 
+/** Your players who miss the next match: { name, matches, banned }. */
+export const missing = (l) => ['out', 'banned'].flatMap((key) => Object.entries(l[key] || {}).map(([i, matches]) => ({ name: squadNames(l.club)[i], matches, banned: key === 'banned' })));
+
 export function topScorers(l, n = 5) {
   return Object.entries(l.goals).map(([key, goals]) => {
     const [club, i] = key.split(':').map(Number);
@@ -99,7 +106,7 @@ function goalsFor(rng, mean) { // Poisson
 
 /**
  * Finish the current round. `mine` is your result, { for, against, scorers }
- * with scorers as { club, index }; leave it out to have your match worked out too.
+ * with scorers as { club, index } and who got hurt or sent off (places in the squad); leave it out to have your match worked out too.
  */
 export function playRound(l, mine = null) {
   if (finished(l)) return;
@@ -120,6 +127,9 @@ export function playRound(l, mine = null) {
     m.hg = goalsFor(rng, 1.45 * Math.exp(gap)); m.ag = goalsFor(rng, 1.15 * Math.exp(-gap));
     for (let i = 0; i < m.hg; i++) credit(m.home, anyone());
     for (let i = 0; i < m.ag; i++) credit(m.away, anyone());
+  }
+  for (const [key, more, matches] of [['out', mine?.hurt, INJURED], ['banned', mine?.red, BANNED]]) {
+    l[key] = Object.fromEntries([...Object.entries(l[key] || {}).filter(([, n]) => n > 1).map(([i, n]) => [i, n - 1]), ...(more || []).map((i) => [i, matches])]);
   }
   l.round++;
   if (finished(l) && position(l) === 1) l.titles++;

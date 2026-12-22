@@ -1,7 +1,7 @@
 // Draws the league: the card on the homepage and the League screen.
 import { CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
 import { crest } from './crest.js';
-import { fixture, finished, table, topScorers, position } from './sim/league.js';
+import { fixture, finished, table, topScorers, position, missing } from './sim/league.js';
 
 export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
 const RESULT = { w: 'W', d: 'D', l: 'L' };
@@ -67,7 +67,7 @@ export function leagueScreen(el, l, pick) {
     const c = CLUBS[o.club], away = o.home ? o.club : l.club, home = o.home ? l.club : o.club;
     const place = (club) => (played ? ordinal(position(l, club)) : `Rating ${CLUBS[club].rating}`);
     main = `<h3>Next match</h3><div class="versus">${side(home, `Home, ${place(home)}`)}<span>v</span>${side(away, `Away, ${place(away)}`)}</div>
-      <p class="note">At ${CLUBS[home].ground.name}. ${c.name} usually play ${c.plan.formation}, ${{ possession: 'keep the ball', direct: 'go long', counter: 'hit on the break', balanced: 'mix it up' }[c.plan.buildup]} and ${['sit back', 'press in midfield', 'press high'][c.plan.press]}.</p>
+      <p class="note">At ${CLUBS[home].ground.name}. ${c.name} usually play ${c.plan.formation}, ${{ possession: 'keep the ball', direct: 'go long', counter: 'hit on the break', balanced: 'mix it up' }[c.plan.buildup]} and ${['sit back', 'press in midfield', 'press high'][c.plan.press]}.</p>${missing(l).map((p) => `<p class="note"><i class="${p.banned ? 'bk red' : 'hurt'}"></i> ${p.name} is ${p.banned ? `suspended for ${p.matches > 1 ? `${p.matches} matches` : 'this match'}` : 'injured and misses this match'}</p>`).join('')}
       <button class="primary" data-do="play">Play round ${l.round + 1}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button>`;
   } else {
     main = `<h3>${pos === 1 ? `${me.name} are champions!` : `${CLUBS[table(l)[0].club].name} won the league`}</h3><div class="versus" style="grid-template-columns:1fr">${side(pos === 1 ? l.club : table(l)[0].club, 'Champions')}</div>

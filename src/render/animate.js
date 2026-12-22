@@ -8,7 +8,7 @@
 //
 // Local axes: +x front, +y up, +z the player's right. Leg/arm 0 is the left one.
 
-import { strideRate } from '../sim/player.js';
+import { strideRate, DIVE_BASE } from '../sim/player.js';
 
 export const HIP_Y = 0.95, HIP_DROP = 0.06, THIGH = 0.44, SHIN = 0.41, ANKLE_Y = 0.075;
 const TAU = Math.PI * 2;
@@ -114,7 +114,7 @@ export class Animator {
     this.lastYaw = player.yaw;
     this.kick = null; // { t, kind, side, power }
     this.lastKickAnim = 0;
-    this.diveSide = 1;
+    this.diveSide = 1; this.lean = 1.2;
     this.lift = 0;
   }
 
@@ -150,9 +150,7 @@ export class Animator {
 
     mix(out, SLIDE, this.fade('slide', p.slide > 0, p.slide > 0 ? 16 : 7, dt));
     mix(out, FALL, this.fade('fall', fallen, fallen ? 9 : 6, dt));
-    if (flying && this.w.dive < 0.2) {
-      this.diveSide = Math.sign(-p.diveDir.x * sin(p.yaw) + p.diveDir.z * cos(p.yaw)) || 1;
-    }
+    if (flying) { this.diveSide = p.diveSide; this.lean = p.diveDir.y || 1.2; }
     this.dive(this.fade('dive', flying || floored, flying ? 16 : 6, dt), this.fade('down', floored, 12, dt));
 
     // No joint turns faster than a real one could, whatever the game does.
@@ -183,7 +181,7 @@ export class Animator {
 
   stand(time) {
     const p = this.p, o = this.idle, r = this.w.ready;
-    const t = time * 1.6 + p.index * 1.7, sway = sin(t * 0.45) * (1 - r);
+    const t = time * 1.6 + p.index * 1.7, sway = sin(t * 0.45) * (1 - r) * (p.role === 'GK' ? 1 : 1.7); // from one leg to the other
     const by = lerp(0.024, -0.045, r) + sin(t) * 0.004;
     for (const k of KEYS) o[k] = 0;
     o.by = by;
@@ -233,6 +231,7 @@ export class Animator {
     const yaw = lerp(0.07, 0.2, run) * fx;
     q.py = -c * yaw; q.sy = c * yaw * 1.1; q.cy = c * yaw * 1.15;
     q.px = sin(TAU * phase - 0.2) * lerp(0.035, 0.06, run); q.sx = -q.px * 0.7; q.cx = -q.px * 0.4;
+    if (p.hurt) { const l = max(0, sin(TAU * phase)) * (p.hurt === 'injury' ? 0.2 : 0.1); q.sx += l; q.sz -= l * 0.5; q.cx -= l * 0.6; } // a limp: down on one side
     const lean = lerp(0.03, 0.15, run) * fx + sprint * 0.05 + clamp(this.ax * 0.016, -0.18, 0.2);
     q.pz = -lean * 0.3; q.sz = -lean * 0.5; q.cz = -lean * 0.45 - 0.03;
     q.brx = clamp(this.az * 0.017, -0.24, 0.24);
@@ -324,8 +323,9 @@ export class Animator {
     if (w < 0.002) return;
     const s = this.diveSide, top = s > 0 ? 0 : 1, low = 1 - top;
     const q = {
-      bx: 0, by: lerp(0.32, 0.03, down), brx: s * lerp(1.22, 1.42, down), brz: 0, px: 0, py: 0, pz: 0,
-      sx: s * lerp(-0.14, 0.05, down), cx: s * lerp(-0.12, 0.08, down), sy: 0, cy: 0, sz: 0.05, cz: 0.05,
+      bx: 0, by: lerp(DIVE_BASE, 0.05, down), brx: s * lerp(this.lean, 1.42, down), // as in Player.stretch, which the ball hits
+      brz: 0, px: 0, py: 0, pz: 0,
+      sx: s * lerp(-0.05, 0.03, down), cx: s * lerp(-0.04, 0.05, down), sy: 0, cy: 0, sz: 0.05, cz: 0.05,
     };
     q[`l${top}h`] = 0.75; q[`l${top}k`] = -1.15; q[`l${top}f`] = -0.5; q[`l${top}a`] = 0; q[`l${top}w`] = 0; q[`l${top}t`] = 0;
     q[`l${low}h`] = -0.1; q[`l${low}k`] = -0.3; q[`l${low}f`] = -0.7; q[`l${low}a`] = 0; q[`l${low}w`] = 0; q[`l${low}t`] = 0;

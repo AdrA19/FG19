@@ -4,6 +4,7 @@ import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
 import { HALF_L, BOX_DEPTH } from '../src/sim/constants.js';
 import { VAR_TIME } from '../src/sim/referee.js';
+import { injure } from '../src/sim/injuries.js';
 import { sendOff } from '../src/sim/squad.js';
 
 const DT = 1 / 120;
@@ -132,10 +133,10 @@ for (const over of [0.8, -0.5]) {
   cage.swapPlayers(0, cage.teams[0].players[2], cage.teams[0].bench[0]);
   assert.equal(cage.teams[0].bench.length, 3, 'rolling changes in the cage');
 }
-{ // street rules: no cards, no VAR
+{ // street rules: play on, and nothing else comes of it
   const m = start({ arena: 'cage' }); m.foul(m.teams[1].players[2], m.teams[0].players[3], { slide: true, hadBall: true });
-  assert.equal(m.state, 'dead'); assert.ok(!m.drainEvents().some((e) => e.type === 'card'));
-  run(m, 3); assert.ok(['restart', 'play'].includes(m.state), 'the free kick is set up a moment later');
+  assert.equal(m.state, 'play'); assert.equal(m.restart, null);
+  assert.ok(!m.drainEvents().some((e) => ['card', 'injury', 'var', 'whistle', 'restart'].includes(e.type)));
 }
 // The full-time screen: who scored, from whom, and who was booked.
 {
@@ -157,3 +158,29 @@ for (const [x, z, wall] of [[30, 6, 3], [0, 10, 0], [-20, -12, 0]]) {
   assert.equal(d.filter((q) => q < 11).length, wall, `${wall} in the wall at ${x},${z}`);
 }
 console.log('referee ok');
+
+// Injuries: slower until they are changed, the computer changes them itself, and a league match can be missed.
+{
+  const m = start({ injuries: true }), on = m.teams[1].players[9], { shot } = on.attrs, fast = () => { on.input.sprint = true; return on.maxSpeed(false); }, well = fast();
+  for (const p of m.players) if (p !== on) p.pos.x = 0;
+  m.luck = () => 0; m.opts.var = false; dice(m, 0.9, 0.9, 0.9);
+  m.foul(m.teams[0].players[5], on, { slide: true });
+  assert.ok(m.drainEvents().some((e) => e.type === 'injury' && e.bad && e.team === 1));
+  assert.equal(on.hurt, 'injury'); assert.ok(fast() < 0.7 * well); assert.equal(on.attrs.shot, shot / 2);
+  const { name } = on; m.luck = () => 1; run(m, 6);
+  assert.ok(m.teams[1].off.some((p) => p.name === name), 'taken off when play stops'); assert.equal(on.hurt, null); whole(m, 11, 11);
+  // A knock goes away.
+  const q = m.teams[0].players[4], rolls = [0, 0.9]; m.luck = () => rolls.shift() ?? 1;
+  injure(m, q, 0.5); assert.equal(q.hurt, 'knock'); for (let i = 0; i < 41 / DT; i++) q.step(DT, false); assert.equal(q.hurt, null);
+  for (const opts of [{ injuries: false }, { arena: 'cage' }]) { const c = start(opts), p = c.teams[0].players[3]; c.luck = () => 0; injure(c, p, 1); assert.equal(p.hurt, null); }
+  start();
+  const l = new Match({ humanTeam: 0, seed: 3, out: [9, 0], banned: [12] }), t = l.teams[0]; // the striker, the keeper and one on the bench
+  whole(l, 11, 11); assert.equal(t.bench.length, 4); assert.equal(t.players[0].natural, 'GK');
+  assert.deepEqual(t.off.map((p) => p.squad).sort((a, b) => a - b), [0, 9, 12]); assert.equal(t.off.find((p) => p.red)?.squad, 12); assert.ok(!t.players.some((p) => [0, 9, 12].includes(p.squad)));
+}
+// Penalties and free kicks in range are yours to take, however you switch players.
+for (const opts of [{ autoSwitch: true }, {}, { playerLock: true, position: 'CB' }]) for (const type of ['penalty', 'freekick']) {
+  const m = start(opts), gx = m.attackGoalX(0); m.human.pos.set(-gx * 0.6, 0, 20);
+  m.award(type, 0, new V3(gx - Math.sign(gx) * (type === 'penalty' ? 11 : 24), 0, type === 'penalty' ? 0 : 6)); run(m, 4);
+  assert.equal(m.restart?.type, type); assert.ok(m.restart.taker.isHuman, `${type} ${JSON.stringify(opts)}`);
+}

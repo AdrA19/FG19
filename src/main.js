@@ -36,7 +36,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -87,7 +87,7 @@ const portraits = new Portraits(renderer);
 const faceOf = (club) => (p) => portraits.html(p, club, blocky());
 let world = worldFor(arenaFor());
 let { scene } = world;
-const hands = new Hands(world.ballMesh);
+const hands = new Hands();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 600);
 camera.rotation.order = 'YXZ';
 // Post-processing: bloom makes the floodlights and roof strips glow.
@@ -216,6 +216,7 @@ function demoCamera() {
 }
 
 const input = new Input(canvas);
+input.catching = () => running && !paused && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
 const audio = new Audio();
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); audio.setVolume(settings.volume); }, true);
@@ -251,7 +252,7 @@ let running = false, paused = false;
 let replay = null, goalAt = null; // goalAt: { time, scorer } of a goal still to be shown again
 let varAt = null; // { time, player, line } of what the video referee is looking at
 let statsOf = null; // whose numbers the player card shows
-let bookingFor = 0, booked = null, varFor = 0; // seconds the card and the VAR banner stay up
+let bookingFor = 0, booked = null, waiting = [], varFor = 0; // seconds the card or injury (more may be waiting) and the VAR banner stay up
 const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
@@ -272,16 +273,16 @@ function startMatch(forLeague = false, plan = false, lesson = null) {
   setVenue();
   match = new Match({
     arena: arenaFor(), practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
-    var: settings.var === 'on', halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    var: settings.var === 'on', injuries: settings.injuries === 'on', ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
-  running = true;
+  running = true; syncCage();
   world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
-  bookingFor = varFor = 0; $('booking').classList.remove('show'); $('var').classList.remove('show');
+  bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
   board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); });
@@ -366,7 +367,8 @@ function toggleTactics(on) {
     else $('tactics-score').textContent = interval ? scoreLine() : `${scoreLine()} · ${match.minuteText}`;
     $('tactics-close').textContent = beforeKickoff ? 'Kick off' : interval ? 'Start the second half' : 'Back to the match';
     $('tactics-back').classList.toggle('hidden', !beforeKickoff);
-    tacticsTab('plan');
+    const team = match.teams[0], hurt = !beforeKickoff && team.subs && team.bench.length ? team.players.find((p) => p.hurt === 'injury') : null; // someone has to come off
+    tacticsTab(hurt ? 'players' : 'plan');
     const plan = (patch) => {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
@@ -374,7 +376,7 @@ function toggleTactics(on) {
       Object.assign(settings.tactics, patch); saveSettings();
     };
     const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan);
-    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { face: faceOf(match.teams[0].club), onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
+    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
     form();
     $('tactics').firstElementChild.scrollTop = 0;
     if (beforeKickoff || interval) $('tactics-close').focus({ preventScroll: true });
@@ -390,6 +392,7 @@ function toggleTactics(on) {
 addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
   if (e.repeat) return; // a key held down is one press
+  if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
   if (beforeKickoff) { if (e.code === 'Escape') show(leagueGame ? 'league' : 'home'); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
@@ -441,12 +444,13 @@ function show(screen) {
   $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   leagueGame = false; tutorial = null;
+  syncCage();
   input.unlock();
   for (const id of ['hud', 'pause', 'result']) $(id).classList.add('hidden');
   $('menu').classList.remove('hidden');
   $('menu').dataset.screen = screen;
   $('menu').scrollTop = 0;
-  for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   if (screen === 'league') drawLeague(); else forgetFile();
   if (screen === 'plan') drawPlan();
@@ -540,14 +544,20 @@ function initLeague() {
 /** Full time in a league match: it counts from here, even if you close the page. */
 function recordLeague() {
   const [me, them] = match.teams.map((t) => t.club.id);
+  const { players, bench, off } = match.teams[0], places = (list) => list.map((p) => p.squad), before = [...match.opts.out, ...match.opts.banned];
   playRound(league, {
+    hurt: places([...players, ...bench, ...off].filter((p) => p.hurt === 'injury' && !before.includes(p.squad))),
+    red: places(off.filter((p) => p.red === true)),
     for: match.teams[0].score, against: match.teams[1].score,
     scorers: match.goals.filter((g) => g.index !== null).map((g) => ({ club: g.team ? them : me, index: g.index })),
   });
   saveLeague();
 }
+/** In the cage, or with it picked in the menu: some settings don't apply. */
+function syncCage() { document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
 function syncMode() {
   document.body.dataset.mode = settings.mode;
+  syncCage();
   $('start').textContent = settings.mode === 'practice' ? 'Start practice' : 'Kick off';
 }
 function initMenu() {
@@ -561,6 +571,7 @@ function initMenu() {
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
         if (key === 'var' && running) match.opts.var = settings.var === 'on';
+        if (key === 'injuries' && running) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'pixelSize') resize();
@@ -570,6 +581,7 @@ function initMenu() {
       });
     }
   }
+  const badges = [];
   for (const [id, key] of [['club-home', 'home'], ['club-away', 'away']]) {
     const sel = $(id);
     for (const g of LEAGUE_ORDER.map((i) => LEAGUES[i])) {
@@ -581,7 +593,15 @@ function initMenu() {
     sel.value = settings[key];
     const badge = () => { $(`pick-${key}`).innerHTML = crest(CLUBS[sel.value] ? sel.value : 0); };
     badge();
-    sel.addEventListener('change', () => { badge(); settings[key] = Number(sel.value); saveSettings(); if (!running) startDemo(); });
+    badges.push(badge);
+    sel.addEventListener('change', () => {
+      // Picking the club the other side has: they trade places.
+      const other = key === 'home' ? 'away' : 'home', was = settings[key];
+      settings[key] = Number(sel.value);
+      if (Number(settings[other]) === settings[key]) { settings[other] = was; $(`club-${other}`).value = was; }
+      for (const b of badges) b();
+      saveSettings(); if (!running) startDemo();
+    });
   }
   $('start').addEventListener('click', () => prepareMatch());
   syncMode();
@@ -664,7 +684,7 @@ function handleEvents() {
       case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); toast(e.caught ? 'SAVED' : 'PARRIED', 1); break;
       case 'goal': {
         audio.goal(hosts(e.team));
-                const club = match.teams[e.team].club;
+        const club = match.teams[e.team].club;
         const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
@@ -696,16 +716,18 @@ function handleEvents() {
       case 'switch': controller.takeOver(); break; // before this frame is drawn
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'card': {
-        booked = e; bookingFor = 3;
+        if (bookingFor > 0 && booked.type === 'injury') waiting.unshift(booked); // the card first
+        notice(e);
         toKeep.push({ of: match.cards.at(-1), time: foulAt, focus: match.players.find((p) => p.team === e.team && p.name === e.name), about: `${e.color === 'red' ? 'Red' : 'Yellow'} card for ${e.name}` });
-        $('booking').classList.toggle('red', e.color === 'red');
-        $('bk-name').textContent = `${e.number} ${e.name}`;
-        $('bk-text').textContent = e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card';
-        $('booking').classList.add('show');
         audio.notes(e.color === 'red' ? [64, 58] : [69, 66], 0.14, 0.14);
         if (hosts(e.team)) audio.boo(); else if (e.color === 'red') audio.react(1);
         break;
       }
+      case 'injury':
+        if (bookingFor > 0) waiting.push(e); else notice(e);
+        statsOf = null; // not what they were
+        audio.ooh();
+        break;
       case 'squad':
         squadChanged(e);
         if (e.on) toast(`${match.teams[e.team].club.short}: ${e.on} on, ${e.off} off`, 1.8);
@@ -1060,13 +1082,13 @@ function syncScene(dt) {
   for (const v of views) {
     const isMe = v.p === h;
     v.setFirstPerson(fps && isMe);
-    const showLabel = fps ? (!isMe && v.p.team === h?.team) : false;
+    const showLabel = !isMe && v.p.team === h?.team && (fps || v.p.hurt === 'injury');
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
   // A throw-in through your own eyes: your hands on the ball.
   const mine = fps && h?.holding === 'over';
-  hands.update(scene, camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#cf9670', dt);
+  hands.update(world.ballMesh, blocky(), camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#cf9670', dt);
   world.ballMesh.visible = !mine;
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
@@ -1138,10 +1160,20 @@ function updateActions(h) {
     el.style.setProperty('--p', c ? controller.power : 0);
   }
 }
+/** A card or an injury, at the top of the screen. */
+function notice(e) {
+  const card = e.type === 'card';
+  booked = e; bookingFor = card ? 3 : 4;
+  $('booking').classList.toggle('red', e.color === 'red'); $('booking').classList.toggle('hurt', !card);
+  $('bk-name').textContent = `${e.number} ${e.name}`;
+  $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card')
+    : !e.bad ? 'Hurt, but plays on' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured' : input.touch ? 'Injured: open Tactics to change them' : 'Injured: press T to change them';
+  $('booking').classList.add('show');
+}
 /** Cards and the VAR banner: up for a moment, through replays too. */
 function updateReferee(dt) {
   if (paused) return;
-  if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) $('booking').classList.remove('show');
+  if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) { if (waiting.length) notice(waiting.shift()); else $('booking').classList.remove('show'); }
   if (varFor > 0 && (varFor -= dt) <= 0) $('var').classList.remove('show');
 }
 function updateHUD(dt) {
@@ -1163,6 +1195,7 @@ function updateHUD(dt) {
   $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : '';
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
+  $('pc-hurt').classList.toggle('hidden', off || !h?.hurt);
   $('pc-card').className = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
   $('player-card').classList.toggle('sent-off', off);
   if (off) {
@@ -1188,7 +1221,8 @@ function updateHUD(dt) {
   if (hintHold <= 0) {
     let hint = '';
     const r = match.restart;
-    if (match.state === 'restart' && r && r.taker === h && !controller.charge) {
+    if (input.catching() && !input.noLock) hint = 'Click to look around with the mouse';
+    else if (match.state === 'restart' && r && r.taker === h && !controller.charge) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
       hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
     } else if (controller.charge && !input.touch) {
@@ -1269,6 +1303,11 @@ function drawMinimap() {
   }
   for (const p of match.players) {
     const club = match.teams[p.team].club;
+    if (p.hurt === 'injury' && p.team === 0) { // a red cross on a white square
+      const x = X(p.pos.x), z = Z(p.pos.z);
+      mm.fillStyle = '#fff'; mm.fillRect(x - 5, z - 5, 10, 10); mm.fillStyle = '#d3222a'; mm.fillRect(x - 1.5, z - 4, 3, 8); mm.fillRect(x - 4, z - 1.5, 8, 3);
+      if (!p.isHuman) continue;
+    }
     mm.fillStyle = p.role === 'GK' ? club.gk : club.shirt;
     mm.beginPath(); mm.arc(X(p.pos.x), Z(p.pos.z), p.isHuman ? 4.2 : 3.2, 0, Math.PI * 2); mm.fill();
     if (p.isHuman) {

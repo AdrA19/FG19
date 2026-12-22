@@ -5,7 +5,7 @@ import { CAGE_BENCH, BENCH, SQUAD_NUMBERS, makeAttrs, makeName } from './teams.j
 import { makeRng } from './vec.js';
 import { ROLE, fullStamina } from './player.js';
 
-const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals'];
+const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals', 'hurt', 'hurtFor'];
 export const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
 export const SUBS = 5;
 const AI_SUBS = 3;
@@ -18,8 +18,25 @@ export function makeBench(m, team, quality, names, keeper) {
   return (m.cage ? CAGE_BENCH : BENCH).map(([pos, number]) => {
     const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
     if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
-    return { name: names ? names[squad] : makeName(rng), number, squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, goals: 0 };
+    return { name: names ? names[squad] : makeName(rng), number, squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, goals: 0, hurt: null, hurtFor: 0 };
   });
+}
+
+/** Who on the bench can play there: someone of that kind, or anyone but a keeper. */
+const cover = (team, role, not = []) => {
+  const fit = team.bench.filter((q) => q.hurt !== 'injury' && !not.includes(q.squad));
+  return fit.find((q) => roleOf(q.natural) === role) || (role === ROLE.GK ? null : fit.find((q) => q.natural !== 'GK'));
+};
+/** Before the match: those injured or suspended (places in the squad) make way for someone from the bench. */
+export function leaveOut(team, hurt, banned) {
+  const out = [...hurt, ...banned];
+  for (const squad of out) {
+    const p = team.players.find((q) => q.squad === squad), on = p ? cover(team, p.role, out) : team.bench.find((q) => q.squad === squad);
+    if (!on) continue; // nobody else: plays anyway
+    team.bench.splice(team.bench.indexOf(on), 1);
+    team.off.push({ ...(p ? identity(p) : on), ...(banned.includes(squad) ? { red: 'banned' } : { hurt: 'injury' }) });
+    if (p) Object.assign(p, on);
+  }
 }
 
 /** Changes cost nothing before the first kick-off, nor in the cage. */
@@ -51,9 +68,14 @@ export function swapPlayers(m, teamId, a, b) {
   return null;
 }
 
-/** The computer rests tired legs in the second half, when play stops. */
+/** When play stops, the computer takes off the injured, and rests tired legs in the second half. */
 export function aiSubs(m) {
-  if (m.cage || m.opts.practice || m.half !== 2) return;
+  if (m.cage || m.opts.practice) return;
+  for (const team of m.teams) {
+    if (team.id === m.opts.humanTeam) continue;
+    for (const p of team.players.filter((q) => q.hurt === 'injury')) { const on = team.subs > 0 && cover(team, p.role); if (on) swapPlayers(m, team.id, p, on); }
+  }
+  if (m.half !== 2) return;
   for (const team of m.teams) {
     const made = SUBS - team.subs;
     if (team.id === m.opts.humanTeam || made >= AI_SUBS || m.clock / m.opts.halfSeconds < 0.15 + made * 0.2) continue;

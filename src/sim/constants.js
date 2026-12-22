@@ -47,7 +47,7 @@ export const BALL_RESTITUTION = 0.58;
 export const BALL_ROLL_DECEL = 1.1; // m/s^2 rolling resistance on grass
 export const POST_RESTITUTION = 0.72;
 
-export const PLAYER_R = 0.38;
+export const PLAYER_R = 0.32;
 export const HEAD_H = 1.72;
 export const JOG_SPEED = 5.4;
 export const SPRINT_SPEED = 8.1;

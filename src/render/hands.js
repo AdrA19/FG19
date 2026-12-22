@@ -10,17 +10,19 @@ function on(turn, up, off = 0.012) {
 const tube = (points, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, r, 8);
 
 export class Hands {
-  constructor(ballMesh) {
+  constructor() {
     this.skin = new THREE.MeshStandardMaterial({ roughness: 0.62 });
     this.root = new THREE.Group();
     this.hold = new THREE.Group(); // turns forward from the shoulders
     this.root.add(this.hold);
-    this.ball = new THREE.Mesh(ballMesh.geometry, ballMesh.material);
+    this.ball = new THREE.Mesh();
     const grip = this.grip = new THREE.Group();
     grip.position.set(0, 0.22, -0.52);
     grip.add(this.ball);
     this.hold.add(grip);
-    const add = (geo) => { const m = new THREE.Mesh(geo, this.skin); m.frustumCulled = false; grip.add(m); return m; };
+    const round = this.round = new THREE.Group(), boxes = this.boxes = new THREE.Group(); // boxes: for the ultra low graphics
+    grip.add(round, boxes);
+    const add = (geo, to = round) => { const m = new THREE.Mesh(geo, this.skin); m.frustumCulled = false; to.add(m); return m; };
     const tip = (at, r) => add(new THREE.SphereGeometry(r, 10, 8)).position.copy(at);
     for (const s of [-1, 1]) {
       // Fingers fan out up the sides, thumbs behind the ball nearly touching.
@@ -40,14 +42,19 @@ export class Hands {
       arm.scale.y = wrist.distanceTo(elbow);
       arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), elbow.clone().sub(wrist).normalize());
       tip(wrist, 0.028);
+      add(new THREE.BoxGeometry(0.06, 0.2, 0.15), boxes).position.set(s * (BALL_R + 0.03), -0.02, 0.02);
+      const block = add(new THREE.BoxGeometry(0.085, 0.62, 0.085), boxes);
+      block.position.set(s * (BALL_R + 0.09), -0.4, 0.14); block.rotation.set(-0.45, 0, s * 0.2);
     }
     this.root.visible = false;
     this.thrown = 9; // seconds since the ball left them
   }
 
   /** holding: the ball is in them right now. */
-  update(scene, camera, holding, skin, dt) {
-    if (this.root.parent !== scene) scene.add(this.root); // each arena is a scene of its own
+  update(ballMesh, blocky, camera, holding, skin, dt) {
+    if (this.root.parent !== ballMesh.parent) ballMesh.parent.add(this.root); // each arena is a scene of its own
+    this.ball.geometry = ballMesh.geometry; this.ball.material = ballMesh.material;
+    this.round.visible = !blocky; this.boxes.visible = blocky;
     this.thrown = holding ? 0 : this.thrown + dt;
     const t = Math.min(1, this.thrown / 0.28);
     this.root.visible = t < 1;
