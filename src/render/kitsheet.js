@@ -42,15 +42,27 @@ const lying = { // the shirt on its side, the front to the right
 const FRONT2 = [[180, 62], [200, 64], [220, 70], [232, 78], [242, 91], [378, 91]], BACK2 = [[2, 72], [112, 72], [124, 60], [178, 60]];
 const SLEEVE2 = [[350, 168, 220], [360, 157, 231], [372, 146, 245], [385, 121, 264], [438, 121, 265]];
 const LEG2 = [[388, -78, 77], [410, -82, 80], [440, -98, 95], [456, -105, 108], [507, -105, 108]];
+// The strip between front and back lies over the shoulders: its middle, RIDGE, is
+// the line from the neck to the sleeve. How far down the sheet the middle of the
+// front and of the back is at each v, and how wide the shirt is up there.
+const RIDGE = 183, DOWN_FRONT = [[0, 13], [0.03, 16.5], [0.065, 20], [1, 195]], DOWN_BACK = [[0, 17], [0.03, 20], [0.065, 24], [1, 180]];
+const WIDE = [[0, 24], [0.03, 36], [0.065, 57], [0.1, 66], [0.16, 72]];
+const ease = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+/** On the shoulders [across, down] go by how far a point is from that line; further down, straight round the body. */
+function overShoulder(off, v, down, round) { // off: -0.25 to 0.25 from the middle of the front or back
+  const turn = off * Math.PI * 2, body = ease(0.07, 0.17, v), ahead = Math.max(0, Math.cos(turn)) ** 0.9;
+  const flat = Math.sign(off) * Math.abs(Math.sin(turn)) ** 0.9 * along(WIDE, v);
+  return [flat + (off * round - flat) * body, along(down, v) * (ahead + (1 - ahead) * body)];
+}
 const standing = { // the older one: the shirt upright in the middle, its back above it, upside down
   shirt(u, v) {
-    if (u < 0.5) { const y = 165 + 211 * v, reach = along(FRONT2, y); return [256 + clamp((u - 0.25) * 368, -reach, reach), y]; }
-    const y = 178 - 175 * v, reach = along(BACK2, y);
-    return [256 - clamp((u - 0.75) * 292, -reach, reach), y];
+    const front = u < 0.5, [across, down] = overShoulder(u - (front ? 0.25 : 0.75), v, front ? DOWN_FRONT : DOWN_BACK, front ? 368 : 292);
+    const y = front ? RIDGE + down : RIDGE - down, reach = along(front ? FRONT2 : BACK2, y);
+    return [256 + (front ? 1 : -1) * clamp(across, -reach, reach), y];
   },
   sleeves(u, v) {
     const [left, round] = limb(u), x = 351 + 86 * v;
-    return [left ? x : 514 - x, clamp(194 + (left ? -round : round) * 146, side(SLEEVE2, 1, x), side(SLEEVE2, 2, x))];
+    return [left ? x : 514 - x, clamp(201 + (left ? -round : round) * 146, side(SLEEVE2, 1, x), side(SLEEVE2, 2, x))];
   },
   shorts(u, v) {
     const [left, round] = limb(u), y = 389 + 117 * v, [a, b] = [side(LEG2, 1, y), side(LEG2, 2, y)];
