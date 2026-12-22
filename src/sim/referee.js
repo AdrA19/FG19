@@ -1,0 +1,108 @@
+// Fouls, cards and VAR. The referee sees most things right; close calls (the
+// edge of the box, a red or not, a tight offside before a goal) can be wrong,
+// and those are what the video referee looks at again. Not in the cage or in
+// practice: street rules there.
+import { V3, clamp, dirFromYaw } from './vec.js';
+import { HALF_L, HALF_W, BOX_DEPTH, BOX_W, PEN_SPOT } from './constants.js';
+import { ROLE } from './player.js';
+import { sendOff } from './squad.js';
+
+const FEWEST = 7; // nobody else is sent off below this
+export const VAR_TIME = 4.5; // seconds, unless the pictures are watched first
+
+export const strict = (m) => !m.cage && !m.opts.practice;
+const hasVar = (m) => strict(m) && m.opts.var;
+
+/** What the foul deserves: 'red', 'yellow' or null. */
+function deserves(m, by, on, { slide, hadBall }, inBox) {
+  const dir = m.teams[on.team].attackDir, r = m.rng();
+  const f = dirFromYaw(on.yaw), dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z;
+  const behind = f.x * dx + f.z * dz < -0.4 * Math.hypot(dx, dz);
+  // Through on goal, nobody else back: a clear chance taken away.
+  const toGoal = HALF_L - on.pos.x * dir;
+  const through = hadBall && toGoal < 32 && Math.abs(on.pos.z) < 18
+    && !m.teams[by.team].players.some((p) => p !== by && p.role !== ROLE.GK && p.pos.x * dir > on.pos.x * dir - 0.5 && Math.abs(p.pos.z - on.pos.z) < 12);
+  if (through) return inBox ? 'yellow' : 'red';
+  if (slide) return r < (behind ? 0.12 : 0.02) ? 'red' : r < (behind ? 0.75 : 0.4) ? 'yellow' : null;
+  return behind && r < 0.25 ? 'yellow' : null;
+}
+
+export function foul(m, by, on, how = {}) {
+  if (m.state !== 'play') return;
+  m.emit('whistle', {});
+  const at = on.pos.clone();
+  at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
+  at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
+  const box = m.inOwnBox(by, at);
+  const restart = () => {
+    if (box) { const gx = m.goalX(by.team); m.beginRestart('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m.beginRestart('freekick', on.team, at);
+  };
+  const card = strict(m) ? deserves(m, by, on, how, box) : null;
+  // What the referee gives at first.
+  let saidBox = box, saidCard = card;
+  if (hasVar(m)) {
+    const inX = BOX_DEPTH - Math.abs(at.x - m.goalX(by.team)), inZ = BOX_W / 2 - Math.abs(at.z), edge = Math.min(inX, inZ);
+    if (Math.abs(edge) < 1.2 && m.rng() < 0.45) saidBox = !box;
+    if (card === 'red' && m.rng() < 0.4) saidCard = 'yellow';
+    else if (card === 'yellow' && m.rng() < 0.05) saidCard = 'red';
+  }
+  m.emit('toast', { text: saidBox ? 'PENALTY!' : 'FOUL' });
+  // A bad one from behind gets a second look even when yellow was right.
+  const boxCheck = box || saidBox, redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && card === 'yellow' && m.rng() < 0.35);
+  if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
+  const said = [];
+  if (boxCheck) said.push(box === saidBox ? 'Penalty confirmed' : box ? 'Penalty given' : 'No penalty: outside the box');
+  if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : 'Yellow card stands') : card === 'red' ? 'Red card' : 'Yellow card, not red');
+  review(m, {
+    text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
+    finish() { book(m, by, card); restart(); },
+  });
+}
+
+function book(m, p, card) {
+  if (!card) return;
+  const team = m.teams[p.team], second = card === 'yellow' && p.yellow > 0;
+  const off = (card === 'red' || second) && team.players.length > FEWEST;
+  m.emit('card', { team: p.team, color: off ? 'red' : 'yellow', second: second && off, name: p.name, number: p.number, attrs: p.attrs, mine: p.isHuman });
+  if (off) sendOff(m, p); else p.yellow = 1;
+}
+
+/** Play stands still while the pictures are looked at. */
+function review(m, v) {
+  m.state = 'var'; m.stateTime = 0; m.review = v;
+  m.emit('var', { text: v.text, time: v.time, player: v.player, line: v.line });
+}
+export function endReview(m) {
+  const v = m.review;
+  m.review = null;
+  m.emit('verdict', { text: v.verdict, changed: v.changed });
+  v.finish();
+}
+
+/** A pass just reached `p`, level with the last defender or nearly: is the flag missed? */
+export function closeCall(m, p, near, flagged) {
+  if (!near || !hasVar(m)) return false;
+  if (flagged && (near.over > 1.5 || m.rng() >= 0.45)) return false; // well seen
+  if (near.over < -1 && m.rng() < 0.5) return false; // clearly on: only sometimes worth a look
+  if (!m.tight?.off) m.tight = { ...near, off: flagged, team: p.team, player: p };
+  return flagged;
+}
+
+/** Look at a goal again if there was a tight offside on the way to it. */
+export function goalReview(m, teamId, scorer) {
+  const t = m.tight;
+  m.tight = null;
+  if (!t || t.team !== teamId || m.time - t.time > 15 || !hasVar(m)) return null;
+  return () => review(m, {
+    text: 'Possible offside', time: t.time, player: t.player, line: t.line, changed: t.off,
+    verdict: t.off ? 'No goal: offside' : 'Goal stands: onside',
+    finish() {
+      if (!t.off) { m.setupKickoff(m.kickoffTeam); return; }
+      m.teams[teamId].score--; m.goals.pop();
+      if (scorer) scorer.goals--;
+      for (const p of m.players) p.celebrate = 0;
+      m.emit('disallowed', { team: teamId });
+      m.beginRestart('freekick', 1 - teamId, new V3(t.at.x, 0, clamp(t.at.z, -HALF_W + 1, HALF_W - 1)));
+    },
+  });
+}

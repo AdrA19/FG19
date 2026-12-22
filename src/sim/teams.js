@@ -14,6 +14,10 @@ export const CLUBS = [
 ];
 
 export const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
+/** Who sits on the bench: position and number. */
+export const BENCH = [['GK', 12], ['CB', 13], ['LB', 14], ['CDM', 15], ['CM', 16], ['RW', 17], ['ST', 18]];
+export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
+export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
 
 const FIRST = ['Alex', 'Rui', 'Tomas', 'Kai', 'Milo', 'Jonah', 'Leo', 'Sami', 'Nico', 'Theo', 'Ivan', 'Omar', 'Luca', 'Ezra', 'Dani', 'Femi', 'Hugo', 'Matej', 'Aris', 'Jude', 'Koa', 'Ilan'];
 const LAST = ['Varga', 'Okoro', 'Lindqvist', 'Moreau', 'Tanaka', 'Silva', 'Brandt', 'Kowal', 'Adeyemi', 'Rossi', 'Novak', 'Haddad', 'Quinn', 'Petrov', 'Castillo', 'Mensah', 'Dahl', 'Ferreira', 'Kaya', 'Walsh', 'Ibsen', 'Duarte'];
@@ -22,12 +26,12 @@ export function makeName(rng) {
   return `${FIRST[Math.floor(rng() * FIRST.length)][0]}. ${LAST[Math.floor(rng() * LAST.length)]}`;
 }
 
-/** A club's eleven names, in SHIRT_NUMBERS order: the same players every match. */
+/** A club's names, in SQUAD_NUMBERS order (the first eleven start): the same players every match. */
 export function squadNames(clubIndex) {
   const rng = makeRng((clubIndex + 1) * 7919);
   for (let i = 0; i < 8; i++) rng(); // small seeds start off alike
   const names = new Set();
-  while (names.size < SHIRT_NUMBERS.length) names.add(makeName(rng));
+  while (names.size < SQUAD_NUMBERS.length) names.add(makeName(rng));
   return [...names];
 }
 
@@ -45,6 +49,13 @@ export function makeAttrs(position, rng, quality = 0.8) {
   const j = (v) => Math.max(0.3, Math.min(0.99, v * quality / 0.8 + (rng() - 0.5) * 0.12));
   const [pace, shot, pass, dribble, defend] = SKILLS[position].map(j);
   return { pace, shot, pass, dribble, defend, keeper: position === 'GK' ? j(0.85) : 0.1 };
+}
+/** One number for how good someone is in a position, 0..1: what matters there counts most. */
+export function overall(attrs, position) {
+  if (position === 'GK') return attrs.keeper;
+  let sum = 0, all = 0;
+  [attrs.pace, attrs.shot, attrs.pass, attrs.dribble, attrs.defend].forEach((v, i) => { const w = SKILLS[position][i] ** 4; sum += v * w; all += w; });
+  return sum / all;
 }
 /** The typical player in a position, for the settings screen. */
 export const typicalAttrs = (position) => makeAttrs(position, () => 0.5);

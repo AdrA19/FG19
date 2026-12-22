@@ -1,13 +1,15 @@
-import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
+import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE } from './player.js';
 import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
-  CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
+  CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
 import { thinkTeam } from './ai.js';
+import { makeBench, swapPlayers, aiSubs, SUBS } from './squad.js';
+import { foul, endReview, closeCall, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
   amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.6 },
@@ -35,6 +37,7 @@ export class Match {
   constructor(opts = {}) {
     this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, position: 'ST', seed: 7, clubs: null, autoSwitch: false,
       arena: 'full', // 'full' (11-a-side) | 'cage' (5-a-side, walls)
+      var: true, // the video referee looks at close calls again
       practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
     }, opts);
     setArena(this.opts.arena);
@@ -66,6 +69,7 @@ export class Match {
       players: [],
       tactics: Object.assign(defaultTactics(), this.opts.tactics ? this.opts.tactics[id] : null),
       wonAt: -10,
+      bench: [], off: [], subs: SUBS, // off: substituted or sent off, not coming back
       slots: this.cage ? CAGE_FORMATION : null,
     }));
     for (const team of this.teams) {
@@ -81,10 +85,12 @@ export class Match {
         if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = Math.min(0.97, this.diff.gk + edge);
         const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
-        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs });
+        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs, squad: SHIRT_NUMBERS.indexOf(number), pos: positionName({ role: slot.role, home: slot }, this.cage) });
+        if (!this.opts.practice) p.tire = 0.6 / (2 * this.opts.halfSeconds);
         team.players.push(p);
         this.players.push(p);
       });
+      if (!picked) team.bench = makeBench(this, team, quality, names, team.id !== this.opts.humanTeam && Math.min(0.97, this.diff.gk + edge));
       applyFormation(team);
     }
     this.human = null;
@@ -162,7 +168,8 @@ export class Match {
     const taker = mine && this.opts.playerLock ? this.human : this.striker(t);
     if (mine) this.setHuman(taker);
     taker.pos.set(-0.5 * t.attackDir, 0, 0);
-    t.players[this.cage ? 3 : 8].pos.set(-1 * t.attackDir, 0, (this.cage ? 5 : -8) * t.attackDir);
+    const partner = t.players.find((p) => p.index === (this.cage ? 3 : 8));
+    if (partner && partner !== taker) partner.pos.set(-1 * t.attackDir, 0, (this.cage ? 5 : -8) * t.attackDir);
     this.beginRestart('kickoff', teamId, new V3(0, 0, 0), taker);
   }
 
@@ -211,7 +218,9 @@ export class Match {
     this.stateTime = 0;
     this.passTarget = null;
     this.offsideFlags.clear();
+    this.tight = null;
     this.ball.reset(at.x, at.z);
+    if (type !== 'penalty') aiSubs(this);
     for (const p of this.players) { p.holding = false; p.slide = 0; p.dive = 0; }
     if (!taker) {
       let best = null, bd = 1e9;
@@ -254,7 +263,13 @@ export class Match {
     this.time += dt;
     this.stateTime += dt;
 
+    if (this.state === 'var') {
+      this.stepPlayers(dt, true);
+      if (this.stateTime > VAR_TIME) endReview(this);
+      return;
+    }
     if (this.state === 'goal') {
+      if (this.goalCheck && this.stateTime > 1.6) { const check = this.goalCheck; this.goalCheck = null; check(); return; }
       if (this.stateTime > (this.opts.practice ? 1.6 : 3.2)) this.setupKickoff(this.kickoffTeam);
       this.stepPlayers(dt, true);
       this.ball.step(dt);
@@ -264,7 +279,7 @@ export class Match {
       if (this.stateTime > 3) {
         this.half = 2; this.clock = 0;
         for (const t of this.teams) t.attackDir *= -1;
-        for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.4);
+        for (const p of this.players) { p.fit = Math.min(1, p.fit + 0.08); p.stamina = Math.min(1, p.stamina + 0.4); }
         this.setupKickoff(1);
       }
       return;
@@ -291,10 +306,12 @@ export class Match {
       this.holdRestart(dt);
       return;
     }
+    if (this.state !== 'play') return; // a tackle just now is being looked at
 
     this.controlBall(dt);
     const ot = this.ball.owner ? this.ball.owner.team : null;
     if (ot !== null && ot !== this.lastOwnerTeam) this.teams[ot].wonAt = this.time;
+    if (this.tight && ot !== null && ot !== this.tight.team) this.tight = null;
     if (ot !== null) { this.lastOwnerTeam = ot; this.passTarget = null; }
     if (this.tick % 600 === 0) for (const t of this.teams) if (t.id !== this.opts.humanTeam && !this.opts.practice && this.opts.aiAdapts !== false) adaptAI(this, t);
     this.ball.step(dt);
@@ -507,6 +524,7 @@ export class Match {
   // second-last defender in the opponent half.
   snapshotOffside(kicker) {
     this.offsideFlags.clear();
+    this.nearLine = new Map(); // attackers about level with it
     if (this.cage || this.opts.practice) return; // no offside
     const dir = this.teams[kicker.team].attackDir;
     const opp = this.opponents(kicker.team).map((p) => p.pos.x * dir).sort((a, b) => b - a);
@@ -515,15 +533,19 @@ export class Match {
     for (const p of this.teams[kicker.team].players) {
       if (p === kicker) continue;
       const x = p.pos.x * dir;
-      if (x > line + 0.3 && x > ballX + 0.3) this.offsideFlags.add(p);
+      if (x <= ballX + 0.3) continue;
+      if (x > line + 0.3) this.offsideFlags.add(p);
+      if (x > line - 3) this.nearLine.set(p, { time: this.time, line: line * dir, over: x - line, at: p.pos.clone() });
     }
   }
 
   checkOffside(p) {
-    if (this.offsideFlags.size === 0) return false;
-    const lt = this.ball.lastTouch;
+    if (!this.offsideFlags.size && !this.nearLine?.size) return false;
+    const near = this.nearLine?.get(p), lt = this.ball.lastTouch;
+    this.nearLine?.clear();
     if (lt && lt.team !== p.team) { this.offsideFlags.clear(); return false; }
-    if (this.offsideFlags.has(p)) {
+    const missed = closeCall(this, p, near, this.offsideFlags.has(p));
+    if (this.offsideFlags.has(p) && !missed) {
       this.offsideFlags.clear();
       this.emit('whistle', {});
       this.emit('toast', { text: 'OFFSIDE' });
@@ -587,7 +609,7 @@ export class Match {
         hx = Math.cos(ang); hz = Math.sin(ang);
       }
     } else if (kind === 'pass') {
-      if (spec.receiver) {
+      if (spec.receiver && !spec.exact) {
         const r = spec.receiver;
         const lead = dist / (p.isHuman ? 20 : 15);
         target.set(r.pos.x + r.vel.x * lead * 0.9, 0, r.pos.z + r.vel.z * lead * 0.9);
@@ -597,13 +619,13 @@ export class Match {
       // Your own low kicks are struck firmly, even on a tap.
       const arrive = p.isHuman ? 8 + 11 * power : 3 + 9 * power;
       speed = Math.min(34, Math.sqrt(arrive * arrive + 2 * (BALL_ROLL_DECEL + 0.6) * dist) * 1.04);
-      if (!spec.receiver) speed = p.isHuman ? 13 + 20 * power : 7 + 18 * power;
+      if (spec.exact ? spec.open : !spec.receiver) speed = p.isHuman ? 13 + 20 * power : 7 + 18 * power;
       elev = from.y > 0.3 ? -0.05 : curl && p.isHuman ? 0 : 0.02;
       spin.y = -curl * (p.isHuman ? 130 : 20);
       if (curl && p.isHuman) grip = 2.3; // yours bend properly along the ground
     } else {
       // lob / cross / clearance / throw: lofted ball that lands on target
-      if (spec.receiver) {
+      if (spec.receiver && !spec.exact) {
         const r = spec.receiver;
         const lead = 0.9 + dist / 25;
         target.set(r.pos.x + r.vel.x * lead, 0, r.pos.z + r.vel.z * lead);
@@ -630,7 +652,44 @@ export class Match {
       }
       yaw += turn;
     }
-    return { kind, header, speed, elev, elevBias, yaw, spin, grip, err };
+    const k = { kind, header, speed, elev, elevBias, yaw, spin, grip, err };
+    if (spec.exact) this.aimTrue(k, from, target);
+    return k;
+  }
+
+  /**
+   * Correct a kick until the ball really goes through `target` (a lob: comes
+   * down on it), by trying it out: curl, drag and dip included. No luck involved.
+   */
+  aimTrue(k, from, target) {
+    k.err = k.elevBias = 0;
+    if (k.grip) k.elev = Math.min(k.elev, 0);
+    const b = this.aimBall || (this.aimBall = new Ball());
+    const x0 = from.x, y0 = k.kind === 'throw' ? 2 : Math.max(from.y, BALL_R), z0 = from.z;
+    const dist = Math.hypot(target.x - x0, target.z - z0), want = Math.atan2(target.z - z0, target.x - x0);
+    if (dist < 0.5) return;
+    const lofted = !k.header && k.kind !== 'shot' && k.kind !== 'pass';
+    let best = null, least = Infinity;
+    for (let n = 0; n < 8; n++) {
+      b.pos.set(x0, y0, z0); b.prev.copy(b.pos); b.owner = null;
+      launch(b, k, k.yaw, k.elev);
+      let there = false;
+      for (let i = 0; i < 480 && !there; i++) {
+        b.step(SIM_DT);
+        there = lofted ? b.pos.y <= BALL_R + 0.01 : Math.hypot(b.pos.x - x0, b.pos.z - z0) >= dist;
+        if (!there && b.vel.lenXZ() < 0.5) break;
+      }
+      b.events.length = 0;
+      const d = Math.hypot(b.pos.x - x0, b.pos.z - z0), side = angleDiff(Math.atan2(b.pos.z - z0, b.pos.x - x0), want);
+      const up = k.kind === 'shot' && !k.header && there ? target.y - b.pos.y : 0;
+      const miss = Math.abs(side) * dist + Math.abs(up) + (lofted ? Math.abs(d - dist) : 0);
+      if (miss < least) { least = miss; best = [k.yaw, k.elev, k.speed]; }
+      if (miss < 0.02) break;
+      k.yaw += side;
+      if (up) k.elev = clamp(k.elev + up / dist, -0.18, 0.7);
+      if (lofted) k.speed = Math.min(k.kind === 'throw' ? 15 : 32, k.speed * Math.sqrt(dist / Math.max(d, 0.5)));
+    }
+    [k.yaw, k.elev, k.speed] = best;
   }
 
   /** Where the ball would go if `p` kicked it now, struck cleanly: points up to where it lands. */
@@ -645,16 +704,18 @@ export class Match {
     launch(b, k, k.yaw, k.elev + k.elevBias);
     b.prev.copy(b.pos); b.owner = null;
     const x0 = b.pos.x, z0 = b.pos.z, r = spec.receiver;
-    const reachD = k.kind === 'pass' && r ? Math.hypot(r.pos.x - x0, r.pos.z - z0) : k.kind === 'pass' ? 30 : Infinity;
+    const reachD = k.kind === 'pass' && spec.exact && !spec.open ? Math.hypot(spec.target.x - x0, spec.target.z - z0) : k.kind === 'pass' && r && !spec.exact ? Math.hypot(r.pos.x - x0, r.pos.z - z0) : k.kind === 'pass' ? 30 : Infinity;
     out.length = 0;
     out.push(b.pos.clone());
     let high = false;
-    for (let i = 1; i <= 360; i++) { // three seconds at most
+    for (let i = 1; i <= 600; i++) { // five seconds at most
       b.step(SIM_DT);
       high ||= b.pos.y > 0.5;
       const down = high && b.pos.y <= BALL_R + 0.01;
       const end = down || b.events.length > (high ? 0 : 99) || Math.abs(b.pos.x) > HALF_L + 0.3 || Math.hypot(b.pos.x - x0, b.pos.z - z0) > reachD || b.vel.lenXZ() < 2;
       if (end || i % 4 === 0) out.push(b.pos.clone());
+      const over = Math.hypot(b.pos.x - x0, b.pos.z - z0) - reachD;
+      if (over > 0) out.at(-1).addScaled(b.vel, -over / Math.max(b.vel.lenXZ(), 1)); // stop right on the spot
       if (end) break;
     }
     b.events.length = 0;
@@ -663,7 +724,8 @@ export class Match {
 
   /**
    * Execute a kick. spec: { kind: 'shot'|'pass'|'lob'|'clear', power 0..1,
-   *   target: V3 (aim point), receiver?: Player, curl: -1..1 }
+   *   target: V3 (aim point), receiver?: Player, curl: -1..1,
+   *   exact?: goes precisely to target, open?: a direction, no particular distance }
    * Returns true if the ball was struck.
    */
   kick(p, spec) {
@@ -693,7 +755,7 @@ export class Match {
     p.kickKind = header ? 'header' : kind;
     p.kickSide = this.rng() < 0.75 ? 1 : -1;
     this.touch(p);
-    if (isRestart && ['throw', 'corner', 'goalkick'].includes(this.restart.type)) this.offsideFlags.clear(); // never offside from these
+    if (isRestart && ['throw', 'corner', 'goalkick'].includes(this.restart.type)) { this.offsideFlags.clear(); this.nearLine?.clear(); } // never offside from these
     else this.snapshotOffside(p);
     this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot' };
     this.passTarget = spec.receiver || null;
@@ -739,7 +801,7 @@ export class Match {
       return true;
     }
     p.stun = p.isHuman && p.input.sprint ? 0 : 0.45; // holding Sprint you run straight on
-    if (fromBehind && this.rng() < (this.cage ? 0.06 : 0.3)) this.foul(p, o); // street rules in the cage
+    if (fromBehind && this.rng() < (this.cage ? 0.06 : 0.3)) this.foul(p, o, { hadBall: true }); // street rules in the cage
     return false;
   }
 
@@ -772,28 +834,14 @@ export class Match {
         if (Math.hypot(q.pos.x - fx, q.pos.z - fz) < 0.75 && q.stun <= 0) {
           p.ai.slideFouled = true;
           q.stun = 1.1;
-          this.foul(p, q);
+          this.foul(p, q, { slide: true, hadBall: b.owner === q });
           return;
         }
       }
     }
   }
 
-  foul(offender, victim) {
-    if (this.state !== 'play') return;
-    this.emit('whistle', {});
-    const at = victim.pos.clone();
-    at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
-    at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
-    if (this.inOwnBox(offender, at)) {
-      const gx = this.goalX(offender.team);
-      this.emit('toast', { text: 'PENALTY!' });
-      this.beginRestart('penalty', victim.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0));
-    } else {
-      this.emit('toast', { text: 'FOUL' });
-      this.beginRestart('freekick', victim.team, at);
-    }
-  }
+  foul(by, on, how) { foul(this, by, on, how); }
 
   // ------------------------------------------------------------ goalkeeping
   keeperSaves() {
@@ -910,7 +958,9 @@ export class Match {
     this.countOnTarget(teamId);
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
-    this.goals.push({ team: teamId, index: scorer ? scorer.index : null, minute: this.minute });
+    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute });
+    if (scorer) scorer.goals++;
+    this.goalCheck = goalReview(this, teamId, scorer);
     this.emit('goal', { team: teamId, scorer, own: !scorer });
   }
 
@@ -1024,6 +1074,9 @@ export class Match {
     if (patch.mentality !== undefined) this.emit('tactics', { team: teamId, text: MENTALITY.find((m) => m.key === t.tactics.mentality).label });
     else this.emit('tactics', { team: teamId, text: 'Tactics updated' });
   }
+
+  /** Bring someone on, or swap two positions; see squad.js. */
+  swapPlayers(teamId, a, b) { return swapPlayers(this, teamId, a, b); }
 
   requestPass(p) {
     this.passRequest = { player: p, time: this.time };

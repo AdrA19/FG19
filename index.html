@@ -24,6 +24,7 @@
   <canvas id="view"></canvas>
 
   <div id="replay"><b>Replay</b><div><button id="replay-angle">Side view<kbd>V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
+  <div id="var" role="status"><b>VAR</b><span id="var-text"></span></div>
   <div id="hud" class="hidden">
     <div id="scoreboard">
       <span class="team" id="sb-home">HOME</span>
@@ -45,10 +46,11 @@
     <div id="ball-arrow">&#9650;<span id="ball-dist"></span></div>
     <div id="player-card">
       <div id="pc-num">9</div>
-      <div><div class="pc-top"><span id="pc-name">Name</span><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
+      <div><div class="pc-top"><span id="pc-name">Name</span><i id="pc-card" class="hidden"></i><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
     </div>
     <canvas id="minimap" width="240" height="156"></canvas>
     <div id="feetcam-frame" class="hidden"><span>TOUCH CAM</span></div>
+    <div id="booking" role="status"><i class="bk"></i><div><b id="bk-name"></b><span id="bk-text"></span></div></div>
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
@@ -172,6 +174,8 @@
         <div class="row"><label for="invert">Invert Y</label><input type="checkbox" id="invert"></div>
         <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
         <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
+        <div class="row"><label>VAR</label>
+          <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
         </div>
@@ -217,11 +221,13 @@
     </div>
   </div>
 
-  <div id="tactics" class="overlay hidden">
+  <div id="tactics" class="overlay hidden" data-tab="plan">
     <div class="panel">
       <h2>Tactics</h2>
       <p class="sub" id="tactics-score"></p>
+      <div class="seg" id="tactics-tabs"><button data-tab="plan" class="on">Game plan</button><button data-tab="players">Players and bench</button></div>
       <div id="game-tactics" class="tactics-form"></div>
+      <div id="game-squad"></div>
       <button id="tactics-close" class="primary">Back to the match</button>
     </div>
   </div>

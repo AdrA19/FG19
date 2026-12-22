@@ -221,11 +221,17 @@ export class HumanController {
     const cursor = fps ? null : this.cursor;
     const dir = cursor ? new V3(cursor.x - h.pos.x, 0, cursor.z - h.pos.z).normalizeXZ() : fps ? dirFromYaw(this.yaw) : (mv.lenXZ() > 0.1 ? mv.clone().normalizeXZ() : dirFromYaw(h.yaw));
     const wantLob = this.charge?.action === 'lob';
-    this.passCandidate = (m.ball.owner === h || this.charge) ? (cursor && this.mateAt(h, cursor)) || m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45) : null;
+    // With a mouse the ball goes exactly where you point, and the ring shows who
+    // that would reach. On a touch screen it picks out a teammate for you.
+    this.exact = !inp.touch && (fps || !!cursor);
+    const spot = cursor || (fps && this.aimValid && aim.y === 0 ? aim : null);
+    this.passCandidate = !(m.ball.owner === h || this.charge) ? null
+      : this.exact ? (spot && this.mateAt(h, spot, wantLob ? 8 : undefined)) || (wantLob && spot ? null : m.findPassTarget(h, dir, 0.2))
+        : m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45);
 
     // The path the ball would take, for the renderer.
-    if (this.charge) m.previewKick(h, this.kickSpec({ action: this.charge.action, power: this.power, curl }, h, dir, aim, fps), this.path);
-    else this.path.length = 0;
+    this.preview = this.charge && (() => m.previewKick(h, this.kickSpec({ action: this.charge.action, power: this.power, curl }, h, dir, aim, fps), this.path));
+    this.refreshPath();
 
     if (this.buffered) {
       if (m.time > this.buffered.until) { this.buffered = null; return; }
@@ -234,19 +240,28 @@ export class HumanController {
     }
   }
 
+  /** Work the path out again from where the ball is now (the renderer asks, once everyone has moved). */
+  refreshPath() {
+    if (this.charge && this.preview && this.path) this.preview(); else this.path.length = 0;
+  }
+
   /** What a kick of this power would be, aimed where you are aiming now. */
   kickSpec({ action, power, curl }, h, dir, aim, fps) {
-    const cursor = fps ? null : this.cursor, r = this.passCandidate;
+    const cursor = fps ? null : this.cursor, r = this.passCandidate, exact = this.exact;
     if (action === 'shot') {
       const target = cursor ? this.cursorShot(aim, power) : aim.clone();
       // Aiming at the ground near your feet = a driven ball along the floor.
       if (aim.y === 0) target.y = 0.1;
-      return { kind: 'shot', power, target, curl };
+      return { kind: 'shot', power, target, curl, exact };
     }
     const kind = action;
+    if (exact) {
+      const spot = cursor || (fps && aim.y === 0 && this.aimValid ? aim : null);
+      return { kind, power, target: spot ? spot.clone() : h.pos.clone().addScaled(dir, kind === 'pass' ? 20 : 12 + 38 * power), receiver: r, curl, exact, open: !spot };
+    }
     if (r) return { kind, power, target: r.pos.clone(), receiver: r, curl };
     if (kind === 'pass') return { kind, power, target: h.pos.clone().addScaled(dir, 20), curl };
-    const target = cursor ? cursor.clone() : fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * power);
+    const target = fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * power);
     return { kind, power, target, curl };
   }
 
@@ -257,8 +272,8 @@ export class HumanController {
   }
 
   /** The teammate under (or right beside) the cursor. */
-  mateAt(h, at) {
-    let best = null, bd = this.m.cage ? 2 : 3.5;
+  mateAt(h, at, within = this.m.cage ? 2 : 3.5) {
+    let best = null, bd = within;
     for (const p of this.m.teams[h.team].players) {
       const d = p === h ? 1e9 : p.pos.distXZ(at);
       if (d < bd) { bd = d; best = p; }

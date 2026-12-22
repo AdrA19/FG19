@@ -13,12 +13,17 @@ export function strideRate(v) {
 }
 
 export class Player {
-  constructor({ team, index, role, number, home, name, attrs }) {
+  constructor({ team, index, role, number, home, name, attrs, squad = index, pos = null }) {
     this.team = team; // 0 or 1
     this.index = index;
     this.role = role;
     this.number = number;
     this.name = name;
+    this.squad = squad; // who this is in the club's squad list; see squad.js
+    this.natural = pos;
+    this.yellow = 0; this.goals = 0;
+    this.fit = 1; // legs left: drains over the match and caps stamina
+    this.tire = 0; // fitness lost per second at a run
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
     this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, keeper: 0.3 }, attrs);
 
@@ -127,7 +132,8 @@ export class Player {
     const sp = v.lenXZ();
     if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055;
     else this.stamina += dt * (sp < 2 ? 0.05 : 0.025);
-    this.stamina = clamp(this.stamina, 0, 1);
+    this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
+    this.stamina = clamp(this.stamina, 0, this.fit);
 
     // Jump
     if (this.pos.y > 0 || this.jumpV > 0) {

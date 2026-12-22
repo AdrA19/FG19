@@ -374,6 +374,27 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   check(Math.abs(angle(pass) - Math.atan2(12, 4.5)) < 0.15, 'low kick should go toward the cursor');
   const drive = cast('KeyJ', at(-10, 0, -10));
   check(Math.abs(angle(drive) - Math.atan2(-10, -10.5)) < 0.15, 'shot should go toward the cursor, even backwards');
+  // The ball goes exactly where you point, curled or not, whoever is near it,
+  // and the line on the grass ends there.
+  for (const key of ['KeyK', 'KeyC']) for (const curve of [null, 'KeyQ', 'KeyE']) for (const [x, z] of [[8, -9], [20, 11], [-14, 6], [34, -16]]) {
+    let path;
+    const s = cast(key, at(x, 0, z), (t) => {
+      const mate = t.m.teams[0].players[5]; mate.pos.set(x + 2, 0, z + 2); mate.vel.set(5, 0, -4); // running past the spot
+      if (curve) t.inp.press(curve);
+      const go = t.m.previewKick.bind(t.m); t.m.previewKick = (...a) => { const out = go(...a); path = out.map((q) => q.clone()); return out; };
+    });
+    const b = s.m.ball, spot = at(x, 0, z);
+    check(path.at(-1).distXZ(spot) < 0.35, `${key} ${curve} line should end at the cursor at ${x},${z}, was ${path.at(-1).distXZ(spot).toFixed(2)} m off`);
+    let near = 99;
+    for (let i = 0; i < 480; i++) { b.step(1 / 120); if (key === 'KeyK' || b.pos.y < 0.3) near = Math.min(near, b.pos.distXZ(spot)); }
+    check(near < 0.35, `${key} ${curve} should reach the cursor at ${x},${z}, was ${near.toFixed(2)} m off`);
+  }
+  for (const curve of [null, 'KeyQ', 'KeyE']) for (const z of [-3, 0, 3]) {
+    const s = cast('KeyJ', at(52.5, 1.5, z), (t) => { t.h.pos.set(28, 0, -6); t.m.ball.pos.set(28.4, 0.11, -6); if (curve) t.inp.press(curve); });
+    const b = s.m.ball; b.events.length = 0;
+    let i = 0; while (b.pos.x < 52.5 && i++ < 600) b.step(1 / 120);
+    check(Math.hypot(b.pos.z - z, b.pos.y - 1.5) < 0.4, `shot ${curve} should hit the spot in the goal, was ${b.pos.z.toFixed(2)},${b.pos.y.toFixed(2)} for ${z},1.5`);
+  }
   const mate = cast('KeyK', at(8, 0, -9), (s) => s.m.teams[0].players[5].pos.set(8, 0, -10));
   check(mate.m.passTarget === mate.m.teams[0].players[5], 'pointing at a teammate should pass to them');
   const goal = cast('KeyJ', at(52.5, 1.5, 3));

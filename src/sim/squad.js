@@ -1,0 +1,99 @@
+// The bench: substitutions, swapping positions and covering for a sent-off
+// player. The people change, the slots stay: a Player object is a place on the
+// pitch, and who fills it is the handful of fields below.
+import { CAGE_BENCH, BENCH, SQUAD_NUMBERS, makeAttrs, makeName } from './teams.js';
+import { makeRng } from './vec.js';
+import { ROLE } from './player.js';
+
+const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals'];
+export const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
+export const SUBS = 5;
+const AI_SUBS = 3;
+const ROLE_OF = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID' };
+const roleOf = (pos) => ROLE_OF[pos] || 'FWD';
+
+export function makeBench(m, team, quality, names, keeper) {
+  const rng = makeRng(m.opts.seed * 31 + team.id + 5); // its own dice: the match plays the same with or without a bench
+  for (let i = 0; i < 8; i++) rng();
+  return (m.cage ? CAGE_BENCH : BENCH).map(([pos, number]) => {
+    const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
+    if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
+    return { name: names ? names[squad] : makeName(rng), number, squad, natural: pos, attrs, stamina: 1, fit: 1, yellow: 0, goals: 0 };
+  });
+}
+
+/** Changes cost nothing before the first kick-off, nor in the cage. */
+export const freeChanges = (m) => m.cage || (m.half === 1 && m.clock === 0);
+
+/**
+ * Two of your players trade places, or one comes on for another. Each of `a`
+ * and `b` is a Player on the pitch or an entry of the bench. Returns what is
+ * wrong, or null once it is done.
+ */
+export function swapPlayers(m, teamId, a, b) {
+  const team = m.teams[teamId];
+  if (m.state === 'fulltime') return 'The match is over.';
+  if (!team.players.includes(a)) [a, b] = [b, a];
+  if (!team.players.includes(a)) return 'Pick someone on the pitch as well.';
+  const was = identity(a);
+  if (team.players.includes(b)) {
+    Object.assign(a, identity(b)); Object.assign(b, was);
+    m.emit('squad', { team: teamId, changed: [a, b] });
+    return null;
+  }
+  const i = team.bench.indexOf(b), free = freeChanges(m);
+  if (i < 0) return 'They can’t come back on.';
+  if (!free && team.subs <= 0) return 'No substitutions left.';
+  Object.assign(a, b);
+  if (free) team.bench[i] = was;
+  else { team.bench.splice(i, 1); team.off.push(was); team.subs--; }
+  m.emit('squad', { team: teamId, changed: [a], on: b.name, off: was.name });
+  return null;
+}
+
+/** The computer rests tired legs in the second half, when play stops. */
+export function aiSubs(m) {
+  if (m.cage || m.opts.practice || m.half !== 2) return;
+  for (const team of m.teams) {
+    const made = SUBS - team.subs;
+    if (team.id === m.opts.humanTeam || made >= AI_SUBS || m.clock / m.opts.halfSeconds < 0.15 + made * 0.2) continue;
+    const tired = team.players.filter((p) => p.role !== ROLE.GK && p.fit < 0.88 && team.bench.some((q) => roleOf(q.natural) === p.role))
+      .sort((p, q) => p.fit - p.yellow * 0.05 - (q.fit - q.yellow * 0.05))[0];
+    if (tired) swapPlayers(m, team.id, tired, team.bench.find((q) => roleOf(q.natural) === tired.role));
+  }
+}
+
+/** Sent off: the side plays on one short, with goal and defence filled first. */
+export function sendOff(m, p) {
+  const team = m.teams[p.team], changed = [];
+  team.off.push({ ...identity(p), red: true });
+  // Someone further up makes way if the hole would be at the back.
+  const spare = () => [...team.players].reverse().sort((a, b) => a.isHuman - b.isHuman)
+    .find((q) => q !== p && q.role === ROLE.FWD) || team.players.findLast((q) => q !== p && q.role === ROLE.MID);
+  let out = p;
+  if (p.role === ROLE.GK) {
+    out = spare();
+    const keeper = team.bench.find((q) => q.natural === 'GK');
+    if (keeper && team.subs > 0) {
+      team.off.push(identity(out));
+      team.bench.splice(team.bench.indexOf(keeper), 1); team.subs--;
+      Object.assign(p, keeper);
+    } else Object.assign(p, identity(out)); // gloves on
+    changed.push(p);
+  } else if (p.role === ROLE.DEF && spare()) {
+    const q = spare();
+    for (const k of ['index', 'home', 'role']) [p[k], q[k]] = [q[k], p[k]];
+  }
+  team.players.splice(team.players.indexOf(out), 1);
+  m.players.splice(m.players.indexOf(out), 1);
+  const b = m.ball;
+  if (b.owner === out) b.owner = null;
+  if (m.passTarget === out) m.passTarget = null;
+  m.passRequest = m.switchSeen = m.leftPlayer = m.nearer = null;
+  m.offsideFlags.delete(out);
+  if (m.human === out) {
+    const near = team.players.filter((q) => q.role !== ROLE.GK).sort((x, y) => x.pos.distXZ(b.pos) - y.pos.distXZ(b.pos))[0];
+    m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position) : near);
+  }
+  m.emit('squad', { team: team.id, changed, gone: out });
+}

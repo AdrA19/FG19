@@ -193,7 +193,7 @@ export class PlayerView {
   constructor(player, club, scene, blocks = false) {
     this.p = player;
     const isGK = player.role === ROLE.GK;
-    const seed = Math.abs(Math.sin(player.team * 31.7 + player.index * 7.31) * 1000);
+    const seed = Math.abs(Math.sin(player.team * 31.7 + player.squad * 7.31) * 1000);
     const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
     const shirtColor = isGK ? club.gk : club.shirt;
     const shortsColor = isGK ? '#1d1d1d' : club.shorts;

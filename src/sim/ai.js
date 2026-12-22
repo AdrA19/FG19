@@ -74,18 +74,21 @@ function formationTarget(m, team, p, inPoss, out) {
   const width = inPoss ? [0.72, 0.92, 1.12][T.width] : [0.7, 0.82, 0.92][T.width];
   // home.z is in the team's own frame: mirror it for the team attacking -x
   let z = p.home.z * dir * width + b.z * 0.28;
-  if (p.role === ROLE.FWD && inPoss) x += 4 * K;
+  const line = inPoss ? offsideLineX(m, team) : 0, last = m.cage || m.opts.practice ? x : line;
+  if (p.role === ROLE.FWD && inPoss) x += 4 * K + Math.max(0, last - x) * 0.75; // up towards the last defender
   if (p.role === ROLE.FWD && !inPoss && T.mentality <= -2) x -= 10 * K; // everyone back
-  if (p.role === ROLE.DEF && !inPoss) x = Math.min(x, ballL - (4 - (T.line - 1) * 3) * K);
+  if (p.role === ROLE.DEF && !inPoss) x = Math.min(x + 6 * K, ballL - (4 - (T.line - 1) * 3) * K);
   if (p.role === ROLE.DEF && inPoss && T.mentality < 0) x = Math.min(x, -8 * K);
   // Attacking runs: in behind, bending toward goal, or back to feet to offer a pass.
   if (inPoss && p.ai.run > 0) {
     if (p.ai.runKind === 'check') {
       const away = 10 * K, dx = x - ballL, dz = z - b.z, d = Math.hypot(dx, dz) || 1;
       if (d > away) { const k = Math.max(away / d, 0.55); x = ballL + dx * k; z = b.z + dz * k; }
-    } else { x += 14 * K; z *= 0.75; }
+    } else { x = Math.max(x + 14 * K, last + 3); z *= 0.75; }
   }
-  if (inPoss) x = Math.min(x, Math.max(offsideLineX(m, team) - 0.6, ballL - 1));
+  // Runs in behind are timed by eye: now and then someone goes a touch early.
+  const early = p.ai.run > 0 && p.ai.runKind !== 'check' ? 0.9 + 0.9 * Math.sin(m.time * 1.7 + p.index * 2.1) : 0;
+  if (inPoss) x = Math.min(x, Math.max(line - 0.6 + early, ballL - 1));
   x = clamp(x, -HALF_L + 4 * K, HALF_L - 5 * K);
   z = clamp(z, -HALF_W + 2, HALF_W - 2);
   return out.set(x * dir, 0, z);
@@ -324,7 +327,7 @@ function restartThink(m, team, dt) {
         const t = shotTarget(m, team, p); t.y = 0.3 + m.rng() * 1.2;
         m.kick(p, { kind: 'shot', power: 0.75, target: t });
       } else if (r.type === 'kickoff') {
-        const mate = team.players[6] || team.players[2];
+        const mate = team.players.find((q) => q !== p && q.index === 6) || team.players.find((q) => q !== p && q.role !== ROLE.GK);
         m.kick(p, { kind: 'pass', power: 0.4, target: mate.pos.clone(), receiver: mate });
       } else if (r.type === 'corner') {
         const inBox = team.players.filter((q) => q !== p && q.pos.x * dir > HALF_L - BOX_DEPTH);
@@ -452,7 +455,7 @@ export function thinkTeam(m, team, dt) {
         const tx = d > 3 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 3 ? oz + (gdz / gl) * 1.2 : oz;
         moveTo(p, tx, tz, { sprint: d > 4, arrive: 0.4, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
         if (d < 1.5 && p.tackleCd <= 0 && m.rng() < dt * (0.5 + team.tactics.press * 0.5) * 2.5 / m.diff.decide * 0.3) {
-          if (m.rng() < 0.08 && p.vel.lenXZ() > 5) m.slideTackle(p);
+          if (m.rng() < 0.08 && !p.yellow && p.vel.lenXZ() > 5) m.slideTackle(p);
           else m.tackle(p);
         }
       } else {

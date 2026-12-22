@@ -105,3 +105,9 @@ npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
 ## Deploying to GitHub Pages
 
 The site is plain static files served from the repository root: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Every push to `main` republishes it. The `Tests` workflow runs `npm test` on every push and pull request.
+
+## Cards, VAR and the bench
+
+Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards and tight offsides before a goal, and can be turned off in Settings. **Tactics → Players and bench** swaps positions and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
+
+With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path.

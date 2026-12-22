@@ -17,6 +17,7 @@ import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { renderTacticsForm } from './tacticsUI.js';
+import { renderSquad } from './squadUI.js';
 import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { defaultTactics, positionName, playerAt, FORMATIONS, CAGE_FORMATION, describe, MENTALITY } from './sim/tactics.js';
@@ -29,7 +30,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, var: 'on', difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -137,14 +138,26 @@ function setVenue() {
 function makeViews() {
   clearViews();
   const m = running ? match : demo;
-  views = m ? m.players.map((p) => new PlayerView(p, m.teams[p.team].club, scene, blocky())) : [];
+  views = m ? m.players.map((p) => newView(p, m)) : [];
+}
+const newView = (p, m) => new PlayerView(p, m.teams[p.team].club, scene, blocky());
+function dropView(v) {
+  scene.remove(v.root);
+  v.root.traverse((o) => { for (const mtl of [o.material].flat()) if (mtl) { mtl.map?.dispose(); mtl.dispose(); } });
 }
 function clearViews() {
-  for (const v of views) {
-    scene.remove(v.root);
-    v.root.traverse((o) => { for (const mtl of [o.material].flat()) if (mtl) { mtl.map?.dispose(); mtl.dispose(); } });
-  }
+  views.forEach(dropView);
   views = [];
+}
+/** Someone came on, swapped or was sent off: new faces and numbers. */
+function squadChanged({ changed, gone }) {
+  views = views.flatMap((v) => {
+    if (v.p !== gone && !changed.includes(v.p)) return [v];
+    dropView(v);
+    return v.p === gone ? [] : [newView(v.p, match)];
+  });
+  statsOf = null;
+  if (gone) { replay = new Replay(match); goalAt = null; } // the old pictures had one more in them
 }
 /** The match that plays by itself behind the menus. */
 let demo = null;
@@ -201,6 +214,9 @@ initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(tr
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
 let replay = null, goalAt = null; // goalAt: { time, scorer } of a goal still to be shown again
+let varAt = null; // { time, player, line } of what the video referee is looking at
+let statsOf = null; // whose numbers the player card shows
+let bookingFor = 0, booked = null, varFor = 0; // seconds the card and the VAR banner stay up
 const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
@@ -214,7 +230,7 @@ function startMatch(forLeague = false) {
   setVenue();
   match = new Match({
     arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null,
-    halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
+    var: settings.var === 'on', halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
@@ -222,7 +238,8 @@ function startMatch(forLeague = false) {
   world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
-  replay = new Replay(match); goalAt = null;
+  replay = new Replay(match); goalAt = varAt = null; statsOf = null;
+  bookingFor = varFor = 0; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
   board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); });
@@ -274,6 +291,7 @@ function toggleTactics(on) {
     audio.hush();
     input.unlock();
     $('tactics-score').textContent = `${scoreLine()} · ${match.minute}'`;
+    renderSquad($('game-squad'), match);
     renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, (patch) => {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
@@ -330,6 +348,8 @@ function show(screen) {
   $('tactics').classList.add('hidden');
   audio.hush();
   if (replay) replay.on = false;
+  varLine.visible = false;
+  $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   leagueGame = false;
   input.unlock();
@@ -402,6 +422,7 @@ function initMenu() {
         // The same option can appear in both the menu and the pause screen.
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
+        if (key === 'var' && running) match.opts.var = settings.var === 'on';
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'pixelSize') resize();
@@ -419,6 +440,12 @@ function initMenu() {
   $('start').addEventListener('click', () => startMatch());
   syncMode();
   initLeague();
+  for (const b of document.querySelectorAll('#tactics-tabs button')) {
+    b.addEventListener('click', () => {
+      $('tactics').dataset.tab = b.dataset.tab;
+      for (const o of b.parentElement.children) o.classList.toggle('on', o === b);
+    });
+  }
   $('tactics-close').addEventListener('click', () => toggleTactics(false));
   $('again').addEventListener('click', () => { if (leagueGame) show('league'); else startMatch(); });
   $('result-home').addEventListener('click', () => show('home'));
@@ -432,7 +459,6 @@ function initMenu() {
   };
   bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('music', 'music'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean);
 }
-let statsOf = null; // whose numbers the player card shows
 function drawStats(el, attrs) {
   el.replaceChildren(...[['PAC', 'pace'], ['SHO', 'shot'], ['PAS', 'pass'], ['DRI', 'dribble'], ['DEF', 'defend']].map(([label, k]) => {
     const d = document.createElement('div'), n = document.createElement('b'), v = Math.round(attrs[k] * 100);
@@ -512,6 +538,33 @@ function handleEvents() {
       }
       case 'switch': controller.takeOver(); break; // before this frame is drawn
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
+      case 'card': {
+        booked = e; bookingFor = 3;
+        $('booking').classList.toggle('red', e.color === 'red');
+        $('bk-name').textContent = `${e.number} ${e.name}`;
+        $('bk-text').textContent = e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card';
+        $('booking').classList.add('show');
+        audio.notes(e.color === 'red' ? [64, 58] : [69, 66], 0.14, 0.14);
+        if (e.team === 0) audio.boo(); else if (e.color === 'red') audio.react(1);
+        break;
+      }
+      case 'squad':
+        squadChanged(e);
+        if (e.on) toast(`${match.teams[e.team].club.short}: ${e.on} on, ${e.off} off`, 1.8);
+        break;
+      case 'var':
+        varAt = e; varFor = Infinity;
+        $('var-text').textContent = `Checking: ${e.text.toLowerCase()}`;
+        $('var').classList.remove('done'); $('var').classList.add('show');
+        audio.notes([76, 76, 81], 0.13, 0.14);
+        break;
+      case 'verdict':
+        varAt = null; varFor = 3.2;
+        $('var-text').textContent = e.text;
+        $('var').classList.add('done');
+        audio.notes(e.changed ? [81, 76, 72] : [76, 81], 0.13, 0.14);
+        break;
+      case 'disallowed': if (e.team === 0) audio.boo(); else audio.goal(true); break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
     }
@@ -634,6 +687,17 @@ function drawPath(path) {
   pos.needsUpdate = true;
 }
 
+// The offside line in a VAR replay.
+const varLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: '#D97757', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+varLine.rotation.x = -Math.PI / 2;
+function showLine(x) {
+  varLine.visible = replay.on && x !== null && x !== undefined;
+  if (!varLine.visible) return;
+  if (varLine.parent !== scene) scene.add(varLine);
+  varLine.scale.y = HALF_W * 2;
+  varLine.position.set(x, 0.03, 0);
+}
+
 // ---------------------------------------------------------------- replay
 const ANGLES = ['Side view', 'Behind the goal', 'Player’s eyes'];
 let angle = 0;
@@ -652,6 +716,7 @@ function beginReplay(opts) {
   replay.show(() => { replay.side = match.ball.pos.z > 0 ? -1 : 1; });
   const last = replay.frameAt(replay.end).num;
   replay.goal = Math.sign(last[0]) || 1;
+  replay.follow = replay.line = null;
   $('replay-angle').firstChild.textContent = ANGLES[angle];
   document.body.classList.add('replaying');
   camState.cut = true;
@@ -659,8 +724,19 @@ function beginReplay(opts) {
 /** The last few seconds, whenever you like. */
 function watchReplay() {
   if (!running || paused || match.state === 'fulltime') return;
+  if (varAt) { varReplay(); return; }
   if (goalAt) { goalReplay(); return; }
   beginReplay({ from: match.time - 6, to: match.time, slowAt: match.time - 2, focus: match.human });
+}
+/** What the video referee sees: the moment itself, with the offside line drawn in. */
+function varReplay() {
+  const { time, player, line } = varAt;
+  varAt = null;
+  if (!match.players.includes(player)) return;
+  beginReplay({ from: time - 1.6, to: time + 0.6, slowAt: time - 0.5, focus: player });
+  if (!replay.on) return;
+  replay.follow = player;
+  replay.line = line;
 }
 function goalReplay() {
   const { time, scorer } = goalAt;
@@ -672,11 +748,11 @@ function endReplay() {
   input.releaseAll();
   document.body.classList.remove('replaying');
   toastTimer = Math.min(toastTimer, 0.01);
-  if (match.state === 'goal') match.stateTime = 9; // seen it: straight to the kick-off
+  if (match.state === 'goal' || match.state === 'var') match.stateTime = 9; // seen it: straight to the kick-off
   camState.cut = true;
 }
 function replayCamera(dt) {
-  const b = match.ball.pos, p = replay.focus;
+  const p = replay.focus, b = replay.follow ? replay.follow.pos : match.ball.pos;
   const edge = match.cage ? -0.4 : 1;
   let fov = 40;
   if (angle === 2 && p) {
@@ -715,6 +791,7 @@ function replayFrame(dt) {
   });
   for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   feetCamOn = false;
+  showLine(replay.line);
 }
 
 // --------------------------------------------------------------- render sync
@@ -754,6 +831,7 @@ function syncScene(dt) {
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
   drawBall(match.ball, fps || pixelMode() ? 1 : 0.75, dt);
+  if (match.human === controller.lastHuman) controller.refreshPath();
   drawPath(controller.path);
   // Pass-target ring
   const pc = controller.passCandidate;
@@ -820,6 +898,12 @@ function updateActions(h) {
     el.style.setProperty('--p', c ? controller.power : 0);
   }
 }
+/** Cards and the VAR banner: up for a moment, through replays too. */
+function updateReferee(dt) {
+  if (paused) return;
+  if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) $('booking').classList.remove('show');
+  if (varFor > 0 && (varFor -= dt) <= 0) $('var').classList.remove('show');
+}
 function updateHUD(dt) {
   const [a, b] = board();
   $('sb-score').textContent = `${a.score} - ${b.score}`;
@@ -837,7 +921,14 @@ function updateHUD(dt) {
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
   $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : '';
-  if (h) {
+  // Your card shows a booking. Sent off yourself, you see that before your next player.
+  const off = bookingFor > 0 && booked.mine && booked.color === 'red';
+  $('pc-card').className = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
+  $('player-card').classList.toggle('sent-off', off);
+  if (off) {
+    $('pc-num').textContent = booked.number; $('pc-name').textContent = booked.name; $('pc-pos').textContent = 'OFF';
+    if (statsOf !== booked) { statsOf = booked; drawStats($('pc-stats'), booked.attrs); }
+  } else if (h) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
     $('pc-pos').textContent = positionName(h, match.cage);
@@ -956,11 +1047,14 @@ function frame(now) {
       footSounds();
       // Goals are shown again once the players have celebrated for a moment.
       if (goalAt && match.state !== 'goal') goalAt = null;
-      else if (goalAt && settings.replays && !match.opts.practice && match.time - goalAt.time > 1.8) goalReplay();
+      if (varAt && match.state !== 'var') varAt = null;
+      else if (varAt && settings.replays && match.stateTime > 1.1) varReplay();
+      if (goalAt && settings.replays && !match.opts.practice && match.time - goalAt.time > 1.8) goalReplay();
       const bp = match.ball.pos;
       const tension = Math.max(0, 1 - (HALF_L - Math.abs(bp.x)) / (30 * SCALE));
       audio.update(dt, tension);
     }
+    varLine.visible = false;
     updateCamera(dt);
     syncScene(dt);
     updateHUD(dt);
@@ -981,6 +1075,7 @@ function frame(now) {
     drawBall(demo.ball, 1, dt);
   }
   updateMusic();
+  if (running && match) updateReferee(dt);
   input.endFrame();
   world.skyTime.value = now / 1000;
   // Crowd bounces when excited

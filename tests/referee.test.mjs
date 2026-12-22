@@ -1,0 +1,126 @@
+// Cards, VAR and the bench.
+import assert from 'node:assert/strict';
+import { Match } from '../src/sim/match.js';
+import { HALF_L, BOX_DEPTH } from '../src/sim/constants.js';
+import { VAR_TIME } from '../src/sim/referee.js';
+import { sendOff } from '../src/sim/squad.js';
+
+const DT = 1 / 120;
+const start = (opts = {}) => { const m = new Match({ humanTeam: 0, seed: 3, ...opts }); m.state = 'play'; m.restart = null; m.clock = 1; m.drainEvents(); return m; };
+const run = (m, s) => { const seen = []; for (let i = 0; i < s / DT; i++) { m.update(DT); seen.push(...m.drainEvents()); } return seen; };
+/** Fixed dice for the referee's decisions. */
+const dice = (m, ...rolls) => { const rng = m.rng; m.rng = () => (rolls.length ? rolls.shift() : (m.rng = rng)()); };
+const whole = (m, a, b) => { // sides are sound: a keeper first, no doubles, everyone accounted for
+  assert.equal(m.teams[0].players.length, a); assert.equal(m.teams[1].players.length, b); assert.equal(m.players.length, a + b);
+  for (const t of m.teams) {
+    assert.equal(t.players[0].role, 'GK');
+    assert.equal(t.players.filter((p) => p.role === 'GK').length, 1);
+    assert.equal(new Set(t.players.map((p) => p.index)).size, t.players.length);
+    const all = [...t.players, ...t.bench, ...t.off];
+    assert.equal(new Set(all.map((p) => p.squad)).size, all.length, 'nobody is in two places');
+  }
+  assert.equal(m.players.filter((p) => p.isHuman).length, 1);
+};
+
+// Yellow, then a second one is a red: one player short, and play goes on.
+{
+  const m = start(), by = m.teams[1].players[6], on = m.teams[0].players[6];
+  for (const p of [by, on]) p.pos.set(-10, 0, 0);
+  dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+  let e = m.drainEvents().filter((x) => x.type === 'card');
+  assert.deepEqual(e.map((x) => [x.color, x.team]), [['yellow', 1]]); assert.equal(by.yellow, 1);
+  m.state = 'play'; m.restart = null;
+  dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+  e = m.drainEvents().filter((x) => x.type === 'card');
+  assert.ok(e[0].color === 'red' && e[0].second);
+  whole(m, 11, 10); assert.ok(m.teams[1].off[0].red);
+  run(m, 20); whole(m, 11, 10);
+}
+
+// Anyone can be sent off, the player you control and the keeper too.
+for (let i = 0; i < 11; i++) for (const playerLock of [false, true]) {
+  const m = start({ playerLock }), p = m.teams[0].players[i];
+  if (p.role !== 'GK') m.setHuman(p);
+  m.ball.owner = p;
+  sendOff(m, p);
+  whole(m, 10, 11); assert.notEqual(m.human.role, 'GK');
+  assert.ok(m.teams[0].players.filter((q) => q.role === 'DEF').length === 4, 'the defence is filled first');
+  m.setupKickoff(0); run(m, 1); m.setupKickoff(1); run(m, 12); whole(m, 10, 11);
+}
+{ // never below seven
+  const m = start(), on = m.teams[0].players[5];
+  for (let i = 0; i < 9; i++) {
+    m.state = 'play'; const by = m.teams[1].players.at(-1); by.yellow = 1; by.pos.set(0, 0, 0); on.pos.set(0, 0, 0);
+    dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+  }
+  assert.equal(m.teams[1].players.length, 7);
+}
+
+// VAR: a wrong first call is put right, after a look at the pictures.
+{
+  const make = () => {
+    const m = start(), by = m.teams[1].players[2], on = m.teams[0].players[9], gx = m.goalX(1);
+    for (const p of m.players) p.pos.x = -30 * Math.sign(gx);
+    on.pos.set(gx - Math.sign(gx) * (BOX_DEPTH - 0.6), 0, 5); by.pos.copy(on.pos); // just inside
+    return { m, by, on };
+  };
+  const a = make();
+  dice(a.m, 0.9, 0.1); a.m.foul(a.by, a.on, { slide: true }); // 0.1: gives it outside
+  assert.equal(a.m.state, 'var');
+  let seen = run(a.m, VAR_TIME + 0.1);
+  assert.equal(seen.find((e) => e.type === 'verdict').text, 'Penalty given');
+  assert.equal(a.m.restart.type, 'penalty');
+  const b = make();
+  dice(b.m, 0.9, 0.9); b.m.foul(b.by, b.on, { slide: true });
+  seen = run(b.m, VAR_TIME + 0.1);
+  assert.equal(seen.find((e) => e.type === 'verdict').text, 'Penalty confirmed');
+  // Without VAR there is no wait and no mistake.
+  const c = make(); c.m.opts.var = false; c.m.foul(c.by, c.on, { slide: true });
+  assert.equal(c.m.restart.type, 'penalty');
+}
+
+// A tight offside the flag missed: the goal is taken away. Onside: it stands.
+for (const over of [0.8, -0.5]) {
+  const m = start(), kicker = m.teams[0].players[6], fwd = m.teams[0].players[9];
+  for (const p of m.teams[1].players) p.pos.x = p.role === 'GK' ? HALF_L - 1 : 20;
+  for (const p of m.teams[0].players) p.pos.x = -5;
+  kicker.pos.set(5, 0, 0); m.ball.reset(5.5, 0); m.ball.owner = kicker; m.lastOwnerTeam = 0;
+  fwd.pos.set(20 + over, 0, 0);
+  assert.ok(m.kick(kicker, { kind: 'pass', power: 0.5, target: fwd.pos.clone(), receiver: fwd }));
+  dice(m, 0.1);
+  assert.equal(m.checkOffside(fwd), false, 'play goes on');
+  assert.equal(m.tight.off, over > 0.3);
+  m.ball.lastTouch = fwd; m.scoreGoal(0);
+  assert.equal(m.teams[0].score, 1); assert.equal(fwd.goals, 1);
+  const seen = run(m, 1.7 + VAR_TIME + 0.1);
+  assert.ok(seen.some((e) => e.type === 'var' && e.line === 20));
+  assert.equal(m.teams[0].score, over > 0.3 ? 0 : 1);
+  assert.equal(m.goals.length, over > 0.3 ? 0 : 1); assert.equal(fwd.goals, over > 0.3 ? 0 : 1);
+  assert.deepEqual([m.restart.type, m.restart.team], over > 0.3 ? ['freekick', 1] : ['kickoff', 1]);
+}
+
+// The bench.
+{
+  const m = start(), t = m.teams[0], [, a, b] = t.players, on = t.bench[1], names = [a.name, b.name], home = { ...a.home };
+  assert.equal(t.bench.length, 7); whole(m, 11, 11);
+  assert.equal(m.swapPlayers(0, a, b), null);
+  assert.deepEqual([b.name, a.name], names); assert.deepEqual(a.home, home); // same slots, other people
+  const off = a.name;
+  assert.equal(m.swapPlayers(0, on, a), null); // either order
+  assert.equal(a.name, on.name); assert.equal(t.subs, 4); assert.equal(t.off[0].name, off); whole(m, 11, 11);
+  assert.ok(m.swapPlayers(0, a, t.off[0]), 'no way back');
+  assert.ok(m.swapPlayers(0, t.bench[0], t.bench[1]), 'two from the bench');
+  for (let i = 0; i < 4; i++) assert.equal(m.swapPlayers(0, t.players[3 + i], t.bench.at(-1)), null);
+  assert.ok(m.swapPlayers(0, a, t.bench[0]), 'five are enough'); whole(m, 11, 11);
+  const early = new Match({ humanTeam: 0, seed: 1 });
+  early.swapPlayers(0, early.teams[0].players[5], early.teams[0].bench[3]);
+  assert.equal(early.teams[0].subs, 5, 'free before kick-off'); assert.equal(early.teams[0].bench.length, 7);
+  const cage = start({ arena: 'cage' });
+  cage.swapPlayers(0, cage.teams[0].players[2], cage.teams[0].bench[0]);
+  assert.equal(cage.teams[0].bench.length, 3, 'rolling changes in the cage');
+}
+{ // street rules: no cards, no VAR
+  const m = start({ arena: 'cage' }); m.foul(m.teams[1].players[2], m.teams[0].players[3], { slide: true, hadBall: true });
+  assert.equal(m.state, 'restart'); assert.ok(!m.drainEvents().some((e) => e.type === 'card'));
+}
+console.log('referee ok');

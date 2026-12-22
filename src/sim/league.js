@@ -1,9 +1,9 @@
 // A league season: fixtures, results, table and top scorers. Plain data, so it
 // can be saved as JSON; you play your match and the rest are worked out here.
-import { CLUBS, SHIRT_NUMBERS, squadNames } from './teams.js';
+import { CLUBS, SQUAD_NUMBERS, squadNames } from './teams.js';
 import { makeRng } from './vec.js';
 
-// How often each position scores when a match is worked out (SHIRT_NUMBERS order).
+// How often each position scores when a match is worked out (squad order, the first eleven).
 const SCORER_WEIGHT = [0, 0.3, 0.5, 0.5, 0.3, 1.2, 0.8, 2, 3, 5, 3];
 
 /** legs: 1 = play everyone once, 2 = home and away. */
@@ -53,7 +53,7 @@ export const position = (l, club = l.club) => table(l).findIndex((r) => r.club =
 export function topScorers(l, n = 5) {
   return Object.entries(l.goals).map(([key, goals]) => {
     const [club, i] = key.split(':').map(Number);
-    return { club, goals, number: SHIRT_NUMBERS[i], name: squadNames(club)[i] };
+    return { club, goals, number: SQUAD_NUMBERS[i], name: squadNames(club)[i] };
   }).sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name)).slice(0, n);
 }
 
