@@ -14,7 +14,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina; so do tackles, a slide the most. Strikers tire more from both than midfielders and defenders, and tackles take little in the cage) |
+| Shift | Sprint (drains stamina; so do tackles, a slide the most. Strikers and wingers tire least from sprinting and most from tackles, and tackles take little in the cage) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
@@ -38,6 +38,8 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 While you hold a kick, an orange line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
 
 **Every position has its strengths** (pace, shot, pass, dribble, control, defend and stamina, shown on the player card; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
+
+**Your own clubs:** the *Clubs* page changes any club's name, short name, colours and pattern, or gives it home, away and goalkeeper kits from files (the flat 512 x 512 kit sheets of Dream League Soccer). Reset one club or all of them there. It all stays in your browser.
 
 **Keepers:** when a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
 
