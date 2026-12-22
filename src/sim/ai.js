@@ -257,19 +257,26 @@ function carrierThink(m, team, p, dt) {
   p.input.closeControl = pressure.d < 2.2 && !ai.sprint;
 }
 
+/** At their back: the way they look, or the way they run. */
+function behindOf(p, owner) {
+  const dx = p.pos.x - owner.pos.x, dz = p.pos.z - owner.pos.z, edge = -0.4 * Math.hypot(dx, dz), v = owner.vel, run = v.lenXZ();
+  return Math.cos(owner.yaw) * dx + Math.sin(owner.yaw) * dz < edge || (run > 1.5 && (v.x * dx + v.z * dz) / run < edge);
+}
+
 /**
  * Go for the ball at someone's feet: hard and often from the front or the side,
- * less so from behind, and careful once booked. Just out of reach, sometimes a slide.
+ * hardly ever through their back, and careful once booked. Just out of reach,
+ * now and then a slide, when the ball is nearer than the player.
  */
 function challenge(m, team, p, owner, dt) {
   if (p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return;
-  const d = p.pos.distXZ(m.ball.pos), dx = p.pos.x - owner.pos.x, dz = p.pos.z - owner.pos.z;
+  const d = p.pos.distXZ(m.ball.pos);
   if (d > 2.6) return;
-  const behind = Math.cos(owner.yaw) * dx + Math.sin(owner.yaw) * dz < -0.4 * Math.hypot(dx, dz);
-  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (p.yellow ? 0.1 : 0.35) : 1.4);
+  const behind = behindOf(p, owner);
+  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (p.yellow ? 0.02 : 0.06) : 1.4);
   if (d <= 1.3) { if (m.rng() < keen) m.tackle(p); return; }
   const facing = Math.cos(p.yaw) * (m.ball.pos.x - p.pos.x) + Math.sin(p.yaw) * (m.ball.pos.z - p.pos.z) > 0.9 * d;
-  if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && m.rng() < keen * 0.12) m.slideTackle(p);
+  if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && d < p.pos.distXZ(owner.pos) - 0.25 && m.rng() < keen * 0.12) m.slideTackle(p);
 }
 
 const MISREAD = 2.1; // metres a poor keeper can be out by

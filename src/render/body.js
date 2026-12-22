@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bone, near, melt, skinOver } from './flesh.js';
 
 // Shared body-part geometry. Everything is lofted: a stack of elliptical
 // cross-sections, so limbs get real muscle shapes instead of tubes.
@@ -226,19 +227,42 @@ export const HAIR = [
 ].map((style) => ({ ...style, geo: hair(style) }));
 
 // ---------------------------------------------------------------- hands
-function hand() {
-  const parts = [];
-  const palm = new THREE.SphereGeometry(0.04, 12, 8); palm.scale(0.85, 1.1, 0.5); palm.translate(0, -0.032, 0);
-  parts.push(palm);
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.CapsuleGeometry(0.0088, 0.042, 3, 6);
-    f.rotateX((i - 1.5) * -0.05); f.rotateZ(0.5 + i * 0.05); f.translate(0.02 + (i - 1.5) * 0.015, -0.082 + Math.abs(i - 1.3) * 0.005, 0);
-    parts.push(f);
+/**
+ * A hand hanging loose from the wrist: thumb to the front, palm to the body,
+ * the fingers a little bent. This is the right one; `side` -1 mirrors it.
+ */
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const HAND = (() => {
+  const palm = [], digits = [];
+  // Each finger, first finger first: where its knuckle is, how it spreads, how long and how thick.
+  for (const [x, y, spread, long, w] of [[0.031, -0.094, 0.1, 0.92, 0.0112], [0.0105, -0.1, 0.02, 1, 0.0115], [-0.0105, -0.096, -0.05, 0.94, 0.011], [-0.03, -0.086, -0.13, 0.76, 0.0096]]) {
+    const at = [V(x, y, 0.003)], bones = [];
+    [[0.046, 0.22], [0.03, 0.55], [0.024, 0.8]].forEach(([l, bend], k) => { // each joint bends further in towards the palm
+      const b = bend + (x < 0 ? 0.1 : 0);
+      at.push(at[k].clone().add(V(Math.sin(spread) * l * long, -Math.cos(b) * l * long, -Math.sin(b) * l * long)));
+      bones.push(bone(at[k], at[k + 1], w * (1.06 - k * 0.08), w * (0.98 - k * 0.08)));
+    });
+    digits.push(bones);
+    palm.push(bone(V(x * 0.55, -0.012, 0), at[0], 0.0175, 0.0135));
   }
-  const th = new THREE.CapsuleGeometry(0.0098, 0.032, 3, 6);
-  th.rotateZ(0.8); th.translate(0.042, -0.035, 0);
-  parts.push(th);
-  const g = merge(parts); g.scale(1.26, 1.2, 1.26);
+  const t = [V(0.018, -0.022, -0.004), V(0.042, -0.058, -0.014), V(0.054, -0.09, -0.021), V(0.056, -0.116, -0.026)];
+  digits.push([bone(t[1], t[2], 0.0132, 0.0122), bone(t[2], t[3], 0.0122, 0.0102)]);
+  palm.push(bone(t[0], t[1], 0.0195, 0.0145), bone(V(0, 0.03, 0), V(0, -0.02, 0), 0.0225, 0.0215));
+  const flesh = (p) => {
+    let hand = 1, d = 1;
+    for (const b of palm) hand = melt(hand, near(p, b), 0.016);
+    digits.forEach((bones, i) => { let f = 1; for (const b of bones) f = Math.min(f, near(p, b)); d = Math.min(d, melt(f, hand, i === 4 ? 0.02 : 0.009)); });
+    return d;
+  };
+  const { pos, idx } = skinOver(flesh, new THREE.Box3(V(-0.065, -0.23, -0.09), V(0.085, 0.055, 0.035)), 0.0056);
+  return { pos, idx };
+})();
+function hand(side) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(HAND.pos.map((v, i) => (i % 3 === 2 ? v * side : v)), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(HAND.pos.length / 3 * 2).fill(0), 2));
+  g.setIndex(side > 0 ? HAND.idx : [...HAND.idx].reverse());
+  g.computeVertexNormals();
   return g;
 }
 
@@ -316,7 +340,6 @@ const PARTS = {
     [-0.05, 0.03, 0.027], [-0.12, 0.05, 0.044], [-0.19, 0.051, 0.044, 0.003], [-0.255, 0.042, 0.038], [-0.3, 0.039, 0.039], [-0.345, 0.046, 0.042, 0.003],
     [-0.4, 0.043, 0.037, 0.004], [-0.48, 0.032, 0.026, 0.002], [-0.535, 0.026, 0.021], [-0.56, 0.023, 0.018],
   ], 16, 3, ARM),
-  hand: hand(),
   strap: loft([[0.03, 0.03, 0.022], [0.026, 0.034, 0.026], [-0.004, 0.036, 0.026], [-0.008, 0.032, 0.022]], 16, 2),
   pelvis: loft([[0.06, 0.09, 0.14], [0, 0.108, 0.165], [-0.08, 0.116, 0.17], [-0.14, 0.08, 0.13], [-0.165, 0.004, 0.02]], 20),
   shorts: loft([
@@ -421,7 +444,7 @@ const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.
     ['cuff', PARTS.cuff, `arm${i}`, all(`arm${i}`), [0, 0, side * -0.004], SHADE.sleeve(side)],
     ['arm', PARTS.arm, `arm${i}`, (x, y) => blend(`arm${i}`, `elbow${i}`, step(-0.25, -0.35, y)), undefined, SHADE.arm(side)],
     ['strap', PARTS.strap, `hand${i}`, all(`hand${i}`)],
-    ['hand', PARTS.hand, `hand${i}`, all(`hand${i}`), undefined, (x, y) => warm(1, 0.5 * step(-0.05, -0.1, y))],
+    ['hand', hand(side), `hand${i}`, all(`hand${i}`), undefined, (x, y, z) => warm(1 - 0.22 * step(0.0, -0.03, z * side), 0.6 * step(-0.07, -0.1, y))],
   );
   lower.push(
     ['shorts', half(PARTS.shorts, i), `leg${i}`, (x, y) => blend('hips', `leg${i}`, step(0.05, -0.12, y)), undefined, SHADE.shorts(side)],

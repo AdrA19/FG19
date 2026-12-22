@@ -26,8 +26,8 @@ const PRACTICE_SQUADS = {
   full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
   cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
 };
-// The clock waits for these; the rest is made up in added time (match minutes each).
-const STOPPED = ['kickoff', 'freekick', 'penalty', 'corner', 'goalkick'];
+// While one of these is set up the clock only creeps on; the rest is made up in added time (match minutes each).
+const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP = 0.25;
 // After the whistle the ball runs on and everyone finds their place, before it
 // is put down (seconds).
 const SETTLE = { corner: 2.2, goalkick: 2.2, freekick: 2.2, penalty: 2.6 };
@@ -340,8 +340,9 @@ export class Match {
     if (this.state === 'fulltime') { this.stepPlayers(dt, true); this.rollOn(dt); return; }
 
     if (!this.opts.practice) {
-      // The clock stands still for free kicks, penalties and kick-offs.
-      if (this.state === 'play' || !STOPPED.includes(this.restart?.type)) this.clock += dt;
+      // Slow during set pieces, and still until a kick-off is taken.
+      const waiting = this.state !== 'play' && this.restart?.type;
+      this.clock += dt * (!waiting ? 1 : SET_PIECES.includes(waiting) ? CREEP : 0);
       if (this.added === null && this.clock >= this.opts.halfSeconds) {
         this.added = clamp(Math.round(1 + this.lost), 1, 7);
         this.emit('toast', { text: `+${this.added} ADDED TIME` });

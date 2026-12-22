@@ -73,7 +73,7 @@ const FILES = [
   'src/render/body.js',
   'src/render/cage.js',
   'src/render/ground.js',
-  'src/render/hands.js',
+  'src/render/flesh.js', 'src/render/hands.js',
   'src/render/players.js',
   'src/render/portraits.js',
   'src/render/rooftop.js',

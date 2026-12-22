@@ -151,3 +151,16 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   m.clock = 62; m.added = 3; assert.equal(m.clockText, '45:00 +1:30');
   m.half = 2; m.added = null; m.clock = 1; assert.equal(m.clockText, '45:45');
 }
+{ // slowly during set pieces, not at all before a kick-off, and no half ends in the middle of one
+  const m = new Match({ halfSeconds: 60, humanTeam: 0, seed: 3 });
+  const second = () => { const was = m.clock; for (let i = 0; i < 120; i++) m.update(1 / 120); return m.clock - was; };
+  m.setupKickoff(0); m.stateTime = 0;
+  assert.equal(second(), 0, 'kick-off');
+  for (const type of ['throw', 'corner', 'goalkick', 'freekick', 'penalty']) {
+    m.state = 'play'; m.clock = 5; m.award(type, 0, m.human.pos.clone().set(20, 0, 10));
+    const d = second();
+    assert.ok(Math.abs(d - 0.25) < 0.01, `${type}: ${d}`);
+  }
+  m.clock = 1000; m.added = 1; second();
+  assert.ok(m.state === 'dead' || m.state === 'restart', `the penalty is still to be taken: ${m.state}`);
+}
