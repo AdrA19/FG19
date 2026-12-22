@@ -110,7 +110,8 @@ function formationTarget(m, team, p, inPoss, out) {
   return out.set(x * dir, 0, z);
 }
 
-function bestPass(m, p, team) {
+/** `brave` 0..1: how narrow a gap they would try. */
+function bestPass(m, p, team, brave = 0) {
   const dir = team.attackDir;
   const T = team.tactics;
   const countering = T.buildup === 'counter' && m.time - team.wonAt < 6;
@@ -136,7 +137,7 @@ function bestPass(m, p, team) {
     const gain = (tx - p.pos.x) * dir;
     let kind = 'pass';
     let score = gain * gainW + Math.min(open, 9) * 0.28 - d * distW;
-    if (lane < 1.4 + d * 0.05) {
+    if (lane < (1.4 + d * 0.05) * (1 - 0.55 * brave)) {
       if (d < 16 || m.cage || open < 4.5) continue; // over the top only to someone with room to bring it down
       kind = 'lob';
       score -= lobPenalty;
@@ -174,12 +175,13 @@ function carrierThink(m, team, p, dt) {
   const pressure = nearestOpp(m, p);
   const ai = p.ai;
 
-  if (m.carrier !== p) { m.carrier = p; ai.decide = Math.max(ai.decide || 0, m.diff.decide * (1 + m.rng())); } // a touch to settle, and a look up
+  if (m.carrier !== p) { m.carrier = p; ai.since = m.time; ai.decide = Math.max(ai.decide || 0, m.diff.decide * (1 + m.rng())); } // a touch to settle, and a look up
   ai.decide -= dt * (pressure.d < 2.5 ? 1.6 : 1); // someone is on them: be quick about it
   if (ai.decide <= 0) {
     ai.decide = m.diff.decide * (0.7 + m.rng() * 0.6);
+    const hurry = clamp((m.time - ai.since - 1.5) / 2.5, 0, 1); // had it a while: time to do something with it
     // Shooting
-    const angleOk = Math.abs(p.pos.z) < distGoal * 0.9;
+    const angleOk = Math.abs(p.pos.z) < distGoal * (0.9 + (m.cage ? hurry * 0.08 : 0));
     let blockers = 0;
     for (const o of m.opponents(team.id)) {
       if (o.role === ROLE.GK) continue;
@@ -187,9 +189,9 @@ function carrierThink(m, team, p, dt) {
     }
     const T = team.tactics;
     const range = (28 + T.mentality * 2) * SHOOT_SCALE;
-    const clear = !m.cage || blockers === 0 || m.rng() < 0.15; // small court: wait for a gap
+    const clear = !m.cage || blockers === 0 || m.rng() < 0.15 + hurry * (blockers < 2 ? 0.35 : 0.12); // small court: wait for a gap, but not for ever
     // Close in, always. From further out with a clear sight of goal.
-    if (angleOk && clear && (distGoal < 19 * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.8) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.3))) {
+    if (angleOk && clear && (distGoal < 19 * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.8) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.3 + hurry * 0.4))) {
       const target = shotTarget(m, team, p);
       const power = clamp(0.7 + distGoal / 45 + m.rng() * 0.15, 0.7, 0.96);
       const curl = Math.abs(p.pos.z) > 6 ? -Math.sign(p.pos.z) * dir * (m.rng() * 0.6) : 0;
@@ -197,7 +199,7 @@ function carrierThink(m, team, p, dt) {
     }
     // Clearance in own third under pressure
     const localX = p.pos.x * dir;
-    const option = bestPass(m, p, team);
+    const option = bestPass(m, p, team, hurry);
     if (localX < -32 * K && pressure.d < 2 && p.role !== ROLE.FWD && !(option?.score > 1)) {
       const target = new V3(dir * 10, 0, Math.sign(p.pos.z || 1) * 20);
       if (m.kick(p, { kind: 'clear', power: 1, target })) return;
@@ -215,7 +217,8 @@ function carrierThink(m, team, p, dt) {
     const wantPass = option && (
       (pressure.d < (patient ? 3 : 2.2) && option.score > 0.8) || (pressure.d < 1.5 && option.score > 0) ||
       (option.score > 2.4 && m.rng() < (option.kind === 'pass' ? 0.35 : 0.1)) ||
-      (option.kind === 'pass' && m.rng() < (patient ? 0.22 : 0.08) && option.score > 0.5)
+      (option.kind === 'pass' && m.rng() < (patient ? 0.22 : 0.08) + hurry * 0.5 && option.score > 0.5 - hurry * 1.5) ||
+      (hurry === 1 && option.score > -1.5 && m.rng() < 0.6)
     );
     // Crosses from wide in the final third
     if (T.crosses && !m.cage && localX > 30 && Math.abs(p.pos.z) > BOX_W / 2 - 4) {
@@ -230,8 +233,9 @@ function carrierThink(m, team, p, dt) {
       if (m.kick(p, { kind: option.kind, power: clamp(0.35 + p.pos.distXZ(r.pos) / 60, 0.3, 0.85), target: r.pos.clone(), receiver: r })) return;
     }
     // Dribble direction: toward goal, away from opponents, back into the pitch.
-    let vx = (gx - p.pos.x), vz = (0 - p.pos.z) * 0.5;
-    const vl = Math.hypot(vx, vz); vx /= vl; vz /= vl;
+    const corner = !angleOk && localX > HALF_L - 12 * K; // no way through here: back inside, in front of the goal
+    let vx = gx - p.pos.x - (corner ? dir * 11 * K : 0), vz = -p.pos.z * (corner ? 1 : 0.5);
+    const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl;
     for (const o of m.opponents(team.id)) {
       const dx = p.pos.x - o.pos.x, dz = p.pos.z - o.pos.z;
       const d = Math.hypot(dx, dz);
@@ -242,6 +246,12 @@ function carrierThink(m, team, p, dt) {
       }
     }
     if (Math.abs(p.pos.z) > HALF_W - 4) vz -= Math.sign(p.pos.z) * 0.8;
+    // Someone in the way: go round them, not back where you came from.
+    const on = 0.35 + hurry * 0.25, l0 = Math.hypot(vx, vz) || 1;
+    if (!corner && (vx * dir) / l0 < on && localX < HALF_L - 6 * K) {
+      const side = Math.abs(vz) > 0.05 ? Math.sign(vz) : -Math.sign(p.pos.z) || 1;
+      vx = dir * on; vz = side * Math.sqrt(1 - on * on);
+    }
     const l = Math.hypot(vx, vz) || 1;
     ai.target.set(vx / l, 0, vz / l);
     let spaceAhead = true;
