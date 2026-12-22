@@ -12,14 +12,39 @@ const LINES = [['FWD', 'Forwards'], ['MID', 'Midfielders'], ['DEF', 'Defenders']
 function pitch(el, people) {
   el.innerHTML = `<div class="tp"><svg viewBox="0 0 68 88" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H67V87H1ZM1 44H67M14 1V15H54V1M25 1V6H43V1M14 87V73H54V87M25 87V82H43V87"/><circle cx="34" cy="44" r="9"/></svg></div>
     <p class="tp-key">${LINES.map(([k, text]) => `<span><i class="${k}"></i>${text}</span>`).join('')}${people ? '<span><i class="you"></i>You</span><span><i class="energy"></i>Energy</span>' : ''}</p>`;
+  new ResizeObserver(() => spread(el.firstChild)).observe(el.firstChild);
   return el.firstChild;
+}
+/** Move cards that touch apart, as little as possible, so every one can be read. */
+function spread(board) {
+  const W = board.clientWidth, H = board.clientHeight, gap = 11;
+  if (!W) return; // not on show
+  const cards = [...board.querySelectorAll('.tok')].map((n) => ({ n, x: n.spot[0] * W, y: n.spot[1] * H, w: n.offsetWidth, h: n.offsetHeight }));
+  for (let round = 0, moved = true; moved && round < 200; round++) {
+    moved = false;
+    for (const c of cards) c.dx = c.dy = 0;
+    cards.forEach((a, i) => {
+      for (const b of cards.slice(i + 1)) {
+        const x = (a.w + b.w) / 2 + gap - Math.abs(a.x - b.x), y = (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y);
+        if (x < 0.5 || y < 0.5) continue;
+        moved = true;
+        const [d, by] = x <= y ? ['dx', a.x <= b.x ? x : -x] : ['dy', a.y <= b.y ? y : -y];
+        a[d] -= by * 0.3; b[d] += by * 0.3;
+      }
+    });
+    for (const c of cards) {
+      c.x = Math.max(c.w / 2 + 4, Math.min(W - c.w / 2 - 4, c.x + c.dx));
+      c.y = Math.max(c.h / 2 + 4, Math.min(H - c.h / 2 - 4, c.y + c.dy));
+    }
+  }
+  for (const { n, x, y } of cards) { n.style.left = `${(x / W) * 100}%`; n.style.top = `${(y / H) * 100}%`; }
 }
 // Metres in your own half (goal line, front, half the width) to where that is drawn, and back.
 const SPAN = { full: [-50.5, 8, 30], cage: [-19.4, 1, 11] };
 function place(node, { x, z }, cage) {
   const [back, front, half] = cage ? SPAN.cage : SPAN.full;
-  node.style.left = `${50 + (z / half) * 42}%`;
-  node.style.top = `${91 - ((x - back) / (front - back)) * 80}%`;
+  node.spot = [0.5 + (z / half) * 0.42, 0.91 - ((x - back) / (front - back)) * 0.8];
+  node.style.left = `${node.spot[0] * 100}%`; node.style.top = `${node.spot[1] * 100}%`;
 }
 function spotAt(board, px, py, cage) {
   const [back, front, half] = cage ? SPAN.cage : SPAN.full, r = board.getBoundingClientRect();

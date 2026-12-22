@@ -1085,8 +1085,9 @@ function updateHUD(dt) {
     $('pc-name').textContent = h.name;
     $('pc-pos').textContent = positionName(h, match.cage);
     if (statsOf !== h) { statsOf = h; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
-    $('stamina-fill').style.width = `${h.stamina * 100}%`;
-    $('stamina-fill').style.background = h.stamina < 0.25 ? '#D97757' : '#788C5D';
+    $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
+    $('stamina-fill').style.width = `${h.breath * 100}%`;
+    $('stamina-fill').style.background = h.breath < 0.25 ? '#D97757' : '#788C5D';
   }
 
   toastTimer -= dt;

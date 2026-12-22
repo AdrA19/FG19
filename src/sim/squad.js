@@ -3,7 +3,7 @@
 // pitch, and who fills it is the handful of fields below.
 import { CAGE_BENCH, BENCH, SQUAD_NUMBERS, makeAttrs, makeName } from './teams.js';
 import { makeRng } from './vec.js';
-import { ROLE } from './player.js';
+import { ROLE, fullStamina } from './player.js';
 
 const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals'];
 export const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
@@ -18,7 +18,7 @@ export function makeBench(m, team, quality, names, keeper) {
   return (m.cage ? CAGE_BENCH : BENCH).map(([pos, number]) => {
     const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
     if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
-    return { name: names ? names[squad] : makeName(rng), number, squad, natural: pos, attrs, stamina: 1, fit: 1, yellow: 0, goals: 0 };
+    return { name: names ? names[squad] : makeName(rng), number, squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, goals: 0 };
   });
 }
 

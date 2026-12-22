@@ -15,8 +15,8 @@ export class Portraits {
     this.scene = new THREE.Scene();
     const key = new THREE.DirectionalLight('#fff3e0', 2.6), rim = new THREE.DirectionalLight('#cfe0ff', 1.6);
     key.position.set(3, 3, 1.6); rim.position.set(-2, 2, -3);
-    this.scene.add(new THREE.HemisphereLight('#eaf2ff', '#8d8a80', 1.9), key, rim);
-    this.camera = new THREE.PerspectiveCamera(13.5, 1, 0.1, 20);
+    this.scene.add(new THREE.HemisphereLight('#eaf2ff', '#b5a898', 2.1), key, rim);
+    this.camera = new THREE.PerspectiveCamera(11.2, 1, 0.1, 20);
     [this.canvas, this.back] = [SIZE, 64].map((n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; });
     this.scene.background = new THREE.CanvasTexture(this.back);
     this.scene.background.colorSpace = THREE.SRGBColorSpace;
@@ -54,7 +54,7 @@ export class Portraits {
     view.label.visible = false;
     view.root.rotation.y = -0.28; view.bones.neck.rotation.y = 0.1;
     view.root.updateMatrixWorld(true);
-    const y = view.bones.head.getWorldPosition(new THREE.Vector3()).y - 0.055;
+    const y = view.bones.head.getWorldPosition(new THREE.Vector3()).y - 0.045;
     camera.position.set(2.3, y + 0.04, 0); camera.lookAt(0, y, 0);
 
     const ratio = r.getPixelRatio(), px = Math.min(SIZE, el.width, el.height);

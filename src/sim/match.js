@@ -164,7 +164,7 @@ export class Match {
         p.pos.set(x * d, 0, z * d);
         p.vel.set(0, 0, 0);
         p.yaw = d > 0 ? 0 : Math.PI;
-        p.stun = p.slide = p.dive = 0; p.holding = false; p.stamina = Math.max(p.stamina, 0.6);
+        p.stun = p.slide = p.dive = 0; p.holding = false; p.stamina = Math.max(p.stamina, 0.6 * p.maxStamina);
       });
     }
     // Taker on the ball, partner beside.
@@ -190,7 +190,7 @@ export class Match {
         p.pos.set(-x * team.attackDir, 0, p.home.z * 0.7 * team.attackDir);
         p.vel.set(0, 0, 0);
         p.yaw = team.attackDir > 0 ? 0 : Math.PI;
-        p.stun = p.slide = p.dive = 0; p.stamina = 1;
+        p.stun = p.slide = p.dive = 0; p.stamina = p.maxStamina;
       }
     }
     this.human.pos.set(dir * (HALF_L - BOX_DEPTH * 1.7), 0, 0);
@@ -287,7 +287,7 @@ export class Match {
       if (this.stateTime > 3) {
         this.half = 2; this.clock = 0; this.lost = 0; this.added = null;
         for (const t of this.teams) t.attackDir *= -1;
-        for (const p of this.players) { p.fit = Math.min(1, p.fit + 0.08); p.stamina = Math.min(1, p.stamina + 0.4); }
+        for (const p of this.players) { p.fit = Math.min(1, p.fit + 0.08); p.stamina = Math.min(1, p.breath + 0.4) * p.maxStamina; }
         this.setupKickoff(1);
       }
       return;

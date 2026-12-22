@@ -18,7 +18,7 @@ function lessons({ touch, solo, fps }) {
   return [
     fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
     { name: 'Move', text: `${n.move} to run.`, do: (t) => (t.sum += t.moved) / 10 },
-    { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. Players with more stamina last longer.`, do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
+    { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. The better a player’s stamina, the longer the bar and the faster it refills.`, do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
     { name: 'Dribble', text: 'The ball stays at your feet. Take it for a run.', start: (t) => t.match.newBall(), do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me ? t.moved : 0) / 12; } },
     { name: 'Low pass', text: `Aim at a teammate, hold ${n.low} and let go. Hold longer for a harder pass. The orange line shows where it will go.`, start: (t) => t.match.newBall(), do: (t) => { mine(t); return kicked('pass')(t); } },
     { name: 'Lofted ball', text: `${n.lofted} lifts it over people. Hold it for more distance.`, start: (t) => t.match.newBall(), do: (t) => { mine(t); return kicked('lob')(t); } },

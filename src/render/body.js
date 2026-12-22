@@ -9,7 +9,17 @@ import * as THREE from 'three';
  * square < 1 flattens the sides; wave(y, angle) pushes the cloth in and out (m).
  */
 function loft(sections, seg = 16, steps = 3, bumps = null, { square = 1, wave = null } = {}) {
-  // Catmull-Rom between sections keeps the silhouette smooth.
+  const rows = rowsOf(sections, steps);
+  const top = rows[0][0], h = top - Math.min(...rows.map((row) => row[0]));
+  return grid(rows.length, seg, (r, u) => {
+    const [y, rx, rz, cx] = rows[r];
+    const a = u * Math.PI * 2, k = wave ? wave(y, a) : 0;
+    const s = Math.sin(a), c = Math.cos(a), flat = (v) => Math.sign(v) * Math.abs(v) ** square;
+    return [cx + flat(s) * (rx + k), y, flat(c) * (rz + k), 1 - (top - y) / h];
+  }, bumps);
+}
+/** The sections with `steps` rows from each to the next. Catmull-Rom keeps the silhouette smooth. */
+function rowsOf(sections, steps) {
   const rows = [];
   const at = (i) => sections[Math.max(0, Math.min(sections.length - 1, i))];
   for (let i = 0; i < sections.length - 1; i++) {
@@ -23,13 +33,7 @@ function loft(sections, seg = 16, steps = 3, bumps = null, { square = 1, wave = 
     }
   }
   rows.push([0, 1, 2, 3].map((c) => sections[sections.length - 1][c] || 0));
-  const top = rows[0][0], h = top - Math.min(...rows.map((row) => row[0]));
-  return grid(rows.length, seg, (r, u) => {
-    const [y, rx, rz, cx] = rows[r];
-    const a = u * Math.PI * 2, k = wave ? wave(y, a) : 0;
-    const s = Math.sin(a), c = Math.cos(a), flat = (v) => Math.sign(v) * Math.abs(v) ** square;
-    return [cx + flat(s) * (rx + k), y, flat(c) * (rz + k), 1 - (top - y) / h];
-  }, bumps);
+  return rows;
 }
 
 /** Closed-around surface from point(row, u) => [x, y, z, v]. */
@@ -96,39 +100,82 @@ function merge(list) {
 const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- head
+// Millimetre-true proportions: eyes at 0.008, nose at -0.03, mouth at -0.052, chin at -0.104.
 const HEAD = [
-  [0.13, 0.004, 0.004, -0.012], [0.122, 0.05, 0.043, -0.012], [0.098, 0.086, 0.071, -0.012], [0.058, 0.106, 0.085, -0.01],
-  [0.015, 0.11, 0.087, -0.006], [-0.025, 0.101, 0.082, 0], [-0.06, 0.088, 0.0755, 0.007], [-0.09, 0.072, 0.063, 0.016],
-  [-0.112, 0.049, 0.045, 0.027], [-0.122, 0.004, 0.004, 0.032],
+  [0.13, 0.004, 0.004, -0.014], [0.1235, 0.045, 0.036, -0.014], [0.108, 0.074, 0.059, -0.014], [0.085, 0.093, 0.0725, -0.012],
+  [0.055, 0.1025, 0.079, -0.01], [0.02, 0.104, 0.08, -0.008], [-0.01, 0.099, 0.0775, -0.004], [-0.035, 0.0905, 0.0695, 0.002],
+  [-0.06, 0.078, 0.0605, 0.011], [-0.08, 0.064, 0.051, 0.021], [-0.095, 0.049, 0.041, 0.031], [-0.104, 0.03, 0.028, 0.041], [-0.107, 0.004, 0.004, 0.044],
 ];
-export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.122;
+export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
+const PROFILE = rowsOf(HEAD, 12);
 
+/** Radius front-back, radius sideways and x offset of the head at height y. */
 function headAt(y) {
-  for (let i = 0; i < HEAD.length - 1; i++) {
-    const a = HEAD[i], b = HEAD[i + 1];
-    if (y <= a[0] && y >= b[0]) {
-      const t = (a[0] - y) / (a[0] - b[0]);
-      return [1, 2, 3].map((c) => a[c] + (b[c] - a[c]) * t);
-    }
-  }
-  return [0.004, 0.004, 0];
+  let i = 1;
+  while (i < PROFILE.length - 1 && PROFILE[i][0] > y) i++;
+  const a = PROFILE[i - 1], b = PROFILE[i], t = Math.max(0, Math.min(1, (a[0] - y) / (a[0] - b[0] || 1)));
+  return [1, 2, 3].map((c) => a[c] + (b[c] - a[c]) * t);
+}
+const BOXY = 0.92; // a head is a little squarer than an ellipse
+const boxy = (v) => Math.sign(v) * Math.abs(v) ** BOXY;
+
+/** How far the features stand out (mm) at height y and z to the side (mm). */
+const hill = (d, r) => Math.exp(-((d / r) ** 2));
+function relief(y, z) {
+  const s = Math.abs(z), at = (sy, sz, ry, rz, k) => k * hill(y - sy, ry) * hill(s - sz, rz);
+  // The nose: from between the brows out to the tip, then sharply back under.
+  const down = Math.max(0, Math.min(1, (26 - y) / 46)), under = Math.max(0, Math.min(1, (y + 34) / 10));
+  const ridge = (2 + 16 * down ** 1.25) * under * under * (3 - 2 * under) * (y < 26 ? 1 : 0) * Math.min(1, (26 - y) / 10);
+  const wide = 6.5 + 4 * down ** 3;
+  return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
+    + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
+    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-67, 0, 5, 16, -2.2) + at(-88, 0, 12, 17, 6) // mouth, lips, chin
+    + at(-14, 50, 15, 15, 3.4) + at(-44, 46, 14, 12, -1); // cheeks
+}
+/** Point on the face at height y and angle t from straight ahead. */
+function skull(y, t) {
+  const [rx, rz, cx] = headAt(y), f = Math.cos(t), z = -boxy(Math.sin(t)) * rz;
+  const d = f > 0 ? relief(y * 1000, z * 1000) / 1000 * Math.min(1, f * 2.5) : 0;
+  return [cx + boxy(f) * rx + d, y, z];
+}
+// The face gets most of the picture painted on the head: its front 150 degrees take up 80% of the width.
+const FRONT = (75 / 180) * Math.PI, WIDE = 0.4;
+/** Across the picture (0..1) to angle from straight ahead, and back. */
+export const paintAngle = (u) => { const d = Math.abs(u - 0.5); return Math.sign(u - 0.5) * (d < WIDE ? (d / WIDE) * FRONT : FRONT + ((d - WIDE) / (0.5 - WIDE)) * (Math.PI - FRONT)); };
+export const paintAcross = (t) => { const a = Math.abs(t); return 0.5 + Math.sign(t) * (a < FRONT ? (a / FRONT) * WIDE : WIDE + ((a - FRONT) / (Math.PI - FRONT)) * (0.5 - WIDE)); };
+/** The angle at which the head is z metres wide, at height y. */
+export const faceAngle = (z, y) => { const k = Math.min(1, Math.abs(z) / headAt(y)[1]); return Math.sign(z) * Math.asin(k ** (1 / BOXY)); };
+
+function head() {
+  const ys = [];
+  for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
+  for (let y = 0.048; y > -0.094; y -= 0.0033) ys.push(y);
+  for (const y of [-0.095, -0.099, -0.1025, -0.105, -0.1065, HEAD_BOTTOM]) ys.push(y);
+  return grid(ys.length, 72, (r, u) => [...skull(ys[r], paintAngle(u)), (ys[r] - HEAD_BOTTOM) / (HEAD_TOP - HEAD_BOTTOM)]);
+}
+function ear(side) {
+  const rim = new THREE.TorusGeometry(0.0185, 0.0052, 6, 16), bowl = new THREE.SphereGeometry(0.0185, 12, 8), lobe = new THREE.SphereGeometry(0.0095, 10, 8);
+  rim.scale(0.74, 1.28, 1); bowl.scale(0.74, 1.25, 0.22); lobe.scale(0.95, 1.2, 0.5); lobe.translate(0.004, -0.019, 0);
+  const g = merge([rim, bowl, lobe]);
+  g.rotateZ(-0.12); g.rotateY(side * 0.42);
+  return g;
 }
 
 /** Where the hair starts at angle `a` round the head: lower in the middle, back at the temples. */
 export function hairline({ front = 0.075, side = 0.0, back = -0.06 }, a) {
   const f = Math.sin(a); // 1 front, 0 sides, -1 back
-  const line = f > 0 ? side + (front - side) * Math.min(1, f * 1.7) ** 1.5 : side + (back - side) * Math.min(1, -f * 1.6);
-  return line + 0.013 * Math.exp(-(((f - 0.78) / 0.12) ** 2)) + (Math.sin(a * 31) + Math.sin(a * 47 + 1)) * 0.0011;
+  const line = f > 0 ? side + (front - 0.009 - side) * Math.min(1, f * 1.7) ** 1.5 : side + (back - side) * Math.min(1, -f * 1.6);
+  return line + 0.008 * Math.exp(-(((f - 0.78) / 0.12) ** 2)) + (Math.sin(a * 31) + Math.sin(a * 47 + 1)) * 0.0011;
 }
 /** Hair: a shell over the skull down to the hairline. `crest` keeps it to a strip along the middle. */
 function hair(style) {
   const { thick = 0.012, sides = thick, rough = 0, crest = 0, quiff = 0 } = style;
-  const rows = 26, seg = 60;
+  const rows = 26, seg = 72;
   const noise = (a, r) => Math.sin(a * 9 + r * 1.1) * Math.sin(a * 5 - r * 1.7) + Math.sin(a * 17 + r * 2.6) * 0.5;
   return grid(rows, seg, (r, u) => {
     const a = u * Math.PI * 2, f = Math.sin(a), line = hairline(style, a), t = r / (rows - 1);
     const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9;
-    const [rx, rz, cx] = headAt(y);
+    const [rx, rz, cx] = headAt(f < 0 ? Math.max(y, -0.045) : y); // at the back it hangs straight down
     // Grow straight out of the skull, so thick hair stays round.
     const up = Math.max(0, Math.min(1, y / HEAD_TOP)) ** 1.6, out = Math.sqrt(1 - up * up);
     let k = sides + (thick - sides) * Math.max(0, Math.min(1, (y - 0.02) / 0.07));
@@ -136,7 +183,7 @@ function hair(style) {
     k += quiff * Math.max(0, f) ** 3 * Math.exp(-(((y - 0.1) / 0.03) ** 2));
     k += rough * noise(a, r) * Math.min(1, r / 4) * (0.3 + 0.7 * up);
     k = Math.max(0.001, k * Math.min(1, (1 - t) * 4 + 0.1)); // thin out at the hairline
-    return [cx + Math.sin(a) * (rx + k * out), y + k * up, Math.cos(a) * (rz + k * out), 1 - t];
+    return [cx + boxy(f) * (rx + k * out), y + k * up, boxy(Math.cos(a)) * (rz + k * out), 1 - t];
   });
 }
 
@@ -151,19 +198,6 @@ export const HAIR = [
   { thick: 0.032, sides: 0.003, crest: 0.045, rough: 0.005, front: 0.086 }, // strip along the middle
   { thick: 0.036, sides: 0.006, rough: 0.013, front: 0.08 }, // curls on top
 ].map((style) => ({ ...style, geo: hair(style) }));
-
-/** A beard along the jaw and chin. Behind the ears it is tucked away inside the head. */
-function beard() {
-  const rows = 12, seg = 48;
-  return grid(rows, seg, (r, u) => {
-    const a = u * Math.PI * 2, f = Math.sin(a), t = r / (rows - 1);
-    const top = -0.092 + 0.082 * Math.max(0, 1 - Math.max(0, f) ** 1.6 * 1.25) ** 0.8, y = top + (-0.119 - top) * t;
-    const [rx, rz, cx] = headAt(y);
-    const on = Math.max(0, Math.min(1, (f - 0.12) / 0.16)), edge = Math.min(1, t * 5, (1 - t) * 3 + 0.4);
-    const k = on * (0.004 + 0.011 * edge) - (1 - on) * 0.02;
-    return [cx + f * (rx + k), y - Math.max(0, f) * 0.004 * t, Math.cos(a) * (rz + k), 1 - t];
-  });
-}
 
 // ---------------------------------------------------------------- hands
 function hand() {
@@ -202,12 +236,6 @@ function sole() {
   return merge(parts);
 }
 
-const FACE = [
-  [0.1, 0.016, 0.036, 0.017, -0.009], [0.1, 0.042, 0.03, 0.02, 0.005], [0.105, 0.03, 0, 0.012, 0.003], // sockets, brow
-  [0.078, -0.018, 0.056, 0.022, 0.0045], [0.045, 0.035, 0.08, 0.026, -0.004], // cheekbones, temples
-  [0.1, -0.066, 0.01, 0.016, 0.002], [0.094, -0.086, 0, 0.012, -0.0025], [0.088, -0.106, 0, 0.02, 0.005], // lips, chin
-  [0.02, -0.068, 0.068, 0.028, 0.006], [0.085, -0.05, 0.05, 0.02, -0.003], // jaw, hollow cheeks
-];
 const CHEST = [
   [0.12, 0.45, 0.085, 0.075, 0.011], [0.13, 0.42, 0, 0.03, -0.004], [-0.115, 0.46, 0.1, 0.075, 0.01], // chest, shoulder blades
   [-0.125, 0.44, 0, 0.035, -0.008], [-0.12, 0.34, 0, 0.04, -0.009], [-0.115, 0.24, 0, 0.045, -0.009], [-0.12, 0.14, 0, 0.05, -0.006], // spine
@@ -277,17 +305,14 @@ const PARTS = {
   boot: boot(),
   sole: sole(),
   neck: loft([[0.12, 0.049, 0.048, 0.004], [0.05, 0.05, 0.052], [-0.01, 0.054, 0.059, -0.005], [-0.045, 0.058, 0.075, -0.009], [-0.075, 0.062, 0.1, -0.012]], 20, 3, [[0.038, 0.02, 0.028, 0.03, 0.005], [0.05, 0.035, 0, 0.012, 0.003]]),
-  beard: beard(),
-  head: loft(HEAD, 44, 4, FACE),
-  nose: loft([[0.046, 0.003, 0.007, -0.008], [0.016, 0.012, 0.0085, -0.001], [-0.008, 0.02, 0.0115, 0.004], [-0.02, 0.0165, 0.0175, 0.002], [-0.029, 0.004, 0.009, -0.002]], 16, 3, [[0.008, -0.02, 0.011, 0.007, 0.003]]),
-  ear: (() => { const g = new THREE.SphereGeometry(0.026, 10, 8); g.scale(0.75, 1.15, 0.35); return g; })(),
+  head: head(),
 };
 export const BUN = new THREE.SphereGeometry(0.042, 12, 10);
 
 // ---------------------------------------------------------------- skeleton
 /** name: [parent, x, y, z] in the parent's space. Limb 0 is the left one. */
 export const BONES = {
-  hips: [null, 0, 0.95, 0], waist: ['hips', 0, 0.1, 0], chest: ['waist', 0, 0.17, 0], neck: ['chest', 0, 0.35, 0], head: ['neck', 0, 0.17, 0],
+  hips: [null, 0, 0.95, 0], waist: ['hips', 0, 0.1, 0], chest: ['waist', 0, 0.17, 0], neck: ['chest', 0, 0.35, 0], head: ['neck', 0, 0.152, 0],
 };
 [-1, 1].forEach((side, i) => Object.assign(BONES, {
   [`arm${i}`]: ['chest', 0, 0.26, side * 0.19], [`elbow${i}`]: [`arm${i}`, 0, -0.3, 0], [`hand${i}`]: [`elbow${i}`, 0, -0.245, 0],
@@ -349,7 +374,7 @@ const warm = (k, w) => [k * (1 + 0.1 * w), k * (1 - 0.13 * w), k * (1 - 0.16 * w
 const SHADE = {
   torso: (x, y, z) => (1 - 0.5 * spot((Math.abs(z) - 0.2) ** 2 + ((y - 0.4) * 0.7) ** 2, 0.06)) * (1 - 0.12 * step(0.1, 0.0, y) * (1 - step(0, -0.06, y))),
   neck: (x, y) => (1 - 0.45 * step(0.02, 0.1, y) * step(-0.03, 0.04, x)) * (1 - 0.35 * step(0.0, -0.03, y)),
-  head: (x, y) => 1 - 0.4 * step(-0.095, -0.122, y),
+  head: (x, y) => 1 - 0.4 * step(-0.09, -0.107, y),
   shorts: (side) => (x, y, z) => (1 - 0.45 * step(-0.075, 0, y)) * (1 - 0.4 * spot((z * side + 0.1) ** 2 + ((y + 0.12) * 0.5) ** 2, 0.06)),
   sleeve: (side) => (x, y, z) => 1 - 0.42 * step(0.03, -0.06, z * side) * step(0, -0.08, y),
   arm: (side) => (x, y, z) => warm((1 - 0.5 * step(-0.275, -0.2, y)) * (1 - 0.16 * step(0.02, -0.04, z * side)), spot((y + 0.31) ** 2 + (x + 0.04) ** 2, 0.05)),
@@ -360,13 +385,13 @@ const SHADE = {
 const upper = [
   ['shirt', PARTS.torso, 'hips', shirt, undefined, SHADE.torso], ['trim', PARTS.collar, 'hips', all('chest')],
   ['skin', PARTS.neck, 'neck', (x, y) => blend('chest', 'neck', step(-0.05, 0.03, y)), undefined, SHADE.neck],
-  ['face', PARTS.head, 'head', all('head'), undefined, SHADE.head], ['skin', PARTS.nose, 'head', all('head'), [0.101, -0.012, 0], (x, y) => warm(1 - 0.35 * step(-0.024, -0.036, y), 0.35)],
-  ['beard', PARTS.beard, 'head', all('head')], ['band', PARTS.band, 'arm0', all('arm0')],
+  ['face', PARTS.head, 'head', all('head'), undefined, SHADE.head],
+  ['band', PARTS.band, 'arm0', all('arm0')],
 ];
 const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.6]];
 [-1, 1].forEach((side, i) => {
   upper.push(
-    ['skin', PARTS.ear, 'head', all('head'), [-0.012, 0, side * 0.088], () => warm(0.95, 0.6)],
+    ['skin', ear(side), 'head', all('head'), [-0.01, -0.003, side * 0.081], () => warm(0.95, 0.5)],
     ['sleeve', half(slope(PARTS.sleeve, side), i), `arm${i}`, (x, y) => blend('chest', `arm${i}`, 0.55 + 0.45 * step(0.02, -0.07, y)), [0, 0, side * -0.004], SHADE.sleeve(side)],
     ['cuff', PARTS.cuff, `arm${i}`, all(`arm${i}`), [0, 0, side * -0.004], SHADE.sleeve(side)],
     ['arm', PARTS.arm, `arm${i}`, (x, y) => blend(`arm${i}`, `elbow${i}`, step(-0.25, -0.35, y)), undefined, SHADE.arm(side)],
@@ -382,7 +407,7 @@ const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.
     ['sole', PARTS.sole, `foot${i}`, (x) => blend(`foot${i}`, `toe${i}`, step(0.075, 0.125, x))],
   );
 });
-export const UPPER_SLOTS = ['shirt', 'sleeve', 'cuff', 'trim', 'arm', 'hand', 'skin', 'face', 'beard', 'band', 'strap'];
+export const UPPER_SLOTS = ['shirt', 'sleeve', 'cuff', 'trim', 'arm', 'hand', 'skin', 'face', 'band', 'strap'];
 export const LOWER_SLOTS = ['shorts', 'pelvis', 'skin', 'socks', 'sockTop', 'boots', 'sole'];
 export const UPPER = skinned(upper, UPPER_SLOTS);
 export const LOWER = skinned(lower, LOWER_SLOTS);

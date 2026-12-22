@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { HAIR as HAIR_STYLES, hairline, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, UPPER, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
+import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, UPPER, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
 import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
-const SKINS = ['#dfa67f', '#cb8f66', '#a16845', '#74462d', '#d69a72', '#573625', '#b87a52'];
+const SKINS = ['#e3ad87', '#cf9670', '#a86f4c', '#825439', '#d9a07a', '#6b442f', '#bb805a'];
 const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
-const DARK_SKINS = ['#a16845', '#74462d', '#573625'], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
+const DARK_SKINS = ['#a86f4c', '#825439', '#6b442f'], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -192,56 +192,86 @@ function sockTexture(base, trim, rings) {
   return colorTexture(c);
 }
 
-// The face is painted onto the head: eyes, brows, lips, stubble, blush.
-function faceTexture(skin, hair, eye, beard, style) {
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, k) => { const q = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
+/** The face, painted onto the head in millimetres. Its shape is in the model, so there is hardly any shading here. */
+function faceTexture(skin, hair, eye, style, seed) {
   const W = 1024, H = 512;
   const [c, g] = canvas(W, H);
-  const Y = (y) => ((HEAD_TOP - y) / (HEAD_TOP - HEAD_BOTTOM)) * H;
-  const cx = W * 0.25;
+  const Y = (y) => ((HEAD_TOP - y / 1000) / (HEAD_TOP - HEAD_BOTTOM)) * H, tall = Y(0) - Y(1);
+  const across = (z, y) => paintAcross(faceAngle(z / 1000, y / 1000)) * W;
+  const shade = mix(skin, '#4a1408', 0.5), pale = mix(skin, '#ffe9d2', 0.35);
   g.fillStyle = skin; g.fillRect(0, 0, W, H);
-  const soft = (x, y, rx, ry, color, a) => {
-    g.save(); g.translate(x, y); g.scale(rx, ry);
-    const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    r.addColorStop(0, color); r.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalAlpha = a; g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
-    g.restore();
+  /** Draw in mm around a point z to the side of the nose at height y: x outwards, y up. */
+  const at = (z, y, side, draw) => {
+    g.save(); g.translate(across(z * side, y), Y(y)); g.scale(((across(z + 8, y) - across(z - 8, y)) / 16) * side, -tall);
+    draw(); g.restore();
   };
-  // Short hair fading into the skin along the hairline.
-  g.save(); g.filter = 'blur(7px)'; g.strokeStyle = hair; g.globalAlpha = 0.6; g.lineWidth = 20;
-  g.beginPath();
-  for (let i = 0; i <= 120; i++) { const u = i / 120; g.lineTo(u * W, Y(hairline(style, u * Math.PI * 2)) + 2); }
-  g.stroke(); g.restore();
-  for (const s of [-1, 1]) {
-    soft(cx + s * 70, Y(0.022), 64, 40, '#3a1a10', 0.42); // eye socket
-    soft(cx + s * 26, Y(-0.004), 20, 74, '#3a1a10', 0.3); // beside the nose
-    soft(cx + s * 60, Y(-0.052), 20, 40, '#3a1a10', 0.2); // from nose to mouth
-    soft(cx + s * 108, Y(-0.034), 60, 40, '#c2452d', 0.2); // cheek
-    soft(cx + s * 150, Y(-0.062), 64, 34, '#3a1a10', 0.18); // under the cheekbone
+  const soft = (z, y, rx, ry, color, a) => {
+    for (const side of z ? [-1, 1] : [1]) {
+      at(z, y, side, () => {
+        g.scale(rx, ry); g.globalAlpha = a;
+        const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        r.addColorStop(0, color); r.addColorStop(0.5, `${color}80`); r.addColorStop(1, `${color}00`);
+        g.fillStyle = r; g.fillRect(-1, -1, 2, 2);
+      });
+    }
+  };
+  soft(48, -16, 22, 17, '#d2503a', 0.13); // cheeks
+  soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
+  soft(0, 52, 44, 20, pale, 0.3); // forehead
+  soft(22, 14, 9, 8, shade, 0.28); // beside the bridge of the nose
+  soft(33, 17, 20, 7, shade, 0.22); // under the brow
+  soft(0, -38, 15, 6, shade, 0.2); // under the nose
+  soft(0, -67, 17, 5, shade, 0.26); // under the lip
+  for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
+
+  // Short hair, fading out below the hairline in little strokes.
+  const fade = (style.sides ?? style.thick) < 0.005 ? 9 : 5;
+  g.fillStyle = g.strokeStyle = hair;
+  for (let x = 0; x < W; x += 2) {
+    const a = Math.PI / 2 + paintAngle(x / W), y = Y(hairline(style, a) * 1000);
+    g.globalAlpha = 1; g.fillRect(x, 0, 2, y);
+    g.globalAlpha = 0.5; g.lineWidth = 1.2;
+    for (let n = 0; n < 3; n++) { g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + Math.random() * 5 - 2.5, y + Math.random() * fade * tall); g.stroke(); }
   }
-  soft(cx, Y(-0.036), 32, 9, '#2a100a', 0.55); // under the nose
-  soft(cx, Y(0.075), 110, 26, '#fff0dd', 0.12); // forehead
-  soft(cx, Y(-0.088), 60, 20, '#3a1a10', 0.22); // under the lip
-  if (beard) {
-    g.save(); g.filter = 'blur(9px)'; g.globalAlpha = beard;
-    g.strokeStyle = hair; g.lineWidth = 46; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(cx - 205, Y(-0.02)); g.quadraticCurveTo(cx - 160, Y(-0.095), cx, Y(-0.104)); g.quadraticCurveTo(cx + 160, Y(-0.095), cx + 205, Y(-0.02)); g.stroke();
-    g.lineWidth = 15; g.beginPath(); g.moveTo(cx - 52, Y(-0.064)); g.quadraticCurveTo(cx, Y(-0.047), cx + 52, Y(-0.064)); g.stroke();
-    g.restore();
+  const lid = () => { g.moveTo(-14.5, -2.2); g.bezierCurveTo(-9, 5, 4, 8, 15.5, 1.2); };
+  const ink = mix(skin, '#140805', 0.88), wide = 1.12 + (seed * 2.9 % 1) * 0.12, tilt = (seed * 4.7 % 1) * 0.1 - 0.02;
+  for (const side of [-1, 1]) {
+    at(31.5, 8, side, () => {
+      g.rotate(tilt); g.scale(wide, wide);
+      g.save();
+      g.beginPath(); lid(); g.bezierCurveTo(9, -5.4, -5, -6.6, -14.5, -2.2); g.clip();
+      g.fillStyle = '#ded5cb'; g.fillRect(-16, -9, 33, 18);
+      g.fillStyle = mix(eye, '#0c0705', 0.6); g.beginPath(); g.arc(0.2, 0.4, 6.6, 0, 7); g.fill();
+      g.fillStyle = eye; g.beginPath(); g.arc(0.2, 0.2, 5.4, 0, 7); g.fill();
+      g.fillStyle = '#0b0706'; g.beginPath(); g.arc(0.2, 0.4, 2.9, 0, 7); g.fill();
+      g.lineWidth = 5; g.strokeStyle = 'rgba(30,12,8,0.4)'; g.beginPath(); lid(); g.stroke(); // the lid's shadow
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(0.2 + side * 2, 2.4, 1.25, 0, 7); g.fill();
+      g.restore();
+      g.lineCap = 'round';
+      g.strokeStyle = ink; g.lineWidth = 1.7; g.beginPath(); lid(); g.stroke();
+      g.strokeStyle = shade; g.globalAlpha = 0.7; g.lineWidth = 0.9;
+      g.beginPath(); g.moveTo(-14.5, -2.2); g.bezierCurveTo(-5, -6.6, 9, -5.4, 15.5, 1.2); g.stroke();
+      g.beginPath(); g.moveTo(-11, 4.2); g.bezierCurveTo(-6, 9.4, 5, 11, 15, 5); g.stroke(); // fold
+    });
+    const thick = 1.15 + (seed * 3.7 % 1) * 0.5;
+    at(31, 24.5, side, () => {
+      g.fillStyle = mix(hair, '#1b120c', 0.35); g.globalAlpha = 0.88;
+      g.beginPath(); g.moveTo(-16, -1.7 * thick); g.quadraticCurveTo(-17.5, 0.5, -15, 2.2 * thick); g.quadraticCurveTo(5, 6.2 * thick, 20, -0.8); g.quadraticCurveTo(5, 0.6, -16, -1.7 * thick); g.fill();
+    });
   }
-  for (const s of [-1, 1]) {
-    const x = cx + s * 70, y = Y(0.013);
-    g.fillStyle = '#e4ddd5'; g.beginPath(); g.ellipse(x, y, 26, 11.5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = eye; g.beginPath(); g.arc(x, y, 11.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#0d0a08'; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 4, y - 4, 2.6, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(25,12,8,0.85)'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y + 1, 29, 14, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke(); // lid
-    g.strokeStyle = hair; g.lineWidth = 11; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x - s * 30, y - 27); g.quadraticCurveTo(x + s * 6, y - 40, x + s * 38, y - 25); g.stroke(); // brow
-  }
-  g.fillStyle = 'rgba(150,52,44,0.7)';
-  g.beginPath(); g.moveTo(cx - 56, Y(-0.068)); g.quadraticCurveTo(cx - 14, Y(-0.06), cx, Y(-0.0635)); g.quadraticCurveTo(cx + 14, Y(-0.06), cx + 56, Y(-0.068)); g.quadraticCurveTo(cx, Y(-0.088), cx - 56, Y(-0.068)); g.fill();
-  g.strokeStyle = 'rgba(50,14,12,0.7)'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(cx - 56, Y(-0.068)); g.quadraticCurveTo(cx, Y(-0.072), cx + 56, Y(-0.068)); g.stroke();
+  const lips = mix(skin, '#a0403e', 0.34), full = 0.85 + (seed * 5.9 % 1) * 0.35;
+  at(0, -52, 1, () => {
+    g.scale(1.12, 1.12);
+    g.fillStyle = mix(lips, '#4a1410', 0.12); g.globalAlpha = 0.9;
+    g.beginPath(); g.moveTo(-24, 1); g.bezierCurveTo(-14, 3.4 * full, -7, 6.6 * full, -3, 6 * full); g.quadraticCurveTo(0, 4.8 * full, 3, 6 * full); g.bezierCurveTo(7, 6.6 * full, 14, 3.4 * full, 24, 1); g.quadraticCurveTo(0, -1.8, -24, 1); g.fill();
+    g.fillStyle = lips;
+    g.beginPath(); g.moveTo(-23, 0.8); g.quadraticCurveTo(0, -1.8, 23, 0.8); g.bezierCurveTo(14, -6.4 * full, 8, -9 * full, 0, -9 * full); g.bezierCurveTo(-8, -9 * full, -14, -6.4 * full, -23, 0.8); g.fill();
+    g.strokeStyle = mix(skin, '#2a0c08', 0.78); g.globalAlpha = 0.85; g.lineWidth = 1.1; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-25, 1.6); g.quadraticCurveTo(-10, -1, 0, -0.2); g.quadraticCurveTo(10, -1, 25, 1.6); g.stroke();
+  });
+  soft(0, -57.5, 11, 2.6, pale, 0.3); // light on the lower lip
   return colorTexture(c);
 }
 
@@ -268,10 +298,8 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.9, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.62);
-  const stubble = [0, 0.5, 0, 0.85, 0.3][Math.floor(seed * 6.1) % 5];
-  const face = std({ map: faceTexture(skinColor, hairColor, pick(EYES, 4.3), stubble, style), roughness: 0.6 });
+  const face = std({ map: faceTexture(skinColor, hairColor, DARK_SKINS.includes(skinColor) ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
   const hair = mat(hairColor, 0.78, { map: strandTexture(), vertexColors: false });
-  const beard = mat(hairColor, 0.9, { map: strandTexture(), visible: stubble > 0.8 });
   const shirt = std({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
   const sleeve = std({ map: sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
@@ -288,7 +316,7 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
   const band = mat('#f7d21e', 0.8, { visible: !isGK && player.index === 6, side: THREE.DoubleSide }); // the captain
 
   return {
-    shirt, sleeve, cuff: trim, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, beard, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
+    shirt, sleeve, cuff: trim, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
     shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
   };
 }
@@ -345,13 +373,14 @@ export class PlayerView {
       this.upper = skinnedMesh(UPPER, UPPER_SLOTS.map((n) => slots[n]));
       this.hair = new THREE.Mesh(style.geo, slots.hair);
       this.hair.castShadow = this.hair.receiveShadow = true;
-      if (style.bun) { const bun = new THREE.Mesh(BUN, slots.hair); bun.position.set(-0.14, 0.035, 0); this.hair.add(bun); }
+      if (style.bun) { const bun = new THREE.Mesh(BUN, slots.hair); bun.position.set(-0.13, 0.04, 0); this.hair.add(bun); }
     }
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
     // Small differences in build.
     const size = isGK ? 1.04 : 0.965 + (seed * 3.1 % 1) * 0.07;
     root.scale.set(size * (0.98 + (seed * 1.7 % 1) * 0.05), size, size * (0.97 + (seed * 2.3 % 1) * 0.07));
+    if (!blocks) bones.head.scale.set(1, 0.965 + (seed * 6.7 % 1) * 0.07, 0.95 + (seed * 7.9 % 1) * 0.1); // longer and rounder faces
     this.animator = new Animator(player);
     this.last = null;
 

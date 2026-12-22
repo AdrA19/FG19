@@ -28,7 +28,7 @@ export const statRow = (attrs) => STATS.map(([k, key]) => { const v = pct(attrs[
 export function smallCard(p, { at, role, club, face }) {
   const shirt = at === 'GK' ? club.gk : club.shirt;
   const best = p.attrs ? statsFor(at).map(([k, key]) => [k, pct(p.attrs[key])]).sort((a, b) => b[1] - a[1]).slice(0, 2) : [];
-  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span>${p.name}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
+  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span style="font-size:${Math.min(12, 112 / p.name.length).toFixed(1)}px">${p.name}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
 }
 
 /** The big one, for playing in position `at`. */

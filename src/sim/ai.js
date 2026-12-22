@@ -229,7 +229,7 @@ function carrierThink(m, team, p, dt) {
     for (const o of m.opponents(team.id)) {
       if ((o.pos.x - p.pos.x) * dir > 0 && o.pos.distXZ(p.pos) < 4) { spaceAhead = false; break; }
     }
-    ai.sprint = spaceAhead && p.stamina > 0.3;
+    ai.sprint = spaceAhead && p.breath > 0.3;
   }
   // The ball comes along: just run where we want to go.
   p.input.move.set(ai.target.x, 0, ai.target.z);

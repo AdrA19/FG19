@@ -12,6 +12,9 @@ export function strideRate(v) {
   return fa + (fb - fa) * Math.min(1, (v - a) / (b - a));
 }
 
+/** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
+export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
+
 export class Player {
   constructor({ team, index, role, number, home, name, attrs, squad = index, pos = null }) {
     this.team = team; // 0 or 1
@@ -31,7 +34,7 @@ export class Player {
     this.from = new V3(); // where they were a step ago
     this.vel = new V3();
     this.yaw = 0; // facing direction
-    this.stamina = 1;
+    this.stamina = this.maxStamina;
 
     // Intent, written by the AI or by the human controller each tick.
     this.input = {
@@ -62,16 +65,20 @@ export class Player {
     this.ai = { target: new V3(), run: 0, decide: 0 };
   }
 
+  get maxStamina() { return fullStamina(this.attrs); }
+  /** Energy left, 0..1 of a full bar. */
+  get breath() { return this.stamina / this.maxStamina; }
+
   get facing() { return dirFromYaw(this.yaw); }
   get onGround() { return this.pos.y <= 0.0001; }
 
   maxSpeed(hasBall) {
     const i = this.input;
-    let s = i.sprint && this.stamina > 0.05 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
+    let s = i.sprint && this.breath > 0.05 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
     if (i.closeControl) s = 3.4;
     if (hasBall) s *= DRIBBLE_FACTOR;
     // Tired players are slower
-    s *= 0.82 + 0.18 * Math.min(1, this.stamina * 1.6);
+    s *= 0.82 + 0.18 * Math.min(1, this.breath * 1.6);
     return s;
   }
 
@@ -131,12 +138,11 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // The stamina stat: sprints cost less, you get your breath back sooner and tire later (0.8 is average).
-    const lasts = this.attrs.stamina - 0.8;
-    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055 * (1 - 1.5 * lasts);
-    else this.stamina += dt * (sp < 2 ? 0.05 : 0.025) * (1 + 1.2 * lasts);
-    this.fit = Math.max(0.4, this.fit - (dt * this.tire * (1 - 1.5 * lasts) * sp) / 7);
-    this.stamina = clamp(this.stamina, 0, this.fit);
+    // Sprinting costs everyone the same. The stamina stat is how much you have and how fast it comes back.
+    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055;
+    else this.stamina += dt * (sp < 2 ? 0.05 : 0.025) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
+    this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
+    this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
 
     // Jump
     if (this.pos.y > 0 || this.jumpV > 0) {
