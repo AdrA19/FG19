@@ -46,7 +46,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Keepers:** when a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
 
-**Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less. With someone pressing you, spin and go round them: get to their other side with the ball and their ankles always go.
+**Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less. If they were running one way and have to turn right back, they slip and their ankles always go. It only works on players in front of you, never on someone behind. With someone pressing you, spin and go round them: get to their other side with the ball and their ankles always go.
 
 **Player switching** is *Smart* by default: you are always the player closest to the ball, and a teammate who gets it is you at once. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
 

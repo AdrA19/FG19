@@ -104,7 +104,7 @@ const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))
 // Millimetre-true proportions: eyes at 0.008, nose at -0.03, mouth at -0.052, chin at -0.104.
 const HEAD = [
   [0.13, 0.004, 0.004, -0.014], [0.1235, 0.045, 0.036, -0.014], [0.108, 0.074, 0.059, -0.014], [0.085, 0.093, 0.0725, -0.012],
-  [0.055, 0.1025, 0.0785, -0.01], [0.02, 0.104, 0.0785, -0.008], [-0.01, 0.099, 0.0765, -0.004], [-0.03, 0.093, 0.0705, 0.001],
+  [0.055, 0.1025, 0.0785, -0.01], [0.02, 0.104, 0.0785, -0.008], [-0.01, 0.099, 0.0758, -0.004], [-0.03, 0.093, 0.0725, 0.001],
   [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0645, 0.008], [-0.072, 0.077, 0.0575, 0.0115], [-0.086, 0.067, 0.046, 0.0175], [-0.098, 0.057, 0.0345, 0.0225], [-0.107, 0.048, 0.027, 0.0245],
 ];
 export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
@@ -159,7 +159,7 @@ export const paintAcross = (t) => { const a = Math.abs(t); return 0.5 + Math.sig
 export const faceAngle = (z, y) => { const k = Math.min(1, Math.abs(z) / headAt(y)[1]); return Math.sign(z) * Math.asin(k ** (1 / BOXY)); };
 
 function head(shape = HEADS[0]) {
-  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) + (shape.cheek || 0) * hill(y + 0.013, 0.03) * step(-0.01, 0.035, x)), v];
+  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) * step(-0.04, 0.02, x) + (shape.cheek || 0) * hill(y + 0.013, 0.03) * step(-0.01, 0.035, x)), v];
   const ys = [], low = -0.024, down = 26, under = [0.03, 0.1, 0.28, 0.6, 1];
   for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
   for (let y = 0.048; y > low; y -= 0.0033) ys.push(y);
@@ -169,20 +169,27 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(s / 96);
     let y = -0.08;
     for (let k = 0; k < 12; k++) y += (jaw(skull(y, t, shape)[0]) - y) * 0.5;
-    return y + (-0.08 - y) * step(0.3, 0.95, -Math.cos(t)); // at the back the skull runs down into the neck
+    return y + (-0.104 - y) * step(0.02, 0.7, -Math.cos(t)); // at the back the skull runs down into the neck
   });
-  return grid(upper + down + under.length, 96, (r, u) => {
+  const g = grid(upper + down + under.length, 96, (r, u) => {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
     if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
     const nx = -0.003 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.4 * step(0.3, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
     p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
-    const nape = step(0.05, 0.55, -Math.cos(t)) * step(0.35, 0.95, k); // at the back it ends on the neck itself
-    p[0] += (-0.013 + Math.cos(t) * 0.052 - p[0]) * nape; p[2] += (-Math.sin(t) * 0.053 - p[2]) * nape;
+    const nape = step(-0.02, 0.36, -Math.cos(t)) * step(0, 0.72, k), sink = 0.008 * step(0.5, 1, k); // at the back it runs smoothly into the neck
+    p[0] += (-0.0157 + Math.cos(t) * (0.0538 - sink) - p[0]) * nape; p[2] += (-Math.sin(t) * (0.0552 - sink) - p[2]) * nape;
     if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down];
     return fit([p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.016 * i * i, p[2] + (nz - p[2]) * i, v(y)]);
   });
+  // Where it lies on the neck it is lit like the neck, so the join does not show.
+  const n = g.attributes.normal, q = new THREE.Vector3(), out = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) {
+    const t = paintAngle((i % 97) / 96), k = (Math.floor(i / 97) - upper) / (down - 1), w = step(0, 0.36, -Math.cos(t)) * step(0.15, 0.6, k);
+    if (w) { q.fromBufferAttribute(n, i).lerp(out.set(Math.cos(t), 0, -Math.sin(t)), w).normalize(); n.setXYZ(i, q.x, q.y, q.z); }
+  }
+  return g;
 }
 function ear(side) {
   const rim = new THREE.TorusGeometry(0.0185, 0.0052, 6, 16), bowl = new THREE.SphereGeometry(0.0185, 12, 8), lobe = new THREE.SphereGeometry(0.0095, 10, 8);

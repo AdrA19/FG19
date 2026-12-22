@@ -124,6 +124,31 @@ for (const sprinting of [false, true]) {
   if (got.round < 12 || got.straight || got.spot) fail('spinning round someone who presses is off');
 }
 
+// Someone in front follows your feint, then has to turn right back: they always slip. Not without a cut, and not when you look away.
+{
+  const feint = (cut, look = 0) => {
+    let down = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[2]; m.state = 'play'; m.restart = null; m.rng = () => 0.999; // no luck
+      h.pos.set(-20, 0, 0); h.yaw = 0; h.vel.set(5, 0, 0); h.attrs = { ...h.attrs, control: 0.95, dribble: 0.95 }; m.ball.reset(-19.5, 0); m.ball.owner = h;
+      let z = -1;
+      for (let i = 0; i < 100; i++) {
+        for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+        const v = i < 45 ? 3 : Math.max(-3, 3 - (i - 45) * 0.3); z += v / 120;
+        foe.tackleCd = 1; if (foe.trip <= 0) { foe.pos.set(h.pos.x + 2, 0, h.pos.z + z); foe.vel.set(0, 0, v); }
+        const yaw = i > 40 ? (cut ? -1.25 : 0) + look : 0;
+        h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw)); h.input.sprint = true;
+        m.update(1 / 120);
+      }
+      down += m.drainEvents().some((e) => e.type === 'ankles');
+    }
+    return down;
+  };
+  const got = { cut: feint(true), straight: feint(false), away: feint(true, -1.9) };
+  console.log('wrong-footed in front of you:', JSON.stringify(got));
+  if (got.cut < 12 || got.straight || got.away) fail('wrong-footing someone in front is off');
+}
+
 // Someone running behind you keeps their ankles, however you cut or spin.
 {
   let down = 0;
@@ -136,6 +161,19 @@ for (const sprinting of [false, true]) {
       foe.pos.set(h.pos.x - (h.vel.x / l) * 1.3, 0, h.pos.z - (h.vel.z / l) * 1.3); foe.vel.copy(h.vel);
       const yaw = i > 40 ? (seed % 2 ? 1.3 : -1.3) * (1 + (i > 85)) : 0;
       h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw)); h.input.sprint = true;
+      m.update(1 / 120);
+    }
+    down += foe.trip > 0;
+  }
+  // Chased, you turn right round to them and back again.
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[2]; m.state = 'play'; m.restart = null; m.rng = () => 0.001;
+    h.pos.set(-20, 0, 0); h.yaw = 0; h.vel.set(5, 0, 0); h.attrs = { ...h.attrs, control: 0.95, dribble: 0.95 }; m.ball.reset(-19.5, 0); m.ball.owner = h;
+    for (let i = 0; i < 150; i++) {
+      for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+      foe.tackleCd = 1; if (i < 50) foe.pos.set(h.pos.x - 1.4, 0, 0.2); else foe.pos.set(foe.keep.x, 0, foe.keep.z);
+      foe.keep = { x: foe.pos.x, z: foe.pos.z }; foe.vel.set(0, 0, 0);
+      const yaw = i > 50 ? (i - 50) / 12 : 0; h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw));
       m.update(1 / 120);
     }
     down += foe.trip > 0;

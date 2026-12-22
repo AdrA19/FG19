@@ -7,7 +7,7 @@ import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
 const SKINS = ['#bb805a', '#89583d'];
-const SKIN_MIX = [SKINS[0], SKINS[0], SKINS[1]]; // about two in three have the lighter one
+const SKIN_MIX = [SKINS[0], SKINS[0], SKINS[0], SKINS[0], SKINS[1]]; // about four in five have the lighter one
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
 const DARK_SKIN = SKINS[1], DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
