@@ -673,10 +673,10 @@ export class Match {
     const angle = Math.acos(clamp((w.x * p.vel.x + w.z * p.vel.z) / (l * sp), -1, 1));
     if (angle < 0.7) return;
     p.cutAt = this.time;
-    for (const q of this.opponents(p.team)) {
-      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
-      // They stood in the way it was going, or came with it, and have to turn round now.
-      if (q.stun > 0 || q.slide > 0 || q.dive > 0 || !q.onGround || d > 2.7 || (dx * w.x + dz * w.z) / (d * l || 1) < 0.1) continue;
+    // In front of you, where you were heading: the one most in the way first. Never someone behind.
+    const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
+    for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
+      if (q.stun > 0 || q.slide > 0 || q.dive > 0 || !q.onGround || q.pos.distXZ(p.pos) > 2.7) continue;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
       const chance = 0.3 + (angle - 0.7) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (p.isHuman ? 0.08 : -0.2);
       if (this.rng() > clamp(chance, 0, 0.75)) continue;
@@ -688,16 +688,17 @@ export class Match {
     q.stun = q.trip = TRIP_TIME; q.tackleCd = Math.max(q.tackleCd, TRIP_TIME + 0.2);
     this.emit('ankles', { player: q, by });
   }
-  /** Someone is right on you, you spin and go round them: they can't turn that fast. */
+  /** Someone in front is right on you, you spin and go round them: they can't turn that fast. */
   goRound(p, sp, dt) {
     const fade = 1 - Math.min(1, dt / 1.1);
     for (const q of this.opponents(p.team)) {
       const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, side = Math.atan2(dz, dx);
       if (Math.hypot(dx, dz) > 2.6 || q.stun > 0 || q.slide > 0 || q.dive > 0 || !q.onGround) { q.beaten = null; continue; }
-      if (q.beaten?.by !== p) q.beaten = { by: p, side, near: 0, round: 0, turn: 0 };
+      if (q.beaten?.by !== p) q.beaten = { by: p, side, near: 0, round: 0, turn: 0, front: -9 };
       const g = q.beaten;
+      if (-(dx * p.vel.x + dz * p.vel.z) > 0.6 * sp * Math.hypot(dx, dz)) g.front = this.time; // you were going at them
       g.near += dt; g.turn = g.turn * fade + p.turning; g.round = g.round * fade + angleDiff(g.side, side); g.side = side;
-      if (g.near < 0.25 || sp < 2 || g.turn < 1.6 || Math.abs(g.round) < 1.4) continue;
+      if (g.near < 0.25 || sp < 2 || g.turn < 1.2 || Math.abs(g.round) < 1 || this.time - g.front > 0.9) continue;
       q.beaten = null;
       if (p.isHuman || this.rng() < 0.3) this.breakAnkles(q, p); // yours always works, the computer's now and then
     }

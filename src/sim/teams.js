@@ -84,12 +84,16 @@ export const clash = (a, b) => seen(a).some((x) => seen(b).some((y) => near(x, y
 const CHANGE = [['#f4f4f4', '#17181b'], ['#17181b', '#f4f4f4'], ['#ffd21f', '#17181b'], ['#7fc4f0', '#152348'], ['#e2572b', '#17181b']];
 const KEEPERS = ['#2dd36f', '#ff7a1a', '#f5c518', '#9b5cff', '#ff5fa2', '#00c2c7'];
 
-/** What two clubs wear against each other: the visitors change if the shirts are too alike. */
+/**
+ * What two clubs wear against each other: the visitors change if the shirts are
+ * too alike, into their own away kit if you gave them one (customs.js) and it will do.
+ */
 export function kits(home, away) {
   let there = away;
-  if (clash(home, away)) {
+  if (clash(home, away) && away.away && !clash(home, away.away)) there = { ...away, ...away.away };
+  else if (clash(home, away)) {
     const [shirt, trim] = [[away.trim, away.shirt], ...CHANGE].find(([s]) => !clash(home, { shirt: s }) && !near(s, away.shirt)) || CHANGE.find(([s]) => !clash(home, { shirt: s }));
-    there = { ...away, pattern: 'plain', shirt, trim, shorts: shirt, socks: shirt };
+    there = { ...away, pattern: 'plain', shirt, trim, shorts: shirt, socks: shirt, art: null };
   }
   // Keepers stand out from both teams and from each other.
   const worn = [...seen(home), ...seen(there)];
@@ -97,7 +101,7 @@ export function kits(home, away) {
     const room = (k) => Math.min(...worn.map((w) => apart(w, k)));
     const gk = room(c.gk) >= 125 ? c.gk : KEEPERS.reduce((a, b) => (room(b) > room(a) ? b : a));
     worn.push(gk);
-    return gk === c.gk ? c : { ...c, gk };
+    return gk === c.gk ? c : { ...c, gk, gkArt: null };
   });
 }
 

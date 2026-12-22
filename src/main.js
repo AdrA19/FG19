@@ -32,6 +32,8 @@ import { Online } from './net/online.js';
 import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
 import { statRow } from './cards.js';
 import { Portraits } from './render/portraits.js';
+import { Customs } from './customs.js';
+import { clubsScreen } from './clubsUI.js';
 import { Tutorial } from './tutorial.js';
 import { defaultTactics, positionName, playerAt, describe, MENTALITY } from './sim/tactics.js';
 
@@ -60,6 +62,9 @@ settings.online = { arena: 'full', together: false, half: 240, var: true, injuri
 settings.profile = { name: '', club: CLUBS[settings.home] ? settings.home : 0, record: [0, 0, 0], goals: [0, 0], ...settings.profile }; // won, drawn, lost; for, against
 if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
+
+// Clubs with your own names and kits.
+const customs = new Customs(() => { nameClubs(); if ($('menu').dataset.screen === 'clubs') drawClubs(); if (!running) startDemo(); });
 
 // A season in each league, saved after every match; `league` is the one on show.
 const LEAGUES_KEY = 'fg19.leagues.v1';
@@ -540,9 +545,42 @@ function show(screen) {
   if (screen === 'cup') drawCup();
   if (screen === 'online') drawOnline();
   if (screen === 'plan') drawPlan();
+  if (screen === 'clubs') { customs.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; drawClubs(); }
   if (screen === 'clips') clipsScreen($('clips'));
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
+}
+let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
+function drawClubs() {
+  const at = document.activeElement?.id;
+  clubsScreen($('clubs-body'), { id: clubAt, customs, picture: portraits.wardrobe(CLUBS[clubAt], blocky()), sure: performance.now() - sureAt < 5000 });
+  if (at?.startsWith('cl-')) $(at)?.focus();
+}
+/** The clubs' names, crests and all where you pick one. */
+function nameClubs() {
+  for (const o of document.querySelectorAll('#club-home option, #club-away option')) o.textContent = `${CLUBS[o.value].name} (${teamOverall(Number(o.value))})`;
+  for (const id of ['club-home', 'club-away']) $(id).dispatchEvent(new Event('badge'));
+}
+function initClubs() {
+  const el = $('clubs-body');
+  let which = 'home';
+  el.addEventListener('change', (e) => {
+    const { edit } = e.target.dataset;
+    if (e.target.id === 'cl-club') { clubAt = Number(e.target.value); customs.note = ''; drawClubs(); }
+    else if (e.target.id === 'cl-file') { if (e.target.files[0]) customs.addKit(clubAt, which, e.target.files[0]); }
+    else if (edit) customs.edit(clubAt, { [edit]: e.target.value });
+  });
+  el.addEventListener('click', (e) => {
+    const { kit, drop, pattern, reset } = e.target.dataset;
+    if (kit) { which = kit; $('cl-file').click(); }
+    if (drop) customs.removeKit(clubAt, drop);
+    if (pattern) customs.edit(clubAt, { pattern });
+    if (reset === 'one') customs.reset([clubAt]);
+    if (reset === 'all') {
+      if (performance.now() - sureAt < 5000) { sureAt = -1e9; customs.reset(); } else { sureAt = performance.now(); drawClubs(); }
+    }
+  });
+  customs.load();
 }
 const pick = { club: 0, legs: 1 };
 /** Show another league: the season you have there, or its clubs to pick from. */
@@ -806,6 +844,7 @@ function initMenu() {
     const badge = () => { $(`pick-${key}`).innerHTML = crest(CLUBS[sel.value] ? sel.value : 0); };
     badge();
     badges.push(badge);
+    sel.addEventListener('badge', badge);
     sel.addEventListener('change', () => {
       // Picking the club the other side has: they trade places.
       const other = key === 'home' ? 'away' : 'home', was = settings[key];
@@ -820,6 +859,7 @@ function initMenu() {
   initLeague();
   initCup();
   initOnline();
+  initClubs();
   for (const b of document.querySelectorAll('#plan-for button')) b.addEventListener('click', () => { planCage = b.dataset.v === 'cage'; drawPlan(); });
   for (const b of document.querySelectorAll('#tactics-tabs button')) {
     b.addEventListener('click', () => {

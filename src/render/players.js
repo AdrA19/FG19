@@ -135,6 +135,15 @@ function shirtTexture(club, base, number, name, isGK) {
   return colorTexture(c);
 }
 
+/** A shirt from a kit file, with the name and number on the back. */
+function fileShirt(art, number, name) {
+  const [c, g] = canvas(1024, 512), surname = name.split(' ').pop().toUpperCase();
+  g.drawImage(art.parts.shirt, 0, 0);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = art.ink; g.strokeStyle = art.ink === '#ffffff' ? '#17181b' : '#ffffff';
+  for (const [text, size, y, w] of [[surname, surname.length > 8 ? 34 : 42, 122, 7], [String(number), 176, 238, 12]]) { g.font = `bold ${size}px Arial, sans-serif`; g.lineWidth = w; g.strokeText(text, 768, y); g.fillText(text, 768, y); }
+  return colorTexture(c);
+}
+
 /** Boots seen from the side: a flash along each flank, laces on top. v runs from the heel to the toe. */
 function bootTexture(color, flash) {
   const [c, g] = canvas(256, 128);
@@ -297,21 +306,21 @@ function labelTexture(n, color, highlight, hurt = false) {
 
 // ------------------------------------------------------------ view
 /** Materials for every part of a detailed player. */
-function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
+function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.9, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.62);
   const face = std({ map: faceTexture(skinColor, hairColor, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
   const hair = mat(hairColor, 0.78, { map: strandTexture(), vertexColors: false });
-  const shirt = std({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
+  const shirt = std({ map: art ? fileShirt(art, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
-  const sleeve = std({ map: sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
-  const trim = mat(isGK ? '#191919' : club.trim, 0.8, { side: THREE.DoubleSide });
-  const shorts = std({ map: shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
+  const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
+  const edge = (color) => mat(color, 0.8, { side: THREE.DoubleSide }), trim = edge(art ? art.collar : isGK ? '#191919' : club.trim), cuff = art ? edge(art.cuff) : trim;
+  const shorts = std({ map: art ? colorTexture(art.parts.shorts) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
   const plainShorts = mat(shortsColor, 0.78, cloth);
-  const second = isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
-  const socks = std({ map: sockTexture(socksColor, second, club.id % 4), roughness: 0.85 }), sockTrim = mat(second, 0.85);
+  const second = art ? socksColor : isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
+  const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 0.85 }), sockTrim = mat(second, 0.85);
   const bootColor = pick(BOOTS, 3.7);
   const boots = std({ map: bootTexture(bootColor, bootColor === '#141414' || bootColor === '#ff4f1f' || bootColor === '#ff2e8a' ? '#f4f4f4' : '#141414'), roughness: 0.38 });
   const dark = mat('#1b1b1b', 0.5);
@@ -320,7 +329,7 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
   const band = mat('#f7d21e', 0.8, { visible: !isGK && player.index === 6, side: THREE.DoubleSide }); // the captain
 
   return {
-    shirt, sleeve, cuff: trim, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
+    shirt, sleeve, cuff, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
     shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
   };
 }
@@ -335,13 +344,14 @@ export class PlayerView {
     const seed = Math.abs(Math.sin(club.id * 31.7 + player.squad * 7.31) * 1000); // the same face in every match
     const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
     const shirtColor = isGK ? club.gk : club.shirt;
-    const shortsColor = isGK ? club.gk : club.shorts; // keepers are one colour from head to toe
-    const socksColor = isGK ? club.gk : club.socks;
+    const art = (isGK ? club.gkArt : club.art) || null, plain = isGK && art ? art.colours : club; // art: a kit from a file
+    const shortsColor = isGK && !art ? club.gk : plain.shorts; // keepers are one colour from head to toe
+    const socksColor = isGK && !art ? club.gk : plain.socks;
     const skinColor = pick(SKINS, 1.3);
     const hairColor = pick(skinColor === DARK_SKIN ? DARK_HAIR : HAIR, 2.1);
     const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
     this.skinColor = skinColor;
-    const look = { player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
+    const look = { player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
 
     // Skeleton, posed by the animator. `body` leans, falls and dives as a whole.
     const root = new THREE.Group();

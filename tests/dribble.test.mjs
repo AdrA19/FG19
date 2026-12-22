@@ -124,6 +124,26 @@ for (const sprinting of [false, true]) {
   if (got.round < 12 || got.straight || got.spot) fail('spinning round someone who presses is off');
 }
 
+// Someone running behind you keeps their ankles, however you cut or spin.
+{
+  let down = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[2]; m.state = 'play'; m.restart = null; m.rng = () => 0.001; // every chance taken
+    h.pos.set(-20, 0, 0); h.yaw = 0; h.vel.set(6, 0, 0); h.attrs = { ...h.attrs, control: 0.95, dribble: 0.95 }; m.ball.reset(-19.5, 0); m.ball.owner = h;
+    for (let i = 0; i < 130; i++) {
+      for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+      const l = Math.max(1, h.vel.lenXZ()); foe.tackleCd = 1;
+      foe.pos.set(h.pos.x - (h.vel.x / l) * 1.3, 0, h.pos.z - (h.vel.z / l) * 1.3); foe.vel.copy(h.vel);
+      const yaw = i > 40 ? (seed % 2 ? 1.3 : -1.3) * (1 + (i > 85)) : 0;
+      h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw)); h.input.sprint = true;
+      m.update(1 / 120);
+    }
+    down += foe.trip > 0;
+  }
+  console.log('ankles broken behind you:', down);
+  if (down) fail('someone behind you had their ankles broken');
+}
+
 // Players grip the turf: short stops and tight turns, no gliding.
 {
   const m = new Match({ humanTeam: 0, seed: 9 }), p = m.human;

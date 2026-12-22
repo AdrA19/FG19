@@ -3,6 +3,7 @@
 // canvas, just before the match is drawn over it.
 import * as THREE from 'three';
 import { PlayerView } from './players.js';
+import { SQUAD_NUMBERS, squadNames } from '../sim/teams.js';
 
 const SIZE = 192;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -24,9 +25,16 @@ export class Portraits {
 
   /** An <img> of someone (a Player, or an entry of the bench). It fills in by itself. */
   html(p, club, blocks) {
-    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, blocks || ''].join();
+    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, club.look || '', blocks || ''].join();
     if (!this.done.has(key) && !this.jobs.has(key)) this.jobs.set(key, { club, blocks, who: { team: 0, index: -1, role: keeper ? 'GK' : 'MID', number: p.number, squad: p.squad, name: p.name, yaw: 0 } });
     return `<img class="face" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="" draggable="false">`;
+  }
+
+  /** An <img> of everything a club wears: front, back, the away kit if it has its own, and the keeper. */
+  wardrobe(club, blocks) {
+    const key = ['kits', club.id, club.look || '', blocks || ''].join();
+    if (!this.done.has(key) && !this.jobs.has(key)) this.jobs.set(key, { club, blocks, all: true });
+    return `<img class="wardrobe" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="${club.name}: the kits" draggable="false">`;
   }
 
   /** Take the next `n` pictures. Whatever is drawn next must cover the whole canvas. */
@@ -35,10 +43,39 @@ export class Portraits {
       if (n-- <= 0) return;
       this.jobs.delete(key);
       if (this.done.size > 150) this.done.clear();
-      const url = this.take(job);
+      const url = job.all ? this.takeAll(job) : this.take(job);
       this.done.set(key, url);
       for (const img of document.querySelectorAll(`img[data-face="${key}"]`)) img.src = url;
     }
+  }
+
+  takeAll({ club, blocks }) {
+    const { renderer: r, scene } = this, el = r.domElement, names = squadNames(club.id);
+    const who = (squad, role) => ({ team: 0, index: -1, role, number: SQUAD_NUMBERS[squad], squad, name: names[squad], yaw: 0 });
+    const shots = [[club, who(9, 'FWD'), 0], [club, who(9, 'FWD'), Math.PI], ...(club.away ? [[{ ...club, ...club.away }, who(7, 'MID'), 0]] : []), [club, who(0, 'GK'), 0]];
+    const views = shots.map(([c, p, turn], i) => {
+      const v = new PlayerView(p, c, scene, blocks);
+      v.label.visible = false; v.root.rotation.y = turn; v.root.position.set(0, 0, (shots.length - 1) / 2 * 0.95 - i * 0.95);
+      return v;
+    });
+    const w = shots.length * 0.95, h = 2.1, back = scene.background, camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 20);
+    camera.position.set(5, 0.98, 0); camera.lookAt(0, 0.98, 0);
+    scene.background = new THREE.Color('#5d5d58');
+    const k = Math.min(300, el.width / w, el.height / h), W = Math.floor(w * k), H = Math.floor(h * k), ratio = r.getPixelRatio();
+    r.setRenderTarget(null);
+    r.setScissorTest(true); r.setScissor(0, 0, W / ratio, H / ratio); r.setViewport(0, 0, W / ratio, H / ratio);
+    r.render(scene, camera);
+    r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(el, 0, el.height - H, W, H, 0, 0, W, H);
+    scene.background = back;
+    for (const v of views) this.drop(v, blocks);
+    return c.toDataURL('image/jpeg', 0.92);
+  }
+
+  drop(view, blocks) {
+    this.scene.remove(view.root);
+    view.root.traverse((o) => { if (blocks) o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
   }
 
   take({ who, club, blocks }) {
@@ -66,8 +103,7 @@ export class Portraits {
     out.imageSmoothingEnabled = px === SIZE;
     out.drawImage(el, 0, el.height - px, px, px, 0, 0, SIZE, SIZE);
 
-    scene.remove(view.root);
-    view.root.traverse((o) => { if (blocks) o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
+    this.drop(view, blocks);
     return this.canvas.toDataURL('image/jpeg', 0.9);
   }
 }
