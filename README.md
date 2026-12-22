@@ -30,7 +30,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume, music) |
+| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume, music, effects, your playlist) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
@@ -44,7 +44,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, defend and stamina, shown on the player card; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
-**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* you also choose **your position** (LB, CDM, ST and so on, from your formation), and can call for the ball.
+**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 
@@ -103,6 +103,8 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
+
+**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Volume, music and effects each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both; they are kept in your browser and never sent anywhere.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 
 ```bash
@@ -115,7 +117,7 @@ The site is plain static files served from the repository root: **Settings → P
 
 ## Cards, VAR, injuries and the bench
 
-Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards, and offsides or fouls on the way to a goal. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
+Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards, and offsides or fouls on the way to a goal. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off in Settings for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
 
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
 

@@ -13,4 +13,7 @@ The CC BY 4.0 files stay under that licence: keep the credit if you use them.
 
 ## Made for this game
 
+- `english`, `spanish`: a stand full of people singing, built by `chants.py`. The words are the game's own or everyday shouts, and the tunes are old and free: *When the Saints Go Marching In*, *Glory, Glory, Hallelujah*, *La Cucaracha* and the *Toreador Song* from Bizet's *Carmen*. The voices start as the speech programs espeak-ng and pico2wave. No recording of a real club's song is used: those belong to someone.
+- `samba`: the music of the cage, written for this game and played by `samba.py` on the FluidR3 instruments by Frank Wen (MIT licence).
+
 Everything else is built from scratch by `make.py`: kicks, touches, bounces, steps, slides, tackles, catches, net, posts, cage fence, whistle, drum, claps and the menu click. So are the voices in `ooh`, `groan` and `boo` (`crowd.py`).

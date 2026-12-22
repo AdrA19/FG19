@@ -19,14 +19,15 @@ import { Replay } from './replay.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen } from './clips.js';
 import { renderTacticsForm } from './tacticsUI.js';
-import { renderSquad, renderShape } from './squadUI.js';
+import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
+import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { crest } from './crest.js';
 import { statRow } from './cards.js';
 import { Portraits } from './render/portraits.js';
 import { Tutorial } from './tutorial.js';
-import { defaultTactics, positionName, playerAt, slotsOf, describe, MENTALITY } from './sim/tactics.js';
+import { defaultTactics, positionName, playerAt, describe, MENTALITY } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -36,7 +37,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, effects: 1, playlist: 'both', shuffle: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -218,16 +219,21 @@ function demoCamera() {
 const input = new Input(canvas);
 input.catching = () => running && !paused && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
 const audio = new Audio();
+const playlist = new Playlist(() => { drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length); });
 // Sound needs a click or a key first; from then on there is music in the menus.
-for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); audio.setVolume(settings.volume); }, true);
-document.addEventListener('visibilitychange', () => audio.sleep(document.hidden));
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
+document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('button') && !e.target.closest('#hud')) audio.click(); }, true);
-/** Full in the menus, low behind street football and practice, off at the stadium: that has a crowd. */
+/** Your own songs where you want them. Else the game's tune in the menus and behind practice, samba in the cage, and at the stadium only the crowd. */
 function updateMusic() {
   if (!audio.music) return;
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = pixelMode();
-  audio.music.setLevel(settings.music * (menus ? 0.8 : match.cage || match.opts.practice ? 0.3 : 0));
+  const mine = playlist.some && (settings.playlist === 'both' || settings.playlist === (running ? 'match' : 'home')), cage = running && match.cage;
+  playlist.shuffle = settings.shuffle;
+  playlist.setLevel(mine ? settings.music * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
+  audio.samba(mine || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
+  audio.music.setLevel(mine || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
 }
 let lastStep = 0;
@@ -273,8 +279,9 @@ function startMatch(forLeague = false, plan = false, lesson = null) {
   setVenue();
   match = new Match({
     arena: arenaFor(), practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
-    var: settings.var === 'on', injuries: settings.injuries === 'on', ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
-    playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
+    var: !!f || settings.var === 'on', injuries: !!f || settings.injuries === 'on', // always in the league
+    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
   running = true; syncCage();
@@ -295,7 +302,9 @@ function startMatch(forLeague = false, plan = false, lesson = null) {
   $('quit').textContent = f ? 'Quit (this match won’t count)' : 'Quit to home';
   document.body.classList.toggle('pro', settings.switching === 'off');
   running = true; paused = false;
-  audio.start(); audio.setVolume(settings.volume);
+  audio.start(); applySettings();
+  // The home end sings the way they do in its league.
+  audio.terraces = [['english', 'spanish'], ['english'], ['spanish']][board()[0].club.league];
   audio.fans = match.opts.practice ? 0 : match.cage ? 0.3 : 1;
   camState.cut = true;
   if (plan) { beforeKickoff = true; toggleTactics(true); return; }
@@ -349,7 +358,8 @@ function kickOff() {
 function applySwitching() {
   match.opts.autoSwitch = settings.switching === 'smart';
   match.opts.playerLock = settings.switching === 'off';
-  if (match.opts.playerLock) match.setHuman(match.atPosition(settings.position));
+  match.opts.position = settings.position; match.opts.spot = settings.spot;
+  if (match.opts.playerLock) match.setHuman(match.atPosition(settings.position, settings.spot));
   document.body.classList.toggle('pro', settings.switching === 'off');
 }
 function toggleTactics(on) {
@@ -554,7 +564,7 @@ function recordLeague() {
   saveLeague();
 }
 /** In the cage, or with it picked in the menu: some settings don't apply. */
-function syncCage() { document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
+function syncCage() { document.body.classList.toggle('league-match', running && leagueGame); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
 function syncMode() {
   document.body.dataset.mode = settings.mode;
   syncCage();
@@ -570,12 +580,12 @@ function initMenu() {
         // The same option can appear in both the menu and the pause screen.
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
-        if (key === 'var' && running) match.opts.var = settings.var === 'on';
-        if (key === 'injuries' && running) match.opts.injuries = settings.injuries === 'on';
+        if (key === 'var' && running && !leagueGame) match.opts.var = settings.var === 'on';
+        if (key === 'injuries' && running && !leagueGame) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'pixelSize') resize();
-        if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); }
+        if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
         if (key === 'venue' && !running) startDemo();
       });
@@ -627,31 +637,33 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('music', 'music'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean); bind('sides', 'sides', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('music', 'music'); bind('effects', 'effects'); bind('shuffle', 'shuffle', 'checked', Boolean);
+  $('songs-add').addEventListener('click', () => $('songs-file').click());
+  $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
+  $('songs-next').addEventListener('click', () => playlist.next());
+  bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean); bind('sides', 'sides', 'checked', Boolean);
 }
 const drawStats = (el, attrs) => { el.innerHTML = statRow(attrs); };
-/** The positions of the current formation, for playing one player only. */
+/** Your team on the pitch: click who you want to be, for playing one player only. */
 function drawPositions() {
+  if (settings.switching !== 'off') return;
   const cage = running ? match.cage : arenaFor() === 'cage';
-  const players = running ? match.teams[0].players : slotsOf(settings.tactics, cage).map((s) => ({ role: s.role, home: s }));
-  const names = [...new Set(players.map((p) => positionName(p, cage)))].filter((n) => n !== 'GK');
-  const mine = playerAt(players, settings.position, cage);
+  const club = running ? match.teams[0].club : CLUBS[settings.home] || CLUBS[0];
+  const players = running ? match.teams[0].players : lineUp(settings.tactics, club, cage);
+  const mine = playerAt(players, settings.position, cage, settings.spot);
   if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage)));
-  $('positions').replaceChildren(...names.map((n) => {
-    const b = document.createElement('button');
-    b.textContent = n;
-    b.classList.toggle('on', !!mine && positionName(mine, cage) === n);
-    b.addEventListener('click', () => {
-      settings.position = n; saveSettings();
+  renderChoice($('positions'), players, {
+    mine, cage, club, face: faceOf(club),
+    onPick: (p, at) => {
+      settings.position = at; settings.spot = p.index; saveSettings();
       if (running) applySwitching();
       drawPositions();
-    });
-    return b;
-  }));
+    },
+  });
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('music').value = settings.music; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('vol'), $('music')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
-function applySettings() { audio.setVolume(settings.volume); }
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('music').value = settings.music; $('effects').value = settings.effects; $('shuffle').checked = settings.shuffle; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('vol'), $('music'), $('effects')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function applySettings() { audio.setVolume(settings.volume, settings.effects); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
 

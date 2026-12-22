@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 SR = 44100
-SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent
+SRC, OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '.'), Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent
 rng = np.random.default_rng(90)
 
 
@@ -123,4 +123,5 @@ def main():
     save('boo-1', boo, 0.8)
 
 
-main()
+if __name__ == '__main__':
+    main()

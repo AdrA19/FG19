@@ -115,7 +115,7 @@ export function sendOff(m, p) {
   m.offsideFlags.delete(out);
   if (m.human === out) {
     const near = team.players.filter((q) => q.role !== ROLE.GK).sort((x, y) => x.pos.distXZ(b.pos) - y.pos.distXZ(b.pos))[0];
-    m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position) : near);
+    m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position, m.opts.spot) : near);
   }
   m.emit('squad', { team: team.id, changed, gone: out });
 }

@@ -19,7 +19,7 @@ const DIFFICULTY = {
   world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.92 },
 };
 
-const CAGE_NUMBERS = [1, 4, 8, 7, 9];
+export const CAGE_NUMBERS = [1, 4, 8, 7, 9];
 // Who takes part in practice (squad indices), by arena. Yours, then theirs.
 const PRACTICE_SQUADS = {
   full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
@@ -122,7 +122,7 @@ export class Match {
     }
     this.human = null;
     if (this.opts.humanTeam !== null && this.opts.humanTeam !== undefined) {
-      this.setHuman(this.atPosition(this.opts.position));
+      this.setHuman(this.atPosition(this.opts.position, this.opts.spot));
     }
     this.setupKickoff(this.opts.first); // the other side starts the second half
   }
@@ -130,10 +130,10 @@ export class Match {
   // Slot 9 is the striker in every formation; the cage's is the last slot.
   striker(team) { return team.players.find((p) => p.index === (this.cage ? 4 : 9)) || team.players[team.players.length - 1]; }
 
-  /** Your player for a position such as 'LB'; the striker if there is no such thing. */
-  atPosition(position) {
+  /** The one you play as: position is such as 'LB', spot tells two centre-backs apart. The striker if there is no such thing. */
+  atPosition(position, spot) {
     const t = this.teams[this.opts.humanTeam];
-    return (position !== 'GK' && playerAt(t.players, position, this.cage)) || this.striker(t);
+    return (position !== 'GK' && playerAt(t.players, position, this.cage, spot)) || this.striker(t);
   }
 
   // One predicted ball trajectory per tick, shared by all AI queries.

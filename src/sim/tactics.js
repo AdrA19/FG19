@@ -94,7 +94,9 @@ const NEAREST = {
   CM: ['CDM', 'CAM', 'LM'], CDM: ['CM', 'CB'], CAM: ['CM', 'ST'], CB: [], ST: [],
 };
 /** Who plays `position` (LB, CDM, ST...) or the closest to it; undefined if nobody does. */
-export function playerAt(players, position, cage = false) {
+export function playerAt(players, position, cage = false, spot = -1) {
+  const same = players.find((q) => q.index === spot && positionName(q, cage) === position);
+  if (same) return same;
   for (const want of [position, ...(NEAREST[position] || [])]) {
     const p = players.find((q) => positionName(q, cage) === want);
     if (p) return p;

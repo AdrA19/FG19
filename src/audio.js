@@ -5,18 +5,22 @@ import { Music } from './music.js';
 // How many versions there are of each: sounds/kick-1.mp3, kick-2.mp3, ...
 export const SOUNDS = {
   kick: 3, shot: 3, tap: 3, bounce: 2, step: 4, slide: 2, tackle: 2, catch: 2, net: 2, post: 2, fence: 2, whoosh: 1, whistle: 2, drum: 1, clap: 2, click: 1,
-  calm: 1, loud: 1, roar: 2, cheer: 2, chant: 1, applause: 1, ooh: 2, groan: 1, boo: 1,
+  calm: 1, loud: 1, roar: 2, cheer: 2, chant: 1, english: 3, spanish: 3, samba: 1, applause: 1, ooh: 2, groan: 1, boo: 1,
 };
 // Crowd that goes round without a seam, and how long one round is.
-const BEDS = { calm: 12, loud: 8.5 };
-// The drum and claps of the home end, in eighths: 1 drum, 2 clap.
-const CHANT = [1, 0, 1, 0, 2, 2, 0, 1, 1, 0, 1, 0, 2, 0, 2, 0], CHANT_STEP = 0.27;
+const BEDS = { calm: 12, loud: 8.5, samba: 57.6 };
+// Drum and claps between the songs, in eighths: 1 drum, 2 clap. `step`: seconds each.
+const RHYTHMS = {
+  english: { step: 0.2, line: [2, 0, 2, 0, 2, 2, 2, 0, 2, 2, 2, 2, 0, 1, 1, 0] },
+  spanish: { step: 0.23, line: [1, 0, 2, 1, 0, 2, 1, 0, 2, 0, 2, 0] },
+};
 const HERE = { vol: 1, pan: 0 };
 
 export class Audio {
   constructor() {
     this.ctx = null;
     this.excite = 0;
+    this.terraces = ['english', 'spanish']; // how the home end sings
     this.fans = 0; // 1 in a full stadium, less by the cage, none in practice
     this.chant = { wait: 9, left: 0, step: 0, next: 0 };
     this.clips = {}; // name: decoded versions
@@ -51,8 +55,11 @@ export class Audio {
     limit.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 256 - 2, a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.29 * Math.tanh((a - 0.7) / 0.29)); });
     this.master.connect(half).connect(limit).connect(ctx.destination);
     this.out = limit;
+    // Everything but the music, with a slider of its own.
+    this.effects = ctx.createGain();
+    this.effects.connect(this.master);
     this.crowd = ctx.createGain();
-    this.crowd.connect(this.master);
+    this.crowd.connect(this.effects);
 
     const white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), wd = white.getChannelData(0);
     for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
@@ -81,13 +88,13 @@ export class Audio {
   /** The page went out of sight, or came back. */
   sleep(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
 
-  setVolume(v) { if (this.master) this.master.gain.value = v; }
+  setVolume(all, effects) { if (this.master) { this.master.gain.value = all; this.effects.gain.value = effects; } }
 
   /**
    * Play one version of a sound, never the same twice running.
    * at: { vol, pan } of where it happens; rate: speed and pitch; secs: stop after so long.
    */
-  play(name, vol = 1, { at = HERE, rate = 1, vary = 0.05, delay = 0, secs = 0, fade = 0.8, which = null, bus = this.master, skip = 0, rise = 0 } = {}) {
+  play(name, vol = 1, { at = HERE, rate = 1, vary = 0.05, delay = 0, secs = 0, fade = 0.8, which = null, bus = this.effects, skip = 0, rise = 0 } = {}) {
     const list = this.clips[name]?.filter(Boolean);
     if (!this.on || !list?.length || vol * at.vol < 0.004) return null;
     let i = which ?? Math.floor(Math.random() * list.length);
@@ -132,7 +139,7 @@ export class Audio {
       const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain(), dur = i === list.length - 1 ? gap * 5 : gap * 1.6;
       o.type = type; o.frequency.value = 440 * 2 ** ((n - 69) / 12);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.01);
+      o.connect(g).connect(this.effects); o.start(t); o.stop(t + dur + 0.01);
     });
   }
   click() { this.play('click', 0.7, { vary: 0.03 }); }
@@ -145,10 +152,12 @@ export class Audio {
   /** From the stands: only once in a while the same reaction twice. */
   fromStands(name, vol, opts) {
     const now = this.ctx?.currentTime ?? 0;
-    if (now - (this.said[name] ?? -9) < 1.2) return;
+    if (now - (this.said[name] ?? -9) < 1.2) return null;
     this.said[name] = now;
-    this.shouts.push(this.play(name, vol, { bus: this.crowd, vary: 0.03, ...opts }));
+    const s = this.play(name, vol, { bus: this.crowd, vary: 0.03, ...opts });
+    this.shouts.push(s);
     if (this.shouts.length > 8) this.shouts.shift();
+    return s;
   }
   /** So close! */
   ooh() { this.fromStands('ooh', 0.75); this.react(0.6); }
@@ -189,29 +198,47 @@ export class Audio {
   }
 
   /** A stretch of crowd going round for ever. */
-  bed(clip, round) {
+  bed(clip, round, out = this.crowd) {
     const s = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     s.buffer = clip.buffer; s.loop = true;
     s.loopStart = 0.3; s.loopEnd = 0.3 + round;
     gain.gain.value = 0;
-    s.connect(gain).connect(this.crowd);
-    s.start(0, 0.3 + Math.random() * round);
+    s.connect(gain).connect(out);
+    s.start(0, 0.3 + (out === this.crowd ? Math.random() * round : 0));
     return { s, gain };
   }
 
-  /** Every so often the home end gets going: singing, or drum and claps, louder near goal. */
+  /** The samba of the cage, from the top each time it comes on. */
+  samba(v) {
+    const clip = this.clips.samba?.[0];
+    if (v && !this.street && clip) this.street = this.bed(clip, BEDS.samba, this.master);
+    if (!this.street) return;
+    const { s, gain, level } = this.street;
+    if (v === level) return;
+    this.street.level = v;
+    gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
+    if (!v) { s.stop(this.ctx.currentTime + 0.4); this.street = null; }
+  }
+
+  /** Every so often the home end gets going: a song, or drum and claps, louder near goal. */
   sing(dt, tension) {
     const c = this.chant;
     if (!c.left) {
       if ((c.wait -= dt) > 0) return;
-      c.wait = 16 + Math.random() * 18; c.step = 0;
-      if (Math.random() < 0.45) { this.fromStands('chant', 0.4 + tension * 0.2, { rise: 0.8 }); c.wait += 8; return; }
-      c.left = CHANT.length * (3 + Math.floor(Math.random() * 3));
+      c.wait = 9 + Math.random() * 14; c.step = 0;
+      const style = this.terraces[Math.floor(Math.random() * this.terraces.length)];
+      if (Math.random() < 0.72) {
+        const s = this.fromStands(Math.random() < 0.88 ? style : 'chant', 0.45 + tension * 0.2, { rise: 0.6, vary: 0.012 });
+        c.wait += s?.buffer.duration ?? 0;
+        return;
+      }
+      c.beat = RHYTHMS[style];
+      c.left = c.beat.line.length * (3 + Math.floor(Math.random() * 3));
     }
     const now = this.ctx.currentTime;
     if (c.next < now) c.next = now + 0.05;
-    for (; c.left && c.next < now + 0.2; c.next += CHANT_STEP, c.left--) {
-      const hit = CHANT[c.step++ % CHANT.length], opts = { delay: c.next - now, bus: this.crowd, vary: 0.02 };
+    for (; c.left && c.next < now + 0.2; c.next += c.beat.step, c.left--) {
+      const hit = c.beat.line[c.step++ % c.beat.line.length], opts = { delay: c.next - now, bus: this.crowd, vary: 0.02 };
       if (hit === 1) this.play('drum', 0.4 + tension * 0.25, opts); else if (hit === 2) this.play('clap', 0.35 + tension * 0.25, opts);
     }
   }

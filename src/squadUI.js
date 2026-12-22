@@ -3,15 +3,16 @@
 // another (or drop one on the other), and they trade places.
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
 import { SHIRT_NUMBERS, squadNames } from './sim/teams.js';
+import { CAGE_NUMBERS } from './sim/match.js';
 import { freeChanges } from './sim/squad.js';
 import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
 
 const LINES = [['FWD', 'Forwards'], ['MID', 'Midfielders'], ['DEF', 'Defenders'], ['GK', 'Goalkeeper']];
 
-/** An empty pitch, your goal at the bottom, with a key. Returns what to put players on. */
+/** An empty pitch, your goal at the bottom, with a key (people: with You and Energy too, or only 'you'). Returns what to put players on. */
 function pitch(el, people) {
   el.innerHTML = `<div class="tp"><svg viewBox="0 0 68 88" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H67V87H1ZM1 44H67M14 1V15H54V1M25 1V6H43V1M14 87V73H54V87M25 87V82H43V87"/><circle cx="34" cy="44" r="9"/></svg></div>
-    <p class="tp-key">${LINES.map(([k, text]) => `<span><i class="${k}"></i>${text}</span>`).join('')}${people ? '<span><i class="you"></i>You</span><span><i class="energy"></i>Energy</span>' : ''}</p>`;
+    <p class="tp-key">${LINES.map(([k, text]) => `<span><i class="${k}"></i>${text}</span>`).join('')}${people ? '<span><i class="you"></i>You</span>' : ''}${people === true ? '<span><i class="energy"></i>Energy</span>' : ''}</p>`;
   new ResizeObserver(() => spread(el.firstChild)).observe(el.firstChild);
   return el.firstChild;
 }
@@ -124,6 +125,31 @@ export function renderShape(el, tactics, club, onMove, face) {
     board.append(n);
   });
   resetButton(el, tactics, false, onMove);
+}
+
+/** Everyone in a game plan, before there is a match. */
+export function lineUp(tactics, club, cage) {
+  const names = squadNames(club.id);
+  return slotsOf(tactics, cage).map((home, index) => {
+    const number = (cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[index], squad = SHIRT_NUMBERS.indexOf(number);
+    return { index, role: home.role, home, number, squad, name: names[squad] };
+  });
+}
+/** Who do you want to be? Click them on the pitch. */
+export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
+  const board = pitch(el, 'you');
+  for (const p of players) {
+    const b = document.createElement('button'), at = positionName(p, cage), keeper = at === 'GK';
+    b.className = 'tok';
+    b.classList.toggle('me', p === mine);
+    b.setAttribute('aria-pressed', String(p === mine));
+    b.disabled = keeper;
+    b.innerHTML = smallCard(p, { at, role: p.role, club, face });
+    b.title = keeper ? 'The goalkeeper plays by themselves' : p === mine ? `${WORD[at]} (you)` : `Play as ${p.name}, ${WORD[at].toLowerCase()}`;
+    b.addEventListener('click', () => onPick(p, at));
+    place(b, p.home, cage);
+    board.append(b);
+  }
 }
 
 /**

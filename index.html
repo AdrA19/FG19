@@ -177,7 +177,7 @@
         <div class="row"><label>Player switching</label>
           <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
         <p class="note switch-note"><span data-is="smart">You’re always the player closest to the ball.</span><span data-is="manual">You only change player when you press Switch.</span><span data-is="off">Play one position all match and call for the ball.</span></p>
-        <div class="row solo-only"><label>Your position</label><div class="seg" id="positions"></div></div>
+        <div class="solo-only"><p class="choice-title">Click the player you want to be</p><div id="positions" class="choice"></div></div>
         <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
         <div class="row"><label>Theme</label>
           <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
@@ -192,12 +192,25 @@
         <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
         <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
         <div class="row"><label for="sides">Show whose goal and half is whose</label><input type="checkbox" id="sides"></div>
-        <div class="row no-cage"><label>VAR</label>
+        <div class="row no-cage own-rules"><label>VAR</label>
           <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div class="row no-cage"><label>Injuries</label>
+        <div class="row no-cage own-rules"><label>Injuries</label>
           <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        <p class="note no-cage">League matches always have VAR and injuries.</p>
         <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
+        <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
+        <div id="playlist" class="empty">
+          <h3>Your playlist</h3>
+          <p class="note">Add MP3, M4A or MP4 files to hear them in place of the game’s music. They stay in this browser.</p>
+          <ul id="songs"></ul>
+          <div class="playlist-buttons"><button id="songs-add" class="secondary">Add songs</button><button id="songs-next" class="secondary">Next song</button></div>
+          <input type="file" id="songs-file" accept=".mp3,.m4a,.mp4,audio/mpeg,audio/mp4,video/mp4" multiple hidden>
+          <p class="note" id="playlist-note" role="status"></p>
+          <div class="row"><label>Play it in</label>
+            <div class="seg" data-opt="playlist"><button data-v="both">Menus and matches</button><button data-v="home">Menus</button><button data-v="match">Matches</button><button data-v="off">Off</button></div></div>
+          <div class="row"><label for="shuffle">Shuffle</label><input type="checkbox" id="shuffle"></div>
+        </div>
         <p class="note">Crowd recordings by Gregor Quendel (CC BY 4.0), edited</p>
         </div>
     </section>
