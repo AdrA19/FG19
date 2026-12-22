@@ -39,6 +39,8 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, control, defend and stamina, shown on the player card; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
+**Keepers:** when a keeper picks the ball up, a big box appears around them. The other team has to stay out of it until the ball is gone; their own team can walk through.
+
 **Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less. With someone pressing you, spin and go round them: get to their other side with the ball and their ankles always go.
 
 **Player switching** is *Smart* by default: you are always the player closest to the ball, and a teammate who gets it is you at once. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
