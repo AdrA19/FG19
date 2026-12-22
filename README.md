@@ -5,7 +5,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 ## Play
 
 - **Online:** https://adra19.github.io/FG19/
-- **Offline:** press *Download the game* on the home page, or take `index.html` from here, and open it. The whole game is in that one file.
+- **Offline:** press *Download the game* on the home page, unpack it and open `FG19.html`, or take `index.html` from here. The whole game is in that one file.
 
 ## Controls
 
@@ -20,7 +20,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
-| Tab | First person: lock your view on to the ball, press again to unlock. With the ball at your feet, or while you line up a kick, you look around freely |
+| Tab | First person: lock your view on to the ball, press again to unlock. It also unlocks by itself when you get the ball |
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
@@ -55,7 +55,9 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 ## Saved replays
 
-Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4.
+Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
+
+*Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far.
 
 ## Graphics
 
