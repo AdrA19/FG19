@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
+import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
 import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
 const SKINS = ['#bb805a', '#89583d'];
-const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
-const DARK_SKIN = SKINS[1], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
+const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
+const DARK_SKIN = SKINS[1], DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -61,16 +61,18 @@ function foldsTexture() {
 let strands = null;
 function strandTexture() {
   if (strands) return strands;
-  const [c, g] = canvas(512, 128);
-  g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, 512, 128);
-  for (let i = 0; i < 700; i++) {
-    const x = Math.random() * 512, l = 215 * Math.random() + 40 | 0;
-    g.strokeStyle = `rgba(${l},${l},${l},0.45)`; g.lineWidth = 0.6 + Math.random() * 1.6;
-    g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 8, 64, x + (Math.random() - 0.5) * 24, 128); g.stroke();
+  const [c, g] = canvas(1024, 256);
+  // Dark at the roots (below), light at the tips, with thin light and dark hairs in it.
+  const r = g.createLinearGradient(0, 256, 0, 0);
+  r.addColorStop(0, '#4a4a4a'); r.addColorStop(0.35, '#8c8c8c'); r.addColorStop(0.75, '#d2d2d2'); r.addColorStop(1, '#eeeeee');
+  g.fillStyle = r; g.fillRect(0, 0, 1024, 256);
+  for (let i = 0; i < 1500; i++) {
+    const x = Math.random() * 1024;
+    g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.34)'; g.lineWidth = 0.8 + Math.random() * 2;
+    g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 5, 128, x + (Math.random() - 0.5) * 14, 256); g.stroke();
   }
   return (strands = colorTexture(c));
 }
-
 /** Tone-on-tone cloth patterns, a different one for each club: subtle lines in a shade of the shirt. */
 function weave(g, W, H, kind) {
   g.save();
@@ -250,15 +252,24 @@ function faceTexture(skin, hair, eye, style, seed) {
   soft(0, -69, 20, 6, shade, 0.26); // under the lip
   for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
 
-  // Short hair, fading out below the hairline in little strokes.
-  const fade = (style.sides ?? style.thick) < 0.005 ? 9 : 5;
-  g.fillStyle = g.strokeStyle = hair;
+  // Hair: solid where locks grow over it, shaved shorter and shorter down to the hairline, and little strokes at the edge.
+  const root = mix(hair, '#000000', style.buzz ? 0.22 : 0.45);
+  g.lineWidth = 1.2;
   for (let x = 0; x < W; x += 2) {
-    const a = Math.PI / 2 + paintAngle(x / W), y = Y(hairline(style, a) * 1000);
-    g.globalAlpha = 1; g.fillRect(x, 0, 2, y);
-    g.globalAlpha = 0.5; g.lineWidth = 1.2;
-    for (let n = 0; n < 3; n++) { g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + Math.random() * 5 - 2.5, y + Math.random() * fade * tall); g.stroke(); }
+    const a = Math.PI / 2 + paintAngle(x / W), low = hairline(style, a) * 1000, high = Math.max(low, hairline({ ...style, ...style.cut }, a) * 1000 + 6), y = Y(low), top = Y(high);
+    g.globalAlpha = 1; g.fillStyle = g.strokeStyle = root; g.fillRect(x, 0, 2, high - low > 8 ? top : y);
+    if (style.buzz) for (let n = 0; n < 40; n++) { g.globalAlpha = 0.16; g.fillStyle = Math.random() < 0.5 ? '#000000' : skin; g.fillRect(x + Math.random() * 2, Math.random() * top, 1.4, 1.8); }
+    if (high - low > 8) {
+      const fade = g.createLinearGradient(0, top, 0, y);
+      for (const [t, k] of [[0, 'ff'], [0.35, 'b8'], [0.7, '58'], [1, '00']]) fade.addColorStop(t, root + k);
+      g.globalAlpha = 1; g.fillStyle = fade; g.fillRect(x, top, 2, y - top);
+      for (let n = 0; n < 14; n++) { const t = Math.random(); g.globalAlpha = 0.5 * (1 - t); g.fillStyle = Math.random() < 0.6 ? root : skin; g.fillRect(x + Math.random() * 2, top + t * (y - top), 1.1, 2); }
+    } else {
+      g.globalAlpha = 0.5;
+      for (let n = 0; n < 3; n++) { g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + Math.random() * 5 - 2.5, y + Math.random() * 5 * tall); g.stroke(); }
+    }
   }
+  g.globalAlpha = 1;
   const lid = () => { g.moveTo(-14.5, -2.2); g.bezierCurveTo(-9, 5, 4, 8, 15.5, 1.2); };
   const ink = mix(skin, '#140805', 0.88), wide = 1.12 + (seed * 2.9 % 1) * 0.12, tilt = (seed * 4.7 % 1) * 0.1 - 0.02;
   for (const side of [-1, 1]) {
@@ -327,7 +338,7 @@ function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, soc
   const skin = mat(skinColor, 0.62);
   const hairTint = style.buzz ? mix(hairColor, skinColor, 0.12) : hairColor;
   const face = std({ map: faceTexture(skinColor, hairTint, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
-  const hair = mat(hairTint, 0.78, { ...(!style.buzz && { map: strandTexture() }), side: THREE.DoubleSide, vertexColors: false });
+  const hair = mat(hairTint, 0.75, { map: strandTexture(), side: THREE.DoubleSide, vertexColors: false });
   const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
@@ -403,9 +414,8 @@ export class PlayerView {
       const slots = kit(look);
       this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
       this.upper = skinnedMesh(upperWith(Math.floor((seed * 9.7 % 1) * HEADS.length)), UPPER_SLOTS.map((n) => slots[n]));
-      this.hair = new THREE.Mesh(style.geo, slots.hair);
+      this.hair = style.geo ? new THREE.Mesh(style.geo, slots.hair) : new THREE.Group();
       this.hair.castShadow = this.hair.receiveShadow = true;
-      if (style.bun) { const bun = new THREE.Mesh(BUN, slots.hair); bun.position.set(-0.13, 0.04, 0); this.hair.add(bun); }
     }
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
