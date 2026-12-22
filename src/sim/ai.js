@@ -269,7 +269,7 @@ function behindOf(p, owner) {
  * now and then a slide, when the ball is nearer than the player.
  */
 function challenge(m, team, p, owner, dt) {
-  if (p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return;
+  if (owner.holding || p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return;
   const d = p.pos.distXZ(m.ball.pos);
   if (d > 2.6) return;
   const behind = behindOf(p, owner);

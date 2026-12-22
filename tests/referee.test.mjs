@@ -133,6 +133,12 @@ for (const over of [0.8, -0.5]) {
   cage.swapPlayers(0, cage.teams[0].players[2], cage.teams[0].bench[0]);
   assert.equal(cage.teams[0].bench.length, 3, 'rolling changes in the cage');
 }
+for (const how of ['foul', 'hands']) for (let seed = 1; seed <= 12; seed++) { // into the keeper: always at least a yellow
+  const m = start({ seed }), by = m.teams[0].players[9], gk = m.teams[1].players[0]; m.opts.var = false;
+  if (how === 'foul') m.foul(by, gk, { hadBall: true });
+  else { m.ball.owner = gk; gk.holding = true; m.ball.pos.copy(gk.pos); by.pos.copy(gk.pos); by.pos.x += 0.8; by.tackleCd = by.stun = by.slide = 0; m.tackle(by); }
+  assert.equal(m.cards.length, 1, `${how} ${seed}`); assert.equal(m.restart.team, 1);
+}
 { // street rules: play on, and nothing else comes of it
   const m = start({ arena: 'cage' }); m.foul(m.teams[1].players[2], m.teams[0].players[3], { slide: true, hadBall: true });
   assert.equal(m.state, 'play'); assert.equal(m.restart, null);

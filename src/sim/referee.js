@@ -45,9 +45,11 @@ export function foul(m, by, on, how = {}) {
   const restart = (how = 'award') => { // the video check has been pause enough
     if (box) { const gx = m.goalX(by.team); m[how]('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m[how]('freekick', on.team, at);
   };
-  let card = strict(m) ? deserves(m, by, on, how, box) : null;
+  // Going into the goalkeeper is a yellow card, always.
+  const keeper = on.role === 'GK';
+  let card = strict(m) ? deserves(m, by, on, how, box) || (keeper ? 'yellow' : null) : null;
   // Already booked: mostly a last warning.
-  const warned = card === 'yellow' && !how.hurt && by.yellow > 0 && m.rng() < 0.7;
+  const warned = !keeper && card === 'yellow' && !how.hurt && by.yellow > 0 && m.rng() < 0.7;
   if (warned) card = null;
   // What the referee gives at first.
   let saidBox = box, saidCard = card, tight = false;
@@ -61,7 +63,7 @@ export function foul(m, by, on, how = {}) {
   // A foul on the edge of the box is always checked for a penalty, and most of
   // those well inside it. Nobody hears "penalty" until that is settled.
   const boxCheck = (tight && (box || saidBox)) || (box && hasVar(m) && m.rng() < 0.6);
-  m.emit('toast', { text: box && !boxCheck ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : 'FOUL' });
+  m.emit('toast', { text: box && !boxCheck ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : keeper ? 'FOUL ON THE KEEPER' : 'FOUL' });
   // A slide that took someone down gets a second look even when the first call was right.
   const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && !boxCheck && m.rng() < (card === 'yellow' ? 0.75 : 0.2));
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }

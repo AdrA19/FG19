@@ -315,16 +315,17 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
-// Next to someone with the ball you tackle by yourself, but not through their back.
-for (const behind of [false, true]) {
+// Tackling is up to you: nothing happens next to someone with the ball until you press.
+for (const press of [false, true]) {
   let went = 0;
-  for (let seed = 1; seed <= 6; seed++) {
+  for (let seed = 1; seed <= 4; seed++) {
     const s = setup(seed), tackle = s.m.tackle.bind(s.m);
     s.m.tackle = (p) => { if (p === s.h && p.tackleCd <= 0) went++; return tackle(p); };
-    s.foe.pos.set(1.3, 0, 0); s.foe.yaw = behind ? 0 : Math.PI; give(s.m, s.foe, behind ? 0.1 : -0.4);
-    s.tick(15, () => { if (s.m.ball.owner === s.foe) { s.foe.vel.set(0, 0, 0); s.foe.pos.set(1.3, 0, 0); s.foe.yaw = behind ? 0 : Math.PI; } });
+    s.foe.pos.set(1.3, 0, 0); s.foe.yaw = Math.PI; give(s.m, s.foe, -0.4); s.tick();
+    if (press) s.inp.press('KeyJ');
+    s.tick(15);
   }
-  check(behind ? went === 0 : went >= 6, `automatic tackles ${behind ? 'from behind' : 'from the front'}: ${went}`);
+  check(press ? went >= 4 : went === 0, `tackles ${press ? 'with' : 'without'} Pressure: ${went}`);
 }
 // A tackle takes more out of you than running flat out for as long, and a slide the most.
 {

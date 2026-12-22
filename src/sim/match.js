@@ -970,6 +970,7 @@ export class Match {
       if (d < TACKLE && b.pos.y < 0.8) { this.looseBall(p, 0.6); return true; }
       return false;
     }
+    if (o.team !== p.team && o.holding === true && d < TACKLE) { this.foul(p, o, { hadBall: true }); return false; } // the ball is in the keeper's hands
     if (o.team === p.team || o.holding) return false;
     p.spend('tackle', this.cage ? CAGE_TACKLE : 1);
     if (d > TACKLE) return false;

@@ -36,7 +36,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 | Button | You have the ball | A teammate has it | Opponents have it |
 | --- | --- | --- | --- |
-| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle (add Shift to sprint), and your teammates press with you; tap next to the carrier to tackle at once. Next to the carrier your player also tackles without any button, but never from behind |
+| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle (add Shift to sprint), and your teammates press with you; tap next to the carrier to tackle at once |
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
@@ -105,7 +105,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
-- `FG19.html`: the whole game packed into one file. Download it and open it, no server or connection needed. `npm run single` makes it again after a change (`single.mjs`; the tests fail if it is an old one).
+- `index.html`: the whole game packed into one file. It is the website, and also runs when you download it and open it, no server or connection needed. Don't edit it: change `game.html` (the page), `style.css` or `src/`, then `npm run single` makes it again (`single.mjs`; the tests fail if it is an old one). While you work, `npm start` and open `/game.html` to play straight from the source files.
 
 **What you see and hear:** goals, volleys, saves and misses each have their shout across the screen, and the match slows down for a moment when you change players. **What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 

@@ -1550,5 +1550,27 @@ requestAnimationFrame(frame);
 window.__touchline = { get match() { return match; }, get controller() { return controller; }, input, startMatch, show, get league() { return league; }, get demo() { return demo; }, get tutorial() { return tutorial; }, settings, setView: (v) => { viewMode = v; } };
 if (new URLSearchParams(location.search).has('autostart')) startMatch(); else show('home');
 
-// Save the game for offline play (the website only: the single-file version needs nothing).
-if (import.meta.url.endsWith('/src/main.js') && isSecureContext) navigator.serviceWorker?.register('sw.js').catch(() => {});
+// The packed game (single.mjs) is one file for the website, the artifact and your own disk.
+if (window.fg19copy && location.protocol !== 'file:') {
+  if (window === top && isSecureContext) { // the website: can be installed, and is kept for offline play
+    document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/192.png">');
+    navigator.serviceWorker?.register('sw.js').catch(() => {});
+  }
+  offerDownload();
+}
+/** A button on the home page that saves this very page as a file. */
+async function offerDownload() {
+  const btn = $('get'), text = btn.textContent;
+  const downloads = await window.claude?.use?.('downloads').catch(() => null); // in an artifact only Claude can save files
+  if (!downloads && window !== top) return;
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    const data = new Blob([window.fg19copy()], { type: 'text/html' });
+    if (downloads) {
+      try { await downloads.save({ filename: 'FG19.html', data }); btn.textContent = text; } catch { btn.textContent = 'Download was cancelled. Try again'; }
+      return;
+    }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: 'FG19.html' });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  });
+}
