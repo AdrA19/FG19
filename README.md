@@ -30,7 +30,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume) |
+| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume, music) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 

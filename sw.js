@@ -11,6 +11,7 @@ const FILES = [
   'src/input.js',
   'src/leagueUI.js',
   'src/main.js',
+  'src/music.js',
   'src/render/animate.js',
   'src/render/blocks.js',
   'src/render/body.js',

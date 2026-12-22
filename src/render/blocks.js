@@ -12,6 +12,7 @@ const CUBE = new THREE.BoxGeometry(1, 1, 1);
 /** Collects boxes, then draws them all at once. */
 class Blocks {
   list = [];
+  fans = [[], []]; // which boxes wear the home and away shirts
   /** Centre, size, colour, turn about y. */
   add(x, y, z, w, h, d, color, yaw = 0) { this.list.push([x, y, z, w, h, d, color, yaw]); }
   mesh() {
@@ -86,7 +87,7 @@ function stadium(b, clubs) {
 
   // Stepped stands with a boxy crowd
   const home = clubs[0].shirt, away = clubs[1].shirt;
-  const shirts = [home, home, home, away, '#e6e6e6', '#3d5a80', '#f2c230', '#2a2a2a'];
+  const shirts = ['#e6e6e6', '#3d5a80', '#f2c230', '#2a2a2a'];
   const ROWS = 11, depth = 2, rise = 1.5;
   for (const side of [0, 1, 2, 3]) {
     const alongX = side < 2, s = side % 2 ? 1 : -1;
@@ -98,7 +99,9 @@ function stadium(b, clubs) {
       for (let u = -len / 2 + 1; u < len / 2; u += 1.7) {
         if (Math.random() < 0.12) continue;
         const x = u + Math.random() * 0.4;
-        put(x, top + 0.5, out, 0.95, 1, 0.6, pick(shirts));
+        const who = Math.random(), fan = who < 0.375 ? 0 : who < 0.5 ? 1 : -1;
+        if (fan >= 0) b.fans[fan].push(b.list.length);
+        put(x, top + 0.5, out, 0.95, 1, 0.6, [home, away][fan] || pick(shirts));
         put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS));
       }
     }
@@ -165,7 +168,8 @@ export function buildBlockWorld(clubs) {
   if (ARENA === 'cage') cage(b); else stadium(b, clubs);
   markings(b, '#ffffff');
   goals(b);
-  scene.add(b.mesh());
+  const venue = b.mesh();
+  scene.add(venue);
   const sky = new Blocks();
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
@@ -202,6 +206,12 @@ export function buildBlockWorld(clubs) {
 
   return {
     scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
+    /** Dress the crowd in the colours of the two clubs playing. */
+    setClubs(playing) {
+      const c = new THREE.Color();
+      b.fans.forEach((boxes, i) => { c.set(playing[i].shirt); for (const n of boxes) venue.setColorAt(n, c); });
+      venue.instanceColor.needsUpdate = true;
+    },
     setDay(day) {
       scene.background.set(day ? '#8cc4ee' : '#0b1430');
       hemi.color.set(day ? '#ffffff' : '#aebfff'); hemi.intensity = day ? 1.9 : 1.15;

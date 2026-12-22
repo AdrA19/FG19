@@ -29,7 +29,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -169,6 +169,32 @@ function demoCamera() {
 
 const input = new Input(canvas);
 const audio = new Audio();
+// Sound needs a click or a key first; from then on there is music in the menus.
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); audio.setVolume(settings.volume); }, true);
+document.addEventListener('visibilitychange', () => audio.sleep(document.hidden));
+document.addEventListener('click', (e) => { if (e.target.closest?.('button') && !e.target.closest('#hud')) audio.click(); }, true);
+/** Full in the menus, low behind street football and practice, off at the stadium: that has a crowd. */
+function updateMusic() {
+  if (!audio.music) return;
+  const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
+  audio.music.chip = pixelMode();
+  audio.music.setLevel(settings.music * (menus ? 0.8 : match.cage || match.opts.practice ? 0.3 : 0));
+  audio.music.update();
+}
+let lastStep = 0;
+const sliding = new Set();
+/** Your own boots on the grass, and anyone sliding nearby. */
+function footSounds() {
+  const h = match.human;
+  for (const p of match.players) {
+    if (p.slide <= 0) sliding.delete(p);
+    else if (!sliding.has(p)) { sliding.add(p); if (!h || p.pos.distXZ(h.pos) < 25) audio.slide(); }
+  }
+  if (!h) return;
+  const n = Math.floor(h.animPhase / Math.PI), sp = h.vel.lenXZ();
+  if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) audio.step(viewMode === 'fps' ? sp : 0);
+  lastStep = n;
+}
 initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
@@ -208,6 +234,7 @@ function startMatch(forLeague = false) {
   document.body.classList.toggle('pro', settings.switching === 'off');
   running = true; paused = false;
   audio.start(); audio.setVolume(settings.volume);
+  audio.stands = !match.cage && !match.opts.practice;
   audio.whistle();
   if (viewMode === 'fps') input.lock();
   camState.cut = true;
@@ -403,7 +430,7 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('music', 'music'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean);
 }
 let statsOf = null; // whose numbers the player card shows
 function drawStats(el, attrs) {
@@ -434,8 +461,8 @@ function drawPositions() {
     return b;
   }));
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('vol')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('music').value = settings.music; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('vol'), $('music')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.volume); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
@@ -450,14 +477,16 @@ function toast(text, dur = 1.6) {
 function handleEvents() {
   for (const e of match.drainEvents()) {
     switch (e.type) {
-      case 'kick': audio.kick(e.strength); break;
+      case 'kick': audio.kick(e.strength); if (e.kind === 'shot' && e.strength > 20) audio.whoosh(e.strength); break;
+      case 'dribble': if (e.player === match.human) audio.tap(); break;
+      case 'catch': audio.glove(); break;
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4))); break;
-      case 'tackle': audio.kick(5); audio.react(0.2); break;
+      case 'tackle': audio.tackle(); audio.react(0.2); break;
       case 'whistle': audio.whistle(e.long); break;
       case 'shot': audio.react(0.5); break;
-      case 'save': audio.react(0.9); toast(e.caught ? 'SAVED' : 'PARRIED', 1); break;
+      case 'save': audio.glove(); audio.ooh(); toast(e.caught ? 'SAVED' : 'PARRIED', 1); break;
       case 'goal': {
-        audio.goal();
+        audio.goal(e.team === 0);
         const club = match.teams[e.team].club;
         const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
         goalAt = { time: match.time, scorer: e.scorer };
@@ -469,9 +498,13 @@ function handleEvents() {
       case 'restart':
         if (e.kind === 'kickoff' && match.human) { controller.yaw = match.human.yaw; controller.pitch = -0.08; } // everyone is back in place
         if (e.kind !== 'kickoff' && e.kind !== 'penalty') toast(e.text, 1.2);
+        if (e.kind === 'goalkick' && match.lastKick.kind === 'shot' && match.time - match.lastKick.time < 3) audio.ooh(); // just wide
+        if (e.kind === 'freekick' && e.team === 1) audio.boo();
+        if (e.kind === 'penalty') audio.react(1);
         break;
-      case 'toast': toast(e.text, 2.2); break;
+      case 'toast': toast(e.text, 2.2); if (e.text === 'HALF TIME') audio.applause(); break;
       case 'fulltime': {
+        audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
         if (leagueGame) recordLeague();
         const m = match;
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
@@ -920,6 +953,7 @@ function frame(now) {
       acc += dt;
       while (acc >= SIM_DT) { match.update(SIM_DT); replay.record(); acc -= SIM_DT; }
       handleEvents();
+      footSounds();
       // Goals are shown again once the players have celebrated for a moment.
       if (goalAt && match.state !== 'goal') goalAt = null;
       else if (goalAt && settings.replays && !match.opts.practice && match.time - goalAt.time > 1.8) goalReplay();
@@ -946,6 +980,7 @@ function frame(now) {
     for (const v of views) { v.setFirstPerson(false); v.update(camera, false, demo.ball.pos, sceneTime, 0); }
     drawBall(demo.ball, 1, dt);
   }
+  updateMusic();
   input.endFrame();
   world.skyTime.value = now / 1000;
   // Crowd bounces when excited
