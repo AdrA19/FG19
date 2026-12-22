@@ -560,12 +560,12 @@ function updateCamera(dt) {
   }
 }
 
-// A bright line along the path of the kick you are charging, ending in a ball.
+// A faint line along the path of the kick you are charging, ending in a ball.
 // Drawn over everything, so nothing hides it.
 const PATH_N = 40;
 const pathLine = new THREE.Group();
-const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-const pathEnd = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+const pathEnd = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, toneMapped: false }));
 ribbon.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_N * 6), 3));
 ribbon.geometry.setIndex(Array.from({ length: PATH_N - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
 ribbon.frustumCulled = pathEnd.frustumCulled = false;
@@ -797,7 +797,7 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
-  $('curl-ind').textContent = curl < 0 ? '⟲ curl left' : curl > 0 ? 'curl right ⟳' : '';
+  $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : '';
   if (h) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
@@ -821,7 +821,7 @@ function updateHUD(dt) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
       hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
     } else if (controller.charge && !input.touch) {
-      hint = `${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
+      hint = `Q / E: curve · ${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {

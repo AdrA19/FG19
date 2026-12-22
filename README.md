@@ -22,7 +22,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
 | Shift | Sprint (drains stamina) |
 | X | Close control / shield |
-| Q / E (hold) | Curl the next kick left / right |
+| Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim, and the line shows it |
 | Space | Jump (headers) |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |

@@ -5,7 +5,7 @@ import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.j
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
-  CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, G, SIM_DT, setArena,
+  CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
 import { thinkTeam } from './ai.js';
 
@@ -575,10 +575,10 @@ export class Match {
       elevBias = Math.max(0, power - 0.88) * 0.25 * (1.2 - a.shot);
       const right = new V3(-hz, 0, hx); // +90deg yaw = player's right
       spin.copy(right).scale(-power * 25); // topspin (dips)
-      spin.y = -curl * 55;
+      spin.y = -curl * (p.isHuman ? 130 : 55);
       elev = solveElevation(from, target, speed, spin);
       if (elev === null) elev = 0.6;
-      if (curl) {
+      if (curl && !p.isHuman) {
         // Compensate yaw a little so curl bends back toward the aim point.
         const bend = curl * 0.02 * Math.min(dist, 30) / 30;
         const ang = Math.atan2(hz, hx) - bend * 3;
@@ -614,10 +614,13 @@ export class Match {
       speed = Math.min(speed, 32);
       const right = new V3(-hz, 0, hx);
       spin.copy(right).scale(8); // backspin, lets it hang
-      spin.y = -curl * 30;
+      spin.y = -curl * (p.isHuman ? 90 : 30);
       err *= 1.2;
     }
-    return { kind, header, speed, elev, elevBias, yaw: Math.atan2(hz, hx), spin, err };
+    let yaw = Math.atan2(hz, hx);
+    // Your curled kicks start out wide and bend back to where you aimed.
+    if (curl && p.isHuman && kind !== 'pass') yaw += (0.5 * BALL_MAGNUS * spin.y * dist) / (speed * Math.cos(elev));
+    return { kind, header, speed, elev, elevBias, yaw, spin, err };
   }
 
   /** Where the ball would go if `p` kicked it now, struck cleanly: points up to where it lands. */
