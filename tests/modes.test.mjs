@@ -1,7 +1,7 @@
 // Cage football and practice mode.
 import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
-import { HALF_L, HALF_W, GOAL_W, CAGE_H, setArena } from '../src/sim/constants.js';
+import { HALF_L, HALF_W, GOAL_W, CAGE_H, FK_DIST, setArena } from '../src/sim/constants.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { console.error('FAIL', msg); ok = false; } };
@@ -110,23 +110,24 @@ for (const opts of [{}, { arena: 'cage' }, { playerLock: true, position: 'CB' },
   check(read(false) === read(true), 'a kick preview changed the prediction');
 }
 
-// A keeper with the ball in hand has a box to themselves: the other team is walked out and kept out, their own isn't.
+// A keeper with the ball in hand gets the room of a free kick: opponents walk off, no jumps, and stay off. Their own side may stay.
 for (const arena of ['full', 'cage']) {
-  const m = new Match({ arena, humanTeam: 0, seed: 3 }), gk = m.teams[1].players[0], [h, mate] = [m.human, m.teams[1].players[1]], gx = m.goalX(1), out = -Math.sign(gx);
+  const m = new Match({ arena, humanTeam: 0, seed: 3 }), gk = m.teams[1].players[0], h = m.human, foe = m.teams[0].players.find((p) => p !== h && p.role !== 'GK'), out = -Math.sign(m.goalX(1));
   m.state = 'play'; m.restart = null;
-  gk.pos.set(gx + out * 2, 0, 0); m.ball.reset(gk.pos.x, 0); m.ball.owner = gk; gk.holding = true; gk.ai.hold = 0;
-  h.pos.set(gk.pos.x + out * 1.5, 0, 0.5); mate.pos.set(gk.pos.x + out * 2, 0, -1);
-  const size = m.roomSize; let mateIn = 0;
-  for (let i = 0; i < 220; i++) {
+  gk.pos.set(m.goalX(1) + out * 2, 0, 0); m.ball.reset(gk.pos.x, 0); m.ball.owner = gk; gk.holding = true;
+  h.pos.set(gk.pos.x + out * 1.5, 0, 0.5); foe.pos.set(gk.pos.x - out * 0.5, 0, -1.5);
+  let step = 0;
+  for (let i = 0; i < 420; i++) {
+    const was = [h, foe].map((p) => p.pos.clone());
     gk.ai.hold = 0; h.input.move.set(-out, 0, 0); h.input.sprint = true;
     m.update(1 / 120);
-    if (i === 5) mateIn = Math.hypot(mate.pos.x - gk.pos.x, mate.pos.z - gk.pos.z);
+    if (i) step = Math.max(step, ...[h, foe].map((p, k) => p.pos.distXZ(was[k])));
   }
+  const at = [h, foe].map((p) => p.pos.distXZ(gk.pos));
+  console.log(`${arena}: keeper has it, you end up ${at[0].toFixed(1)} m off, a computer player ${at[1].toFixed(1)} m, fastest ${(step * 120).toFixed(1)} m/s`);
   check(m.keeperWithBall === gk, `${arena}: the keeper should still have it`);
-  check((h.pos.x - gk.pos.x) * out > size - 0.2 || Math.abs(h.pos.z - gk.pos.z) > size - 0.2, `${arena}: an opponent got into the keeper's box`);
-  check(mateIn < size, `${arena}: a teammate was pushed out of it`);
-  m.ball.owner = null; gk.holding = false;
-  check(!m.keeperWithBall, `${arena}: no ball, no box`);
+  check(Math.min(...at) > FK_DIST - 0.3, `${arena}: an opponent stayed too close to the keeper`);
+  check(step * 120 < 9, `${arena}: an opponent was thrown out instead of walking`);
 }
 
 setArena('full');

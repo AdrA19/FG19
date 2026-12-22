@@ -42,7 +42,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, control, defend and stamina, shown on the player card; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
-**Keepers:** when a keeper picks the ball up, a big box appears around them. The other team has to stay out of it until the ball is gone; their own team can walk through.
+**Keepers:** when a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
 
 **Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less. With someone pressing you, spin and go round them: get to their other side with the ball and their ankles always go.
 

@@ -594,6 +594,7 @@ export function thinkTeam(m, team, dt) {
     if (!owner && !rally) cover = null; // loose ball: just the closest goes
   }
 
+  const held = m.keeperWithBall, away = held && held.team !== team.id ? held : null;
   for (const p of team.players) {
     if (p.isHuman) continue;
     p.input.closeControl = false;
@@ -602,6 +603,15 @@ export function thinkTeam(m, team, dt) {
     if (p.role === ROLE.GK) { keeperThink(m, team, p, dt); continue; }
     if (p === owner) { carrierThink(m, team, p, dt); continue; }
     if (m.freeKick && m.freeKick.team !== team.id && m.time - m.freeKick.time < REACT) { p.input.move.set(0, 0, 0); continue; }
+
+    // Their keeper has it in hand: whoever is near turns and walks off, as at a free kick, and waits there.
+    if (!away) p.ai.leaving = false;
+    else if (p.ai.leaving ||= p.pos.distXZ(away.pos) < FK_DIST + 2 * K) {
+      const far = FK_DIST + 4 * K, way = m.wayOut(away, p, tmp);
+      const x = away.pos.x + way.x * far, z = clamp(away.pos.z + way.z * far, -HALF_W + 1, HALF_W - 1);
+      moveTo(p, x, z, { arrive: 2, rest: 1, face: p.pos.distXZ(away.pos) > FK_DIST ? faceToward(p, b.pos.x, b.pos.z) : null });
+      continue;
+    }
 
     // Expected pass receiver goes to meet the ball.
     if (m.passTarget === p && !owner) {

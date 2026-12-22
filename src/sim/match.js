@@ -591,7 +591,7 @@ export class Match {
       // keepers must stay in their box with the ball
       const gx = this.goalX(o.team);
       if (Math.abs(o.pos.x - gx) > BOX_DEPTH - 0.5) o.pos.x = gx + Math.sign(-gx) * (BOX_DEPTH - 0.5);
-      if (dt) this.giveRoom(o, dt);
+      if (dt) this.giveRoom(o);
       return;
     }
     if (o && (o.stun > 0 || o.slide > 0 || o.dive > 0 || o.pos.distXZ(b.pos) > 3.2)) b.owner = null;
@@ -1415,23 +1415,23 @@ export class Match {
   jump(p) { p.jump(); }
 
   // Change a team's game plan (pre-match or on the fly).
-  /** Half the side of the box nobody from the other team may enter while a keeper has the ball in hand. */
-  get roomSize() { return this.cage ? 3.5 : 8; }
   /** The keeper with the ball in hand, if there is one. */
   get keeperWithBall() { const o = this.ball.owner; return o?.role === ROLE.GK && o.holding === true ? o : null; }
-  /** The others can't get into the box around a keeper with the ball, and whoever was in it already is walked out. */
-  giveRoom(gk, dt) {
-    if (gk.role !== ROLE.GK || gk.holding !== true) return;
-    const size = this.roomSize, out = -Math.sign(this.goalX(gk.team)); // out: up the pitch
-    const deep = (at) => [size - (at.x - gk.pos.x) * out, size - Math.abs(at.z - gk.pos.z)]; // how far in: from the front, from the nearest side
+  /** Which way someone near the keeper leaves (a unit vector, into `out`): straight away from them, but never back towards the goal. */
+  wayOut(gk, q, out) {
+    const up = -Math.sign(this.goalX(gk.team)), z = q.pos.z - gk.pos.z, x = Math.max(0.3 * Math.abs(z), (q.pos.x - gk.pos.x) * up, 0.05), l = Math.hypot(x, z);
+    return out.set((x / l) * up, 0, z / l);
+  }
+  /** A keeper with the ball in hand gets the room of a free kick: the others walk off (see sim/ai.js), you are walked off, and nobody comes closer. */
+  giveRoom(gk) {
+    if (gk !== this.keeperWithBall) return;
     for (const q of this.opponents(gk.team)) {
-      const now = deep(q.pos);
-      if (Math.min(...now) <= 0) continue;
-      const was = deep(q.from), i = now[0] < now[1] ? 0 : 1, to = Math.max(0, Math.min(now[i], was[i] - 7 * dt)), by = now[i] - to;
-      if (i === 0) { q.pos.x += out * by; if (q.vel.x * out < 0) q.vel.x = 0; } else {
-        const side = Math.sign(q.pos.z - gk.pos.z) || 1;
-        q.pos.z = clamp(q.pos.z + side * by, -RUN_Z, RUN_Z); if (q.vel.z * side < 0) q.vel.z = 0;
-      }
+      const d = q.pos.distXZ(gk.pos);
+      if (d >= FK_DIST) continue;
+      const way = this.wayOut(gk, q, tmpA), was = Math.min(FK_DIST, q.from.distXZ(gk.pos)), on = q.vel.x * way.x + q.vel.z * way.z, least = q.isHuman ? 4 : 0;
+      if (d < was) q.pos.addScaled(way, was - d);
+      if (on < least) q.vel.addScaled(way, least - on);
+      q.pos.x = clamp(q.pos.x, -RUN_X, RUN_X); q.pos.z = clamp(q.pos.z, -RUN_Z, RUN_Z);
     }
   }
   setTactics(teamId, patch) {
