@@ -899,8 +899,8 @@ function handleEvents() {
     switch (e.type) {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind === 'shot' || e.kind === 'clear'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
-      case 'spill': audio.kick(3, heard(e.player.pos)); if (e.player === match.human) toast('Too sharp: you lost the ball', 1); break;
-      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); toast(e.player === match.human ? 'They broke your ankles!' : 'ANKLES BROKEN!', 1.4); break;
+      case 'spill': audio.kick(3, heard(e.player.pos)); break;
+      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); if (e.player === match.human) toast('Ankles!', 0.8); else toast('ANKLES BROKEN!', 1.4); break;
       case 'catch': audio.glove(heard(match.ball.pos)); break;
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4)), heard(match.ball.pos)); break;
       case 'tackle': audio.tackle(heard(e.player.pos)); audio.react(0.2); break;
