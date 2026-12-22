@@ -136,7 +136,10 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   const foe = m.teams[1].players[4], into = (end, last, kick) => { m.state = 'play'; m.restart = null; m.ball.owner = null; m.ball.lastTouch = last; m.lastKick = { time: m.time, ...kick }; m.ball.prev.set(end * 52, 1, 0); m.ball.pos.set(end * 53, 1, 0); m.drainEvents(); m.checkOutOfPlay(); return m.drainEvents().find((e) => e.type === 'goal'); };
   const mine = into(-dir, h, { player: h, kind: 'pass' }); assert.ok(mine.own && mine.team === 1 && mine.by === h && m.kickoffTeam === 0);
   const theirs = into(dir, foe, { player: foe, kind: 'clear' }); assert.ok(theirs.own && theirs.team === 0 && m.kickoffTeam === 1);
-  assert.equal(into(dir, m.teams[1].players[0], { player: h, kind: 'shot' }).scorer, h);
+  // Off anyone after your kick of any kind, or poked in as you run at goal: yours. Kicked in by them, or lost to them first: theirs.
+  const gk = m.teams[1].players[0], had = (...steps) => { m.setupKickoff(0); for (const [p, how] of steps) { m.time += 0.5; if (how === 'touch') m.touch(p); else { m.state = 'play'; m.restart = null; m.ball.reset(p.pos.x + 0.3, p.pos.z); m.ball.owner = p; m.update(1 / 120); if (how !== 'has') { m.ball.owner = p; p.stun = 0; m.kick(p, { kind: how, power: 0.6, target: p.pos.clone().set(dir * 52, 0, 0) }); } } } return into(dir, m.ball.lastTouch, m.lastKick).scorer; };
+  for (const how of ['shot', 'pass', 'lob', 'has']) for (const off of [gk, foe]) assert.equal(had([h, how], [off, 'touch']), h, `${how} in off ${off.role}`);
+  assert.equal(had([h, 'shot'], [foe, 'has']), null); assert.equal(had([h, 'has'], [foe, 'clear']), null);
   assert.match(saveShout(true, 30), /!/);
 }
 

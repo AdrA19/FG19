@@ -83,6 +83,7 @@ export class Match {
     this.players = [];
     this.goals = []; // { team, index, minute, name, assist }: index is null for an own goal, and name whose it was
     this.cards = []; // { team, color, name, minute }
+    this.touched = []; this.played = []; // by team: the last touch of any kind, and when one of them last had the ball or kicked it
     this.lastKick = { time: -10, player: null, kind: null };
     this.passTarget = null;
     this.passRequest = null; // {player, time} human calling for the ball
@@ -175,6 +176,7 @@ export class Match {
     if (this.opts.practice) { this.setupPractice(); return; }
     this.kickoffTeam = teamId;
     this.ball.reset(0, 0);
+    this.touched = []; this.played = [];
     this.ball.lastTouch = null;
     this.passTarget = null;
     this.offsideFlags.clear();
@@ -358,7 +360,8 @@ export class Match {
 
     for (const t of this.teams) thinkTeam(this, t, dt);
 
-    if (this.ball.owner) this.stats[this.ball.owner.team].possession += dt;
+    const has = this.ball.owner;
+    if (has) { this.stats[has.team].possession += dt; this.touched[has.team] = { player: has, time: this.time }; this.played[has.team] = this.time; }
 
     this.stepPlayers(dt, false);
 
@@ -678,6 +681,7 @@ export class Match {
     const before = this.ball.lastTouch;
     if (before && before !== p) this.fedBy = { player: before, name: before.name, time: this.time }; // an assist, if a goal comes of it
     this.ball.lastTouch = p;
+    this.touched[p.team] = { player: p, time: this.time };
   }
 
   looseBall(tackler, strength) {
@@ -932,6 +936,7 @@ export class Match {
     this.touch(p);
     if (isRestart && ['throw', 'corner', 'goalkick'].includes(this.restart.type)) { this.offsideFlags.clear(); this.nearLine?.clear(); } // never offside from these
     else this.snapshotOffside(p);
+    this.played[p.team] = this.time;
     this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot', volley: k.volley, set: isRestart ? this.restart.type : null, from: Math.hypot(this.attackGoalX(p.team) - b.pos.x, b.pos.z) };
     this.passTarget = spec.receiver || null;
     if (kind === 'shot') {
@@ -1192,10 +1197,10 @@ export class Match {
     t.score++;
     this.state = 'goal';
     this.stateTime = 0;
-    const last = this.ball.lastTouch, k = this.lastKick;
-    // In off the keeper or a defender: still the goal of whoever took the shot.
-    const shot = ['shot', 'header'].includes(k.kind) && k.player.team === teamId && this.time - k.time < 4 ? k.player : null;
-    const scorer = last?.team === teamId ? last : shot;
+    // An own goal is one that a defender kicked in, or had at their feet. In off
+    // them, or poked away from an attacker, it is the goal of that attacker.
+    const last = this.ball.lastTouch, mine = this.touched[teamId];
+    const scorer = last?.team === teamId ? last : mine && mine.time > (this.played[1 - teamId] ?? -99) ? mine.player : null;
     this.countOnTarget(teamId);
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;

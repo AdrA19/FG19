@@ -143,7 +143,7 @@ for (const over of [0.8, -0.5]) {
   const m = start(), [a, b] = [m.teams[0].players[6], m.teams[0].players[9]];
   m.touch(a); m.touch(b); m.scoreGoal(0);
   assert.deepEqual([m.goals[0].name, m.goals[0].assist], [b.name, a.name]);
-  m.touch(m.teams[1].players[3]); m.scoreGoal(0); // off a defender
+  m.time += 1; m.played[1] = m.time; m.touch(m.teams[1].players[3]); m.scoreGoal(0); // an own goal: a defender had it, and put it in
   assert.deepEqual([m.goals[1].index, m.goals[1].name, m.goals[1].assist], [null, m.teams[1].players[3].name, null]);
   m.state = 'play'; m.opts.var = false; const by = m.teams[1].players[6], on = m.teams[0].players[6];
   for (const p of [by, on]) p.pos.set(-10, 0, 0);
