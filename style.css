@@ -140,6 +140,9 @@ kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(
 .act[data-action=lob], .act[data-action=switch] { --c: var(--blue); }
 .act[data-action=slide] { --c: var(--slate); }
 .act b { position: relative; }
+/* "Pressure" is the longest label: keep it clear of the ring */
+body:not(.touch) .act[data-action=press] { font-size: 10.5px; }
+body.pixel:not(.touch) .act[data-action=press] { font-size: 9px; }
 .act i { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
 .act i::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.45; transform: scaleY(var(--p)); transform-origin: bottom; }
 .act.down { transform: scale(0.94); box-shadow: inset 0 0 0 6px var(--c); }
