@@ -4,6 +4,7 @@ import { Match } from '../src/sim/match.js';
 import { Host } from '../src/net/host.js';
 import { Replica } from '../src/net/guest.js';
 import { cleanPlan, readSnapshot, other } from '../src/net/wire.js';
+import { Link } from '../src/net/link.js';
 import { CLUBS } from '../src/sim/teams.js';
 
 let ok = true;
@@ -81,6 +82,14 @@ for (const [arena, together] of [['cage', false], ['cage', true], ['full', false
   check(m.teams.every((x) => x.players.length === 11), 'or change who plays');
   check(JSON.stringify(cleanPlan({ formation: '__proto__', press: 9, mentality: 'x', shape: { 2: { x: 1e9, z: 'a' }, a: 1 }, evil: 1 })) === '{"shape":{"2":{"x":52,"z":0}}}', 'a plan is only a plan');
   for (const buf of [null, 'x', new ArrayBuffer(3), new ArrayBuffer(24), new ArrayBuffer(100), new ArrayBuffer(4096)]) check(readSnapshot(buf, true) === null || buf.byteLength === 4096, 'no picture');
+}
+
+// The public server hangs up on messages that don't look like the PeerJS library's own.
+{
+  const l = new Link({}), out = [];
+  l.tell = (m) => out.push(m); l.to = 'fg19-ABCDE'; l.talk = 'dc_1';
+  l.pass('CANDIDATE', { candidate: { candidate: 'x' } });
+  check(out[0].dst === l.to && out[0].payload.type === 'data' && out[0].payload.connectionId === 'dc_1', 'a message for the server');
 }
 
 if (!ok) process.exit(1);

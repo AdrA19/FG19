@@ -28,7 +28,7 @@ export class Link {
     this.signal(`fg19-${code}`, () => this.on.code(code), () => { if (tries > 1) this.make(tries - 1); else this.fail('service'); });
   }
   join(code) {
-    this.to = `fg19-${code}`;
+    this.to = `fg19-${code}`; this.talk = `dc_${random(10)}`;
     this.signal(`${this.to}-${random(8)}`, () => this.call(), () => this.fail('service'));
   }
 
@@ -48,16 +48,18 @@ export class Link {
       else if (m.type === 'ID-TAKEN') { this.ws = null; ws.close(); taken(); }
       else if (m.type === 'ERROR') this.fail('service');
       else if (m.type === 'EXPIRE') { if (!this.hosting) this.fail('code'); }
-      else if (m.type === 'LEAVE') { if (m.src === this.to && !this.up) { if (this.hosting) this.again(); else this.fail('full'); } }
+      else if (m.type === 'LEAVE') { if (m.src === this.to && !this.up && this.hosting) this.again(); }
       else this.heard(m).catch(() => { if (!this.hosting) this.fail('blocked'); else this.again(); });
     };
   }
+  /** Everything that goes to the other one looks as it does from the PeerJS library: the server hangs up on anything else. */
+  pass(type, payload, dst = this.to, connectionId = this.talk) { this.tell({ type, dst, payload: { ...payload, type: 'data', connectionId } }); }
   tell(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
 
   peer() {
     const pc = this.pc = new RTCPeerConnection({ iceServers: ICE });
     this.waiting = [];
-    pc.onicecandidate = ({ candidate }) => { if (candidate && pc === this.pc) this.tell({ type: 'CANDIDATE', dst: this.to, payload: { candidate } }); };
+    pc.onicecandidate = ({ candidate }) => { if (candidate && pc === this.pc) this.pass('CANDIDATE', { candidate }); };
     pc.onconnectionstatechange = () => {
       if (pc !== this.pc || pc.connectionState !== 'failed') return;
       if (this.up) this.fail('left'); else if (this.hosting) this.again(); else this.fail('blocked');
@@ -85,20 +87,21 @@ export class Link {
     const pc = this.peer();
     this.timer = setTimeout(() => this.fail('blocked'), 25000);
     await pc.setLocalDescription(await pc.createOffer());
-    this.tell({ type: 'OFFER', dst: this.to, payload: { sdp: pc.localDescription.sdp } });
+    this.pass('OFFER', { sdp: { type: 'offer', sdp: pc.localDescription.sdp }, label: this.talk, reliable: true, serialization: 'raw', browser: 'chrome' });
   }
   async heard({ type, src, payload }) {
     if (type === 'OFFER' && this.hosting) {
-      if (this.pc) { this.tell({ type: 'LEAVE', dst: src }); return; } // someone is coming in already
-      this.to = src;
+      if (this.pc) { this.pass('CANDIDATE', { candidate: { candidate: 'full', sdpMid: '0' } }, src, String(payload.connectionId)); return; } // someone is coming in already
+      this.to = src; this.talk = String(payload.connectionId);
       const pc = this.peer();
       this.timer = setTimeout(() => { if (!this.up) this.again(); }, 25000);
-      await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp });
+      await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp.sdp });
       await this.candidates();
       await pc.setLocalDescription(await pc.createAnswer());
-      this.tell({ type: 'ANSWER', dst: src, payload: { sdp: pc.localDescription.sdp } });
+      this.pass('ANSWER', { sdp: { type: 'answer', sdp: pc.localDescription.sdp }, browser: 'chrome' });
     } else if (src !== this.to || !this.pc) return;
-    else if (type === 'ANSWER') { await this.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp }); await this.candidates(); }
+    else if (type === 'ANSWER') { await this.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp.sdp }); await this.candidates(); }
+    else if (type === 'CANDIDATE' && payload.candidate?.candidate === 'full') this.fail('full');
     else if (type === 'CANDIDATE') { this.waiting.push(payload.candidate); await this.candidates(); }
   }
   /** Ways to reach them can come before the rest does. */
@@ -114,7 +117,6 @@ export class Link {
   close() {
     this.done = true;
     clearTimeout(this.timer); clearInterval(this.beat);
-    if (this.hosting === undefined && this.to && !this.up) this.tell({ type: 'LEAVE', dst: this.to });
     const { ws, pc } = this;
     this.ws = this.pc = null;
     ws?.close();
