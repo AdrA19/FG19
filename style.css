@@ -1,5 +1,7 @@
 /* Sonion theme: ivory and white panels, slate text, clay-orange accent.
    One font for everything: Source Serif 4, or JetBrains Mono in pixel mode. */
+@font-face { font-family: "Source Serif 4"; src: url(vendor/fonts/source-serif-4.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(vendor/fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
 :root {
   --ivory: #FAF9F5;
   --white: #FFFFFF;

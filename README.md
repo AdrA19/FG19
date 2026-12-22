@@ -7,6 +7,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 ## Play
 
 - **Online:** enable GitHub Pages for this repo (see below), then open `https://<user>.github.io/<repo>/`.
+- **Offline:** open the online version once while connected; after that it also starts without internet. Your browser's *Install* or *Add to Home Screen* puts it with your apps. (New files must be listed in `sw.js`; a test checks this.)
 - **Locally:** serve the folder over HTTP (ES modules don't load from `file://`):
   ```bash
   python3 -m http.server 8000

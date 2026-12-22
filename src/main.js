@@ -969,3 +969,6 @@ requestAnimationFrame(frame);
 // Hooks for automated testing / debugging.
 window.__touchline = { get match() { return match; }, get controller() { return controller; }, input, startMatch, show, get league() { return league; }, get demo() { return demo; }, settings, setView: (v) => { viewMode = v; } };
 if (new URLSearchParams(location.search).has('autostart')) startMatch(); else show('home');
+
+// Save the game for offline play (the website only: the single-file version needs nothing).
+if (import.meta.url.endsWith('/src/main.js') && isSecureContext) navigator.serviceWorker?.register('sw.js').catch(() => {});
