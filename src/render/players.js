@@ -408,9 +408,9 @@ export class PlayerView {
     }
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
-    // Small differences in build.
-    const size = isGK ? 1.04 : 0.965 + (seed * 3.1 % 1) * 0.07;
-    root.scale.set(size * (0.98 + (seed * 1.7 % 1) * 0.05), size, size * (0.97 + (seed * 2.3 % 1) * 0.07));
+    // Very small differences in build.
+    const size = isGK ? 1.015 : 0.985 + (seed * 3.1 % 1) * 0.03;
+    root.scale.set(size * (0.98 + (seed * 1.7 % 1) * 0.03), size, size * (0.98 + (seed * 2.3 % 1) * 0.03));
     // Tall faces, some more than others.
     if (blocks) bones.head.scale.y = 1.12; else bones.head.scale.set(1, 1.04 + (seed * 6.7 % 1) * 0.07, 1.02 + (seed * 7.9 % 1) * 0.07);
     this.animator = new Animator(player);

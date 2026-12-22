@@ -14,24 +14,34 @@ const side = (table, i, at) => along(table.map((r) => [r[0], r[i]]), at);
 /** Two limbs share a picture, the left one first: which, and how far round from the outside (-0.5 to 0.5). */
 const limb = (u) => { const left = u < 0.5, k = left ? u * 2 : u * 2 - 1; return [left, left ? k - 0.5 : k < 0.5 ? k : k - 1]; };
 
+// The strip between front and back lies over the shoulders: its middle, RIDGE, is
+// the line from the neck to the sleeve. How far down the sheet the middle of the
+// front and of the back is at each v, and how wide the shirt is up there.
+const RIDGE = 183, DOWN_FRONT = [[0, 13], [0.03, 16.5], [0.065, 20], [1, 195]], DOWN_BACK = [[0, 17], [0.03, 20], [0.065, 24], [1, 180]];
+const WIDE = [[0, 24], [0.03, 36], [0.065, 57], [0.1, 66], [0.16, 72]];
+const FRONT_LIES = [[0, 15], [0.03, 17], [0.065, 20], [1, 180]], BACK_LIES = [[0, 15], [0.03, 18], [0.065, 22], [1, 184]], WIDE_LIES = [[0, 25], [0.03, 38], [0.065, 60], [0.1, 67], [0.16, 69]];
+const ease = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+/** On the shoulders [across, down] go by how far a point is from that line; further down, straight round the body. */
+function overShoulder(off, v, down, round, wide = WIDE) { // off: -0.25 to 0.25 from the middle of the front or back
+  const turn = off * Math.PI * 2, body = ease(0.055, 0.12, v), ahead = Math.max(0, Math.cos(turn)) ** 0.9;
+  const flat = Math.sign(off) * Math.abs(Math.sin(turn)) ** 0.9 * along(wide, v);
+  return [flat + (off * round - flat) * body, along(down, v) * (ahead + (1 - ahead) * body)];
+}
 // Where on the sheet each point (u round, v down) of a part comes from, for both
 // ways the game has laid them out. The tables say how far the cloth reaches, so
 // that nothing is read from the empty sheet around it.
-const FRONT = [[345, 41], [378, 67], [500, 70]], BACK = [[140, 65], [225, 64], [262, 41]];
-const SLEEVE = [[97, 20, 97], [110, 8, 104], [120, 6, 112], [150, 14, 110]];
+const FRONT = [[321, 67], [352, 64], [376, 67], [500, 73]], BACK = [[136, 67], [172, 61], [208, 61], [232, 67], [246, 69], [256, 49], [268, 47], [280, 54], [292, 63], [321, 67]];
+const SLEEVE = [[85, 42, 90], [90, 33, 96], [96, 20, 100], [102, 13, 103], [108, 9, 108], [120, 4, 113], [150, 10, 110]];
 const LEG = [[395, -78, 72], [420, -80, 74], [445, -86, 92], [470, -78, 90], [492, -64, 78]];
 const lying = { // the shirt on its side, the front to the right
   shirt(u, v) {
-    if (u < 0.5) { // the neck is to the left
-      const off = (0.25 - u) * 276, x = Math.abs(off) < 20 ? Math.max(350, 305 + 196 * v) : 305 + 196 * v, reach = along(FRONT, x);
-      return [x, 194 + clamp(off, -reach, reach)];
-    }
-    const off = (u - 0.75) * 276, x = Math.abs(off) < 20 ? Math.min(304, 330 - 190 * v) : 330 - 190 * v, reach = along(BACK, x);
-    return [x, 193 + clamp(off, -reach, reach)];
+    const front = u < 0.5, [across, down] = overShoulder(u - (front ? 0.25 : 0.75), v, front ? FRONT_LIES : BACK_LIES, 276, WIDE_LIES);
+    const x = front ? 321 + down : 321 - down, reach = along(front ? FRONT : BACK, x);
+    return [x, 193.5 + (front ? -1 : 1) * clamp(across, -reach, reach)];
   },
   sleeves(u, v) { // the outside of the arm is in the middle of its piece
-    const [left, round] = limb(u), x = 98 + 54 * v;
-    return [left ? x : 319 - x, clamp(62 + (left ? -round : round) * 104, side(SLEEVE, 1, x), side(SLEEVE, 2, x))];
+    const [left, round] = limb(u), x = 85 + 65 * v;
+    return [left ? x : 319 - x, clamp(51 + (left ? -round : round) * 104, side(SLEEVE, 1, x), side(SLEEVE, 2, x))];
   },
   shorts(u, v) { // each leg is cut open on the inside, and the seam down the outside is in the middle
     const [left, round] = limb(u), y = 396 + 96 * v, [a, b] = [side(LEG, 1, y), side(LEG, 2, y)];
@@ -42,18 +52,6 @@ const lying = { // the shirt on its side, the front to the right
 const FRONT2 = [[180, 62], [200, 64], [220, 70], [232, 78], [242, 91], [378, 91]], BACK2 = [[2, 72], [112, 72], [124, 60], [178, 60]];
 const SLEEVE2 = [[350, 168, 220], [360, 157, 231], [372, 146, 245], [385, 121, 264], [438, 121, 265]];
 const LEG2 = [[388, -78, 77], [410, -82, 80], [440, -98, 95], [456, -105, 108], [507, -105, 108]];
-// The strip between front and back lies over the shoulders: its middle, RIDGE, is
-// the line from the neck to the sleeve. How far down the sheet the middle of the
-// front and of the back is at each v, and how wide the shirt is up there.
-const RIDGE = 183, DOWN_FRONT = [[0, 13], [0.03, 16.5], [0.065, 20], [1, 195]], DOWN_BACK = [[0, 17], [0.03, 20], [0.065, 24], [1, 180]];
-const WIDE = [[0, 24], [0.03, 36], [0.065, 57], [0.1, 66], [0.16, 72]];
-const ease = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-/** On the shoulders [across, down] go by how far a point is from that line; further down, straight round the body. */
-function overShoulder(off, v, down, round) { // off: -0.25 to 0.25 from the middle of the front or back
-  const turn = off * Math.PI * 2, body = ease(0.07, 0.17, v), ahead = Math.max(0, Math.cos(turn)) ** 0.9;
-  const flat = Math.sign(off) * Math.abs(Math.sin(turn)) ** 0.9 * along(WIDE, v);
-  return [flat + (off * round - flat) * body, along(down, v) * (ahead + (1 - ahead) * body)];
-}
 const standing = { // the older one: the shirt upright in the middle, its back above it, upside down
   shirt(u, v) {
     const front = u < 0.5, [across, down] = overShoulder(u - (front ? 0.25 : 0.75), v, front ? DOWN_FRONT : DOWN_BACK, front ? 368 : 292);
@@ -74,7 +72,7 @@ const standing = { // the older one: the shirt upright in the middle, its back a
 // stripes run there: 'y' down the sheet, 'x' across it. `one`: the cloth on the
 // near side is enough to go by (at the other there is a hem).
 const BADGES = {
-  lying: { shirt: { box: [347, 153, 372, 177], run: 'x' }, shorts: { box: [374, 462, 398, 488], run: 'y', one: true } },
+  lying: { shirt: { box: [346, 153, 373, 184], run: 'x' }, shorts: { box: [374, 462, 398, 488], run: 'y', one: true } },
   standing: { shirt: { box: [268, 206, 304, 243], run: 'y' }, shorts: { box: [134, 464, 160, 504], run: 'y', one: true } },
 };
 export const LAYOUTS = { lying: { from: lying, collar: [341, 193], cuff: [25, 40] }, standing: { from: standing, collar: [340, 20], cuff: [432, 190] } };

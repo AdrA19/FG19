@@ -55,7 +55,8 @@ export class Portraits {
     const shots = [[club, who(9, 'FWD'), 0], [club, who(9, 'FWD'), Math.PI], ...(club.away ? [[{ ...club, ...club.away }, who(7, 'MID'), 0]] : []), [club, who(0, 'GK'), 0]];
     const views = shots.map(([c, p, turn], i) => {
       const v = new PlayerView(p, c, scene, blocks);
-      v.label.visible = false; v.root.rotation.y = turn; v.root.position.set(0, 0, (shots.length - 1) / 2 * 0.95 - i * 0.95);
+      v.label.visible = false; v.root.scale.setScalar(1); // all the same size, to compare the kits
+      v.root.rotation.y = turn; v.root.position.set(0, 0, (shots.length - 1) / 2 * 0.95 - i * 0.95);
       return v;
     });
     const w = shots.length * 0.95, h = 2.1, back = scene.background, camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 20);
