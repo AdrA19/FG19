@@ -65,8 +65,6 @@ Play with one friend, each on your own device: open **Online**, press *Get a cod
 - If your friend leaves your game, the computer plays on for them. If the one who made the game leaves, the match is over.
 - The two devices talk directly to each other (WebRTC), so each can see the other's internet address. The free public [PeerJS](https://peerjs.com) server only brings them together, and its relay helps when two networks don't let them connect directly. If that service is down, you can't join.
 
-The match runs in the browser of the one who made the game (`src/net/host.js`); the friend's browser shows a copy (`src/net/guest.js`) in which their own player moves at once and the rest follows.
-
 ## Saved replays
 
 Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
@@ -106,11 +104,15 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 
 ## Cards, VAR, injuries and the bench
 
-Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
+Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them, and make up to five substitutions. In the cage there are no cards and changes are unlimited.
 
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
 
 After a foul, or when the ball goes behind, play runs on for a moment before the ball is put down. **Show whose goal and half is whose** in Settings turns the tags over the goals and the names on the minimap off. There are four difficulties: Amateur, Normal, Pro and World class. **Opponent keeper** has the same four levels of its own, apart from the rest of their team.
+
+## Sound and music
+
+Goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. The home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, starting with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 
 ## Credits
 
