@@ -80,6 +80,18 @@ for (let i = 0; i < 11; i++) for (const playerLock of [false, true]) {
   assert.equal(c.m.restart.type, 'penalty');
 }
 
+// While a penalty is waited for: nobody else in the box, and the keeper stands still.
+for (const team of [0, 1]) {
+  const m = start(), gx = m.attackGoalX(team), taker = team === 0 ? m.human : m.teams[1].players[9];
+  m.beginRestart('penalty', team, new V3(gx - Math.sign(gx) * 11, 0, 0), taker);
+  const gk = m.teams[1 - team].players[0];
+  for (let i = 0; i < 1.5 / DT; i++) {
+    m.update(DT);
+    assert.ok(gk.vel.lenXZ() < 0.05 && Math.abs(gk.pos.z) < 0.1, 'the keeper waits on the line');
+    for (const p of m.players) if (p !== taker && p !== gk) assert.ok(Math.abs(p.pos.x - gx) > BOX_DEPTH, `${p.name} is in the box`);
+  }
+}
+
 // A tight offside the flag missed: the goal is taken away. Onside: it stands.
 for (const over of [0.8, -0.5]) {
   const m = start(), kicker = m.teams[0].players[6], fwd = m.teams[0].players[9];

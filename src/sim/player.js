@@ -28,6 +28,7 @@ export class Player {
     this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, keeper: 0.3 }, attrs);
 
     this.pos = new V3();
+    this.from = new V3(); // where they were a step ago
     this.vel = new V3();
     this.yaw = 0; // facing direction
     this.stamina = 1;

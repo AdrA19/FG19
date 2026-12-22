@@ -1,6 +1,6 @@
 import { V3, clamp, angleDiff } from './vec.js';
 import { ROLE } from './player.js';
-import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, FK_DIST, SCALE as K, SHOOT_SCALE } from './constants.js';
+import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, CIRCLE_R, FK_DIST, SCALE as K, SHOOT_SCALE } from './constants.js';
 
 const tmp = new V3();
 const tmp2 = new V3();
@@ -347,6 +347,23 @@ function giveRoom(m, team, p, at) {
 }
 const REACT = 0.35; // seconds to see where a free kick is going
 
+/**
+ * Where to wait while a penalty is taken: both sides in a line outside the box
+ * and the arc, the taker's own defenders back near halfway. Null for keepers.
+ */
+export function penaltySpot(m, p, out) {
+  if (p.role === ROLE.GK) return null;
+  const { team, taker } = m.restart, gx = m.attackGoalX(team), away = -Math.sign(gx);
+  const stays = (q) => q.team === team && q.role === ROLE.DEF;
+  if (stays(p)) return out.set(-away * 4 * K, 0, p.home.z * 0.7 * m.teams[team].attackDir);
+  const line = (id) => m.teams[id].players.filter((q) => q !== taker && q.role !== ROLE.GK && !stays(q));
+  const theirs = line(1 - team).length, i = line(p.team).indexOf(p);
+  // Every other place is for the side taking it.
+  const place = p.team === team ? i + Math.floor((theirs - line(team).length) / 2) + 0.5 : i;
+  const z = clamp((place - (theirs - 1) / 2) * 4, 1 - HALF_W, HALF_W - 1);
+  return out.set(gx + away * (BOX_DEPTH + (Math.abs(z) < CIRCLE_R ? CIRCLE_R * 0.52 : 1.5)), 0, z);
+}
+
 function restartThink(m, team, dt) {
   const r = m.restart;
   const b = m.ball;
@@ -377,6 +394,11 @@ function restartThink(m, team, dt) {
         if (opt) m.kick(p, { kind: r.type === 'throw' ? 'throw' : opt.kind, power: 0.5, target: opt.mate.pos.clone(), receiver: opt.mate });
         else m.kick(p, { kind: 'lob', power: 0.8, target: new V3(b.pos.x + dir * 25, 0, b.pos.z * 0.5) });
       }
+      continue;
+    }
+    if (r.type === 'penalty') { // everyone waits, the keeper on the line
+      if (penaltySpot(m, p, tmp)) moveTo(p, tmp.x, tmp.z, { arrive: 1, rest: 1, face: faceToward(p, b.pos.x, b.pos.z) });
+      else { p.input.move.set(0, 0, 0); p.input.sprint = false; p.input.faceYaw = faceToward(p, b.pos.x, b.pos.z); }
       continue;
     }
     if (p.role === ROLE.GK) { keeperThink(m, team, p, dt); continue; }

@@ -7,7 +7,7 @@ import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
-import { thinkTeam } from './ai.js';
+import { thinkTeam, penaltySpot } from './ai.js';
 import { makeBench, swapPlayers, aiSubs, SUBS } from './squad.js';
 import { foul, endReview, closeCall, goalReview, VAR_TIME } from './referee.js';
 
@@ -251,12 +251,14 @@ export class Match {
     const labels = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
     this.emit('restart', { kind: type, team: teamId, text: labels[type] });
     if (type === 'penalty') {
-      // everyone else out of the box
+      // Everyone straight to where they wait for it.
       const gx = this.attackGoalX(teamId);
       for (const p of this.players) {
         if (p === taker) continue;
-        if (p.role === ROLE.GK && p.team !== teamId) { p.pos.set(gx - Math.sign(gx) * 0.2, 0, 0); p.yaw = Math.atan2(0, -gx); continue; }
-        if (Math.abs(p.pos.x - gx) < BOX_DEPTH + 2) p.pos.x = gx - Math.sign(gx) * (BOX_DEPTH + 2 + this.rng() * 4);
+        if (penaltySpot(this, p, tmpA)) p.pos.set(tmpA.x, 0, tmpA.z);
+        else if (p.team !== teamId) p.pos.set(gx - Math.sign(gx) * 0.25, 0, 0);
+        p.vel.set(0, 0, 0);
+        p.yaw = Math.atan2(at.z - p.pos.z, at.x - p.pos.x);
       }
     }
   }
@@ -370,6 +372,7 @@ export class Match {
     for (const p of this.players) {
       if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; }
       const wasSliding = p.slide > 0;
+      p.from.copy(p.pos);
       p.step(dt, this.ball.owner === p);
       if (wasSliding && p.slide <= 0) p.stun = !p.isHuman ? 0.45 : p.input.sprint ? 0 : p.input.pressing ? 0.12 : 0.45;
     }
@@ -438,8 +441,16 @@ export class Match {
     }
     if (r.type === 'penalty') {
       const gk = this.teams[1 - r.team].players[0];
-      const gx = this.attackGoalX(r.team);
+      const gx = this.attackGoalX(r.team), edge = BOX_DEPTH + 0.4;
       gk.pos.x = gx - Math.sign(gx) * 0.25;
+      for (const p of this.players) { // nobody else in the box, you included
+        if (p !== t && p !== gk && Math.abs(p.pos.x - gx) < edge && Math.abs(p.pos.z) < BOX_W / 2 + 0.4) p.pos.x = gx - Math.sign(gx) * edge;
+      }
+    }
+    // Anyone held back is standing still, not running on the spot.
+    for (const p of this.players) {
+      const v = p.vel.lenXZ(), real = Math.hypot(p.pos.x - p.from.x, p.pos.z - p.from.z) / dt;
+      if (real < v * 0.5) p.vel.scale(real / v);
     }
   }
 
