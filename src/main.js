@@ -1327,7 +1327,7 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
-  $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : controller.follows ? 'locked on the ball' : '';
+  $('curl-ind').textContent = [controller.locked && 'ball locked', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
   $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
