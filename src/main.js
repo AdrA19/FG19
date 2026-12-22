@@ -647,7 +647,7 @@ function updateHUD(dt) {
     const r = match.restart;
     if (match.state === 'restart' && r && r.taker === h) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
-      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
+      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {
@@ -675,6 +675,7 @@ function updateHUD(dt) {
       const m = Math.max(Math.abs(nx), Math.abs(ny)) || 1;
       const ex = (nx / m) * 0.9, ey = (ny / m) * 0.9;
       arrow.style.transform = `translate(${(ex * 0.5 + 0.5) * innerWidth}px, ${(-ey * 0.5 + 0.5) * innerHeight}px) rotate(${Math.PI / 2 - ang}rad)`;
+      $('ball-dist').style.transform = `translateX(-50%) rotate(${ang - Math.PI / 2}rad)`; // the arrow turns, the number stays upright
       $('ball-dist').textContent = `${Math.round(h.pos.distXZ(bp))}m`;
     }
   } else arrow.classList.add('hidden');
@@ -770,7 +771,9 @@ function frame(now) {
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);
     if (me) me.setFirstPerson(false);
-    const w = input.touch ? 180 : 300, hh = input.touch ? 102 : 170, x = (innerWidth - w) / 2, y = 12;
+    // Fill the frame, wherever the stylesheet puts it (GL counts y from the bottom).
+    const r = $('feetcam-frame').getBoundingClientRect();
+    const x = r.left, y = innerHeight - r.bottom, w = r.width, hh = r.height;
     renderer.setScissorTest(true);
     renderer.setScissor(x, y, w, hh);
     renderer.setViewport(x, y, w, hh);

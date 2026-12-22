@@ -98,7 +98,8 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #hint { position: absolute; bottom: 194px; left: 50%; transform: translateX(-50%); font-size: 15px; color: var(--text-2); padding: 5px 14px; white-space: nowrap; }
 #hint:empty { display: none; }
 
-#feetcam-frame { position: absolute; bottom: 12px; left: 50%; width: 300px; height: 170px; transform: translateX(-50%); border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
+/* Sits right on top of the player card (under it on touch, where the card is at the top). */
+#feetcam-frame { position: absolute; left: 16px; bottom: 78px; width: 300px; height: 170px; border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
 #feetcam-frame span { position: absolute; top: 4px; left: 8px; font-family: var(--font); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--slate); background: var(--glass); padding: 1px 6px; border-radius: 4px; }
 
 /* Controls panel on the right side (H to hide) */
@@ -149,7 +150,7 @@ kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(
 .touch #stamina { min-width: 90px; }
 .touch #hint { bottom: 122px; font-size: 13px; }
 .touch #toast { font-size: 34px; }
-.touch #feetcam-frame { width: 180px; height: 102px; }
+.touch #feetcam-frame { top: 104px; bottom: auto; left: 12px; width: 180px; height: 102px; }
 .touch #actions { right: 18px; bottom: 18px; width: 178px; height: 168px; display: block; }
 .touch .act { position: absolute; font-size: 14px; margin: 0; width: 76px; height: 76px; }
 .touch .act[data-slot="0"] { right: 0; bottom: 0; width: 88px; height: 88px; }
