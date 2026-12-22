@@ -928,7 +928,7 @@ function pace(dt) {
   if (match.state !== 'play') slowFor = 9;
   const ease = (from, secs) => { const u = clamp((slowFor - from) / secs, 0, 1); return u * u * (3 - 2 * u); };
   // Slowest on the way there, still slow for a moment as you arrive, then off again.
-  return 0.2 + 0.2 * ease(glide.time, 0.15) + 0.6 * ease(glide.time + 0.45, 0.35);
+  return 0.2 + 0.2 * ease(glide.time, 0.15) + 0.6 * ease(glide.time + 0.25, 0.25);
 }
 function stepGlide(dt) {
   if (match.state !== 'play') glide.t = 1;

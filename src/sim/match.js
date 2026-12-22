@@ -963,6 +963,7 @@ export class Match {
     p.kickAnim = 0.8;
     p.kickKind = 'tackle';
     const b = this.ball;
+    p.kickSide = Math.cos(p.yaw) * (b.pos.z - p.pos.z) - Math.sin(p.yaw) * (b.pos.x - p.pos.x) >= 0 ? 1 : -1; // the foot nearest to it
     const o = b.owner;
     const d = p.pos.distXZ(b.pos);
     if (!o) {

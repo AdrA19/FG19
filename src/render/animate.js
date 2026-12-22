@@ -85,7 +85,7 @@ function footPath(u, g) {
   ];
 }
 
-const KICK_TIME = { touch: 0.26, tackle: 0.45, header: 0.45, throw: 0.5, pass: 0.46 };
+const KICK_TIME = { touch: 0.26, tackle: 0.6, header: 0.45, throw: 0.5, pass: 0.46 };
 const FALL = {
   bx: -0.45, by: -0.0, brz: -1.4, brx: 0, px: 0, py: 0.15, pz: 0, sz: 0.12, cz: 0.12, sx: 0, cx: 0, sy: 0, cy: 0.1,
   l0a: 0.1, l0h: 0.25, l0k: -0.85, l0f: -0.7, l0t: 0, l1a: -0.12, l1h: -0.05, l1k: -0.2, l1f: -0.9, l1t: 0, l0w: 0, l1w: 0,
@@ -146,7 +146,7 @@ export class Animator {
     mix(out, OVER, this.fade('over', p.holding === 'over', 18, dt));
     this.cheer(this.fade('cheer', p.celebrate > 0 && free, 7, dt), time);
     mix(out, JUMP, this.fade('jump', p.pos.y > 0.04 && free, 16, dt));
-    this.strike(dt, v, charge);
+    this.strike(dt, v, charge, near < 2 ? ball : null);
 
     mix(out, SLIDE, this.fade('slide', p.slide > 0, p.slide > 0 ? 16 : 7, dt));
     mix(out, FALL, this.fade('fall', fallen, fallen ? 9 : 6, dt));
@@ -261,7 +261,7 @@ export class Animator {
     else mix(out, { a0o: 0.4, a1o: 0.4, a0s: 2.75, a1s: 2.75, a0e: 0.25, a1e: 0.25, cz: 0.16, sz: 0.08, by: beat * 0.24 }, w); // arms up, jumping
   }
 
-  strike(dt, v, charge) {
+  strike(dt, v, charge, ball) {
     const p = this.p, out = this.pose;
     // Winding up while the human holds the button, mostly when not running.
     const wind = this.fade('wind', charge > 0 ? 0.35 + 0.65 * charge : 0, 10, dt) * (1 - 0.75 * smooth(2, 6, v));
@@ -269,7 +269,7 @@ export class Animator {
 
     if (p.kickAnim > this.lastKickAnim + 0.01) {
       const kind = p.kickKind || 'shot';
-      this.kick = { t: 0, kind, side: p.kickSide > 0 ? 1 : 0, T: KICK_TIME[kind] || 0.58 };
+      this.kick = { t: 0, kind, side: p.kickSide > 0 ? 1 : 0, T: KICK_TIME[kind] || 0.58, to: ball ? clamp(-sin(p.yaw) * (ball.x - p.pos.x) + cos(p.yaw) * (ball.z - p.pos.z), -0.35, 0.35) : 0 };
     }
     this.lastKickAnim = p.kickAnim;
     const K = this.kick;
@@ -289,14 +289,28 @@ export class Animator {
       const s = curve([[0, 2.9], [0.14, 1.7], [0.5, 0.8]], t);
       Object.assign(q, { a0o: 0.05, a1o: 0.05, a0s: s, a1s: s, a0e: 0.45, a1e: 0.45, sz: -0.12, cz: -0.15 });
       support = 0;
+    } else if (kind === 'tackle') {
+      // A lunge: down low on a bent standing leg, the other stretched out along
+      // the ground to the ball, side of the foot first, arms wide for balance.
+      const k = t / this.lastStrike.T, low = curve([[0, 0.25], [0.2, 1], [0.5, 0.95], [1, 0]], k);
+      const by = -0.27 * low, floor = ANKLE_Y - (HIP_Y - HIP_DROP + by), hip = out1 * 0.1;
+      const reach = curve([[0, 0], [0.2, 0.6], [0.5, 0.56], [1, 0.05]], k);
+      q.bx = 0.1 * low; q.by = by;
+      solveLeg(q, i, reach, floor + curve([[0, 0.12], [0.2, 0.035], [0.5, 0.02], [0.75, 0.08], [1, 0]], k), (this.lastStrike.to - hip) * low * 0.8, 0.22 * low);
+      solveLeg(q, j, -0.3 * low, floor + 0.05 * low, -out1 * 0.07 * low, -0.55 * low);
+      q[`l${i}w`] = -out1 * 0.8 * low; q[`l${j}w`] = out1 * 0.25 * low;
+      q.px = 0; q.pz = 0; q.py = out1 * 0.28 * low; q.sy = -out1 * 0.2 * low; q.cy = -out1 * 0.3 * low;
+      q.sx = out1 * 0.1 * low; q.cx = out1 * 0.08 * low; q.sz = -0.2 * low; q.cz = -0.16 * low;
+      q[`a${i}o`] = 0.2 + 0.65 * low; q[`a${i}s`] = -0.6 * low; q[`a${i}e`] = 0.55;
+      q[`a${j}o`] = 0.2 + 0.75 * low; q[`a${j}s`] = 0.65 * low; q[`a${j}e`] = 0.6;
     } else {
-      const volley = kind === 'volley', pass = kind === 'pass', soft = kind === 'touch', tackle = kind === 'tackle';
-      const top = soft ? 0.45 : tackle ? 0.95 : pass ? 0.72 : volley ? 1.75 : 1.4;
+      const volley = kind === 'volley', pass = kind === 'pass', soft = kind === 'touch';
+      const top = soft ? 0.45 : pass ? 0.72 : volley ? 1.75 : 1.4;
       const T = this.lastStrike.T;
       const k = t / T;
       q[`l${i}h`] = curve([[0, soft ? 0.05 : -0.2], [0.09, top * 0.4], [0.28, top], [0.5, top * 0.85], [1, 0.25]], k);
       q[`l${i}k`] = curve([[0, soft ? -0.5 : -1.05], [0.12, -0.3], [0.26, -0.06], [0.5, -0.25], [1, -0.6]], k);
-      q[`l${i}f`] = pass ? 0.05 : soft ? -0.2 : tackle ? 0.2 : curve([[0, -0.75], [0.3, -0.7], [1, -0.1]], k);
+      q[`l${i}f`] = pass ? 0.05 : soft ? -0.2 : curve([[0, -0.75], [0.3, -0.7], [1, -0.1]], k);
       q[`l${i}t`] = 0;
       q[`l${i}w`] = pass ? -out1 * 0.85 : 0; // side of the foot
       q[`l${i}a`] = pass ? 0 : out1 * (volley ? 0.4 : 0.1) * sin(PI * k); // a volley comes round from the side
@@ -304,19 +318,18 @@ export class Animator {
         q[`l${j}h`] = 0.1; q[`l${j}k`] = -0.42; q[`l${j}f`] = 0.32; q[`l${j}t`] = 0; q[`l${j}a`] = -out1 * 0.05;
         const twist = out1 * sin(PI * min(1, k * 1.15)) * (pass ? 0.18 : 0.4);
         q.py = twist * 0.7; q.sy = -twist * 0.4; q.cy = -twist * 0.9;
-        const back = volley ? 0.34 : kind === 'lob' || kind === 'clear' || kind === 'punt' ? 0.24 : pass || tackle ? -0.02 : -0.1;
+        const back = volley ? 0.34 : kind === 'lob' || kind === 'clear' || kind === 'punt' ? 0.24 : pass ? -0.02 : -0.1;
         q.sz = back * 0.6; q.cz = back * 0.5;
         const swing = sin(PI * min(1, k * 1.1));
         q[`a${j}o`] = 0.55 + 0.4 * swing; q[`a${j}s`] = 0.2 + 0.7 * swing; q[`a${j}e`] = 0.45;
         q[`a${i}o`] = 0.45; q[`a${i}s`] = -0.2 - 0.6 * swing; q[`a${i}e`] = 0.5;
-        if (tackle) q.by = -0.1;
       } else support = 0;
     }
     const amount = w * (kind === 'touch' ? 0.7 : 1);
     const other = legKeys[j];
     mix(out, q, amount, KEYS.filter((key) => !other.includes(key)));
     // Keep some of the run in the standing leg.
-    mix(out, q, amount * support * (1 - 0.5 * smooth(3, 7, v)), other);
+    mix(out, q, kind === 'tackle' ? amount : amount * support * (1 - 0.5 * smooth(3, 7, v)), other);
   }
 
   dive(w, down) {

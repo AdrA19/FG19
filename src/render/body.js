@@ -133,6 +133,11 @@ const boxy = (v) => Math.sign(v) * Math.abs(v) ** BOXY;
 
 /** How far the features stand out (mm) at height y and z to the side (mm). */
 const hill = (d, r) => Math.exp(-((d / r) ** 2));
+/** The eye: behind the edge of the lids it drops back into the head, and the ball sits down in there. */
+function eyeball(y, z) {
+  const r = Math.hypot((z - 0.5) / 17.5, (y - 0.6) / 7.4), lids = 2.4 * hill(r - 1.14, 0.2);
+  return r > 1 ? lids : lids + Math.min(1, (1 - r) * 4) * (-9 + 4.5 * (1 - r * r));
+}
 function relief(y, z, shape) {
   const s = Math.abs(z), at = (sy, sz, ry, rz, k) => k * hill(y - sy, ry) * hill(s - sz, rz);
   // The nose: from between the brows out to the tip, then sharply back under.
@@ -140,9 +145,9 @@ function relief(y, z, shape) {
   const ridge = (2 + 16 * down ** 1.25) * under * under * (3 - 2 * under) * (y < 26 ? 1 : 0) * Math.min(1, (26 - y) / 10);
   const wide = (6.5 + 4 * down ** 3) * (1 + (shape.nose || 0));
   return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
-    + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
-    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 5.5, 18, -3.8) + at(-91, 0, 11, 14, 6.5 + shape.chin) + at(-95, 15, 9, 8, 3) // mouth, lips, the dip under them, a square chin
-    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 13, 12, -3.6) + at(-66, 56, 12, 12, 2.6); // cheekbones, the hollow below them, the corner of the jaw
+    + at(9, 31, 12, 17, -8) + at(27, 25, 6.5, 22, 4.6) + eyeball(y - 8, s - 31.5) // sockets, brow, and the eyes in them
+    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 5.5, 18, -3.8) + at(-91, 0, 11, 16, 5.5 + shape.chin * 0.7) + at(-95, 15, 10, 10, 2) // mouth, lips, the dip under them, a square chin
+    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 15, 14, -1.9) + at(-66, 56, 15, 15, 1); // cheekbones, the hollow below them, the corner of the jaw
 }
 /** Point on the face at height y and angle t from straight ahead. */
 function skull(y, t, shape = HEADS[0]) {
@@ -162,7 +167,7 @@ function head(shape = HEADS[0]) {
   const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) + (shape.cheek || 0) * hill(y + 0.013, 0.03)), v];
   const ys = [], low = -0.024, down = 26, under = [0.03, 0.1, 0.28, 0.6, 1];
   for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
-  for (let y = 0.048; y > low; y -= 0.0033) ys.push(y);
+  for (let y = 0.048; y > low; y -= y < 0.021 && y > -0.004 ? 0.0014 : 0.0033) ys.push(y); // finer where the eyes are
   const upper = ys.length, v = (y) => (y - HEAD_BOTTOM) / (HEAD_TOP - HEAD_BOTTOM);
   // From the cheeks down the rows bend to follow the jaw, so its edge is a clean line. Then in under it, to the neck.
   const edge = Array.from({ length: 97 }, (_, s) => {
@@ -175,8 +180,10 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
     if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
+    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.2 * step(0.55, 1.25, k) ** 1.5; // the edge of the jaw is rounded off
+    p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
     if (r < upper + down) return fit([...p, v(y)]);
-    const i = under[r - upper - down], nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036;
+    const i = under[r - upper - down];
     return fit([p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.012 * i * i, p[2] + (nz - p[2]) * i, v(y)]);
   });
 }

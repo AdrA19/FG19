@@ -218,14 +218,15 @@ function faceTexture(skin, hair, eye, style, seed) {
     }
   };
   soft(47, -14, 20, 13, '#d2503a', 0.12); // cheeks
-  soft(48, -44, 14, 15, shade, 0.3); // hollow of the cheek
+  soft(48, -44, 16, 17, shade, 0.16); // hollow of the cheek
   soft(0, -89, 14, 9, pale, 0.34); // light on the chin
-  soft(48, -66, 14, 9, pale, 0.22); // and on the corner of the jaw
-  soft(27, -76, 8, 14, shade, 0.2); // either side of the chin
+  soft(48, -66, 16, 11, pale, 0.1); // and on the corner of the jaw
+  soft(27, -76, 10, 14, shade, 0.1); // either side of the chin
   soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
   soft(0, 52, 44, 20, pale, 0.3); // forehead
   soft(22, 14, 9, 8, shade, 0.28); // beside the bridge of the nose
-  soft(33, 17, 20, 7, shade, 0.22); // under the brow
+  soft(32, 17.5, 21, 8, shade, 0.7); // under the brow
+  soft(31, 7, 24, 15, shade, 0.65); // down in the socket
   soft(0, -38, 15, 6, shade, 0.2); // under the nose
   soft(0, -69, 18, 5, shade, 0.42); // under the lip
   for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
@@ -250,7 +251,8 @@ function faceTexture(skin, hair, eye, style, seed) {
       g.fillStyle = mix(eye, '#0c0705', 0.6); g.beginPath(); g.arc(0.2, 0.4, 6.6, 0, 7); g.fill();
       g.fillStyle = eye; g.beginPath(); g.arc(0.2, 0.2, 5.4, 0, 7); g.fill();
       g.fillStyle = '#0b0706'; g.beginPath(); g.arc(0.2, 0.4, 2.9, 0, 7); g.fill();
-      g.lineWidth = 5; g.strokeStyle = 'rgba(30,12,8,0.4)'; g.beginPath(); lid(); g.stroke(); // the lid's shadow
+      g.lineWidth = 7.5; g.strokeStyle = 'rgba(30,12,8,0.55)'; g.beginPath(); lid(); g.stroke(); // the lid's shadow
+      g.lineWidth = 3.5; g.strokeStyle = 'rgba(30,12,8,0.45)'; g.beginPath(); g.moveTo(-14.5, -2.2); g.bezierCurveTo(-5, -6.6, 9, -5.4, 15.5, 1.2); g.stroke(); // and all round, where it goes in
       g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(0.2 + side * 2, 2.4, 1.25, 0, 7); g.fill();
       g.restore();
       g.lineCap = 'round';

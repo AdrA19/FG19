@@ -315,6 +315,17 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
+// Next to someone with the ball you tackle by yourself, but not through their back.
+for (const behind of [false, true]) {
+  let went = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const s = setup(seed), tackle = s.m.tackle.bind(s.m);
+    s.m.tackle = (p) => { if (p === s.h && p.tackleCd <= 0) went++; return tackle(p); };
+    s.foe.pos.set(1.3, 0, 0); s.foe.yaw = behind ? 0 : Math.PI; give(s.m, s.foe, behind ? 0.1 : -0.4);
+    s.tick(15, () => { if (s.m.ball.owner === s.foe) { s.foe.vel.set(0, 0, 0); s.foe.pos.set(1.3, 0, 0); s.foe.yaw = behind ? 0 : Math.PI; } });
+  }
+  check(behind ? went === 0 : went >= 6, `automatic tackles ${behind ? 'from behind' : 'from the front'}: ${went}`);
+}
 // A tackle takes more out of you than running flat out for as long, and a slide the most.
 {
   const cost = (act) => { const { m, h, foe } = setup(); give(m, foe); h.pos.set(foe.pos.x + 1, 0, foe.pos.z); h.stamina = 0.9; h.tackleCd = 0; act(m, h); return 0.9 - h.stamina; };

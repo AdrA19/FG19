@@ -36,7 +36,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 | Button | You have the ball | A teammate has it | Opponents have it |
 | --- | --- | --- | --- |
-| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle (add Shift to sprint), and your teammates press with you; tap next to the carrier to tackle at once |
+| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle (add Shift to sprint), and your teammates press with you; tap next to the carrier to tackle at once. Next to the carrier your player also tackles without any button, but never from behind |
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 

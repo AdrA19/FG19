@@ -1,4 +1,5 @@
-// What is shouted, big across the screen, for a goal, a miss or a save.
+// What is shouted, big across the screen, for a goal, a miss or a save: the
+// commentator's words, the same whichever team it is.
 import { GOAL_W, GOAL_H, SHOOT_SCALE } from './sim/constants.js';
 
 const said = [];
@@ -16,7 +17,6 @@ export function goalShout(match, { team, scorer }) {
   const us = match.teams[team].score, them = match.teams[1 - team].score;
   const k = match.lastKick, own = k.player === scorer ? k : null, { y, z } = match.ball.pos;
   if (scorer.goals === 3) return 'HAT-TRICK!';
-  if (team !== 0) return us === them ? `${short} LEVEL IT` : pick([`${short} SCORE`, `GOAL FOR ${short}`, 'OH NO!']);
   if (match.golden) return 'GOLDEN GOAL!';
   if (own?.set === 'penalty') return pick(['FROM THE SPOT!', 'PENALTY SCORED!']);
   if (own?.set === 'freekick') return pick(['WHAT A FREE KICK!', 'STRAIGHT IN!']);
@@ -24,8 +24,8 @@ export function goalShout(match, { team, scorer }) {
   if (own?.kind === 'header') return pick(['WHAT A HEADER!', 'HEADED IN!']);
   if (own?.from > 23 * SHOOT_SCALE) return pick(['WHAT A STRIKE!', 'FROM DISTANCE!', 'SCREAMER!']);
   if (y > GOAL_H * 0.65 && Math.abs(z) > GOAL_W * 0.28) return pick(['TOP CORNER!', 'TOP BINS!']);
-  if (us === them) return pick(['LEVEL!', 'EQUALISER!']);
-  return pick(['GOAL!', 'GOLAZO!', 'GET IN!', 'BACK OF THE NET!', 'WHAT A FINISH!']);
+  if (us === them) return pick([`${short} LEVEL IT!`, 'EQUALISER!']);
+  return pick([`GOAL FOR ${short}!`, `${short} SCORE!`, 'GOLAZO!', 'BACK OF THE NET!', 'WHAT A FINISH!']);
 }
 
 /** A shot that went `by` metres past the post, or `over` the bar. */
@@ -35,4 +35,4 @@ export function missShout({ by, over }) {
   return over ? pick(['OVER THE BAR!', 'TOO HIGH!']) : pick(['WIDE!', 'OFF TARGET!', 'MISSED!']);
 }
 
-export const saveShout = (caught, speed) => (speed > 24 ? pick(['WHAT A SAVE!', 'SUPER SAVE!', 'DENIED!']) : caught ? pick(['SAVED', 'GOT IT']) : pick(['PARRIED', 'KEPT OUT!']));
+export const saveShout = (caught, speed) => (speed > 24 ? pick(['WHAT A SAVE!', 'SUPER SAVE!', 'DENIED!']) : caught ? pick(['SAVED', 'HELD']) : pick(['PARRIED', 'KEPT OUT!']));

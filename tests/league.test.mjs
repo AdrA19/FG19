@@ -131,7 +131,7 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   assert.ok(!shoot(9, 1, { shot: false }).some((e) => e.type === 'miss'), 'a pass out of play is no miss');
   for (const e of [wide, over, { by: 3, over: true }, { by: 3 }]) for (let i = 0; i < 40; i++) assert.match(missShout(e), /^[A-Z ]+[!?]$/); // every one of them comes up
   const goal = shoot(1, 1, { volley: true }).find((e) => e.type === 'goal');
-  assert.match(goalShout(m, goal), /VOLLEY/); assert.match(goalShout(m, { team: 0, scorer: null }), /^OWN GOAL! /);
+  assert.match(goalShout(m, goal), /VOLLEY/); assert.match(goalShout(m, { team: 1, scorer: goal.scorer }), /VOLLEY/); // the same words for both teams assert.match(goalShout(m, { team: 0, scorer: null }), /^OWN GOAL! /);
   // Whoever concedes kicks off, own goals too; in off the keeper is the shooter's goal.
   const foe = m.teams[1].players[4], into = (end, last, kick) => { m.state = 'play'; m.restart = null; m.ball.owner = null; m.ball.lastTouch = last; m.lastKick = { time: m.time, ...kick }; m.ball.prev.set(end * 52, 1, 0); m.ball.pos.set(end * 53, 1, 0); m.drainEvents(); m.checkOutOfPlay(); return m.drainEvents().find((e) => e.type === 'goal'); };
   const mine = into(-dir, h, { player: h, kind: 'pass' }); assert.ok(mine.own && mine.team === 1 && mine.by === h && m.kickoffTeam === 0);

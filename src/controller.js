@@ -121,7 +121,7 @@ export class HumanController {
     this.yaw = h.yaw;
     this.pitch = -0.08;
     this.charge = this.buffered = null;
-    if (this.press) this.press.near = 0; // still held: the new player presses
+    this.near = 0; // still held: the new player presses
   }
 
   update(dt, fps) {
@@ -207,8 +207,9 @@ export class HumanController {
     // Holding the shot button as they win the ball: that is Pressure now.
     if (this.charge?.slot === 0 && this.context === 'defend' && m.ball.owner) { this.charge = null; this.held = 0; h.input.pressing = true; }
     // Still held after a restart, a slide or losing the ball again: carry on.
-    if (!this.press && this.held !== null && !this.charge && this.context === 'defend') this.press = { slot: this.held, near: 0 };
+    if (!this.press && this.held !== null && !this.charge && this.context === 'defend') this.press = { slot: this.held };
     if (this.press) this.updatePress(h, dt, fps);
+    this.goIn(h, dt);
     if (fps && h.slide > 0) this.turnTo(h.yaw, dt * 6);
     if (this.charge) {
       this.charge.t += dt;
@@ -299,7 +300,7 @@ export class HumanController {
   turnTo(yaw, maxStep) { this.yaw += clamp(angleDiff(this.yaw, yaw), -maxStep, maxStep); }
 
   startPress(h, slot) {
-    this.press = { slot, near: 0 };
+    this.press = { slot };
     this.held = slot;
     // A tap next to the carrier is an immediate standing tackle.
     if (this.m.ball.owner && h.pos.distXZ(this.m.ball.pos) < TACKLE_RANGE) this.m.tackle(h);
@@ -331,7 +332,7 @@ export class HumanController {
     mine.set(vx / k, 0, vz / k);
   }
 
-  /** Pressure: run the player at the ball, goal side, and tackle when close. */
+  /** Pressure: run the player at the ball, goal side. */
   updatePress(h, dt, fps) {
     const m = this.m, b = m.ball, o = b.owner;
     const over = o ? o.team === h.team : m.lastOwnerTeam === h.team;
@@ -345,12 +346,22 @@ export class HumanController {
       if (!this.input.mouse.dx) this.turnTo(Math.atan2(b.pos.z - h.pos.z, b.pos.x - h.pos.x), dt * 4);
       h.input.faceYaw = this.yaw;
     }
-    if (!o || d > TACKLE_RANGE) { this.press.near = 0; return; }
-    // Jockey for a moment, and longer from behind where a tackle risks a foul.
-    this.press.near += dt;
+  }
+
+  /**
+   * Next to someone with the ball your player tackles by themselves. From
+   * behind, where that risks a foul, only under Pressure and after a while;
+   * a ball at your back is left alone too, unless you press.
+   */
+  goIn(h, dt) {
+    const m = this.m, b = m.ball, o = b.owner;
+    if (!o || o.team === h.team || o.holding || h.pos.distXZ(b.pos) > TACKLE_RANGE) { this.near = 0; return; }
+    this.near += dt;
     const f = dirFromYaw(o.yaw);
     const behind = f.x * (h.pos.x - o.pos.x) + f.z * (h.pos.z - o.pos.z) < -0.4 * h.pos.distXZ(o.pos);
-    if (this.press.near > (behind ? 0.9 : 0.12) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
+    const look = dirFromYaw(h.yaw);
+    if (!this.press && (behind || look.x * (b.pos.x - h.pos.x) + look.z * (b.pos.z - h.pos.z) < 0)) return;
+    if (this.near > (behind ? 0.9 : 0.12) && h.tackleCd <= 0) { m.tackle(h); this.near = 0; }
   }
 
   /** Slide at the ball if it is roughly in front and near, else straight ahead. */
