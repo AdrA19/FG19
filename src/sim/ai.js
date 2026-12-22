@@ -258,6 +258,13 @@ function keeperThink(m, team, gk, dt) {
   }
   if (gk.dive > 0) return;
 
+  // Our own free kick or throw: back on the line, out of the taker's way.
+  if (m.state === 'restart' && m.restart.team === team.id) {
+    const beside = Math.hypot(b.pos.x - gx, b.pos.z) < 5 ? -Math.sign(b.pos.z || 1) * (GOAL_W / 2 - 0.4) : 0;
+    moveTo(gk, gx + dir * 0.6, beside, { arrive: 0.7, rest: 0.5, face: faceToward(gk, b.pos.x, b.pos.z) });
+    return;
+  }
+
   // Incoming shot?
   if (!b.owner && b.vel.x * -dir > 5) {
     const t = (gx - b.pos.x) / b.vel.x;
@@ -288,7 +295,7 @@ function keeperThink(m, team, gk, dt) {
 
   const ballInBox = Math.abs(b.pos.x - gx) < BOX_DEPTH && Math.abs(b.pos.z) < BOX_W / 2;
   // Rush out to claim loose balls in the box.
-  if (!b.owner && ballInBox && b.vel.lenXZ() < 14) {
+  if (!b.owner && ballInBox && b.vel.lenXZ() < 14 && m.state !== 'restart') {
     const mine = gk.pos.distXZ(b.pos);
     let theirs = 1e9;
     for (const o of m.opponents(team.id)) theirs = Math.min(theirs, o.pos.distXZ(b.pos));
@@ -374,6 +381,7 @@ function restartThink(m, team, dt) {
       p.input.move.set(0, 0, 0);
       p.input.faceYaw = null;
       if (m.stateTime < (r.type === 'kickoff' ? 1.0 : 1.6)) continue;
+      if (r.type === 'goalkick' && !m.cage && m.stateTime < 5 && m.opponents(team.id).some((q) => Math.abs(q.pos.x + dir * HALF_L) < BOX_DEPTH && Math.abs(q.pos.z) < BOX_W / 2)) continue; // wait for the box to empty
       // Execute
       if (r.type === 'penalty') {
         const t = shotTarget(m, team, p); t.y = 0.3 + m.rng() * 1.2;
@@ -413,6 +421,11 @@ function restartThink(m, team, dt) {
       }
     }
     if (r.type === 'freekick' && !attacking && !m.cage) giveRoom(m, team, p, tmp);
+    if (r.type === 'goalkick' && !attacking && !m.cage) { // out of their box, back into shape and spread across the pitch
+      const x = Math.min(tmp.x * dir, HALF_L - BOX_DEPTH - 6 - (p.index % 3) * 5);
+      moveTo(p, x * dir, clamp(p.home.z * dir, -HALF_W + 3, HALF_W - 3), { sprint: true, arrive: 2, face: p.pos.x * dir > x + 4 ? null : faceToward(p, b.pos.x, b.pos.z) });
+      continue;
+    }
     if (r.type === 'kickoff') {
       const slotX = Math.min(p.home.x * 0.95, -1.5);
       tmp.set(slotX * dir, 0, p.home.z * dir);

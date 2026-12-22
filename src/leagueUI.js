@@ -1,5 +1,6 @@
 // Draws the league: the card on the homepage and the League screen.
 import { CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
+import { crest } from './crest.js';
 import { fixture, finished, table, topScorers, position } from './sim/league.js';
 
 export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
@@ -30,7 +31,7 @@ function tableHTML(l, { short = false } = {}) {
   const cells = short ? ['p', 'gd', 'pts'] : ['p', 'w', 'd', 'l', 'gf', 'ga', 'gd', 'pts'];
   const names = { p: 'P', w: 'W', d: 'D', l: 'L', gf: 'GF', ga: 'GA', gd: 'GD', pts: 'Pts' };
   const cls = (k) => (['gf', 'ga'].includes(k) ? ' class="wide"' : '');
-  return `<table class="league"><tr><th></th><th class="club">Club</th>${cells.map((k) => `<th${cls(k)}>${names[k]}</th>`).join('')}</tr>${rows.map((r) => `<tr${r.club === l.club ? ' class="me"' : ''}><td>${r.pos}</td><td class="club">${shirt(r.club)}${CLUBS[r.club].name}</td>${cells.map((k) => `<td${cls(k)}>${k === 'gd' && r.gd > 0 ? '+' : ''}${r[k]}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<table class="league"><tr><th></th><th class="club">Club</th>${cells.map((k) => `<th${cls(k)}>${names[k]}</th>`).join('')}</tr>${rows.map((r) => `<tr${r.club === l.club ? ' class="me"' : ''}><td>${r.pos}</td><td class="club">${crest(r.club)}${CLUBS[r.club].name}</td>${cells.map((k) => `<td${cls(k)}>${k === 'gd' && r.gd > 0 ? '+' : ''}${r[k]}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
 const status = (l) => (finished(l) ? `Season ${l.season} is over` : `Season ${l.season}, round ${l.round + 1} of ${l.rounds.length}`);
@@ -39,7 +40,7 @@ const opponent = (l) => { const f = fixture(l); return f && { club: f.home === l
 /** What the homepage's two big buttons say, and its league card. */
 export function homeLeague(el, l) {
   if (!l) {
-    el.innerHTML = `<h2>Start a league</h2><p>Three leagues and ${CLUBS.length} clubs to choose from. Each league keeps its own season, saved after every match.</p><div class="crest-row">${LEAGUE_ORDER.flatMap((i) => LEAGUES[i].clubs.slice(0, 3)).slice(0, 8).map(shirt).join('')}</div>`;
+    el.innerHTML = `<h2>Start a league</h2><p>Three leagues and ${CLUBS.length} clubs to choose from. Each league keeps its own season, saved after every match.</p><div class="crest-row">${LEAGUE_ORDER.flatMap((i) => LEAGUES[i].clubs.slice(0, 3)).slice(0, 8).map(crest).join('')}</div>`;
     return ['Play a match', 'Start a league'];
   }
   const o = opponent(l);
@@ -54,13 +55,13 @@ export function leagueScreen(el, l, pick) {
   const legs = (n) => `<div class="row"><label>Season length</label><div class="seg legs">${[1, 2].map((v) => [v, `${(clubs.length - 1) * v} matches`]).map(([v, t]) => `<button data-legs="${v}"${n === v ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
   if (!l) {
     el.innerHTML = `${tabs}<div class="lg-head"><h2>Choose your club</h2><p>A higher rating means better players.</p></div>
-      <div class="clubs">${clubs.map((i) => [CLUBS[i], i]).map(([c, i]) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${shirt(i)}<b>${c.name}</b><small>Rating ${c.rating}</small></button>`).join('')}</div>
+      <div class="clubs">${clubs.map((i) => [CLUBS[i], i]).map(([c, i]) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}"><span class="badge">${crest(i)}${shirt(i)}</span><b>${c.name}</b><small>Rating ${c.rating}</small></button>`).join('')}</div>
       ${legs(pick.legs)}<button class="primary" data-do="start">Start the season as ${CLUBS[pick.club].name}</button>`;
     return;
   }
   const o = opponent(l), me = CLUBS[l.club], pos = position(l), scorers = topScorers(l);
   const played = l.round > 0;
-  const side = (club, where) => `<div>${shirt(club)}<b>${CLUBS[club].name}</b><small>${where}</small></div>`;
+  const side = (club, where) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${where}</small></div>`;
   let main;
   if (o) {
     const c = CLUBS[o.club], away = o.home ? o.club : l.club, home = o.home ? l.club : o.club;

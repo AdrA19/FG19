@@ -65,6 +65,7 @@ export class Replay {
     if (this.count - this.oldest < RATE / 2) return false;
     this.end = Math.min(to, this.at(this.count - 1).t);
     this.time = Math.max(from, this.at(this.oldest).t);
+    this.from = this.time;
     if (this.end - this.time < 0.5) return false;
     Object.assign(this, { on: true, slowAt, focus, speed: 1 });
     return true;

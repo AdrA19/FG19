@@ -2,19 +2,11 @@
 // bench beside it. Drag anyone to where you want them to play. Pick one, then
 // another (or drop one on the other), and they trade places.
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
-import { overall, SHIRT_NUMBERS } from './sim/teams.js';
+import { SHIRT_NUMBERS, squadNames } from './sim/teams.js';
 import { freeChanges } from './sim/squad.js';
+import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
 
-const WORD = {
-  GK: 'Goalkeeper', CB: 'Centre back', LB: 'Left back', RB: 'Right back', CDM: 'Defensive midfielder', CM: 'Midfielder', CAM: 'Attacking midfielder',
-  LM: 'Left midfielder', RM: 'Right midfielder', LW: 'Left winger', RW: 'Right winger', ST: 'Striker',
-};
 const LINES = [['FWD', 'Forwards'], ['MID', 'Midfielders'], ['DEF', 'Defenders'], ['GK', 'Goalkeeper']];
-const cards = (p) => (p.red ? '<i class="bk red" title="Sent off"></i>' : p.yellow ? '<i class="bk" title="Booked"></i>' : '');
-const energy = (p) => `<u title="Energy"><s style="width:${Math.round(p.fit * 100)}%"${p.fit < 0.8 ? ' class="low"' : ''}></s></u>`;
-const grade = (v) => (v >= 80 ? 'good' : v < 60 ? 'weak' : '');
-/** Black or white, whichever reads better on a shirt of this colour. */
-const inkOn = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#191919' : '#ffffff'; };
 
 /** An empty pitch, your goal at the bottom, with a key. Returns what to put players on. */
 function pitch(el, people) {
@@ -23,7 +15,7 @@ function pitch(el, people) {
   return el.firstChild;
 }
 // Metres in your own half (goal line, front, half the width) to where that is drawn, and back.
-const SPAN = { full: [-50, 6, 30], cage: [-19.4, 1.5, 11] };
+const SPAN = { full: [-50.5, 8, 30], cage: [-19.4, 1, 11] };
 function place(node, { x, z }, cage) {
   const [back, front, half] = cage ? SPAN.cage : SPAN.full;
   node.style.left = `${50 + (z / half) * 42}%`;
@@ -34,7 +26,6 @@ function spotAt(board, px, py, cage) {
   if (px < r.left || px > r.right || py < r.top || py > r.bottom) return null;
   return slotAt(back + ((91 - ((py - r.top) / r.height) * 100) / 80) * (front - back), (((px - r.left) / r.width) * 100 - 50) / 42 * half, cage);
 }
-const label = (at, p) => `${at}${p ? `<strong>${Math.round(overall(p.attrs, at) * 100)}</strong>` : ''}`;
 const middle = (node) => { const r = node.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
 /**
@@ -80,6 +71,7 @@ function resetButton(el, tactics, cage, onMove) {
   b.addEventListener('click', () => onMove({ [key]: null }));
   el.lastChild.append(b);
 }
+const positionRole = (at) => (at === 'GK' ? 'GK' : /B$/.test(at) ? 'DEF' : /M$/.test(at) ? 'MID' : 'FWD');
 const moved = (tactics, cage, index, { x, z }) => { const key = cage ? 'cageShape' : 'shape'; return { [key]: { ...tactics[key], [index]: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 } } }; };
 /** The copy being dragged says what it would be there. */
 function showSpot(ghost, spot, cage, p) {
@@ -89,12 +81,12 @@ function showSpot(ghost, spot, cage, p) {
 }
 
 /** Just the shape of a game plan, for the menu: nobody has been picked yet. */
-export function renderShape(el, tactics, club, onMove) {
-  const board = pitch(el, false);
+export function renderShape(el, tactics, club, onMove, face) {
+  const board = pitch(el, false), names = squadNames(club.id);
   slotsOf(tactics).forEach((slot, i) => {
-    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }), shirt = i ? club.shirt : club.gk;
+    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot });
     n.className = 'tok';
-    n.innerHTML = `<b style="background:${shirt};color:${inkOn(shirt)}">${SHIRT_NUMBERS[i]}</b><em class="${slot.role}">${label(at)}</em>`;
+    n.innerHTML = smallCard({ name: names[i], number: SHIRT_NUMBERS[i], squad: i, role: slot.role }, { at, role: slot.role, club, face });
     n.title = WORD[at];
     place(n, slot);
     if (i) {
@@ -111,12 +103,12 @@ export function renderShape(el, tactics, club, onMove) {
 
 /**
  * Your side in a match. `onPick` is told when someone is picked, `onMove` gets
- * the change to the game plan when someone is moved. Returns a function that
- * draws it all again.
+ * the change to the game plan when someone is moved, `face` gives a picture of
+ * someone. Returns a function that draws it all again.
  */
-export function renderSquad(pitchEl, el, match, { onPick, onMove }) {
+export function renderSquad(pitchEl, el, match, { onPick, onMove, face }) {
   const team = match.teams[0], cage = match.cage;
-  let picked = null, said = '';
+  let picked = null, said = '', shown = null;
   const slot = (p) => (team.players.includes(p) ? positionName(p, cage) : null);
   const trade = (a, b) => {
     const names = [a.name, b.name];
@@ -131,7 +123,12 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove }) {
     if (picked) onPick();
     draw();
   };
-  const shirtOf = (p, keeper) => { const c = keeper ? team.club.gk : team.club.shirt; return `<b style="background:${c};color:${inkOn(c)}">${p.number}</b>`; };
+  const roleAt = (p, at) => (slot(p) ? p.role : positionRole(at));
+  const small = (p, at) => smallCard(p, { at, role: roleAt(p, at), club: team.club, face });
+  /** Everything about one player, beside the pitch. */
+  const big = document.createElement('div');
+  big.className = 'bigcard';
+  const show = (p) => { shown = p; const at = slot(p) || (picked && slot(picked)) || p.natural; big.innerHTML = bigCard(p, { at, club: team.club, face }); };
   /** Who a player let go at this point would trade places with. */
   const under = (p, x, y, e) => {
     const near = [...pitchEl.querySelectorAll('.tok')].filter((n) => n.player !== p)
@@ -146,12 +143,14 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove }) {
     b.player = p;
     b.classList.toggle('on', p === picked);
     b.innerHTML = html;
+    b.addEventListener('pointerenter', () => show(p));
+    b.addEventListener('focus', () => show(p));
     const mark = (n) => { for (const o of [...pitchEl.querySelectorAll('.tok'), ...el.querySelectorAll('.squad button')]) o.classList.toggle('on', o === n); };
     draggable(b, {
       make: () => {
         if (slot(p)) return b.cloneNode(true);
         const g = document.createElement('div');
-        g.className = 'tok'; g.innerHTML = `${shirtOf(p, p.natural === 'GK')}<em>${label(p.natural, p)}</em><span>${p.name}</span>`;
+        g.className = `tok ${tier(p, p.natural)}`; g.innerHTML = small(p, p.natural);
         return g;
       },
       over: (ghost, x, y, e) => {
@@ -176,15 +175,17 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove }) {
     const board = pitch(pitchEl, true);
     for (const p of team.players) {
       const at = slot(p);
-      const b = button(p, 'tok', `${shirtOf(p, p.role === 'GK')}${cards(p)}<em class="${p.role}">${label(at, p)}</em><span>${p.name}</span>${energy(p)}`);
+      const b = button(p, `tok ${tier(p, at)}`, small(p, at));
       b.classList.toggle('me', match.human === p);
-      b.title = `${WORD[at]}${match.human === p ? ' (you)' : ''}${p.goals ? ` · ${p.goals} goal${p.goals > 1 ? 's' : ''}` : ''} · rated ${Math.round(overall(p.attrs, at) * 100)} here`;
+      b.title = `${WORD[at]}${match.human === p ? ' (you)' : ''}${p.goals ? ` · ${p.goals} goal${p.goals > 1 ? 's' : ''}` : ''} · rated ${rating(p, at)} here`;
       place(b, p.home, cage);
       board.append(b);
     }
     resetButton(pitchEl, team.tactics, cage, (patch) => { onMove(patch); draw(); });
 
-    el.replaceChildren();
+    const people = [...team.players, ...team.bench];
+    show(picked || (people.includes(shown) ? shown : match.human) || team.players[0]);
+    el.replaceChildren(big);
     const add = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; el.append(n); return n; };
     if (!team.bench.length && !team.off.length) add('p', 'There is no bench in practice, but you can swap positions.', 'note');
     else add('p', cage ? 'Change players as often as you like.' : freeChanges(match) ? `Swap as many players as you like now. Once the match starts you get ${team.subs} substitutions.` : `Substitutions left: ${team.subs}`, 'note subs-left');
@@ -195,8 +196,9 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove }) {
       const box = document.createElement('div'); box.className = 'squad'; el.append(box);
       for (const p of people) {
         // With someone on the pitch picked, the bench shows how good they'd be there.
-        const as = (picked && slot(picked)) || p.natural, v = Math.round(overall(p.attrs, as) * 100);
-        const b = button(p, '', `<em title="${WORD[p.natural]}">${p.natural}</em><b>${p.number}</b><span>${p.name}</span>${cards(p)}${energy(p)}<strong class="${grade(v)}" title="How good they are as ${as}">${v}</strong>`);
+        const as = (picked && slot(picked)) || p.natural;
+        const b = button(p, tier(p, as), small(p, as));
+        b.title = `${p.name}, ${WORD[p.natural].toLowerCase()}: rated ${rating(p, as)} as ${as}`;
         b.disabled = gone;
         box.append(b);
       }

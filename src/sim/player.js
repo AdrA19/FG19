@@ -25,7 +25,7 @@ export class Player {
     this.fit = 1; // legs left: drains over the match and caps stamina
     this.tire = 0; // fitness lost per second at a run
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
-    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, keeper: 0.3 }, attrs);
+    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
 
     this.pos = new V3();
     this.from = new V3(); // where they were a step ago
@@ -131,9 +131,11 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055;
-    else this.stamina += dt * (sp < 2 ? 0.05 : 0.025);
-    this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
+    // The stamina stat: sprints cost less, you get your breath back sooner and tire later (0.8 is average).
+    const lasts = this.attrs.stamina - 0.8;
+    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055 * (1 - 1.5 * lasts);
+    else this.stamina += dt * (sp < 2 ? 0.05 : 0.025) * (1 + 1.2 * lasts);
+    this.fit = Math.max(0.4, this.fit - (dt * this.tire * (1 - 1.5 * lasts) * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit);
 
     // Jump

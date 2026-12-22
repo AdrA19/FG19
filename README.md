@@ -28,7 +28,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
-| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, V changes the angle and R, Space or a click skips it |
+| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
 | Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume, music) |
 
@@ -42,7 +42,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 While you hold a kick, an orange line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
 
-**Every position has its strengths** (pace, shot, pass, dribble, defend, shown on the player card): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
+**Every position has its strengths** (pace, shot, pass, dribble, defend and stamina, shown on the player card; stamina decides how long someone can sprint and how fast they tire): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
 **Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* you also choose **your position** (LB, CDM, ST and so on, from your formation), and can call for the ball.
 
@@ -52,10 +52,15 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 ## Modes
 
+- **Tutorial**: short lessons on the practice pitch, from looking around to tackling and tactics. Each one waits until you have done it (N skips it).
 - **League**: 48 made-up clubs in three leagues (the FG League, the Premier Division and the Liga Primera). Pick one and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
+
+## Saved replays
+
+Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4.
 
 ## Graphics
 

@@ -76,7 +76,8 @@ export const LEAGUE_ORDER = [1, 2, 0];
 
 // ------------------------------------------------------------------- kits
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-const near = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 125; };
+const apart = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+const near = (a, b) => apart(a, b) < 125;
 /** The colours you see from far off: one, or both on a shirt that is half and half. */
 const seen = (c) => (['stripes', 'hoops', 'half'].includes(c.pattern) ? [c.shirt, c.trim] : [c.shirt]);
 export const clash = (a, b) => seen(a).some((x) => seen(b).some((y) => near(x, y)));
@@ -90,8 +91,14 @@ export function kits(home, away) {
     const [shirt, trim] = [[away.trim, away.shirt], ...CHANGE].find(([s]) => !clash(home, { shirt: s }) && !near(s, away.shirt)) || CHANGE.find(([s]) => !clash(home, { shirt: s }));
     there = { ...away, pattern: 'plain', shirt, trim, shorts: shirt, socks: shirt };
   }
+  // Keepers stand out from both teams and from each other.
   const worn = [...seen(home), ...seen(there)];
-  return [home, there].map((c) => (worn.some((w) => near(w, c.gk)) ? { ...c, gk: KEEPERS.find((k) => !worn.some((w) => near(w, k))) || c.gk } : c));
+  return [home, there].map((c) => {
+    const room = (k) => Math.min(...worn.map((w) => apart(w, k)));
+    const gk = room(c.gk) >= 125 ? c.gk : KEEPERS.reduce((a, b) => (room(b) > room(a) ? b : a));
+    worn.push(gk);
+    return gk === c.gk ? c : { ...c, gk };
+  });
 }
 
 export const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
@@ -130,10 +137,14 @@ const SKILLS = { //  pace, shot, pass, dribble, defend
   LM: wide.mid, RM: wide.mid, LW: wide.wing, RW: wide.wing,
   ST: [0.86, 0.92, 0.7, 0.82, 0.38],
 };
+// How long their legs last.
+const STAMINA = { GK: 0.6, CB: 0.76, LB: 0.88, RB: 0.88, CDM: 0.88, CM: 0.9, CAM: 0.8, LM: 0.87, RM: 0.87, LW: 0.82, RW: 0.82, ST: 0.78 };
 export function makeAttrs(position, rng, quality = 0.8) {
   const j = (v) => Math.max(0.3, Math.min(0.99, v * quality / 0.8 + (rng() - 0.5) * 0.12));
   const [pace, shot, pass, dribble, defend] = SKILLS[position].map(j);
-  return { pace, shot, pass, dribble, defend, keeper: position === 'GK' ? j(0.85) : 0.1 };
+  const luck = (pace * 7919 + defend * 6007) % 1; // from the others, not the dice
+  const stamina = Math.max(0.3, Math.min(0.99, STAMINA[position] * quality / 0.8 + (luck - 0.5) * 0.12));
+  return { pace, shot, pass, dribble, defend, stamina, keeper: position === 'GK' ? j(0.85) : 0.1 };
 }
 /** One number for how good someone is in a position, 0..1: what matters there counts most. */
 export function overall(attrs, position) {

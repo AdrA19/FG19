@@ -22,6 +22,7 @@ export class Audio {
     const limit = ctx.createDynamicsCompressor(); // a goal, the crowd and the net at once must not crackle
     limit.threshold.value = -10; limit.ratio.value = 8;
     this.master.connect(limit).connect(ctx.destination);
+    this.out = limit;
 
     // Noise buffer shared by crowd and impacts
     const len = ctx.sampleRate * 2;
@@ -52,6 +53,13 @@ export class Audio {
     src.connect(bp).connect(this.crowdGain).connect(this.master);
     src.start();
     this.music = new Music(ctx, this.master, wbuf);
+  }
+
+  /** What you hear, as a stream to record. */
+  stream() {
+    if (!this.ctx?.createMediaStreamDestination) return null;
+    if (!this.tapped) { this.tapped = this.ctx.createMediaStreamDestination(); this.out.connect(this.tapped); }
+    return this.tapped.stream;
   }
 
   /** Sound can be made right now. While it can't, sounds must not pile up. */

@@ -431,11 +431,11 @@ export class Match {
         }
         continue;
       }
-      if (p.team === r.team) continue;
-      const dd = p.pos.distXZ(r.at);
-      if (dd < minDist && !(r.type === 'penalty' && p.role === ROLE.GK)) {
+      // Opponents keep the full distance; your own side just leaves room to take it.
+      const dd = p.pos.distXZ(r.at), room = p.team === r.team ? 3 : minDist;
+      if (dd < room && !(r.type === 'penalty' && p.role === ROLE.GK)) {
         const nx = (p.pos.x - r.at.x) / (dd || 1), nz = (p.pos.z - r.at.z) / (dd || 1);
-        p.pos.x = r.at.x + nx * minDist; p.pos.z = r.at.z + nz * minDist;
+        p.pos.x = r.at.x + nx * room; p.pos.z = r.at.z + nz * room;
         p.pos.x = clamp(p.pos.x, -RUN_X, RUN_X); p.pos.z = clamp(p.pos.z, -RUN_Z, RUN_Z);
       }
     }
@@ -446,6 +446,11 @@ export class Match {
       for (const p of this.players) { // nobody else in the box, you included
         if (p !== t && p !== gk && Math.abs(p.pos.x - gx) < edge && Math.abs(p.pos.z) < BOX_W / 2 + 0.4) p.pos.x = gx - Math.sign(gx) * edge;
       }
+    }
+    if (r.type === 'goalkick' && !this.cage && this.human && this.human.team !== r.team) {
+      // The others run out of the box by themselves; you are walked out of it.
+      const h = this.human, gx = this.goalX(r.team), out = BOX_DEPTH + 0.5 - Math.abs(h.pos.x - gx);
+      if (out > 0 && Math.abs(h.pos.z) < BOX_W / 2 + 0.5) h.pos.x -= Math.sign(gx) * Math.min(7 * dt, out);
     }
     // Anyone held back is standing still, not running on the spot.
     for (const p of this.players) {

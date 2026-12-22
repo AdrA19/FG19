@@ -189,9 +189,9 @@ export class Animator {
     for (const i of [0, 1]) {
       const side = i ? 1 : -1;
       solveLeg(o, i, side * 0.035 * (p.index % 2 ? 1 : -1), ANKLE_Y - (HIP_Y - HIP_DROP + by), side * wide - sway * 0.03, 0);
-      o[`a${i}o`] = lerp(0.1, 0.2, r) + sin(t + 0.6) * 0.012;
-      o[`a${i}s`] = lerp(0.06, 0.25, r);
-      o[`a${i}e`] = lerp(0.28, 0.85, r);
+      o[`a${i}o`] = lerp(0.13, 0.24, r) + sin(t + 0.6) * 0.012;
+      o[`a${i}s`] = lerp(-0.02, 0.2, r);
+      o[`a${i}e`] = lerp(0.42, 0.95, r);
     }
     o.px = sway * 0.045; o.sx = -sway * 0.05; o.cx = -sway * 0.02;
     o.sz = lerp(-0.015, -0.16, r) + sin(t) * 0.006; o.cz = lerp(-0.02, -0.1, r) + sin(t) * 0.014;

@@ -23,15 +23,18 @@
 <body>
   <canvas id="view"></canvas>
 
-  <div id="replay"><b>Replay</b><div><button id="replay-angle">Side view<kbd>V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
+  <div id="replay"><b>Replay</b><div><button id="replay-save">Save<kbd>F</kbd></button><button id="replay-video"><span></span><kbd>M</kbd></button><button id="replay-angle">Side view<kbd>V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
   <div id="var" role="status"><b>VAR</b><span id="var-text"></span></div>
   <div id="hud" class="hidden">
     <div id="scoreboard">
-      <span class="team" id="sb-home">HOME</span>
+      <i id="sc-home"></i><span class="team" id="sb-home">HOME</span>
       <span class="score" id="sb-score">0 - 0</span>
-      <span class="team" id="sb-away">AWAY</span>
+      <span class="team" id="sb-away">AWAY</span><i id="sc-away"></i>
       <span class="clock" id="sb-clock">0'</span>
     </div>
+    <div id="lesson" class="hidden"><small></small><b></b><p></p><u><s></s></u><div><button class="ls-skip" tabindex="-1"></button><button class="ls-play" tabindex="-1">Play a match</button></div></div>
+    <div id="goal-mine" class="goal-tag">Your goal</div>
+    <div id="goal-theirs" class="goal-tag">Score here</div>
     <div id="crosshair">
       <svg viewBox="0 0 64 64" width="96" height="96">
         <circle cx="32" cy="32" r="26" class="ring-bg"/>
@@ -45,7 +48,7 @@
     <div id="powerbar"><div id="powerfill"></div></div>
     <div id="ball-arrow">&#9650;<span id="ball-dist"></span></div>
     <div id="player-card">
-      <div id="pc-num">9</div>
+      <div id="pc-face"></div><div id="pc-num">9</div>
       <div><div class="pc-top"><span id="pc-name">Name</span><i id="pc-card" class="hidden"></i><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
     </div>
     <canvas id="minimap" width="240" height="156"></canvas>
@@ -101,7 +104,7 @@
   <div id="menu" data-screen="home">
     <nav>
       <button class="brand" data-go="home">FG 19</button>
-      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="plan">Game plan</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
+      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
     </nav>
 
     <section class="home" data-for="home">
@@ -112,10 +115,11 @@
       </div>
       <aside id="home-league"></aside>
       <div class="modes">
-        <button data-mode="league"><b>League</b><span>Eight clubs, one title</span></button>
+        <button data-mode="league"><b>League</b><span>Three leagues, 48 clubs</span></button>
         <button data-mode="match"><b>Match</b><span>11v11 on the full pitch</span></button>
         <button data-mode="cage"><b>Cage</b><span>5v5, play it off the walls</span></button>
         <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
+        <button data-learn><b>Tutorial</b><span>Learn the controls</span></button>
       </div>
     </section>
 
@@ -127,8 +131,8 @@
           <div class="seg" data-opt="practiceOn"><button data-v="full">Full pitch</button><button data-v="cage">Cage</button></div></div>
         <div class="row" data-show="practice"><label>Practice against</label>
           <div class="seg" data-opt="practiceVs"><button data-v="keeper">Keeper only</button><button data-v="defenders">Keeper + defenders</button></div></div>
-        <div class="row"><label for="club-home">Your club</label><select id="club-home"></select></div>
-        <div class="row"><label for="club-away">Opponent</label><select id="club-away"></select></div>
+        <div class="row"><label for="club-home">Your club</label><span class="pick"><i id="pick-home"></i><select id="club-home"></select></span></div>
+        <div class="row"><label for="club-away">Opponent</label><span class="pick"><i id="pick-away"></i><select id="club-away"></select></span></div>
         <div class="row" data-show="match"><label>Where</label>
           <div class="seg" data-opt="venue"><button data-v="home">Home</button><button data-v="away">Away</button></div></div>
         <div class="row"><label>Opponent level</label>
@@ -152,6 +156,12 @@
         <h2>Game plan</h2>
         <p class="note">Your teammates follow this in every match. Press T to change it while you play.</p>
         <div class="sheet-cols"><div id="menu-pitch" class="team-pitch"></div><div id="menu-tactics" class="tactics-form"></div></div>
+    </section>
+
+    <section class="sheet wide" data-for="clips">
+        <h2>Saved replays</h2>
+        <p class="note">Goals are shown again by themselves, and R replays the last few seconds. Press Save or Download while it runs. Clips stay in this browser.</p>
+        <div id="clips"></div>
     </section>
 
     <section class="sheet" data-for="settings">
@@ -185,6 +195,7 @@
 
     <section class="sheet" data-for="controls">
         <h2>Controls</h2>
+        <button class="secondary" data-learn>Play the tutorial</button>
         <table class="controls">
           <tr><td>W A S D</td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
@@ -205,7 +216,7 @@
           <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
           <tr><td>T</td><td>Tactics</td></tr>
           <tr><td>V</td><td>First person / broadcast camera</td></tr>
-          <tr><td>R</td><td>Replay the last few seconds. During a replay, V changes the angle and R, Space or a click skips it</td></tr>
+          <tr><td>R</td><td>Replay the last few seconds. During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it</td></tr>
           <tr><td>B</td><td>New ball (practice)</td></tr>
           <tr><td>H</td><td>Show or hide the controls panel</td></tr>
           <tr><td>Esc / P</td><td>Pause</td></tr>
