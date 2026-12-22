@@ -156,7 +156,10 @@ export class Match {
     }
     // Taker on the ball, partner beside.
     const t = this.teams[teamId];
-    const taker = this.striker(t);
+    // Your team's kick-offs are always yours: with one fixed player it is them, else you become the striker.
+    const mine = this.human && this.human.team === teamId;
+    const taker = mine && this.opts.playerLock ? this.human : this.striker(t);
+    if (mine) this.setHuman(taker);
     taker.pos.set(-0.5 * t.attackDir, 0, 0);
     t.players[this.cage ? 3 : 8].pos.set(-1 * t.attackDir, 0, (this.cage ? 5 : -8) * t.attackDir);
     this.beginRestart('kickoff', teamId, new V3(0, 0, 0), taker);

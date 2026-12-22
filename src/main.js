@@ -460,7 +460,10 @@ function handleEvents() {
         hintHold = 3;
         break;
       }
-      case 'restart': if (e.kind !== 'kickoff' && e.kind !== 'penalty') toast(e.text, 1.2); break;
+      case 'restart':
+        if (e.kind === 'kickoff' && match.human) { controller.yaw = match.human.yaw; controller.pitch = -0.08; } // everyone is back in place
+        if (e.kind !== 'kickoff' && e.kind !== 'penalty') toast(e.text, 1.2);
+        break;
       case 'toast': toast(e.text, 2.2); break;
       case 'fulltime': {
         if (leagueGame) recordLeague();

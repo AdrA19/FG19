@@ -58,6 +58,23 @@ for (const arena of ['full', 'cage']) for (const practice of ['keeper', 'defende
   check(m.state === 'play' && m.teams[0].score === 1 && m.lastOwnerTeam === 0, 'practice should carry on after a goal');
 }
 
+// Your team's kick-offs wait for you, also after a goal against you, whoever you were and wherever you play.
+for (const opts of [{}, { arena: 'cage' }, { playerLock: true, position: 'CB' }, { playerLock: true, position: 'CM' }]) {
+  const m = new Match({ humanTeam: 0, seed: 3, ...opts }), name = JSON.stringify(opts);
+  const waits = () => { for (let i = 0; i < 120 * 3; i++) m.update(DT); return m.state === 'restart' && m.restart.type === 'kickoff' && m.restart.taker === m.human; };
+  check(waits(), `first kick-off should be yours ${name}`);
+  m.state = 'play'; m.restart = null;
+  if (!opts.playerLock) m.setHuman(m.teams[0].players[2]);
+  const before = m.human;
+  m.scoreGoal(1);
+  for (let i = 0; i < 120 * 4; i++) m.update(DT);
+  check(waits(), `kick-off after conceding should be yours ${name}`);
+  check(!opts.playerLock || m.human === before, 'a fixed player should not change');
+  m.setHuman(before); m.state = 'play'; m.restart = null; m.scoreGoal(0);
+  for (let i = 0; i < 120 * 3.5; i++) m.update(DT);
+  check(m.human === before, 'the other team’s kick-off should not switch you');
+}
+
 setArena('full');
 if (!ok) process.exit(1);
 console.log('modes ok');
