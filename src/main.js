@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { CLUBS } from './sim/teams.js';
+import { CLUBS, typicalAttrs } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -400,12 +400,23 @@ function initMenu() {
   };
   bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean);
 }
+let statsOf = null; // whose numbers the player card shows
+function drawStats(el, attrs) {
+  el.replaceChildren(...[['PAC', 'pace'], ['SHO', 'shot'], ['PAS', 'pass'], ['DRI', 'dribble'], ['DEF', 'defend']].map(([label, k]) => {
+    const d = document.createElement('div'), n = document.createElement('b'), v = Math.round(attrs[k] * 100);
+    n.textContent = v;
+    n.className = v >= 80 ? 'good' : v < 60 ? 'weak' : '';
+    d.append(n, label);
+    return d;
+  }));
+}
 /** The positions of the current formation, for playing one player only. */
 function drawPositions() {
   const cage = running ? match.cage : arenaFor() === 'cage';
   const players = running ? match.teams[0].players : (cage ? CAGE_FORMATION : FORMATIONS[settings.tactics.formation]).map((s) => ({ role: s.role, home: s }));
   const names = [...new Set(players.map((p) => positionName(p, cage)))].filter((n) => n !== 'GK');
   const mine = playerAt(players, settings.position, cage);
+  if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage)));
   $('positions').replaceChildren(...names.map((n) => {
     const b = document.createElement('button');
     b.textContent = n;
@@ -783,6 +794,7 @@ function updateHUD(dt) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
     $('pc-pos').textContent = positionName(h, match.cage);
+    if (statsOf !== h) { statsOf = h; drawStats($('pc-stats'), h.attrs); }
     $('stamina-fill').style.width = `${h.stamina * 100}%`;
     $('stamina-fill').style.background = h.stamina < 0.25 ? '#D97757' : '#788C5D';
   }

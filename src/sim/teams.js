@@ -32,13 +32,20 @@ export function squadNames(clubIndex) {
   return [...names];
 }
 
-// Base attributes per role, then jittered.
-export function makeAttrs(role, rng, quality = 0.8) {
+// What each position is good at (0..1), before the club's level and a little
+// luck. Midfielders do a bit of everything; the rest are specialists.
+const wide = { back: [0.84, 0.52, 0.74, 0.68, 0.82], mid: [0.85, 0.74, 0.82, 0.84, 0.64], wing: [0.92, 0.8, 0.77, 0.89, 0.42] };
+const SKILLS = { //  pace, shot, pass, dribble, defend
+  GK: [0.6, 0.4, 0.6, 0.4, 0.4],
+  CB: [0.68, 0.42, 0.68, 0.55, 0.92], LB: wide.back, RB: wide.back,
+  CDM: [0.74, 0.62, 0.82, 0.74, 0.85], CM: [0.78, 0.76, 0.84, 0.8, 0.74], CAM: [0.8, 0.82, 0.9, 0.87, 0.52],
+  LM: wide.mid, RM: wide.mid, LW: wide.wing, RW: wide.wing,
+  ST: [0.86, 0.92, 0.7, 0.82, 0.38],
+};
+export function makeAttrs(position, rng, quality = 0.8) {
   const j = (v) => Math.max(0.3, Math.min(0.99, v * quality / 0.8 + (rng() - 0.5) * 0.12));
-  switch (role) {
-    case ROLE.GK: return { pace: j(0.6), shot: j(0.4), pass: j(0.6), dribble: j(0.4), defend: j(0.4), keeper: j(0.85) };
-    case ROLE.DEF: return { pace: j(0.75), shot: j(0.5), pass: j(0.7), dribble: j(0.6), defend: j(0.85), keeper: 0.1 };
-    case ROLE.MID: return { pace: j(0.78), shot: j(0.72), pass: j(0.86), dribble: j(0.8), defend: j(0.7), keeper: 0.1 };
-    default: return { pace: j(0.88), shot: j(0.86), pass: j(0.75), dribble: j(0.85), defend: j(0.45), keeper: 0.1 };
-  }
+  const [pace, shot, pass, dribble, defend] = SKILLS[position].map(j);
+  return { pace, shot, pass, dribble, defend, keeper: position === 'GK' ? j(0.85) : 0.1 };
 }
+/** The typical player in a position, for the settings screen. */
+export const typicalAttrs = (position) => makeAttrs(position, () => 0.5);

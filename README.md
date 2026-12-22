@@ -41,6 +41,8 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 While you hold a kick, a dotted line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
 
+**Every position has its strengths** (pace, shot, pass, dribble, defend, shown on the player card): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
+
 **Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* you also choose **your position** (LB, CDM, ST and so on, from your formation), and can call for the ball.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.

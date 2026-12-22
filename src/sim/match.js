@@ -2,7 +2,7 @@ import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
 import { Ball, solveElevation } from './ball.js';
 import { Player, ROLE } from './player.js';
 import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
-import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt } from './tactics.js';
+import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, G, SIM_DT, setArena,
@@ -76,7 +76,7 @@ export class Match {
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
         if (picked && !picked.includes(i)) return;
-        const attrs = makeAttrs(slot.role, this.rng, quality);
+        const attrs = makeAttrs(positionName({ role: slot.role, home: slot }, this.cage), this.rng, quality);
         if (slot.role === ROLE.GK && team.id !== this.opts.humanTeam) attrs.keeper = Math.min(0.97, this.diff.gk + edge);
         const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);

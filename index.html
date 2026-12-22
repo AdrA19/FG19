@@ -45,7 +45,7 @@
     <div id="ball-arrow">&#9650;<span id="ball-dist"></span></div>
     <div id="player-card">
       <div id="pc-num">9</div>
-      <div><div class="pc-top"><span id="pc-name">Name</span><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div></div>
+      <div><div class="pc-top"><span id="pc-name">Name</span><span id="pc-pos">ST</span></div><div id="stamina"><div id="stamina-fill"></div></div><div id="pc-stats" class="stats"></div></div>
     </div>
     <canvas id="minimap" width="240" height="156"></canvas>
     <div id="feetcam-frame" class="hidden"><span>TOUCH CAM</span></div>
@@ -162,6 +162,7 @@
           <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
         <p class="note"><b>Smart:</b> you’re always the player closest to the ball. <b>Manual:</b> only when you press Switch. <b>One player:</b> play one position all match and call for the ball.</p>
         <div class="row solo-only"><label>Your position</label><div class="seg" id="positions"></div></div>
+        <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
         <div class="row"><label>Theme</label>
           <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
         <div class="row"><label>Graphics</label>
