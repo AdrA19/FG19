@@ -39,6 +39,7 @@ export class Replay {
   /** `clip` is something kept earlier; without one it remembers the match as it goes. */
   constructor(match, clip = null) {
     this.m = match;
+    this.kept = !!clip;
     this.players = clip?.players ?? [...match.players];
     const n = this.players.length, make = (Numbers) => ({ t: -1, num: new Numbers(B + n * P), etc: new Array(n * JUMP.length) });
     this.frames = clip?.frames ?? Array.from({ length: SECONDS * RATE }, () => make(Float32Array));
@@ -50,7 +51,7 @@ export class Replay {
 
   /** Call after every match tick. */
   record() {
-    if (this.m.tick % EVERY === 0) this.read(this.frames[this.count++ % this.frames.length]);
+    if (!this.kept && this.m.tick % EVERY === 0) this.read(this.frames[this.count++ % this.frames.length]);
   }
 
   /** A copy of `from`..`to`, with who was on the pitch, to show again later. */

@@ -1,0 +1,123 @@
+// The connection between two browsers. A short code finds the other one: both
+// ask the public PeerJS server, which passes on who wants to talk to whom.
+// After that they talk directly (WebRTC) and the server is let go.
+const SERVER = () => window.fg19signal || 'wss://0.peerjs.com/peerjs';
+const ICE = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  // Passes everything on when two networks won't let their devices talk directly. The PeerJS library's own defaults.
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // none that look alike
+const random = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) => LETTERS[v % LETTERS.length]).join('');
+export const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+
+// What the other side sends is only ever data, and never markup.
+const parse = (text) => JSON.parse(text, (k, v) => (k === '__proto__' ? undefined : typeof v === 'string' ? v.replace(/[<>"&`]/g, '').slice(0, 200) : v));
+
+/**
+ * on: { code(code), open(), message(object), fast(ArrayBuffer | object), close(why) }.
+ * why: 'service' (can't reach the server), 'code' (nobody there), 'full',
+ * 'blocked' (the two can't reach each other), 'left'.
+ */
+export class Link {
+  constructor(on) { this.on = on; this.waiting = []; }
+
+  make(tries = 3) {
+    this.hosting = true;
+    const code = random(5);
+    this.signal(`fg19-${code}`, () => this.on.code(code), () => { if (tries > 1) this.make(tries - 1); else this.fail('service'); });
+  }
+  join(code) {
+    this.to = `fg19-${code}`;
+    this.signal(`${this.to}-${random(8)}`, () => this.call(), () => this.fail('service'));
+  }
+
+  /** Say hello to the server under a name. */
+  signal(id, ready, taken) {
+    let ws;
+    try { ws = this.ws = new WebSocket(`${SERVER()}?key=peerjs&id=${id}&token=${random(12)}&version=1.5.5`); } catch { setTimeout(() => this.fail('service')); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.fail('service'), 10000);
+    clearInterval(this.beat);
+    this.beat = setInterval(() => this.tell({ type: 'HEARTBEAT' }), 5000);
+    ws.onclose = ws.onerror = () => { if (ws === this.ws && !this.up) this.fail('service'); };
+    ws.onmessage = ({ data }) => {
+      let m; try { m = JSON.parse(data); } catch { return; }
+      if (ws !== this.ws) return;
+      if (m.type === 'OPEN') { clearTimeout(this.timer); ready(); }
+      else if (m.type === 'ID-TAKEN') { this.ws = null; ws.close(); taken(); }
+      else if (m.type === 'ERROR') this.fail('service');
+      else if (m.type === 'EXPIRE') { if (!this.hosting) this.fail('code'); }
+      else if (m.type === 'LEAVE') { if (m.src === this.to && !this.up) { if (this.hosting) this.again(); else this.fail('full'); } }
+      else this.heard(m).catch(() => { if (!this.hosting) this.fail('blocked'); else this.again(); });
+    };
+  }
+  tell(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+
+  peer() {
+    const pc = this.pc = new RTCPeerConnection({ iceServers: ICE });
+    this.waiting = [];
+    pc.onicecandidate = ({ candidate }) => { if (candidate && pc === this.pc) this.tell({ type: 'CANDIDATE', dst: this.to, payload: { candidate } }); };
+    pc.onconnectionstatechange = () => {
+      if (pc !== this.pc || pc.connectionState !== 'failed') return;
+      if (this.up) this.fail('left'); else if (this.hosting) this.again(); else this.fail('blocked');
+    };
+    // One for what must arrive, in order; one for what is old news a moment later.
+    this.sure = pc.createDataChannel('sure', { negotiated: true, id: 0 });
+    this.quick = pc.createDataChannel('quick', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+    this.quick.binaryType = 'arraybuffer';
+    for (const c of [this.sure, this.quick]) c.onopen = () => {
+      if (this.up || pc !== this.pc || this.sure.readyState !== 'open' || this.quick.readyState !== 'open') return;
+      this.up = true;
+      clearTimeout(this.timer); clearInterval(this.beat);
+      this.ws?.close(); this.ws = null;
+      this.on.open();
+    };
+    this.sure.onclose = () => { if (this.up && pc === this.pc) this.fail('left'); };
+    this.sure.onmessage = ({ data }) => { let m; try { m = parse(data); } catch { return; } if (m && typeof m === 'object') this.on.message(m); };
+    this.quick.onmessage = ({ data }) => { if (typeof data !== 'string') { this.on.fast(data); return; } let m; try { m = parse(data); } catch { return; } this.on.fast(m); };
+    return pc;
+  }
+  /** They didn't make it after all: wait for the next one. */
+  again() { const pc = this.pc; this.pc = this.to = null; pc?.close(); clearTimeout(this.timer); }
+
+  async call() {
+    const pc = this.peer();
+    this.timer = setTimeout(() => this.fail('blocked'), 25000);
+    await pc.setLocalDescription(await pc.createOffer());
+    this.tell({ type: 'OFFER', dst: this.to, payload: { sdp: pc.localDescription.sdp } });
+  }
+  async heard({ type, src, payload }) {
+    if (type === 'OFFER' && this.hosting) {
+      if (this.pc) { this.tell({ type: 'LEAVE', dst: src }); return; } // someone is coming in already
+      this.to = src;
+      const pc = this.peer();
+      this.timer = setTimeout(() => { if (!this.up) this.again(); }, 25000);
+      await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp });
+      await this.candidates();
+      await pc.setLocalDescription(await pc.createAnswer());
+      this.tell({ type: 'ANSWER', dst: src, payload: { sdp: pc.localDescription.sdp } });
+    } else if (src !== this.to || !this.pc) return;
+    else if (type === 'ANSWER') { await this.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp }); await this.candidates(); }
+    else if (type === 'CANDIDATE') { this.waiting.push(payload.candidate); await this.candidates(); }
+  }
+  /** Ways to reach them can come before the rest does. */
+  async candidates() {
+    if (!this.pc?.remoteDescription) return;
+    for (const c of this.waiting.splice(0)) await this.pc.addIceCandidate(c).catch(() => { /* another one will do */ });
+  }
+
+  send(m) { if (this.sure?.readyState === 'open') this.sure.send(JSON.stringify(m)); }
+  sendFast(data) { if (this.quick?.readyState === 'open' && this.quick.bufferedAmount < 30000) this.quick.send(data instanceof ArrayBuffer ? data : JSON.stringify(data)); }
+
+  fail(why) { if (this.done) return; this.close(); this.on.close(why); }
+  close() {
+    this.done = true;
+    clearTimeout(this.timer); clearInterval(this.beat);
+    if (this.hosting === undefined && this.to && !this.up) this.tell({ type: 'LEAVE', dst: this.to });
+    const { ws, pc } = this;
+    this.ws = this.pc = null;
+    ws?.close();
+    if (pc) setTimeout(() => pc.close(), 200); // the goodbye still has to get out
+  }
+}

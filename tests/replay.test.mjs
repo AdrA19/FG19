@@ -34,5 +34,17 @@ const run = (withReplays) => {
   return JSON.stringify([m.ball.pos, m.teams.map((t) => t.score), m.players.map((p) => p.pos)]);
 };
 check(run(true) === run(false), 'watching replays should not change the match');
+// A goal kept for the score sheet can be watched as often as you like.
+{
+  const m = new Match({ humanTeam: null, seed: 4 }), r = new Replay(m);
+  for (let i = 0; i < 900; i++) { m.update(1 / 120); r.record(); }
+  const clip = r.keep(m.time - 5, m.time - 1), before = JSON.stringify(clip.frames[0].num);
+  for (let i = 0; i < 2; i++) {
+    const again = new Replay(m, clip);
+    check(again.start({ from: clip.frames[0].t, to: clip.frames.at(-1).t }), `showing it ${i ? 'a second' : 'the first'} time`);
+    for (let k = 0; k < 900; k++) { m.update(1 / 120); again.record(); } // the match goes on being drawn after it
+  }
+  check(JSON.stringify(clip.frames[0].num) === before, 'the kept pictures should not change');
+}
 if (!ok) process.exit(1);
 console.log('replays ok');
