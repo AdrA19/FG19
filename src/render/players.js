@@ -218,15 +218,13 @@ function faceTexture(skin, hair, eye, style, seed) {
     }
   };
   soft(47, -14, 20, 13, '#d2503a', 0.12); // cheeks
-  soft(48, -44, 16, 17, shade, 0.1); // hollow of the cheek
-  soft(0, -89, 14, 9, pale, 0.34); // light on the chin
-  soft(27, -76, 10, 14, shade, 0.1); // either side of the chin
+  soft(0, -88, 18, 12, pale, 0.2); // light on the chin
   soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
   soft(0, 52, 44, 20, pale, 0.3); // forehead
   soft(22, 14, 9, 8, shade, 0.28); // beside the bridge of the nose
   soft(33, 17, 20, 7, shade, 0.22); // under the brow
   soft(0, -38, 15, 6, shade, 0.2); // under the nose
-  soft(0, -69, 18, 5, shade, 0.42); // under the lip
+  soft(0, -69, 20, 6, shade, 0.26); // under the lip
   for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
 
   // Short hair, fading out below the hairline in little strokes.

@@ -141,8 +141,8 @@ function relief(y, z, shape) {
   const wide = (6.5 + 4 * down ** 3) * (1 + (shape.nose || 0));
   return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
     + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
-    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 5.5, 18, -3.8) + at(-91, 0, 11, 16, 5.5 + shape.chin * 0.7) + at(-95, 15, 10, 10, 2) // mouth, lips, the dip under them, a square chin
-    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 16, 15, -1.2); // cheekbones, the hollow below them
+    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 6.5, 19, -2.6) + at(-90, 0, 14, 20, 3.8 + shape.chin * 0.45) // mouth, lips, the dip under them, a round chin
+    + at(-15, 50, 16, 19, 2.4) + at(-40, 44, 18, 18, 0.8); // cheekbones, and full cheeks below them
 }
 /** Point on the face at height y and angle t from straight ahead. */
 function skull(y, t, shape = HEADS[0]) {
@@ -175,7 +175,7 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
     if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
-    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.3 * step(0.35, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
+    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.4 * step(0.3, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
     p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
     if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down];
@@ -425,7 +425,7 @@ const SHADE = {
   torso: (x, y, z) => (1 - 0.5 * spot((Math.abs(z) - 0.2) ** 2 + ((y - 0.4) * 0.7) ** 2, 0.06)) * (1 - 0.12 * step(0.1, 0.0, y) * (1 - step(0, -0.06, y))),
   neck: (x, y) => (1 - 0.74 * step(-0.07, -0.008, y - BONES.head[2] - jaw(x)) * step(-0.05, 0.02, x)) * // the shadow of the jaw
     (1 - 0.35 * step(0.0, -0.03, y)),
-  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.72 * step(0.99, 0.8, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
+  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.6 * step(1, 0.74, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
   shorts: (side) => (x, y, z) => (1 - 0.45 * step(-0.075, 0, y)) * (1 - 0.4 * spot((z * side + 0.1) ** 2 + ((y + 0.12) * 0.5) ** 2, 0.06)),
   sleeve: (side) => (x, y, z) => 1 - 0.42 * step(0.03, -0.06, z * side) * step(0, -0.08, y),
   arm: (side) => (x, y, z) => warm((1 - 0.5 * step(-0.275, -0.2, y)) * (1 - 0.16 * step(0.02, -0.04, z * side)), spot((y + 0.31) ** 2 + (x + 0.04) ** 2, 0.05)),
