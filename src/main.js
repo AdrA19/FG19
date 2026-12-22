@@ -560,17 +560,16 @@ function updateCamera(dt) {
   }
 }
 
-// A faint line along the path of the kick you are charging, ending in a ball.
+// A faint line along the path of the kick you are charging.
 // Drawn over everything, so nothing hides it.
 const PATH_N = 40;
 const pathLine = new THREE.Group();
 const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-const pathEnd = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, toneMapped: false }));
 ribbon.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_N * 6), 3));
 ribbon.geometry.setIndex(Array.from({ length: PATH_N - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
-ribbon.frustumCulled = pathEnd.frustumCulled = false;
-ribbon.renderOrder = 11; pathEnd.renderOrder = 12;
-pathLine.add(ribbon, pathEnd);
+ribbon.frustumCulled = false;
+ribbon.renderOrder = 11;
+pathLine.add(ribbon);
 function drawPath(path) {
   pathLine.visible = path.length > 1;
   if (!pathLine.visible) return;
@@ -591,8 +590,6 @@ function drawPath(path) {
     pos.setXYZ(2 * i + 1, tmpV.x - tmpV2.x, tmpV.y - tmpV2.y, tmpV.z - tmpV2.z);
   }
   pos.needsUpdate = true;
-  pathEnd.position.copy(tmpV);
-  pathEnd.scale.setScalar(width(tmpV) * 8);
 }
 
 // ---------------------------------------------------------------- replay

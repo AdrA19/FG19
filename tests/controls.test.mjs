@@ -89,6 +89,18 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   check(!kicked, 'held pressure turned into a kick');
 }
 
+// Pressure jogs by itself and sprints only while Shift is held.
+{
+  const s = setup();
+  s.foe.pos.set(30, 0, 6); give(s.m, s.foe, -0.5); s.tick();
+  s.inp.press('KeyJ'); s.tick(10);
+  check(s.c.press && !s.h.input.sprint, 'pressure should not sprint by itself');
+  s.inp.press('ShiftLeft'); s.tick(2);
+  check(s.c.press && s.h.input.sprint, 'Shift should sprint while pressing');
+  s.inp.release('ShiftLeft'); s.tick(2);
+  check(s.c.press && !s.h.input.sprint, 'letting go of Shift stops the sprint');
+}
+
 // Holding pressure carries on after any other button, a slide included.
 for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   const s = setup();
@@ -280,7 +292,7 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   // Pressure stays held across the switch.
   beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
   beaten.c.update(1 / 60, true);
-  check(beaten.c.press && beaten.m.human.input.sprint, 'held pressure should carry over to the new player');
+  check(beaten.c.press && beaten.m.human.input.move.lenXZ() > 0.5, 'held pressure should carry over to the new player');
   // Level with a teammate: stay. Picked by hand: stay for a moment.
   const level = smart((s, t, dir) => { s.h.pos.set(4 * dir, 0, 0); t[3].pos.set(-3.5 * dir, 0, 0); });
   settle(level);

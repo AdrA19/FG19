@@ -23,7 +23,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
 | Shift | Sprint (drains stamina) |
 | X | Close control / shield |
-| Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it, and the white ball is where the kick ends up |
+| Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | Jump (headers) |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
@@ -36,7 +36,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
 | Button | You have the ball | A teammate has it | Opponents have it |
 | --- | --- | --- | --- |
-| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle, and your teammates press with you; tap next to the carrier to tackle at once |
+| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle (add Shift to sprint), and your teammates press with you; tap next to the carrier to tackle at once |
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 

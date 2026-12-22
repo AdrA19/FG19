@@ -299,7 +299,6 @@ export class HumanController {
     const dx = to.x - h.pos.x, dz = to.z - h.pos.z;
     const l = Math.hypot(dx, dz);
     if (l > 0.05) h.input.move.set(dx / l, 0, dz / l);
-    if (d > 3.5) h.input.sprint = true;
     h.input.closeControl = false;
     if (fps) {
       // Keep the ball in view while closing down; the mouse can still look away.
