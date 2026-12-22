@@ -12,7 +12,6 @@ const CUBE = new THREE.BoxGeometry(1, 1, 1);
 /** Collects boxes, then draws them all at once. */
 class Blocks {
   list = [];
-  fans = [[], []]; // which boxes wear the home and away shirts
   /** Centre, size, colour, turn about y. */
   add(x, y, z, w, h, d, color, yaw = 0) { this.list.push([x, y, z, w, h, d, color, yaw]); }
   mesh() {
@@ -74,44 +73,54 @@ function goals(b) {
 function stadium(b, clubs) {
   b.add(0, -0.6, 0, 400, 1, 400, '#4c6b41');
   b.add(0, -0.06, 0, HALF_L * 2 + 20, 0.1, HALF_W * 2 + 16, '#2f8a3a');
-  const stripes = 18, sw = (HALF_L * 2) / stripes;
-  for (let i = 0; i < stripes; i += 2) b.add(-HALF_L + (i + 0.5) * sw, -0.045, 0, sw, 0.1, HALF_W * 2 + 6, '#3c9c46');
+  const [{ shirt: home, trim, ground }, { shirt: away }] = clubs, { tiers, roof, bowl, mow } = ground;
+  const stripes = mow === 'wide' ? 10 : 18, sw = (HALF_L * 2) / stripes, rows = mow === 'checks' ? 12 : 1, rh = (HALF_W * 2 + 6) / rows;
+  for (let i = 0; i < stripes; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2 === 0) b.add(-HALF_L + (i + 0.5) * sw, -0.045, -HALF_W - 3 + (j + 0.5) * rh, sw, 0.1, rh, '#3c9c46');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     b.add(sx * HALF_L, 0.75, sz * HALF_W, 0.07, 1.5, 0.07, '#ffffff');
     b.add(sx * HALF_L + 0.2, 1.35, sz * HALF_W, 0.4, 0.3, 0.05, '#ffcf33');
   }
-  const ads = ['#0b3d91', '#1c1c1c', '#b3122e', '#0e6b3a'];
+  const ads = [home, '#1c1c1c', trim, '#0e6b3a'];
   let k = 0;
   for (let x = -HALF_L; x < HALF_L; x += 7.5) for (const s of [-1, 1]) b.add(x + 3.75, 0.45, s * BOARD_Z, 7.4, 0.9, 0.2, ads[k++ >> 1 & 3]);
   for (let z = -HALF_W; z < HALF_W; z += 8.5) for (const s of [-1, 1]) b.add(s * BOARD_X, 0.45, z + 4.25, 0.2, 0.9, 8.4, ads[k++ >> 1 & 3]);
 
-  // Stepped stands with a boxy crowd
-  const home = clubs[0].shirt, away = clubs[1].shirt;
-  const shirts = ['#e6e6e6', '#3d5a80', '#f2c230', '#2a2a2a'];
-  const ROWS = 11, depth = 2, rise = 1.5;
+  // Stepped stands with a boxy crowd, sized like the home club's ground. The
+  // camera sits in side 1, the main stand: big and covered everywhere.
+  const shirts = ['#e6e6e6', '#3d5a80', trim, '#2a2a2a'];
+  const depth = 2, rise = 1.5;
+  let far = 0;
   for (const side of [0, 1, 2, 3]) {
     const alongX = side < 2, s = side % 2 ? 1 : -1;
-    const len = (alongX ? HALF_L : HALF_W) * 2 + 20, edge = (alongX ? BOARD_Z : BOARD_X) + 4;
+    const ROWS = [0, 6, 11, 16][side === 1 ? Math.max(2, tiers) : alongX || bowl ? tiers : Math.max(1, tiers - 1)];
+    const covered = side === 1 || roof === 'all' || (roof === 'sides' && alongX);
+    const len = (alongX ? HALF_L : HALF_W) * 2 + 20, edge = (alongX ? BOARD_Z : BOARD_X) + 4, tall = 1.2 + ROWS * rise;
     const put = (u, y, out, w, h, d, color) => (alongX ? b.add(u, y, s * (edge + out), w, h, d, color) : b.add(s * (edge + out), y, u, d, h, w, color));
     for (let r = 0; r < ROWS; r++) {
-      const top = 1.2 + r * rise, out = r * depth + depth / 2;
-      put(0, top / 2, out, len, top, depth, r % 2 ? '#8d8f94' : '#7c7e84');
-      for (let u = -len / 2 + 1; u < len / 2; u += 1.7) {
+      const top = 1.2 + r * rise, out = r * depth + depth / 2, wide = len + (bowl && alongX ? out * 2 : 0); // a bowl fills its corners
+      put(0, top / 2, out, wide, top, depth, r % 2 ? '#8d8f94' : '#7c7e84');
+      for (let u = -wide / 2 + 1; u < wide / 2; u += 1.7) {
         if (Math.random() < 0.12) continue;
         const x = u + Math.random() * 0.4;
-        const who = Math.random(), fan = who < 0.375 ? 0 : who < 0.5 ? 1 : -1;
-        if (fan >= 0) b.fans[fan].push(b.list.length);
-        put(x, top + 0.5, out, 0.95, 1, 0.6, [home, away][fan] || pick(shirts));
+        // The away fans have a corner of one end.
+        const guest = side === 3 && u > len * 0.15;
+        put(x, top + 0.5, out, 0.95, 1, 0.6, Math.random() < 0.6 ? (guest ? away : home) : pick(shirts));
         put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS));
       }
     }
     const back = ROWS * depth;
-    put(0, 12, back + 0.5, len, 24, 1, '#8f9298');
-    put(0, 24, back / 2 + 4, len, 0.6, back - 6, '#c9c6bb');
+    put(0, (tall + 5) / 2, back + 0.5, len, tall + 5, 1, '#8f9298');
+    put(0, tall + 4, back, len, 1.6, 0.4, home);
+    if (covered) {
+      const lip = Math.min(7, back - 5);
+      put(0, tall + 6, (back + lip) / 2, len, 0.6, back - lip, '#c9c6bb');
+      put(0, tall + 6, lip, len, 1.6, 0.4, home);
+    }
+    far = Math.max(far, back);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    b.add(sx * (HALF_L + 24), 20, sz * (HALF_W + 30), 1.6, 40, 1.6, '#8f9298');
-    b.add(sx * (HALF_L + 23), 42, sz * (HALF_W + 29), 8, 5, 1.2, '#fff6dd', sx * sz * 0.7);
+    b.add(sx * (HALF_L + far + 6), 20, sz * (HALF_W + far + 12), 1.6, 40, 1.6, '#8f9298');
+    b.add(sx * (HALF_L + far + 5), 42, sz * (HALF_W + far + 11), 8, 5, 1.2, '#fff6dd', sx * sz * 0.7);
   }
 }
 
@@ -164,12 +173,19 @@ function cage(b) {
 export function buildBlockWorld(clubs) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  const b = new Blocks();
-  if (ARENA === 'cage') cage(b); else stadium(b, clubs);
-  markings(b, '#ffffff');
-  goals(b);
-  const venue = b.mesh();
-  scene.add(venue);
+  const isCage = ARENA === 'cage', key = ([home, away]) => `${home.id} ${home.shirt} ${away.shirt}`;
+  let venue = null, dressed = null;
+  const build = (playing) => {
+    if (venue) { venue.removeFromParent(); venue.material.dispose(); venue.dispose(); }
+    const b = new Blocks();
+    if (isCage) cage(b); else stadium(b, playing);
+    markings(b, '#ffffff');
+    goals(b);
+    venue = b.mesh();
+    scene.add(venue);
+    dressed = key(playing);
+  };
+  build(clubs);
   const sky = new Blocks();
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
@@ -206,12 +222,8 @@ export function buildBlockWorld(clubs) {
 
   return {
     scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
-    /** Dress the crowd in the colours of the two clubs playing. */
-    setClubs(playing) {
-      const c = new THREE.Color();
-      b.fans.forEach((boxes, i) => { c.set(playing[i].shirt); for (const n of boxes) venue.setColorAt(n, c); });
-      venue.instanceColor.needsUpdate = true;
-    },
+    /** Move to the home club's ground, with both sets of fans in their colours. */
+    setClubs(playing) { if (!isCage && key(playing) !== dressed) build(playing); },
     setDay(day) {
       scene.background.set(day ? '#8cc4ee' : '#0b1430');
       hemi.color.set(day ? '#ffffff' : '#aebfff'); hemi.intensity = day ? 1.9 : 1.15;

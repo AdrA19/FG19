@@ -1,17 +1,95 @@
 import { makeRng } from './vec.js';
 
-// Fictional clubs. `rating` (80 is average) shifts how good their players are;
-// `plan` is how they line up when the computer runs them.
-export const CLUBS = [
-  { name: 'Harbor City', pattern: 'sash', short: 'HBC', shirt: '#1f5fd6', shorts: '#ffffff', socks: '#1f5fd6', gk: '#2dd36f', trim: '#ffffff', rating: 82, plan: { formation: '4-3-3', buildup: 'balanced', press: 1 } },
-  { name: 'Redwood Utd', pattern: 'plain', short: 'RWU', shirt: '#d62b2b', shorts: '#1b1b1b', socks: '#d62b2b', gk: '#f5c518', trim: '#ffffff', rating: 84, plan: { formation: '4-2-3-1', buildup: 'possession', press: 2 } },
-  { name: 'Northgate', pattern: 'hoops', short: 'NGT', shirt: '#f2f2f2', shorts: '#13254d', socks: '#f2f2f2', gk: '#ff7a1a', trim: '#13254d', rating: 80, plan: { formation: '4-4-2', buildup: 'direct', press: 1 } },
-  { name: 'Coastline Rovers', pattern: 'half', short: 'CLR', shirt: '#ffd21f', shorts: '#0d3d2a', socks: '#ffd21f', gk: '#9b5cff', trim: '#0d3d2a', rating: 78, plan: { formation: '3-5-2', buildup: 'counter', press: 1 } },
-  { name: 'Ironvale', pattern: 'stripes', short: 'IRV', shirt: '#6b2fa3', shorts: '#6b2fa3', socks: '#ffffff', gk: '#00c2c7', trim: '#ffffff', rating: 81, plan: { formation: '5-3-2', buildup: 'counter', press: 0 } },
-  { name: 'Duskford', pattern: 'stripes', short: 'DSK', shirt: '#22252b', shorts: '#22252b', socks: '#22252b', gk: '#ff5fa2', trim: '#c9a227', rating: 86, plan: { formation: '4-3-3', buildup: 'possession', press: 2 } },
-  { name: 'Emberley Town', pattern: 'sash', short: 'EMB', shirt: '#f07818', shorts: '#2b2320', socks: '#f07818', gk: '#7fd0ff', trim: '#2b2320', rating: 76, plan: { formation: '4-4-2', buildup: 'direct', press: 2 } },
-  { name: 'Saltmere', pattern: 'hoops', short: 'SLT', shirt: '#f59ac0', shorts: '#2a2f5b', socks: '#f59ac0', gk: '#d7f25c', trim: '#2a2f5b', rating: 74, plan: { formation: '5-3-2', buildup: 'direct', press: 0 } },
+// Made-up clubs, in three leagues. One line each:
+//   name, short, pattern, shirt, shorts, socks, keeper, trim, rating,
+//   formation, build-up, press, ground, stands (tiers), roof, bowl, mowing
+// `rating` (80 is average) shifts how good their players are, the next three
+// are how they line up when the computer runs them, and the rest is their
+// ground (see render/ground.js): roof 'all' | 'sides' | 'main'.
+const LEAGUE_CLUBS = [
+  ['FG League', 'mixed', [
+    ['Harbor City', 'HBC', 'sash', '#1f5fd6', '#ffffff', '#1f5fd6', '#2dd36f', '#ffffff', 82, '4-3-3', 'balanced', 1, 'Harbor Lights', 2, 'all', true, 'stripes'],
+    ['Redwood Utd', 'RWU', 'plain', '#d62b2b', '#1b1b1b', '#d62b2b', '#f5c518', '#ffffff', 84, '4-2-3-1', 'possession', 2, 'Timber Park', 2, 'sides', false, 'checks'],
+    ['Northgate', 'NGT', 'hoops', '#f2f2f2', '#13254d', '#f2f2f2', '#ff7a1a', '#13254d', 80, '4-4-2', 'direct', 1, 'The Gatehouse', 2, 'all', false, 'wide'],
+    ['Coastline Rovers', 'CLR', 'half', '#ffd21f', '#0d3d2a', '#ffd21f', '#9b5cff', '#0d3d2a', 78, '3-5-2', 'counter', 1, 'Seabreeze Ground', 1, 'main', false, 'stripes'],
+    ['Ironvale', 'IRV', 'stripes', '#6b2fa3', '#6b2fa3', '#ffffff', '#00c2c7', '#ffffff', 81, '5-3-2', 'counter', 0, 'The Smelter', 2, 'all', true, 'wide'],
+    ['Duskford', 'DSK', 'stripes', '#22252b', '#22252b', '#22252b', '#ff5fa2', '#c9a227', 86, '4-3-3', 'possession', 2, 'Evenfall Stadium', 3, 'all', true, 'rings'],
+    ['Emberley Town', 'EMB', 'sash', '#f07818', '#2b2320', '#f07818', '#7fd0ff', '#2b2320', 76, '4-4-2', 'direct', 2, 'Kiln Lane', 1, 'sides', false, 'checks'],
+    ['Saltmere', 'SLT', 'hoops', '#f59ac0', '#2a2f5b', '#f59ac0', '#d7f25c', '#2a2f5b', 74, '5-3-2', 'direct', 0, 'The Salt Pans', 1, 'main', false, 'wide'],
+  ]],
+  ['Premier Division', 'english', [
+    ['Highbury Reds', 'HGR', 'plain', '#d8141f', '#ffffff', '#d8141f', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
+    ['Aston Vale', 'ASV', 'plain', '#741b3a', '#ffffff', '#9fd0f0', '#2dd36f', '#9fd0f0', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
+    ['Bourne Bay', 'BNB', 'stripes', '#c81e2b', '#17181b', '#17181b', '#7fd0ff', '#17181b', 81, '4-2-3-1', 'direct', 2, 'Pinecliff Park', 1, 'all', false, 'wide'],
+    ['Brentwick', 'BWK', 'stripes', '#dd2030', '#17181b', '#dd2030', '#f5c518', '#ffffff', 79, '5-3-2', 'direct', 1, 'Honeycomb Park', 1, 'all', true, 'stripes'],
+    ['Brightsea Albion', 'BSA', 'stripes', '#1c5fc4', '#1c5fc4', '#ffffff', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 2, 'The Pier Stadium', 2, 'sides', true, 'checks'],
+    ['Burnmoor', 'BUR', 'plain', '#6d1f3f', '#ffffff', '#6d1f3f', '#f5c518', '#8ec5ea', 74, '4-4-2', 'direct', 0, 'Chimney Moor', 1, 'sides', false, 'stripes'],
+    ['Chelsworth', 'CWH', 'plain', '#1540b8', '#1540b8', '#ffffff', '#ff7a1a', '#ffffff', 86, '4-2-3-1', 'possession', 2, 'Bridge Wharf', 2, 'all', false, 'checks'],
+    ['Crystal Park', 'CRK', 'stripes', '#1b48a0', '#1b48a0', '#1b48a0', '#f5c518', '#c9182c', 82, '3-5-2', 'counter', 1, 'Glasshouse Road', 2, 'sides', false, 'wide'],
+    ['Evertown', 'EVT', 'plain', '#1a3fa0', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 80, '4-2-3-1', 'direct', 1, 'Dockside Arena', 3, 'all', true, 'stripes'],
+    ['Fulbrook', 'FBK', 'plain', '#f4f4f4', '#17181b', '#f4f4f4', '#2dd36f', '#17181b', 80, '4-3-3', 'balanced', 1, 'Brook Cottage', 1, 'all', false, 'checks'],
+    ['Leedham United', 'LDM', 'plain', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff5fa2', '#1d428a', 78, '4-3-3', 'direct', 2, 'Elm Road', 2, 'sides', false, 'wide'],
+    ['Merseypool', 'MSP', 'plain', '#c4101f', '#c4101f', '#c4101f', '#f5c518', '#f4e3b2', 89, '4-3-3', 'balanced', 2, 'Anvil Road', 3, 'all', false, 'stripes'],
+    ['Manford City', 'MFC', 'plain', '#74b6e4', '#ffffff', '#74b6e4', '#ff7a1a', '#ffffff', 90, '4-3-3', 'possession', 2, 'Skyline Stadium', 3, 'all', true, 'rings'],
+    ['Manford United', 'MFU', 'plain', '#d21a26', '#ffffff', '#17181b', '#2dd36f', '#17181b', 84, '4-2-3-1', 'counter', 1, 'The Old Mill', 3, 'all', false, 'checks'],
+    ['Castleton United', 'CSU', 'stripes', '#1b1c20', '#1b1c20', '#1b1c20', '#2dd36f', '#ffffff', 84, '4-3-3', 'counter', 2, 'Kingsmount', 3, 'sides', true, 'wide'],
+    ['Nottingwood', 'NTW', 'plain', '#cf1f2c', '#ffffff', '#cf1f2c', '#7fd0ff', '#ffffff', 81, '4-2-3-1', 'counter', 0, 'Archers Bank', 2, 'sides', false, 'stripes'],
+    ['Sunderfield', 'SDF', 'stripes', '#d9202e', '#17181b', '#17181b', '#f5c518', '#ffffff', 78, '4-4-2', 'direct', 1, 'The Lantern', 2, 'all', true, 'checks'],
+    ['Tottenhall', 'TTH', 'plain', '#f5f6f8', '#152348', '#f5f6f8', '#2dd36f', '#152348', 83, '4-3-3', 'direct', 2, 'High Lane Stadium', 3, 'all', true, 'wide'],
+    ['West Hamlet', 'WHL', 'half', '#7a2140', '#ffffff', '#7a2140', '#2dd36f', '#86bfe6', 79, '4-3-3', 'counter', 0, 'Foundry Stadium', 3, 'all', true, 'stripes'],
+    ['Wolverton', 'WVT', 'plain', '#f4a51c', '#17181b', '#f4a51c', '#9b5cff', '#17181b', 77, '3-5-2', 'counter', 1, 'Packhouse Ground', 2, 'sides', false, 'checks'],
+  ]],
+  ['Liga Primera', 'spanish', [
+    ['Real Madria', 'RMD', 'plain', '#fafafa', '#fafafa', '#fafafa', '#2dd36f', '#c9a227', 91, '4-3-3', 'counter', 1, 'Estadio Castellar', 3, 'all', true, 'checks'],
+    ['Barcino', 'BCN', 'stripes', '#1c3f94', '#1c3f94', '#1c3f94', '#2dd36f', '#a4163c', 91, '4-3-3', 'possession', 2, 'Camp Gran', 3, 'main', true, 'rings'],
+    ['Atlético Madria', 'ATM', 'stripes', '#cf2030', '#22409a', '#cf2030', '#f5c518', '#ffffff', 87, '4-4-2', 'counter', 0, 'Estadio Metropol', 3, 'all', true, 'stripes'],
+    ['Bilbara', 'BLB', 'stripes', '#d3202b', '#17181b', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'direct', 2, 'San Telmo', 2, 'all', true, 'checks'],
+    ['Villa Regal', 'VRG', 'plain', '#ffe01f', '#ffe01f', '#ffe01f', '#9b5cff', '#1d428a', 84, '4-4-2', 'counter', 1, 'La Loza', 2, 'all', false, 'wide'],
+    ['Real Baetia', 'RBT', 'stripes', '#0f8a4a', '#ffffff', '#0f8a4a', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 1, 'Estadio Palmera', 3, 'main', false, 'stripes'],
+    ['Celtiga', 'CTG', 'plain', '#8cc5ec', '#ffffff', '#8cc5ec', '#ff7a1a', '#ffffff', 80, '3-5-2', 'possession', 1, 'Campo da Ría', 1, 'all', false, 'checks'],
+    ['Rayo Valleda', 'RVL', 'sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#2dd36f', '#d8202c', 79, '4-2-3-1', 'direct', 2, 'Campo Valleda', 1, 'sides', false, 'wide'],
+    ['Pampalona', 'PPL', 'plain', '#c8172a', '#14264f', '#14264f', '#7fd0ff', '#14264f', 79, '3-5-2', 'direct', 1, 'El Encierro', 2, 'all', true, 'stripes'],
+    ['Mallora', 'MLR', 'plain', '#d6202c', '#17181b', '#17181b', '#2dd36f', '#f5c518', 78, '4-4-2', 'counter', 0, 'Son Mar', 2, 'main', false, 'checks'],
+    ['Real Soledad', 'RSL', 'stripes', '#1f55b5', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 81, '4-3-3', 'possession', 2, 'Estadio Concha', 2, 'all', true, 'wide'],
+    ['Valentia', 'VLT', 'plain', '#f8f8f8', '#17181b', '#f8f8f8', '#ff7a1a', '#ff8a1a', 79, '4-4-2', 'balanced', 1, 'La Mestra', 3, 'sides', false, 'stripes'],
+    ['Getalba', 'GTB', 'plain', '#1b46b0', '#1b46b0', '#1b46b0', '#ff5fa2', '#ffffff', 77, '5-3-2', 'direct', 0, 'Coliseo Alba', 1, 'main', true, 'wide'],
+    ['Espanola', 'EPN', 'stripes', '#2170c9', '#2170c9', '#ffffff', '#2dd36f', '#ffffff', 78, '4-4-2', 'direct', 1, 'Estadio Cornisa', 2, 'all', true, 'checks'],
+    ['Alavar', 'AVR', 'stripes', '#1a4db3', '#17181b', '#1a4db3', '#f5c518', '#ffffff', 77, '4-2-3-1', 'direct', 1, 'Mendizar', 1, 'all', false, 'stripes'],
+    ['Gironda', 'GRD', 'stripes', '#dc2430', '#ffffff', '#dc2430', '#7fd0ff', '#ffffff', 78, '4-3-3', 'possession', 1, 'Monteverde', 1, 'main', false, 'checks'],
+    ['Sevella', 'SVL', 'plain', '#f9f9f9', '#f9f9f9', '#17181b', '#ff7a1a', '#d01f2e', 79, '4-3-3', 'balanced', 1, 'Estadio Nervia', 2, 'main', true, 'stripes'],
+    ['Levanta', 'LVN', 'stripes', '#17489e', '#17489e', '#17489e', '#2dd36f', '#b01838', 75, '5-3-2', 'counter', 0, 'Camp del Mar', 2, 'sides', false, 'wide'],
+    ['Elchea', 'ECA', 'hoops', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
+    ['Real Ovieda', 'ROV', 'plain', '#1d4fc0', '#ffffff', '#1d4fc0', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
+  ]],
 ];
+
+export const CLUBS = LEAGUE_CLUBS.flatMap(([, , rows], league) => rows.map((r) => {
+  const [name, short, pattern, shirt, shorts, socks, gk, trim, rating, formation, buildup, press, ground, tiers, roof, bowl, mow] = r;
+  return { name, short, pattern, shirt, shorts, socks, gk, trim, rating, league, plan: { formation, buildup, press }, ground: { name: ground, tiers, roof, bowl, mow } };
+}));
+CLUBS.forEach((c, i) => { c.id = i; });
+/** { name, clubs }: clubs are places in CLUBS. */
+export const LEAGUES = LEAGUE_CLUBS.map(([name], i) => ({ name, clubs: CLUBS.filter((c) => c.league === i).map((c) => c.id) }));
+
+// ------------------------------------------------------------------- kits
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const near = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 125; };
+/** The colours you see from far off: one, or both on a shirt that is half and half. */
+const seen = (c) => (['stripes', 'hoops', 'half'].includes(c.pattern) ? [c.shirt, c.trim] : [c.shirt]);
+export const clash = (a, b) => seen(a).some((x) => seen(b).some((y) => near(x, y)));
+const CHANGE = [['#f4f4f4', '#17181b'], ['#17181b', '#f4f4f4'], ['#ffd21f', '#17181b'], ['#7fc4f0', '#152348'], ['#e2572b', '#17181b']];
+const KEEPERS = ['#2dd36f', '#ff7a1a', '#f5c518', '#9b5cff', '#ff5fa2', '#00c2c7'];
+
+/** What two clubs wear against each other: the visitors change if the shirts are too alike. */
+export function kits(home, away) {
+  let there = away;
+  if (clash(home, away)) {
+    const [shirt, trim] = [[away.trim, away.shirt], ...CHANGE].find(([s]) => !clash(home, { shirt: s }) && !near(s, away.shirt)) || CHANGE.find(([s]) => !clash(home, { shirt: s }));
+    there = { ...away, pattern: 'plain', shirt, trim, shorts: shirt, socks: shirt };
+  }
+  const worn = [...seen(home), ...seen(there)];
+  return [home, there].map((c) => (worn.some((w) => near(w, c.gk)) ? { ...c, gk: KEEPERS.find((k) => !worn.some((w) => near(w, k))) || c.gk } : c));
+}
 
 export const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
 /** Who sits on the bench: position and number. */
@@ -20,18 +98,22 @@ export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
 export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
 
 const FIRST = ['Alex', 'Rui', 'Tomas', 'Kai', 'Milo', 'Jonah', 'Leo', 'Sami', 'Nico', 'Theo', 'Ivan', 'Omar', 'Luca', 'Ezra', 'Dani', 'Femi', 'Hugo', 'Matej', 'Aris', 'Jude', 'Koa', 'Ilan'];
-const LAST = ['Varga', 'Okoro', 'Lindqvist', 'Moreau', 'Tanaka', 'Silva', 'Brandt', 'Kowal', 'Adeyemi', 'Rossi', 'Novak', 'Haddad', 'Quinn', 'Petrov', 'Castillo', 'Mensah', 'Dahl', 'Ferreira', 'Kaya', 'Walsh', 'Ibsen', 'Duarte'];
+const LAST = {
+  mixed: ['Varga', 'Okoro', 'Lindqvist', 'Moreau', 'Tanaka', 'Silva', 'Brandt', 'Kowal', 'Adeyemi', 'Rossi', 'Novak', 'Haddad', 'Quinn', 'Petrov', 'Castillo', 'Mensah', 'Dahl', 'Ferreira', 'Kaya', 'Walsh', 'Ibsen', 'Duarte'],
+};
+LAST.english = [...LAST.mixed, 'Ashdown', 'Birtles', 'Copeland', 'Draycott', 'Eastwood', 'Fenwick', 'Garside', 'Hollis', 'Kershaw', 'Lockwood', 'Marlow', 'Oakes', 'Pickering', 'Radley', 'Selby', 'Thorne', 'Whitlock', 'Yardley'];
+LAST.spanish = ['Aldana', 'Barrios', 'Cifuentes', 'Domenech', 'Echarri', 'Fuentes', 'Galarza', 'Herrero', 'Ibarra', 'Jurado', 'Lozano', 'Manrique', 'Noguera', 'Olmedo', 'Pastrana', 'Quiroga', 'Robledo', 'Santolaya', 'Tejada', 'Urrutia', 'Valverde', 'Zabala', 'Silva', 'Moreau', 'Okoro', 'Ferreira', 'Rossi', 'Duarte'];
 
-export function makeName(rng) {
-  return `${FIRST[Math.floor(rng() * FIRST.length)][0]}. ${LAST[Math.floor(rng() * LAST.length)]}`;
+export function makeName(rng, last = LAST.mixed) {
+  return `${FIRST[Math.floor(rng() * FIRST.length)][0]}. ${last[Math.floor(rng() * last.length)]}`;
 }
 
 /** A club's names, in SQUAD_NUMBERS order (the first eleven start): the same players every match. */
 export function squadNames(clubIndex) {
-  const rng = makeRng((clubIndex + 1) * 7919);
+  const rng = makeRng((clubIndex + 1) * 7919), last = LAST[LEAGUE_CLUBS[CLUBS[clubIndex].league][1]];
   for (let i = 0; i < 8; i++) rng(); // small seeds start off alike
   const names = new Set();
-  while (names.size < SQUAD_NUMBERS.length) names.add(makeName(rng));
+  while (names.size < SQUAD_NUMBERS.length) names.add(makeName(rng, last));
   return [...names];
 }
 

@@ -16,6 +16,7 @@ const FILES = [
   'src/render/blocks.js',
   'src/render/body.js',
   'src/render/cage.js',
+  'src/render/ground.js',
   'src/render/players.js',
   'src/render/world.js',
   'src/replay.js',

@@ -13,7 +13,7 @@ for (const seed of [1, 2]) {
   const m = new Match({ arena: 'cage', halfSeconds: 150, humanTeam: null, seed });
   check(m.players.length === 10, 'cage should be 5v5');
   let escaped = 0, badRestart = 0;
-  for (let n = 0; m.state !== 'fulltime' && n < 120 * 600; n++) {
+  for (let n = 0; m.state !== 'fulltime' && n < 120 * 700; n++) {
     m.update(DT);
     const b = m.ball.pos;
     if (Math.abs(b.z) > HALF_W || b.y > CAGE_H || (Math.abs(b.x) > HALF_L && Math.abs(b.z) > GOAL_W / 2 + 0.2)) escaped++;

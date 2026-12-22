@@ -21,9 +21,9 @@ export function renderTacticsForm(container, get, set) {
       const b = document.createElement('button');
       b.textContent = text;
       if (title) b.title = title;
-      b.classList.toggle('on', String(t[key]) === String(value));
+      b.classList.toggle('on', String(t[key]) === String(value) && !(key === 'formation' && t.shape)); // moved by hand: none of them
       b.addEventListener('click', () => {
-        set({ [key]: conv(value) });
+        set(key === 'formation' ? { formation: value, shape: null } : { [key]: conv(value) });
         for (const o of d.children) o.classList.toggle('on', o === b);
       });
       d.appendChild(b);

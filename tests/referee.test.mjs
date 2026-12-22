@@ -27,11 +27,11 @@ const whole = (m, a, b) => { // sides are sound: a keeper first, no doubles, eve
 {
   const m = start(), by = m.teams[1].players[6], on = m.teams[0].players[6];
   for (const p of [by, on]) p.pos.set(-10, 0, 0);
-  dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+  dice(m, 0.1, 0.9, 0.9); m.foul(by, on, { slide: true });
   let e = m.drainEvents().filter((x) => x.type === 'card');
   assert.deepEqual(e.map((x) => [x.color, x.team]), [['yellow', 1]]); assert.equal(by.yellow, 1);
   m.state = 'play'; m.restart = null;
-  dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+  dice(m, 0.1, 0.9, 0.9, 0.9); m.foul(by, on, { slide: true }); // 0.9: no last warning this time
   e = m.drainEvents().filter((x) => x.type === 'card');
   assert.ok(e[0].color === 'red' && e[0].second);
   whole(m, 11, 10); assert.ok(m.teams[1].off[0].red);
@@ -52,7 +52,7 @@ for (let i = 0; i < 11; i++) for (const playerLock of [false, true]) {
   const m = start(), on = m.teams[0].players[5];
   for (let i = 0; i < 9; i++) {
     m.state = 'play'; const by = m.teams[1].players.at(-1); by.yellow = 1; by.pos.set(0, 0, 0); on.pos.set(0, 0, 0);
-    dice(m, 0.3, 0.9); m.foul(by, on, { slide: true });
+    dice(m, 0.1, 0.9, 0.9, 0.9); m.foul(by, on, { slide: true }); // 0.9: no last warning this time
   }
   assert.equal(m.teams[1].players.length, 7);
 }
@@ -133,7 +133,7 @@ for (const over of [0.8, -0.5]) {
   assert.deepEqual([m.goals[1].index, m.goals[1].name, m.goals[1].assist], [null, m.teams[1].players[3].name, null]);
   m.state = 'play'; m.opts.var = false; const by = m.teams[1].players[6], on = m.teams[0].players[6];
   for (const p of [by, on]) p.pos.set(-10, 0, 0);
-  dice(m, 0.3); m.foul(by, on, { slide: true });
+  dice(m, 0.1); m.foul(by, on, { slide: true });
   assert.deepEqual(m.cards.map((c) => [c.team, c.color, c.name]), [[1, 'yellow', by.name]]); assert.equal(m.stats[1].fouls, 1);
 }
 // Free kicks: a small wall in front of goal, and nobody else crowding the ball.

@@ -104,7 +104,7 @@ export class Player {
       // Studs grip: quick off the mark, slower to reach top speed, and hard
       // braking and cutting, so nobody drifts wide or glides to a stop.
       // The player you control answers faster still.
-      const accel = ((this.isHuman ? 26 : 13) + 3 * this.attrs.pace) * (1 - 0.5 * Math.min(1, sp / SPRINT_SPEED)) * dt;
+      const accel = ((this.isHuman ? 26 : 19) + 3 * this.attrs.pace) * (1 - 0.5 * Math.min(1, sp / SPRINT_SPEED)) * dt;
       const grip = (this.isHuman ? 45 : 30) * dt;
       const ux = want > 0 ? tx / want : 0, uz = want > 0 ? tz / want : 0;
       const along = v.x * ux + v.z * uz; // speed we already have the right way

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { CLUBS, typicalAttrs } from './sim/teams.js';
+import { CLUBS, LEAGUES, kits, typicalAttrs } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -20,7 +20,7 @@ import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape } from './squadUI.js';
 import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { defaultTactics, positionName, playerAt, FORMATIONS, CAGE_FORMATION, describe, MENTALITY } from './sim/tactics.js';
+import { defaultTactics, positionName, playerAt, slotsOf, describe, MENTALITY } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -30,7 +30,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, var: 'on', difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -59,7 +59,7 @@ const arenaFor = () => (leagueGame ? 'full' : settings.mode === 'cage' || (setti
 const blocky = () => settings.graphics === 'ultra';
 function worldFor(arena) {
   setArena(arena);
-  const clubs = [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away] || CLUBS[1]];
+  const clubs = nextClubs();
   return blocky() ? (worlds[`${arena} blocks`] ||= buildBlockWorld(clubs)) : (worlds[arena] ||= buildWorld(renderer, clubs));
 }
 let world = worldFor(arenaFor());
@@ -130,6 +130,7 @@ function setVenue() {
   clearViews();
   world = next;
   scene = renderPass.scene = world.scene;
+  if (running) world.setClubs?.(board().map((t) => t.club));
   applyQuality();
   applyTheme();
   if (running) makeViews(); else startDemo();
@@ -163,8 +164,7 @@ function squadChanged({ changed, gone }) {
 let demo = null;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function startDemo() {
-  const f = league && fixture(league);
-  const clubs = f ? [CLUBS[f.home], CLUBS[f.away]] : pickedClubs();
+  const clubs = nextClubs();
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
@@ -173,7 +173,17 @@ function startDemo() {
   makeViews();
   camState.pos.copy(demoCamera());
 }
-const pickedClubs = () => [CLUBS[settings.home] || CLUBS[0], CLUBS[settings.away === settings.home || !CLUBS[settings.away] ? (settings.home + 1) % CLUBS.length : settings.away]];
+/** Yours and theirs, from the Play page. */
+function pickedClubs() {
+  const mine = CLUBS[settings.home] ? settings.home : 0;
+  return [CLUBS[mine], CLUBS[settings.away === mine || !CLUBS[settings.away] ? (mine + 1) % CLUBS.length : settings.away]];
+}
+function playAway() { return settings.mode === 'match' && settings.venue === 'away'; }
+/** Home and away, as dressed for it: the next league match, or the one on the Play page. */
+function nextClubs() {
+  const f = league && fixture(league), [me, them] = pickedClubs();
+  return f ? kits(CLUBS[f.home], CLUBS[f.away]) : playAway() ? kits(them, me) : kits(me, them);
+}
 /** Low by the touchline, with the ball right of centre so the title has room. */
 function demoCamera() {
   const b = demo.ball.pos;
@@ -227,9 +237,10 @@ function prepareMatch(forLeague = false) {
 function startMatch(forLeague = false, plan = false) {
   const f = forLeague === true && league ? fixture(league) : null;
   leagueGame = !!f;
-  const clubs = f ? [CLUBS[league.club], CLUBS[f.home === league.club ? f.away : f.home]] : pickedClubs();
+  const [me, them] = f ? [CLUBS[league.club], CLUBS[f.home === league.club ? f.away : f.home]] : pickedClubs();
   const mode = f ? 'league' : settings.mode;
-  boardFlip = !!f && f.away === league.club;
+  boardFlip = f ? f.away === league.club : playAway();
+  const clubs = boardFlip ? kits(them, me).reverse() : kits(me, them);
   clearViews(); demo = null;
   setVenue();
   match = new Match({
@@ -265,6 +276,8 @@ function startMatch(forLeague = false, plan = false) {
 /** Teams in scoreboard order: home side first. */
 let boardFlip = false;
 const board = () => (boardFlip ? [match.teams[1], match.teams[0]] : match.teams);
+/** The crowd is mostly behind this side. */
+const hosts = (team) => team === (boardFlip ? 1 : 0);
 const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.score} - ${b.score} ${b.club.short}`; };
 
 function setPaused(on) {
@@ -309,17 +322,19 @@ function toggleTactics(on) {
     input.unlock();
     const interval = match.state === 'halftime';
     $('tactics-title').textContent = beforeKickoff ? 'Before kick-off' : interval ? 'Half time' : 'Tactics';
-    $('tactics-score').textContent = beforeKickoff ? board().map((t) => t.club.name).join(' v ') : interval ? scoreLine() : `${scoreLine()} · ${match.minute}'`;
+    $('tactics-score').textContent = beforeKickoff ? `${board().map((t) => t.club.name).join(' v ')}${match.cage ? '' : `, at ${board()[0].club.ground.name}`}` : interval ? scoreLine() : `${scoreLine()} · ${match.minuteText}`;
     $('tactics-close').textContent = beforeKickoff ? 'Kick off' : interval ? 'Start the second half' : 'Back to the match';
     $('tactics-back').classList.toggle('hidden', !beforeKickoff);
     tacticsTab('plan');
-    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, 0, () => tacticsTab('players'));
-    renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, (patch) => {
+    const plan = (patch) => {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
       if (patch.formation) redraw();
       Object.assign(settings.tactics, patch); saveSettings();
-    });
+    };
+    const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan);
+    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
+    form();
     $('tactics').firstElementChild.scrollTop = 0;
     if (beforeKickoff || interval) $('tactics-close').focus({ preventScroll: true });
   } else {
@@ -388,13 +403,16 @@ function show(screen) {
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   if (screen === 'league') drawLeague();
-  if (screen === 'plan') renderTacticsForm($('menu-tactics'), () => settings.tactics, (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawShape(); });
-  if (screen === 'plan') drawShape();
+  if (screen === 'plan') drawPlan();
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
 const pick = { club: league ? league.club : CLUBS[settings.home] ? settings.home : 0, legs: league ? league.legs : 1 };
-const drawShape = () => renderShape($('menu-pitch'), settings.tactics.formation, CLUBS[settings.home] || CLUBS[0]);
+function drawPlan() {
+  const plan = (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawPlan(); };
+  renderTacticsForm($('menu-tactics'), () => settings.tactics, plan);
+  renderShape($('menu-pitch'), settings.tactics, CLUBS[settings.home] || CLUBS[0], plan);
+}
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 const newSeed = () => (Math.random() * 1e9) | 0;
 function startNextSeason() { league = nextSeason(league, newSeed(), pick.legs); saveLeague(); }
@@ -402,7 +420,8 @@ function initLeague() {
   $('league-body').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const { club, legs, do: action } = b.dataset;
+    const { club, legs, league: which, do: action } = b.dataset;
+    if (which) pick.club = LEAGUES[which].clubs[0];
     if (club) pick.club = Number(club);
     if (legs) pick.legs = Number(legs);
     if (action === 'play') { prepareMatch(true); return; }
@@ -431,7 +450,7 @@ function initLeague() {
 }
 /** Full time in a league match: it counts from here, even if you close the page. */
 function recordLeague() {
-  const [me, them] = match.teams.map((t) => CLUBS.indexOf(t.club));
+  const [me, them] = match.teams.map((t) => t.club.id);
   playRound(league, {
     for: match.teams[0].score, against: match.teams[1].score,
     scorers: match.goals.filter((g) => g.index !== null).map((g) => ({ club: g.team ? them : me, index: g.index })),
@@ -458,12 +477,18 @@ function initMenu() {
         if (key === 'pixelSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); }
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
+        if (key === 'venue' && !running) startDemo();
       });
     }
   }
   for (const [id, key] of [['club-home', 'home'], ['club-away', 'away']]) {
     const sel = $(id);
-    CLUBS.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c.name; sel.appendChild(o); });
+    for (const g of LEAGUES) {
+      const group = document.createElement('optgroup');
+      group.label = g.name;
+      group.append(...g.clubs.map((i) => new Option(CLUBS[i].name, i)));
+      sel.append(group);
+    }
     sel.value = settings[key];
     sel.addEventListener('change', () => { settings[key] = Number(sel.value); saveSettings(); if (!running) startDemo(); });
   }
@@ -501,7 +526,7 @@ function drawStats(el, attrs) {
 /** The positions of the current formation, for playing one player only. */
 function drawPositions() {
   const cage = running ? match.cage : arenaFor() === 'cage';
-  const players = running ? match.teams[0].players : (cage ? CAGE_FORMATION : FORMATIONS[settings.tactics.formation]).map((s) => ({ role: s.role, home: s }));
+  const players = running ? match.teams[0].players : slotsOf(settings.tactics, cage).map((s) => ({ role: s.role, home: s }));
   const names = [...new Set(players.map((p) => positionName(p, cage)))].filter((n) => n !== 'GK');
   const mine = playerAt(players, settings.position, cage);
   if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage)));
@@ -542,7 +567,8 @@ function handleEvents() {
       case 'shot': audio.react(0.5); break;
       case 'save': audio.glove(); audio.ooh(); toast(e.caught ? 'SAVED' : 'PARRIED', 1); break;
       case 'goal': {
-        audio.goal(e.team === 0);
+        audio.goal(hosts(e.team));
+        if (e.team === 0 && boardFlip) audio.applause(3, 0.35); // your few in the corner
         const club = match.teams[e.team].club;
         const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
         goalAt = { time: match.time, scorer: e.scorer };
@@ -556,7 +582,7 @@ function handleEvents() {
         if (e.kind === 'kickoff') toast(e.team === 0 ? 'Your kick-off' : `${match.teams[e.team].club.short} kick-off`, 1.6);
         else if (e.kind !== 'penalty') toast(e.text, 1.2);
         if (e.kind === 'goalkick' && match.lastKick.kind === 'shot' && match.time - match.lastKick.time < 3) audio.ooh(); // just wide
-        if (e.kind === 'freekick' && e.team === 1) audio.boo();
+        if (e.kind === 'freekick' && !hosts(e.team)) audio.boo();
         if (e.kind === 'penalty') audio.react(1);
         break;
       case 'toast': toast(e.text, 2.2); if (e.text === 'HALF TIME') audio.applause(); break;
@@ -576,7 +602,7 @@ function handleEvents() {
         $('bk-text').textContent = e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card';
         $('booking').classList.add('show');
         audio.notes(e.color === 'red' ? [64, 58] : [69, 66], 0.14, 0.14);
-        if (e.team === 0) audio.boo(); else if (e.color === 'red') audio.react(1);
+        if (hosts(e.team)) audio.boo(); else if (e.color === 'red') audio.react(1);
         break;
       }
       case 'squad':
@@ -595,7 +621,7 @@ function handleEvents() {
         $('var').classList.add('done');
         audio.notes(e.changed ? [81, 76, 72] : [76, 81], 0.13, 0.14);
         break;
-      case 'disallowed': if (e.team === 0) audio.boo(); else audio.goal(true); break;
+      case 'disallowed': if (hosts(e.team)) audio.boo(); else audio.goal(true); break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
     }
@@ -634,7 +660,7 @@ function showResult() {
   ];
   // Who scored and who was booked, each side under its own name.
   const events = [...match.goals.map((g) => ({ ...g, goal: true })), ...match.cards].sort((x, y) => x.minute - y.minute);
-  $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${Math.max(1, e.minute)}'</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}<span>${e.name || 'Goal'}${e.goal && e.index === null ? ' <small>own goal</small>' : e.assist ? ` <small>from ${e.assist}</small>` : ''}</span></li>`).join('')}</ul>`).join('');
+  $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}<span>${e.name || 'Goal'}${e.goal && e.index === null ? ' <small>own goal</small>' : e.assist ? ` <small>from ${e.assist}</small>` : ''}</span></li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
@@ -956,7 +982,7 @@ function updateHUD(dt) {
   const [a, b] = board();
   $('sb-score').textContent = `${a.score} - ${b.score}`;
   $('tactic-tag').textContent = `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`;
-  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : `${match.minute}'`;
+  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.minuteText;
   const h = match.human;
   const fps = viewMode === 'fps';
   if (document.body.dataset.view !== viewMode) document.body.dataset.view = viewMode;

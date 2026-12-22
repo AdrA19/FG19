@@ -52,7 +52,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 ## Modes
 
-- **League**: pick one of eight clubs and play a 7 or 14 match season, home and away. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season.
+- **League**: 48 made-up clubs in three leagues (the FG League, the Premier Division and the Liga Primera). Pick one and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. No offside, and referees let more go.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
@@ -93,6 +93,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `ball.js`: gravity, quadratic drag, Magnus effect (curl, dip, float), bounce/spin interaction, posts and crossbar, nets, advertising boards; a trajectory solver so the ball goes where the crosshair points
   - `player.js`: acceleration/braking, turning, sprint and stamina, jumps, slides, keeper dives
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
+  - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
   - `league.js`: fixtures, results, table and scorers for a season
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
@@ -108,6 +109,6 @@ The site is plain static files served from the repository root: **Settings → P
 
 ## Cards, VAR and the bench
 
-Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards and tight offsides before a goal, and can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Pick two players, or drag one onto another, to swap positions and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
+Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards and tight offsides before a goal, and can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
 
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked.

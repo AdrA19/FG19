@@ -8,7 +8,7 @@ for (const seed of seeds) {
   const m = new Match({ halfSeconds: 300, humanTeam: null, seed });
   const counts = {};
   let steps = 0;
-  while (m.state !== 'fulltime' && steps < 120 * 800) {
+  while (m.state !== 'fulltime' && steps < 120 * 900) {
     m.update(1 / 120);
     steps++;
     for (const e of m.drainEvents()) counts[e.type] = (counts[e.type] || 0) + 1;

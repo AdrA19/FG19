@@ -5,15 +5,17 @@ import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, FK_DIST, SCALE as K
 const tmp = new V3();
 const tmp2 = new V3();
 
-function moveTo(p, tx, tz, { sprint = false, arrive = 1.5, face = null } = {}) {
+/** `rest`: once there, stand still until the spot has moved this far (m), rather than shuffle after it. */
+function moveTo(p, tx, tz, { sprint = false, arrive = 1.5, face = null, rest = 0.25 } = {}) {
   const dx = tx - p.pos.x, dz = tz - p.pos.z;
   const d = Math.hypot(dx, dz);
-  if (d < 0.25) p.input.move.set(0, 0, 0);
+  p.ai.still = d < (p.ai.still ? rest : 0.25);
+  if (p.ai.still) p.input.move.set(0, 0, 0);
   else {
     const s = Math.min(1, d / arrive);
     p.input.move.set((dx / d) * s, 0, (dz / d) * s);
   }
-  p.input.sprint = sprint && d > 4;
+  p.input.sprint = sprint && d > 2;
   p.input.faceYaw = face;
 }
 
@@ -166,7 +168,7 @@ function carrierThink(m, team, p, dt) {
       if (distToSegment(o.pos.x, o.pos.z, p.pos.x, p.pos.z, gx, 0) < 1.2 && (o.pos.x - p.pos.x) * dir > 0) blockers++;
     }
     const T = team.tactics;
-    const range = (25 + T.mentality * 2) * SHOOT_SCALE;
+    const range = (28 + T.mentality * 2) * SHOOT_SCALE;
     const clear = !m.cage || blockers === 0 || m.rng() < 0.15; // small court: wait for a gap
     if (angleOk && clear && (distGoal < 13 * SHOOT_SCALE || (distGoal < range && blockers === 0 && m.rng() < 0.6) || (distGoal < range + 5 * SHOOT_SCALE && m.rng() < 0.05 + T.mentality * 0.03))) {
       const target = shotTarget(m, team, p);
@@ -225,7 +227,7 @@ function carrierThink(m, team, p, dt) {
     ai.target.set(vx / l, 0, vz / l);
     let spaceAhead = true;
     for (const o of m.opponents(team.id)) {
-      if ((o.pos.x - p.pos.x) * dir > 0 && o.pos.distXZ(p.pos) < 7) { spaceAhead = false; break; }
+      if ((o.pos.x - p.pos.x) * dir > 0 && o.pos.distXZ(p.pos) < 4) { spaceAhead = false; break; }
     }
     ai.sprint = spaceAhead && p.stamina > 0.3;
   }
@@ -309,7 +311,8 @@ function keeperThink(m, team, gk, dt) {
   const out = clamp(0.6 + bd * 0.1, 0.6, m.cage ? 2.2 : bd > 45 ? 14 : 5.5);
   let tx = gx + (bx / bd) * out, tz = (bz / bd) * out;
   tz = clamp(tz, -GOAL_W / 2 - 0.3, GOAL_W / 2 + 0.3);
-  moveTo(gk, tx, tz, { arrive: 1.0, face: faceToward(gk, b.pos.x, b.pos.z) });
+  const near = bd < 25;
+  moveTo(gk, tx, tz, { arrive: 0.7, rest: near ? 0.5 : 1.2, face: faceToward(gk, b.pos.x, b.pos.z) });
 }
 
 /**
@@ -487,7 +490,7 @@ export function thinkTeam(m, team, dt) {
         const gdx = gx - ox, gdz = -oz; const gl = Math.hypot(gdx, gdz) || 1;
         const d = p.pos.distXZ(owner.pos);
         const tx = d > 3 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 3 ? oz + (gdz / gl) * 1.2 : oz;
-        moveTo(p, tx, tz, { sprint: d > 4, arrive: 0.4, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
+        moveTo(p, tx, tz, { sprint: d > 2.5, arrive: 0.4, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
         if (d < 1.5 && p.tackleCd <= 0 && m.rng() < dt * (0.5 + team.tactics.press * 0.5) * 2.5 / m.diff.decide * 0.3) {
           if (m.rng() < 0.08 && !p.yellow && p.vel.lenXZ() > 5) m.slideTackle(p);
           else m.tackle(p);
@@ -508,14 +511,14 @@ export function thinkTeam(m, team, dt) {
       const gx = -dir * HALF_L;
       const t = 0.25;
       const tx = b.pos.x + (gx - b.pos.x) * t, tz = b.pos.z * (1 - t);
-      moveTo(p, tx, tz, { sprint: p.pos.distXZ(b.pos) > 15, arrive: 1, face: faceToward(p, b.pos.x, b.pos.z) });
+      moveTo(p, tx, tz, { sprint: p.pos.distXZ(tmp.set(tx, 0, tz)) > 5, arrive: 1, face: faceToward(p, b.pos.x, b.pos.z) });
       continue;
     }
 
     // Off-ball
     const T2 = team.tactics;
     const counterRun = T2.buildup === 'counter' && m.time - team.wonAt < 4 && p.role === ROLE.FWD;
-    const runRate = 0.25 * (1 + T2.mentality * 0.4) * (T2.buildup === 'direct' ? 1.6 : 1);
+    const runRate = 0.45 * (1 + T2.mentality * 0.4) * (T2.buildup === 'direct' ? 1.6 : 1);
     // A pass on its way to a teammate is still our ball: keep looking that way,
     // and finish a run that has started.
     const ours = inPoss || (!owner && m.passTarget?.team === team.id);
@@ -556,6 +559,8 @@ export function thinkTeam(m, team, dt) {
       face = checking ? toBall : ahead + angleDiff(ahead, toBall) * focus;
       if (mark) face = toBall + clamp(angleDiff(toBall, faceToward(p, mark.pos.x, mark.pos.z)) * 0.4, -0.6, 0.6); // ball and man
     }
-    moveTo(p, tmp.x, tmp.z, { sprint: gap > (rally ? 3 : 10) || behind || (checking && gap > 5), arrive: 2.5, face });
+    // Out of place: sprint until nearly there, sooner when they have the ball.
+    p.ai.hurry = gap > (p.ai.hurry ? 2.5 : rally ? 3 : ours ? 5 : 8);
+    moveTo(p, tmp.x, tmp.z, { sprint: p.ai.hurry || behind || (checking && gap > 4), arrive: 2, rest: 1, face });
   }
 }

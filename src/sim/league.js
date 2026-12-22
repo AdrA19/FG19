@@ -1,16 +1,16 @@
 // A league season: fixtures, results, table and top scorers. Plain data, so it
 // can be saved as JSON; you play your match and the rest are worked out here.
-import { CLUBS, SQUAD_NUMBERS, squadNames } from './teams.js';
+import { CLUBS, LEAGUES, SQUAD_NUMBERS, squadNames } from './teams.js';
 import { makeRng } from './vec.js';
 
 // How often each position scores when a match is worked out (squad order, the first eleven).
 const SCORER_WEIGHT = [0, 0.3, 0.5, 0.5, 0.3, 1.2, 0.8, 2, 3, 5, 3];
 
-/** legs: 1 = play everyone once, 2 = home and away. */
+/** The club decides which league it is. legs: 1 = play everyone once, 2 = home and away. */
 export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0 }) {
   const rng = makeRng(seed);
   for (let i = 0; i < 8; i++) rng();
-  const order = CLUBS.map((_, i) => i);
+  const order = [...LEAGUES[CLUBS[club].league].clubs];
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   // Circle method: the first club stays put while the others rotate round it.
   const n = order.length, rounds = [];
@@ -35,11 +35,11 @@ export const finished = (l) => l.round >= l.rounds.length;
 export const fixture = (l, round = l.round) => l.rounds[round]?.find((m) => m.home === l.club || m.away === l.club) || null;
 
 export function table(l) {
-  const rows = CLUBS.map((c, club) => ({ club, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0, form: [] }));
+  const rows = l.rounds[0].flatMap((m) => [m.home, m.away]).map((club) => ({ club, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0, form: [] }));
   for (const ms of l.rounds.slice(0, l.round)) {
     for (const m of ms) {
       for (const [me, f, a] of [[m.home, m.hg, m.ag], [m.away, m.ag, m.hg]]) {
-        const r = rows[me], res = f > a ? 'w' : f < a ? 'l' : 'd';
+        const r = rows.find((x) => x.club === me), res = f > a ? 'w' : f < a ? 'l' : 'd';
         r.p++; r[res]++; r.gf += f; r.ga += a; r.gd = r.gf - r.ga;
         r.pts += res === 'w' ? 3 : res === 'd' ? 1 : 0;
         r.form.push(res);

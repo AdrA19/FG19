@@ -83,3 +83,29 @@ console.log('formation switch ok');
   if (!(keep.atBall > counter.atBall)) { console.error('possession players should face the ball more'); process.exit(1); }
   if (!(counter.behind > keep.behind + 0.1)) { console.error('counter-attackers should run in behind'); process.exit(1); }
 }
+
+// Players moved by hand: they play there, as what that place makes them.
+{
+  const { FORMATIONS, positionName, defaultTactics } = await import('../src/sim/tactics.js');
+  const { sendOff } = await import('../src/sim/squad.js');
+  const must = (ok, text) => { if (!ok) { console.error('FAIL', text); process.exit(1); } };
+  const m4 = new Match({ humanTeam: 0, seed: 2, tactics: [{ shape: { 9: { x: -18, z: 3 }, 0: { x: 0, z: 0 }, 5: { x: 'far', z: 1 } } }, null] });
+  const [t] = m4.teams, st = t.players[9];
+  must(st.home.x === -18 && st.role === 'MID' && positionName(st) === 'CM', 'a striker dropped into midfield');
+  must(t.players[0].role === 'GK' && t.players[0].home.x === -50, 'the keeper stays put');
+  must(t.players[5].home.x === FORMATIONS['4-3-3'][5].x, 'nonsense is ignored');
+  m4.setTactics(0, { shape: { 1: { x: 90, z: -90 } } });
+  must(t.players[1].role === 'FWD' && t.players[1].home.x === 6 && t.players[1].home.z === -30 && st.home.x === 6, 'kept on the pitch, and the others back in formation');
+  m4.setTactics(0, { formation: '4-3-3', shape: null });
+  must(positionName(t.players[1]) === 'LB', 'a formation puts everyone back');
+  // However odd the shape, the match goes on.
+  for (const x of [-40, 5]) {
+    const shape = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, { x, z: i * 6 - 27 }]));
+    const odd = new Match({ humanTeam: 0, seed: 4, halfSeconds: 60, tactics: [{ ...defaultTactics(), shape }, null] });
+    for (let i = 0; i < 120 * 30; i++) { if (i === 1200) sendOff(odd, odd.teams[0].players[0]); odd.update(1 / 120); odd.drainEvents(); }
+    must(odd.players.length === 21 && odd.players.every((p) => Number.isFinite(p.pos.x)), `all at ${x}`);
+  }
+  const cage = new Match({ humanTeam: 0, arena: 'cage', tactics: [{ cageShape: { 4: { x: -5, z: 0 } }, shape: { 4: { x: 0, z: 0 } } }, null] });
+  must(positionName(cage.teams[0].players[4], true) === 'CM', 'the cage has its own');
+  console.log('moved by hand ok');
+}

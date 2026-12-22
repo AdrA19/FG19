@@ -1,31 +1,37 @@
 import * as THREE from 'three';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
-  CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R,
+  CIRCLE_R, PEN_SPOT, BALL_R,
   ARENA,
 } from '../sim/constants.js';
 import { buildCage } from './cage.js';
+import { buildGround } from './ground.js';
 
 // Full pitch only (evaluated at load, when the full arena is active): x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
 const EXT_X = HALF_L + 10;
 const EXT_Z = HALF_W + 8;
 const PPM = 20; // pixels per metre
 
-function pitchTexture(renderer) {
-  const W = Math.round(EXT_X * 2 * PPM), H = Math.round(EXT_Z * 2 * PPM);
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+function paintPitch(c, mow) {
+  const W = c.width = Math.round(EXT_X * 2 * PPM), H = c.height = Math.round(EXT_Z * 2 * PPM);
   const g = c.getContext('2d');
   const X = (x) => (x + EXT_X) * PPM;
   const Z = (z) => (z + EXT_Z) * PPM;
   g.fillStyle = '#2f7a35';
   g.fillRect(0, 0, W, H);
-  // Mowing stripes
-  const stripes = 18;
-  const sw = (HALF_L * 2) / stripes;
-  for (let i = 0; i < stripes; i++) {
-    g.fillStyle = i % 2 ? '#36873b' : '#2e7633';
-    g.fillRect(X(-HALF_L + i * sw), Z(-HALF_W - 3), sw * PPM, (HALF_W * 2 + 6) * PPM);
+  // Mowing: every ground has its own pattern
+  const light = '#36873b', dark = '#2e7633', z0 = Z(-HALF_W - 3), deep = (HALF_W * 2 + 6) * PPM;
+  if (mow === 'rings') {
+    g.save();
+    g.beginPath(); g.rect(X(-HALF_L), z0, HALF_L * 2 * PPM, deep); g.clip();
+    for (let r = 72, i = 0; r > 0; r -= 6, i++) { g.fillStyle = i % 2 ? light : dark; g.beginPath(); g.arc(X(0), Z(0), r * PPM, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  } else {
+    const n = mow === 'wide' ? 10 : 18, w = (HALF_L * 2) / n, rows = mow === 'checks' ? 12 : 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) {
+      g.fillStyle = (i + j) % 2 ? light : dark;
+      g.fillRect(X(-HALF_L + i * w), z0 + (j * deep) / rows, w * PPM + 1, deep / rows + 1);
+    }
   }
   // Subtle noise
   const img = g.getImageData(0, 0, W, H);
@@ -65,42 +71,6 @@ function pitchTexture(renderer) {
       g.stroke();
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  return tex;
-}
-
-// Seated fans: rows of heads and shoulders in mixed colours over seats.
-function paintCrowd(c, homeColor, awayColor) {
-  const g = c.getContext('2d');
-  g.fillStyle = '#15181f'; g.fillRect(0, 0, 1024, 512);
-  const cols = [homeColor, homeColor, homeColor, awayColor, '#e6e6e6', '#2a2a2a', '#3d5a80', '#8d99ae', '#f2c230', '#7a4f2b'];
-  const skins = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31', '#e8b893'];
-  const rowH = 16;
-  for (let y = 0; y < 512; y += rowH) {
-    g.fillStyle = '#23272f'; g.fillRect(0, y + rowH - 4, 1024, 4); // seat row edge
-    for (let x = 2; x < 1024; x += 11) {
-      if (Math.random() < 0.08) { g.fillStyle = '#39404d'; g.fillRect(x, y + 6, 8, 7); continue; } // empty seat
-      const jx = x + (Math.random() - 0.5) * 2, jy = y + 3 + Math.random() * 2;
-      g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
-      g.beginPath(); g.ellipse(jx + 4, jy + 9, 5, 5, 0, Math.PI, 0); g.fill();
-      g.fillRect(jx - 1, jy + 9, 10, 4);
-      g.fillStyle = skins[Math.floor(Math.random() * skins.length)];
-      g.beginPath(); g.arc(jx + 4, jy + 2.5, 2.6, 0, Math.PI * 2); g.fill();
-      if (Math.random() < 0.15) { g.fillStyle = cols[Math.floor(Math.random() * 3)]; g.fillRect(jx - 2, jy - 3, 3, 6); } // scarf / raised arm
-    }
-  }
-}
-function crowdTexture(homeColor, awayColor) {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
-  paintCrowd(c, homeColor, awayColor);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
 }
 
 function glowTexture() {
@@ -136,20 +106,6 @@ function grassDetailTexture() {
   return t;
 }
 
-function boardTexture(text, bg, fg) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, 512, 64);
-  g.fillStyle = fg;
-  g.font = 'bold 38px Arial, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 256, 34);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 // Modern match-ball look: white with curved coloured panels and seams.
 function ballTexture() {
   const c = document.createElement('canvas');
@@ -175,10 +131,15 @@ function ballTexture() {
   return tex;
 }
 
-// The full pitch in its stadium.
+// The full pitch, in the stadium of whoever is at home.
 function buildStadium(scene, renderer, clubs) {
-  // Ground
-  const pitchMat = new THREE.MeshStandardMaterial({ map: pitchTexture(renderer), roughness: 0.92, metalness: 0 });
+  const lawn = document.createElement('canvas');
+  let mown = clubs[0].ground.mow;
+  paintPitch(lawn, mown);
+  const lawnTex = new THREE.CanvasTexture(lawn);
+  lawnTex.colorSpace = THREE.SRGBColorSpace;
+  lawnTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const pitchMat = new THREE.MeshStandardMaterial({ map: lawnTex, roughness: 0.92, metalness: 0 });
   // Blend a tiled grass-blade texture into the painted pitch for close-up detail
   // (it matters in first person, where the grass fills the bottom of the screen).
   const detail = grassDetailTexture();
@@ -212,130 +173,35 @@ function buildStadium(scene, renderer, clubs) {
     scene.add(pole, flag);
   }
 
-  // Advertising boards (the ball bounces off these in the sim)
-  const ads = [['FG 19', '#0b3d91', '#ffffff'], ['PLAY FAIR', '#1c1c1c', '#ffd21f'], ['FIRST PERSON FOOTBALL', '#b3122e', '#ffffff'], ['GRASSROOTS', '#0e6b3a', '#ffffff']];
-  const boardH = 0.9;
-  const boardMats = [];
-  let ai = 0;
-  const addBoard = (x, z, len, rotY) => {
-    const [t, bg, fg] = ads[ai++ % ads.length];
-    const mat = new THREE.MeshStandardMaterial({ map: boardTexture(t, bg, fg), emissive: '#ffffff', emissiveIntensity: 0.35 });
-    mat.emissiveMap = mat.map;
-    boardMats.push(mat);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, boardH, 0.15), mat);
-    m.position.set(x, boardH / 2, z);
-    m.rotation.y = rotY;
-    scene.add(m);
-  };
-  for (let x = -HALF_L; x < HALF_L; x += 15) { addBoard(x + 7.5, -BOARD_Z, 14.8, 0); addBoard(x + 7.5, BOARD_Z, 14.8, Math.PI); }
-  for (let z = -HALF_W; z < HALF_W; z += 17) { addBoard(-BOARD_X, z + 8.5, 16.8, Math.PI / 2); addBoard(BOARD_X, z + 8.5, 16.8, -Math.PI / 2); }
-
-  // Stands
-  const crowd = crowdTexture(clubs ? clubs[0].shirt : '#1f5fd6', clubs ? clubs[1].shirt : '#d62b2b');
-  const crowdMats = [];
-  let dressed = clubs && clubs[0].shirt + clubs[1].shirt;
-  const standMat = new THREE.MeshStandardMaterial({ map: crowd, roughness: 1 });
-  const concrete = new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 1 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#20242c', roughness: 0.8, side: THREE.DoubleSide });
-  const stripMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#eaf2ff', emissiveIntensity: 1.1 });
-  const stand = (len, depth, height, x, z, rotY) => {
-    const g = new THREE.Group();
-    const tiers = 2;
-    for (let t = 0; t < tiers; t++) {
-      const d = depth / tiers;
-      const h = height / tiers;
-      const slope = new THREE.Mesh(new THREE.PlaneGeometry(len, Math.hypot(d, h)), standMat.clone());
-      slope.material.map = crowd.clone();
-      slope.material.map.repeat.set(len / 24, 1.5);
-      slope.material.map.needsUpdate = true;
-      crowdMats.push(slope.material);
-      const ang = Math.atan2(h, d);
-      slope.rotation.x = -Math.PI / 2 + ang;
-      slope.position.set(0, h * t + h / 2 + 1.2, -(d * t + d / 2));
-      g.add(slope);
-      const front = new THREE.Mesh(new THREE.BoxGeometry(len, 1.2, 0.3), concrete);
-      front.position.set(0, h * t + 0.6, -(d * t));
-      g.add(front);
-    }
-    const back = new THREE.Mesh(new THREE.BoxGeometry(len, height + 4, 1), concrete);
-    back.position.set(0, (height + 4) / 2, -depth - 0.5);
-    g.add(back);
-    const roof = new THREE.Mesh(new THREE.PlaneGeometry(len, depth + 6), roofMat);
-    roof.rotation.x = Math.PI / 2 - 0.12;
-    roof.position.set(0, height + 6, -depth / 2 + 1);
-    g.add(roof);
-    // Strip of lights along the roof edge
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, 0.4), stripMat);
-    strip.position.set(0, height + 5.6, 3.8);
-    g.add(strip);
-    // Pillars holding up the roof
-    for (let px = -len / 2 + 8; px < len / 2; px += 30) {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, height + 6), concrete);
-      pillar.position.set(px, (height + 6) / 2, -depth - 0.2);
-      g.add(pillar);
-    }
-    g.position.set(x, 0, z);
-    g.rotation.y = rotY;
-    scene.add(g);
-  };
-  stand(HALF_L * 2 + 20, 24, 18, 0, -(BOARD_Z + 4), 0);
-  stand(HALF_L * 2 + 20, 24, 18, 0, BOARD_Z + 4, Math.PI);
-  stand(HALF_W * 2 + 20, 20, 15, -(BOARD_X + 5), 0, Math.PI / 2);
-  stand(HALF_W * 2 + 20, 20, 15, BOARD_X + 5, 0, -Math.PI / 2);
-
-  // Floodlight towers
-  const lampMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 4 });
-  const frameMat2 = new THREE.MeshStandardMaterial({ color: '#2b2f38', roughness: 0.6, metalness: 0.4 });
-  const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff4dc', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
-  const glows = [];
-  const bulbGeo = new THREE.BoxGeometry(1.2, 0.9, 0.2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 45), concrete);
-    tower.position.set(sx * (HALF_L + 22), 22.5, sz * (HALF_W + 28));
-    scene.add(tower);
-    const head = new THREE.Group();
-    head.position.set(sx * (HALF_L + 21), 46, sz * (HALF_W + 27));
-    head.lookAt(0, 0, 0);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 0.6), frameMat2);
-    panel.position.z = -0.35;
-    head.add(panel);
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
-      const bulb = new THREE.Mesh(bulbGeo, lampMat);
-      bulb.position.set(-3.6 + i * 1.45, -1.65 + j * 1.1, 0);
-      head.add(bulb);
-    }
-    const glow = new THREE.Sprite(glowMat);
-    glows.push(glow);
-    glow.scale.set(18, 18, 1);
-    glow.position.set(0, 0, 1);
-    head.add(glow);
-    scene.add(head);
-  }
+  const glow = glowTexture();
+  const key = ([home, away]) => `${home.id} ${home.shirt} ${away.shirt}`;
+  let dressed = key(clubs), isDay = false;
+  let ground = buildGround(...clubs, glow);
+  scene.add(ground.group);
 
   return {
-    crowdMats,
-    /** Dress the crowd in the colours of the two clubs playing. */
-    setClubs([home, away]) {
-      const key = home.shirt + away.shirt;
-      if (key === dressed) return;
-      dressed = key;
-      paintCrowd(crowd.image, home.shirt, away.shirt);
-      for (const mtl of crowdMats) mtl.map.needsUpdate = true;
+    get crowdMats() { return ground.crowdMats; },
+    /** Move to the home club's ground, with both sets of fans in their colours. */
+    setClubs(playing) {
+      if (key(playing) === dressed) return;
+      dressed = key(playing);
+      const { mow } = playing[0].ground;
+      if (mow !== mown) { mown = mow; paintPitch(lawn, mow); lawnTex.needsUpdate = true; }
+      ground.dispose();
+      ground = buildGround(...playing, glow);
+      scene.add(ground.group);
+      ground.setDay(isDay);
     },
     setDay(day) {
-      for (const mt of boardMats) mt.emissiveIntensity = day ? 0.05 : 0.35;
-      for (const g of glows) g.visible = !day;
-      lampMat.emissiveIntensity = day ? 0.1 : 4;
-      stripMat.emissiveIntensity = day ? 0 : 1.1;
-      concrete.color.set(day ? '#a9a89f' : '#3a3f4a');
-      roofMat.color.set(day ? '#d8d5ca' : '#20242c');
+      isDay = day;
+      ground.setDay(day);
       apron.material.color.set(day ? '#5d7a4c' : '#2a3b2a');
     },
   };
 }
 
 /** The scene for the current arena (see setArena in constants.js). */
-export function buildWorld(renderer, clubs = null) {
+export function buildWorld(renderer, clubs) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
   scene.fog = new THREE.Fog('#000000', 160, 420);
@@ -516,5 +382,5 @@ export function buildWorld(renderer, clubs = null) {
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: venue.crowdMats || [], setClubs: venue.setClubs, setDay, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs, setDay, skyTime: skyMat.uniforms.time };
 }

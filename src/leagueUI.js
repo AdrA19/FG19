@@ -1,5 +1,5 @@
 // Draws the league: the card on the homepage and the League screen.
-import { CLUBS } from './sim/teams.js';
+import { CLUBS, LEAGUES } from './sim/teams.js';
 import { fixture, finished, table, topScorers, position } from './sim/league.js';
 
 export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
@@ -39,7 +39,7 @@ const opponent = (l) => { const f = fixture(l); return f && { club: f.home === l
 /** What the homepage's two big buttons say, and its league card. */
 export function homeLeague(el, l) {
   if (!l) {
-    el.innerHTML = `<h2>Start a league</h2><p>Take one of eight clubs through a season. Your place is saved after every match.</p><div class="crest-row">${CLUBS.map((_, i) => shirt(i)).join('')}</div>`;
+    el.innerHTML = `<h2>Start a league</h2><p>Three leagues and ${CLUBS.length} clubs to choose from. Your place is saved after every match.</p><div class="crest-row">${LEAGUES.flatMap((g) => g.clubs.slice(0, 3)).slice(0, 8).map(shirt).join('')}</div>`;
     return ['Play a match', 'Start a league'];
   }
   const o = opponent(l);
@@ -49,10 +49,12 @@ export function homeLeague(el, l) {
 
 /** The League screen. `pick` is the club and length being chosen for a new league. */
 export function leagueScreen(el, l, pick) {
-  const legs = (n) => `<div class="row"><label>Season length</label><div class="seg legs">${[[1, '7 matches'], [2, '14 matches']].map(([v, t]) => `<button data-legs="${v}"${n === v ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
+  const { name: leagueName, clubs } = LEAGUES[CLUBS[l ? l.club : pick.club].league];
+  const legs = (n) => `<div class="row"><label>Season length</label><div class="seg legs">${[1, 2].map((v) => [v, `${(clubs.length - 1) * v} matches`]).map(([v, t]) => `<button data-legs="${v}"${n === v ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
   if (!l) {
     el.innerHTML = `<div class="lg-head"><h2>Choose your club</h2><p>A higher rating means better players.</p></div>
-      <div class="clubs">${CLUBS.map((c, i) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${shirt(i)}<b>${c.name}</b><small>Rating ${c.rating}</small></button>`).join('')}</div>
+      <div class="row"><label>League</label><div class="seg">${LEAGUES.map((g, i) => `<button data-league="${i}"${g.clubs === clubs ? ' class="on"' : ''}>${g.name}</button>`).join('')}</div></div>
+      <div class="clubs">${clubs.map((i) => [CLUBS[i], i]).map(([c, i]) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${shirt(i)}<b>${c.name}</b><small>Rating ${c.rating}</small></button>`).join('')}</div>
       ${legs(pick.legs)}<button class="primary" data-do="start">Start the season as ${CLUBS[pick.club].name}</button>`;
     return;
   }
@@ -64,7 +66,7 @@ export function leagueScreen(el, l, pick) {
     const c = CLUBS[o.club], away = o.home ? o.club : l.club, home = o.home ? l.club : o.club;
     const place = (club) => (played ? ordinal(position(l, club)) : `Rating ${CLUBS[club].rating}`);
     main = `<h3>Next match</h3><div class="versus">${side(home, `Home, ${place(home)}`)}<span>v</span>${side(away, `Away, ${place(away)}`)}</div>
-      <p class="note">${c.name} usually play ${c.plan.formation}, ${{ possession: 'keep the ball', direct: 'go long', counter: 'hit on the break', balanced: 'mix it up' }[c.plan.buildup]} and ${['sit back', 'press in midfield', 'press high'][c.plan.press]}.</p>
+      <p class="note">At ${CLUBS[home].ground.name}. ${c.name} usually play ${c.plan.formation}, ${{ possession: 'keep the ball', direct: 'go long', counter: 'hit on the break', balanced: 'mix it up' }[c.plan.buildup]} and ${['sit back', 'press in midfield', 'press high'][c.plan.press]}.</p>
       <button class="primary" data-do="play">Play round ${l.round + 1}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button>`;
   } else {
     main = `<h3>${pos === 1 ? `${me.name} are champions!` : `${CLUBS[table(l)[0].club].name} won the league`}</h3><div class="versus" style="grid-template-columns:1fr">${side(pos === 1 ? l.club : table(l)[0].club, 'Champions')}</div>
@@ -73,7 +75,7 @@ export function leagueScreen(el, l, pick) {
   }
   const form = table(l).find((r) => r.club === l.club).form.slice(-5);
   const last = played ? l.rounds[l.round - 1] : [];
-  el.innerHTML = `<div class="lg-head"><h2>${me.name}</h2><p>${status(l)}${played && o ? `, you’re ${ordinal(pos)}` : ''}${l.titles && o ? `. Titles: ${l.titles}` : ''}</p>
+  el.innerHTML = `<div class="lg-head"><h2>${me.name}</h2><p>${leagueName}, ${status(l).toLowerCase()}${played && o ? `, you’re ${ordinal(pos)}` : ''}${l.titles && o ? `. Titles: ${l.titles}` : ''}</p>
     ${form.length ? `<div class="form" aria-label="Recent results">${form.map((r) => `<i class="${r}">${RESULT[r]}</i>`).join('')}</div>` : ''}</div>
     <div class="lg-grid"><div>${main}</div><div><h3>Table</h3>${tableHTML(l)}</div>
     ${played ? `<div><h3>Round ${l.round} results</h3><ul class="lg-list">${last.map((m) => `<li${m.home === l.club || m.away === l.club ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}</span><span>${m.hg} - ${m.ag}</span></li>`).join('')}</ul></div>

@@ -72,7 +72,7 @@ export function sendOff(m, p) {
     .find((q) => q !== p && q.role === ROLE.FWD) || team.players.findLast((q) => q !== p && q.role === ROLE.MID);
   let out = p;
   if (p.role === ROLE.GK) {
-    out = spare();
+    out = spare() || team.players.findLast((q) => q !== p);
     const keeper = team.bench.find((q) => q.natural === 'GK');
     if (keeper && team.subs > 0) {
       team.off.push(identity(out));

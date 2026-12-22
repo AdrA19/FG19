@@ -1,7 +1,7 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE } from './player.js';
-import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
+import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
@@ -23,6 +23,9 @@ const PRACTICE_SQUADS = {
   full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
   cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
 };
+// The clock waits for these; the rest is made up in added time (match minutes each).
+const STOPPED = ['kickoff', 'freekick', 'penalty'];
+const LOST = { goal: 0.7, card: 0.5, var: 1.2, squad: 0.3 };
 const tmpA = new V3();
 const tmpB = new V3();
 
@@ -48,6 +51,8 @@ export class Match {
     this.time = 0;
     this.clock = 0;
     this.half = 1;
+    this.lost = 0; this.added = null; // added time: running total, then the minutes shown at the end of the half
+    this.takenAt = -99; // the last corner, free kick or penalty
     this.state = 'kickoff';
     this.stateTime = 0;
     this.events = [];
@@ -76,7 +81,7 @@ export class Match {
     for (const team of this.teams) {
       const edge = ((team.club?.rating ?? 80) - 80) / 100;
       const quality = (this.opts.humanTeam === team.id ? 0.82 : this.diff.aiQuality) + edge;
-      const known = CLUBS.indexOf(team.club);
+      const known = team.club?.id ?? -1;
       const names = known < 0 ? null : squadNames(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
@@ -128,7 +133,7 @@ export class Match {
     return out.set(a.x + (c.x - a.x) * k, a.y + (c.y - a.y) * k, a.z + (c.z - a.z) * k);
   }
 
-  emit(type, data = {}) { this.events.push({ type, time: this.time, ...data }); }
+  emit(type, data = {}) { if (this.clock > 0) this.lost += LOST[type] || 0; this.events.push({ type, time: this.time, ...data }); }
 
   setHuman(p) {
     if (this.human === p) return;
@@ -278,7 +283,7 @@ export class Match {
     }
     if (this.state === 'halftime') {
       if (this.stateTime > 3) {
-        this.half = 2; this.clock = 0;
+        this.half = 2; this.clock = 0; this.lost = 0; this.added = null;
         for (const t of this.teams) t.attackDir *= -1;
         for (const p of this.players) { p.fit = Math.min(1, p.fit + 0.08); p.stamina = Math.min(1, p.stamina + 0.4); }
         this.setupKickoff(1);
@@ -287,12 +292,19 @@ export class Match {
     }
     if (this.state === 'fulltime') { this.stepPlayers(dt, true); return; }
 
-    if (this.state === 'play' || (this.state === 'restart' && this.restart.type !== 'kickoff')) {
-      if (!this.opts.practice) this.clock += dt;
-      if (this.clock >= this.opts.halfSeconds && this.state === 'play') {
+    if (!this.opts.practice) {
+      // The clock stands still for free kicks, penalties and kick-offs.
+      if (this.state === 'play' || !STOPPED.includes(this.restart?.type)) this.clock += dt;
+      if (this.added === null && this.clock >= this.opts.halfSeconds) {
+        this.added = clamp(Math.round(1 + this.lost), 1, 7);
+        this.emit('toast', { text: `+${this.added} ADDED TIME` });
+      }
+      if (this.timeUp()) {
+        const name = this.half === 1 ? 'halftime' : 'fulltime';
         this.emit('whistle', { long: true });
-        if (this.half === 1) { this.state = 'halftime'; this.stateTime = 0; this.emit('toast', { text: 'HALF TIME' }); }
-        else { this.state = 'fulltime'; this.stateTime = 0; this.emit('toast', { text: 'FULL TIME' }); this.emit('fulltime'); }
+        this.state = name; this.stateTime = 0; this.restart = null;
+        this.emit('toast', { text: this.half === 1 ? 'HALF TIME' : 'FULL TIME' });
+        if (name === 'fulltime') this.emit('fulltime');
         return;
       }
     }
@@ -323,6 +335,35 @@ export class Match {
     // Practice: a keeper who has it simply gives it back.
     if (this.opts.practice && this.ball.owner && this.ball.owner.holding && this.ball.owner.ai.hold > 0.9) this.newBall();
     this.autoSwitch();
+  }
+
+  /**
+   * Blow up? Not while an attack is on: only once the side with the ball is in
+   * its own half, or the attack has had a few more minutes.
+   */
+  timeUp() {
+    if (this.added === null) return false;
+    const minute = this.opts.halfSeconds / 45, over = this.clock - this.opts.halfSeconds - this.added * minute;
+    if (over < 0) return false;
+    const r = this.state === 'restart' ? this.restart : null, team = r ? r.team : this.ball.owner?.team ?? this.lastOwnerTeam;
+    if (r?.type === 'kickoff' || team === null || team === undefined) return true;
+    if ((r ? r.at.x : this.ball.pos.x) * this.teams[team].attackDir <= 0) return true;
+    // A corner, free kick or penalty is always taken, and seen through; so is a shot.
+    const seen = Math.max(this.takenAt, this.lastKick.kind === 'shot' ? this.lastKick.time - 2 : -99);
+    return over > 4 * minute && (r ? r.type === 'throw' : this.time - seen > 5);
+  }
+
+  /** Is your side's shot on its way in, with nobody on it yet? */
+  goingIn(teamId) {
+    const b = this.ball, dir = this.teams[teamId].attackDir;
+    if (b.owner || this.lastKick.kind !== 'shot' || this.lastKick.player.team !== teamId || b.vel.x * dir < 2) return false;
+    const t = (HALF_L - b.pos.x * dir) / (b.vel.x * dir);
+    if (t < 0) return Math.abs(b.pos.z) < GOAL_W / 2;
+    for (let i = 0; i <= 30; i++) { // where it crosses the line, with bend and drag
+      const at = this.predictBall(i / 10, tmpA);
+      if (at.x * dir >= HALF_L) return Math.abs(at.z) < GOAL_W / 2 && at.y < GOAL_H;
+    }
+    return false;
   }
 
   stepPlayers(dt, frozen) {
@@ -770,6 +811,7 @@ export class Match {
 
     if (isRestart) {
       this.fedBy = null;
+      if (['corner', 'freekick', 'penalty'].includes(this.restart.type)) this.takenAt = this.time;
       this.freeKick = this.restart.type === 'freekick' ? { team: p.team, time: this.time } : null;
       this.state = 'play';
       this.stateTime = 0;
@@ -964,7 +1006,7 @@ export class Match {
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
     const f = this.fedBy, assist = scorer && f && f.player !== scorer && f.player.team === teamId && this.time - f.time < 10 ? f.name : null;
-    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, name: this.ball.lastTouch?.name ?? null, assist });
+    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, when: this.minuteText, name: this.ball.lastTouch?.name ?? null, assist });
     if (scorer) scorer.goals++;
     this.goalCheck = goalReview(this, teamId, scorer);
     this.emit('goal', { team: teamId, scorer, own: !scorer });
@@ -1013,7 +1055,7 @@ export class Match {
   autoSwitch() {
     const h = this.human, b = this.ball, o = b.owner;
     if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    if (o === h || h.slide > 0 || (o && o.team === h.team && o.role === ROLE.GK)) { this.nearer = null; return; }
+    if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team && o.role === ROLE.GK)) { this.nearer = null; return; }
     const mine = h.pos.distXZ(b.pos);
     let best = null;
     if (o && o.team === h.team) best = o;
@@ -1076,7 +1118,7 @@ export class Match {
     const t = this.teams[teamId];
     const before = t.tactics.formation;
     Object.assign(t.tactics, patch);
-    if (t.tactics.formation !== before) applyFormation(t);
+    if (t.tactics.formation !== before || 'shape' in patch || 'cageShape' in patch) applyFormation(t);
     if (patch.mentality !== undefined) this.emit('tactics', { team: teamId, text: MENTALITY.find((m) => m.key === t.tactics.mentality).label });
     else this.emit('tactics', { team: teamId, text: 'Tactics updated' });
   }
@@ -1092,6 +1134,11 @@ export class Match {
   get minute() {
     const m = Math.floor((this.clock / this.opts.halfSeconds) * 45) + (this.half === 2 ? 45 : 0);
     return Math.min(m, this.half === 2 ? 90 : 45);
+  }
+  /** As on the scoreboard: 45+2' in added time. */
+  get minuteText() {
+    const over = this.added === null ? 0 : Math.floor((this.clock / this.opts.halfSeconds - 1) * 45) + 1;
+    return `${this.minute}${over > 0 ? `+${over}` : ''}'`;
   }
 
   drainEvents() { const e = this.events; this.events = []; return e; }

@@ -22,9 +22,10 @@ function deserves(m, by, on, { slide, hadBall }, inBox) {
   const toGoal = HALF_L - on.pos.x * dir;
   const through = hadBall && toGoal < 32 && Math.abs(on.pos.z) < 18
     && !m.teams[by.team].players.some((p) => p !== by && p.role !== ROLE.GK && p.pos.x * dir > on.pos.x * dir - 0.5 && Math.abs(p.pos.z - on.pos.z) < 12);
-  if (through) return inBox ? 'yellow' : 'red';
-  if (slide) return r < (behind ? 0.12 : 0.02) ? 'red' : r < (behind ? 0.75 : 0.4) ? 'yellow' : null;
-  return behind && r < 0.25 ? 'yellow' : null;
+  // Red is for a slide that takes out someone through on goal, or a very bad one.
+  if (through) return slide && !inBox && r < 0.35 ? 'red' : 'yellow';
+  if (slide) return r < (behind ? 0.02 : 0) ? 'red' : r < (behind ? 0.4 : 0.15) ? 'yellow' : null;
+  return behind && r < 0.12 ? 'yellow' : null;
 }
 
 export function foul(m, by, on, how = {}) {
@@ -38,7 +39,10 @@ export function foul(m, by, on, how = {}) {
   const restart = () => {
     if (box) { const gx = m.goalX(by.team); m.beginRestart('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m.beginRestart('freekick', on.team, at);
   };
-  const card = strict(m) ? deserves(m, by, on, how, box) : null;
+  let card = strict(m) ? deserves(m, by, on, how, box) : null;
+  // Already booked: mostly a last warning.
+  const warned = card === 'yellow' && by.yellow > 0 && m.rng() < 0.7;
+  if (warned) card = null;
   // What the referee gives at first.
   let saidBox = box, saidCard = card;
   if (hasVar(m)) {
@@ -47,7 +51,7 @@ export function foul(m, by, on, how = {}) {
     if (card === 'red' && m.rng() < 0.4) saidCard = 'yellow';
     else if (card === 'yellow' && m.rng() < 0.05) saidCard = 'red';
   }
-  m.emit('toast', { text: saidBox ? 'PENALTY!' : 'FOUL' });
+  m.emit('toast', { text: saidBox ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : 'FOUL' });
   // A bad one from behind gets a second look even when yellow was right.
   const boxCheck = box || saidBox, redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && card === 'yellow' && m.rng() < 0.35);
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
@@ -64,7 +68,7 @@ function book(m, p, card) {
   if (!card) return;
   const team = m.teams[p.team], second = card === 'yellow' && p.yellow > 0;
   const off = (card === 'red' || second) && team.players.length > FEWEST;
-  m.cards.push({ team: p.team, color: off ? 'red' : 'yellow', name: p.name, minute: m.minute });
+  m.cards.push({ team: p.team, color: off ? 'red' : 'yellow', name: p.name, minute: m.minute, when: m.minuteText });
   m.emit('card', { team: p.team, color: off ? 'red' : 'yellow', second: second && off, name: p.name, number: p.number, attrs: p.attrs, mine: p.isHuman });
   if (off) sendOff(m, p); else p.yellow = 1;
 }
