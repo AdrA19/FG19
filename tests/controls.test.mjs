@@ -315,6 +315,12 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
+// Taking over someone who has just jumped for the ball: they come down, you only jump when you say so.
+{
+  const s = setup(), mate = s.m.teams[0].players[5];
+  mate.pos.y = 0.1; mate.jumpV = 3; s.m.setHuman(mate);
+  s.m.update(1 / 120); check(mate.pos.y < 0.1, 'a switch should not hand you a jump');
+}
 // Tackling is up to you: nothing happens next to someone with the ball until you press.
 for (const press of [false, true]) {
   let went = 0;

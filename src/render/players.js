@@ -218,9 +218,8 @@ function faceTexture(skin, hair, eye, style, seed) {
     }
   };
   soft(47, -14, 20, 13, '#d2503a', 0.12); // cheeks
-  soft(48, -44, 16, 17, shade, 0.16); // hollow of the cheek
+  soft(48, -44, 16, 17, shade, 0.1); // hollow of the cheek
   soft(0, -89, 14, 9, pale, 0.34); // light on the chin
-  soft(48, -66, 16, 11, pale, 0.1); // and on the corner of the jaw
   soft(27, -76, 10, 14, shade, 0.1); // either side of the chin
   soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
   soft(0, 52, 44, 20, pale, 0.3); // forehead
@@ -331,7 +330,7 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 export class PlayerView {
-  /** blocks: the boxy ultra low model. */
+  /** blocks: 'blocks' for the boxy ultra low model, 'round' for the round low one. */
   constructor(player, club, scene, blocks = false) {
     this.p = player;
     const isGK = this.isGK = player.role === ROLE.GK;
@@ -373,7 +372,7 @@ export class PlayerView {
       const geo = blockBody({
         shirt: shirtColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: pick(BOOTS, 3.7),
-      });
+      }, blocks === 'round');
       this.lower = skinnedMesh(geo.lower, blockMaterial);
       this.upper = skinnedMesh(geo.upper, blockMaterial);
       this.hair = new THREE.Group();

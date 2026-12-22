@@ -98,11 +98,12 @@ let cupGame = false; // or for the cup
 const origin = () => (leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
 const arenaFor = () => (cupGame ? 'cage' : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
-const blocky = () => settings.graphics === 'ultra';
+// High, medium (saved as 'low', as it was once called), low ('round': balls and tubes) and ultra low ('ultra': boxes).
+const blocky = () => ({ ultra: 'blocks', round: 'round' })[settings.graphics] || false;
 function worldFor(arena) {
   setArena(arena);
   const clubs = nextClubs();
-  return blocky() ? (worlds[`${arena} blocks`] ||= buildBlockWorld(clubs)) : (worlds[arena] ||= buildWorld(renderer, clubs));
+  return blocky() ? (worlds[`${arena} ${blocky()}`] ||= buildBlockWorld(clubs, blocky() === 'round')) : (worlds[arena] ||= buildWorld(renderer, clubs));
 }
 const portraits = new Portraits(renderer);
 /** Pictures of a club's players, for their cards. */
@@ -925,7 +926,7 @@ function startGlide() {
 let slowFor = 9; // seconds since the switch
 function pace(dt) {
   slowFor += dt;
-  if (match.state !== 'play') slowFor = 9;
+  if (match.state !== 'play' || viewMode !== 'fps') slowFor = 9; // seen from the stand there is nothing to get used to
   const ease = (from, secs) => { const u = clamp((slowFor - from) / secs, 0, 1); return u * u * (3 - 2 * u); };
   // Slowest on the way there, still slow for a moment as you arrive, then off again.
   return 0.35 + 0.2 * ease(glide.time, 0.1) + 0.45 * ease(glide.time + 0.12, 0.2);
@@ -1216,7 +1217,7 @@ function syncScene(dt) {
   }
   // A throw-in through your own eyes: your hands on the ball.
   const mine = fps && h?.holding === 'over';
-  hands.update(world.ballMesh, blocky(), camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#cf9670', dt);
+  hands.update(world.ballMesh, blocky() === 'blocks', camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#cf9670', dt);
   world.ballMesh.visible = !mine;
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.

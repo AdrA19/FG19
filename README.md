@@ -63,9 +63,10 @@ Press **Save** while a replay runs and the clip is kept in this browser, on the 
 
 In Settings and on the pause screen:
 
-- **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
+- **High**: glowing lights and sharp shadows. **Medium**: faster, without the glow.
+- **Low (circles)**: simple round people, a round crowd and plain colours, for slower computers.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
-- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the three. Text switches from Source Serif 4 to JetBrains Mono.
+- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
 
 ## Ball control
 
@@ -103,7 +104,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 - `index.html`: the whole game packed into one file. It is the website, and also runs when you download it and open it, no server or connection needed. Don't edit it: change `game.html` (the page), `style.css` or `src/`, then `npm run single` makes it again (`single.mjs`; the tests fail if it is an old one). While you work, `npm start` and open `/game.html` to play straight from the source files.
 
-**What you see and hear:** goals, volleys, saves and misses each have their shout across the screen, and the match slows down for a moment when you change players. **What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
+**What you see and hear:** goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. **What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly

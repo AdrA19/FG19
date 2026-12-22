@@ -105,20 +105,20 @@ const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))
 const HEAD = [
   [0.13, 0.004, 0.004, -0.014], [0.1235, 0.045, 0.036, -0.014], [0.108, 0.074, 0.059, -0.014], [0.085, 0.093, 0.0725, -0.012],
   [0.055, 0.1025, 0.0785, -0.01], [0.02, 0.104, 0.0785, -0.008], [-0.01, 0.099, 0.0765, -0.004], [-0.03, 0.093, 0.0705, 0.001],
-  [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0675, 0.009], [-0.072, 0.077, 0.0635, 0.0145], [-0.086, 0.067, 0.054, 0.0225], [-0.098, 0.057, 0.0435, 0.03], [-0.107, 0.048, 0.035, 0.035],
+  [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0655, 0.009], [-0.072, 0.077, 0.06, 0.0145], [-0.086, 0.067, 0.0495, 0.0225], [-0.098, 0.057, 0.0385, 0.03], [-0.107, 0.048, 0.03, 0.035],
 ];
 export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
 /** The edge of the jaw, x metres in front of the ears: level under the chin, then straight up to the corner below the ear. */
 const CHIN = 0.07, CORNER = -0.014;
-const jaw = (x) => (x > CORNER ? -0.106 + 0.038 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.25 : Math.min(-0.03, -0.068 + (CORNER - x) * 1.1));
+const jaw = (x) => (x > CORNER ? -0.106 + 0.046 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.6 : Math.min(-0.03, -0.06 + (CORNER - x) * 1.1));
 const PROFILE = rowsOf(HEAD, 12);
 /** Not everyone has the same head: wider or narrower at the jaw and the cheeks, a longer or stronger chin, a broader nose. */
 export const HEADS = [
   { jaw: 0, long: 0, chin: 2 }, // square
   { jaw: -0.07, long: 0.05, chin: 3, cheek: -0.03 }, // long
-  { jaw: 0.045, long: -0.02, chin: 0, cheek: 0.02, nose: 0.25 }, // heavy
+  { jaw: 0.01, long: -0.02, chin: 0, cheek: 0.02, nose: 0.25 }, // heavy
   { jaw: -0.08, long: 0.02, chin: 4, cheek: 0.04 }, // high cheekbones, pointed chin
-  { jaw: 0.025, long: 0.04, chin: 4, nose: 0.15 }, // big jaw
+  { jaw: 0, long: 0.04, chin: 4, nose: 0.15 }, // big jaw
 ];
 
 /** Radius front-back, radius sideways and x offset of the head at height y. */
@@ -142,7 +142,7 @@ function relief(y, z, shape) {
   return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
     + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
     + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 5.5, 18, -3.8) + at(-91, 0, 11, 16, 5.5 + shape.chin * 0.7) + at(-95, 15, 10, 10, 2) // mouth, lips, the dip under them, a square chin
-    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 15, 14, -1.9) + at(-66, 56, 15, 15, 1); // cheekbones, the hollow below them, the corner of the jaw
+    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 16, 15, -1.2); // cheekbones, the hollow below them
 }
 /** Point on the face at height y and angle t from straight ahead. */
 function skull(y, t, shape = HEADS[0]) {
@@ -175,7 +175,7 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
     if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
-    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.2 * step(0.55, 1.25, k) ** 1.5; // the edge of the jaw is rounded off
+    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.3 * step(0.35, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
     p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
     if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down];
@@ -237,7 +237,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HAND = (() => {
   const palm = [], digits = [];
   // Each finger, first finger first: where its knuckle is, how it spreads, how long and how thick.
-  for (const [x, y, spread, long, w] of [[0.031, -0.094, 0.1, 0.92, 0.0112], [0.0105, -0.1, 0.02, 1, 0.0115], [-0.0105, -0.096, -0.05, 0.94, 0.011], [-0.03, -0.086, -0.13, 0.76, 0.0096]]) {
+  for (const [x, y, spread, long, w] of [[0.031, -0.094, 0.1, 0.9, 0.0126], [0.0105, -0.1, 0.02, 0.97, 0.0129], [-0.0105, -0.096, -0.05, 0.92, 0.0124], [-0.03, -0.086, -0.13, 0.76, 0.011]]) {
     const at = [V(x, y, 0.003)], bones = [];
     [[0.046, 0.22], [0.03, 0.55], [0.024, 0.8]].forEach(([l, bend], k) => { // each joint bends further in towards the palm
       const b = bend + (x < 0 ? 0.1 : 0);
@@ -245,15 +245,15 @@ const HAND = (() => {
       bones.push(bone(at[k], at[k + 1], w * (1.06 - k * 0.08), w * (0.98 - k * 0.08)));
     });
     digits.push(bones);
-    palm.push(bone(V(x * 0.55, -0.012, 0), at[0], 0.0175, 0.0135));
+    palm.push(bone(V(x * 0.55, -0.012, 0), at[0], 0.02, 0.0125));
   }
   const t = [V(0.018, -0.022, -0.004), V(0.042, -0.058, -0.014), V(0.054, -0.09, -0.021), V(0.056, -0.116, -0.026)];
-  digits.push([bone(t[1], t[2], 0.0132, 0.0122), bone(t[2], t[3], 0.0122, 0.0102)]);
+  digits.push([bone(t[1], t[2], 0.0148, 0.0137), bone(t[2], t[3], 0.0137, 0.0116)]);
   palm.push(bone(t[0], t[1], 0.0195, 0.0145), bone(V(0, 0.03, 0), V(0, -0.02, 0), 0.0225, 0.0215));
   const flesh = (p) => {
     let hand = 1, d = 1;
-    for (const b of palm) hand = melt(hand, near(p, b), 0.016);
-    digits.forEach((bones, i) => { let f = 1; for (const b of bones) f = Math.min(f, near(p, b)); d = Math.min(d, melt(f, hand, i === 4 ? 0.02 : 0.009)); });
+    for (const b of palm) hand = melt(hand, near(p, b), 0.026);
+    digits.forEach((bones, i) => { let f = 1; for (const b of bones) f = Math.min(f, near(p, b)); d = Math.min(d, melt(f, hand, i === 4 ? 0.026 : 0.013)); });
     return d;
   };
   const { pos, idx } = skinOver(flesh, new THREE.Box3(V(-0.065, -0.23, -0.09), V(0.085, 0.055, 0.035)), 0.0056);

@@ -6,27 +6,46 @@ import {
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { skinned } from './body.js';
 
-// Ultra low graphics: everything is a coloured box. No textures, no shadows,
-// and the whole venue is a single draw call.
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
+// The two simplest kinds of graphics: no textures, no shadows, and the whole
+// venue in one to three draw calls. Ultra low is all coloured boxes; in low,
+// whatever isn't flat is round: balls and tubes.
+const SHAPES = { box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.OctahedronGeometry(0.5, 1), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 8) };
+{ const { position, normal } = SHAPES.ball.attributes; for (let i = 0; i < position.count; i++) normal.setXYZ(i, position.getX(i) * 2, position.getY(i) * 2, position.getZ(i) * 2); } // smooth, for all its few faces
 
-/** Collects boxes, then draws them all at once. */
+/** Collects boxes (and balls and tubes, when round), then draws them all at once. */
 class Blocks {
   list = [];
+  constructor(round) { this.round = round; }
   /** Centre, size, colour, turn about y. */
-  add(x, y, z, w, h, d, color, yaw = 0) { this.list.push([x, y, z, w, h, d, color, yaw]); }
+  add(x, y, z, w, h, d, color, yaw = 0, shape = 'box') { this.list.push([x, y, z, w, h, d, color, yaw, this.round ? shape : 'box']); }
+  /** Round if it can be: a ball, or a tube standing up or along its longest side. */
+  ball(x, y, z, w, h, d, color) { this.add(x, y, z, w, h, d, color, 0, 'ball'); }
+  rod(x, y, z, w, h, d, color, up = false) { this.add(x, y, z, w, h, d, color, 0, up || h >= Math.max(w, d) ? 'up' : w > d ? 'x' : 'z'); }
   mesh() {
-    const m = new THREE.InstancedMesh(CUBE, new THREE.MeshLambertMaterial(), this.list.length);
-    const o = new THREE.Object3D(), c = new THREE.Color();
-    this.list.forEach(([x, y, z, w, h, d, color, yaw], i) => {
-      o.position.set(x, y, z); o.scale.set(w, h, d); o.rotation.y = yaw; o.updateMatrix();
-      m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color));
-    });
-    m.frustumCulled = false;
-    return m;
+    const all = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
+    for (const [kind, geo] of Object.entries(SHAPES)) {
+      const list = this.list.filter(([,,,,,,,, s]) => (s === 'box' || s === 'ball' ? s : 'rod') === kind);
+      if (!list.length) continue;
+      const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), list.length);
+      list.forEach(([x, y, z, w, h, d, color, yaw, s], i) => {
+        o.position.set(x, y, z); o.rotation.set(s === 'z' ? Math.PI / 2 : 0, yaw, s === 'x' ? Math.PI / 2 : 0);
+        if (s === 'x') o.scale.set(h, w, d); else if (s === 'z') o.scale.set(w, d, h); else o.scale.set(w, h, d);
+        o.updateMatrix();
+        m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color));
+      });
+      m.frustumCulled = false;
+      all.add(m);
+    }
+    return all;
   }
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/** Colour the faces of a shape by where along x they are. */
+function tint(shape, color) {
+  const g = shape.toNonIndexed(), { position: p } = g.attributes, rgb = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const f = i - (i % 3); c.set(color((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3)).toArray(rgb, i * 3); }
+  return g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+}
 const SKINS = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31'];
 
 function markings(b, color) {
@@ -44,11 +63,11 @@ function markings(b, color) {
   rect(-HALF_L, -HALF_W, HALF_L, HALF_W);
   lineZ(-HALF_W, HALF_W, 0);
   arc(0, 0, CIRCLE_R, 0, Math.PI * 2);
-  b.add(0, y, 0, 0.45, 0.02, 0.45, color);
+  b.rod(0, y, 0, 0.45, 0.02, 0.45, color, true);
   for (const s of [-1, 1]) {
     const gx = s * HALF_L;
     rect(gx, -BOX_W / 2, gx - s * BOX_DEPTH, BOX_W / 2);
-    b.add(gx - s * PEN_SPOT, y, 0, 0.35, 0.02, 0.35, color);
+    b.rod(gx - s * PEN_SPOT, y, 0, 0.35, 0.02, 0.35, color, true);
     if (ARENA === 'cage') continue;
     rect(gx, -SIX_W / 2, gx - s * SIX_DEPTH, SIX_W / 2);
     const a = Math.acos((BOX_DEPTH - PEN_SPOT) / CIRCLE_R), mid = s < 0 ? 0 : Math.PI;
@@ -61,11 +80,11 @@ function goals(b) {
   for (const s of [-1, 1]) {
     const gx = s * HALF_L, bx = gx + s * GOAL_DEPTH, mx = gx + (s * GOAL_DEPTH) / 2;
     for (const z of [-GOAL_W / 2, GOAL_W / 2]) {
-      b.add(gx, GOAL_H / 2, z, t, GOAL_H, t, white);
+      b.rod(gx, GOAL_H / 2, z, t, GOAL_H, t, white);
       for (let y = 0; y <= GOAL_H; y += gap) b.add(mx, y, z, GOAL_DEPTH, n, n, net);
       for (let x = gap; x <= GOAL_DEPTH; x += gap) b.add(gx + s * x, GOAL_H / 2, z, n, GOAL_H, n, net);
     }
-    b.add(gx, GOAL_H, 0, t, t, GOAL_W + t, white);
+    b.rod(gx, GOAL_H, 0, t, t, GOAL_W + t, white);
     for (let z = -GOAL_W / 2; z <= GOAL_W / 2; z += gap) { b.add(bx, GOAL_H / 2, z, n, GOAL_H, n, net); b.add(mx, GOAL_H, z, GOAL_DEPTH, n, n, net); }
     for (let y = 0; y <= GOAL_H; y += gap) b.add(bx, y, 0, n, n, GOAL_W, net);
   }
@@ -78,7 +97,7 @@ function stadium(b, clubs) {
   const stripes = mow === 'wide' ? 10 : 18, sw = (HALF_L * 2) / stripes, rows = mow === 'checks' ? 12 : 1, rh = (HALF_W * 2 + 6) / rows;
   for (let i = 0; i < stripes; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2 === 0) b.add(-HALF_L + (i + 0.5) * sw, -0.045, -HALF_W - 3 + (j + 0.5) * rh, sw, 0.1, rh, '#3c9c46');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    b.add(sx * HALF_L, 0.75, sz * HALF_W, 0.07, 1.5, 0.07, '#ffffff');
+    b.rod(sx * HALF_L, 0.75, sz * HALF_W, 0.07, 1.5, 0.07, '#ffffff');
     b.add(sx * HALF_L + 0.2, 1.35, sz * HALF_W, 0.4, 0.3, 0.05, '#ffcf33');
   }
   const ads = [home, '#1c1c1c', trim, '#0e6b3a'];
@@ -96,7 +115,7 @@ function stadium(b, clubs) {
     const ROWS = [0, 6, 11, 16][side === 1 ? Math.max(2, tiers) : alongX || bowl ? tiers : Math.max(1, tiers - 1)];
     const covered = side === 1 || roof === 'all' || (roof === 'sides' && alongX);
     const len = (alongX ? HALF_L : HALF_W) * 2 + 20, edge = (alongX ? BOARD_Z : BOARD_X) + 4, tall = 1.2 + ROWS * rise;
-    const put = (u, y, out, w, h, d, color) => (alongX ? b.add(u, y, s * (edge + out), w, h, d, color) : b.add(s * (edge + out), y, u, d, h, w, color));
+    const put = (u, y, out, w, h, d, color, how = 'add') => (alongX ? b[how](u, y, s * (edge + out), w, h, d, color) : b[how](s * (edge + out), y, u, d, h, w, color));
     for (let r = 0; r < ROWS; r++) {
       const top = 1.2 + r * rise, out = r * depth + depth / 2, wide = len + (bowl && alongX ? out * 2 : 0); // a bowl fills its corners
       put(0, top / 2, out, wide, top, depth, r % 2 ? '#8d8f94' : '#7c7e84');
@@ -105,8 +124,8 @@ function stadium(b, clubs) {
         const x = u + Math.random() * 0.4;
         // The away fans have a corner of one end.
         const guest = side === 3 && u > len * 0.15;
-        put(x, top + 0.5, out, 0.95, 1, 0.6, Math.random() < 0.6 ? (guest ? away : home) : pick(shirts));
-        put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS));
+        put(x, top + 0.5, out, 0.95, 1, 0.6, Math.random() < 0.6 ? (guest ? away : home) : pick(shirts), 'ball');
+        put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS), 'ball');
       }
     }
     const back = ROWS * depth;
@@ -120,7 +139,7 @@ function stadium(b, clubs) {
     far = Math.max(far, back);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    b.add(sx * (HALF_L + far + 6), 20, sz * (HALF_W + far + 12), 1.6, 40, 1.6, '#8f9298');
+    b.rod(sx * (HALF_L + far + 6), 20, sz * (HALF_W + far + 12), 1.6, 40, 1.6, '#8f9298');
     b.add(sx * (HALF_L + far + 5), 42, sz * (HALF_W + far + 11), 8, 5, 1.2, '#fff6dd', sx * sz * 0.7);
   }
 }
@@ -135,10 +154,10 @@ function cage(b) {
   const g = GOAL_W / 2 + 0.1;
   const side = (alongX, at, a, c, low) => {
     const len = c - a, mid = (a + c) / 2;
-    const put = (u, y, w, h, color, t = 0.08) => (alongX ? b.add(u, y, at, w, h, t, color) : b.add(at, y, u, t, h, w, color));
+    const put = (u, y, w, h, color, t = 0.08, how = 'add') => (alongX ? b[how](u, y, at, w, h, t, color) : b[how](at, y, u, t, h, w, color));
     if (low < 1) { const n = Math.max(1, Math.round(len / 4)); for (let i = 0; i < n; i++) put(a + (len * (i + 0.5)) / n, 0.45, len / n - 0.03, 0.9, paint[k++ % 5]); }
     for (let y = Math.max(0.95, low); y <= CAGE_H + 0.01; y += 1) put(mid, y, len, 0.04, steel, 0.04);
-    for (let u = a; u <= c + 0.01; u += 2) put(u, (CAGE_H + low) / 2, 0.08, CAGE_H - low, steel);
+    for (let u = a; u <= c + 0.01; u += 2) put(u, (CAGE_H + low) / 2, 0.08, CAGE_H - low, steel, 0.08, 'rod');
   };
   for (const s of [-1, 1]) {
     side(true, s * (HALF_W + 0.12), -HALF_L, HALF_L, 0);
@@ -157,30 +176,30 @@ function cage(b) {
   });
   for (const s of [-1, 1]) { b.add(0, ROOF.wall / 2, s * (ROOF.z - 0.18), ROOF.x * 2, ROOF.wall, 0.35, '#a5583f'); b.add(s * (ROOF.x - 0.18), ROOF.wall / 2, 0, 0.35, ROOF.wall, ROOF.z * 2 - 0.7, '#a5583f'); }
   b.add(HUT.x, HUT.h / 2, HUT.z, HUT.w, HUT.h, HUT.d, '#b5684f'); b.add(HUT.x, HUT.h + 0.1, HUT.z, HUT.w + 0.4, 0.2, HUT.d + 0.4, '#cfc8b8'); b.add(HUT.x + 1.2, 1.05, HUT.z + HUT.d / 2, 1.1, 2.1, 0.1, '#2c2e31');
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(TANK.x + x * 1.1, TANK.legs / 2, TANK.z + z * 1.1, 0.2, TANK.legs, 0.2, steel);
-  b.add(TANK.x, TANK.legs + TANK.h / 2, TANK.z, TANK.r * 1.8, TANK.h, TANK.r * 1.8, '#7c5a3f'); b.add(TANK.x, TANK.legs + TANK.h + 0.3, TANK.z, TANK.r * 1.3, 0.6, TANK.r * 1.3, '#2c2e31');
-  for (const [x, z] of FANS) { b.add(x, 0.7, z, 2.2, 1.4, 1.4, '#b9bec2'); b.add(x, 1.42, z, 0.9, 0.06, 0.9, '#2c2e31'); }
-  for (const [x, z] of PLANTERS) { const [w, d] = Math.abs(x) < 20 ? [2.6, 0.8] : [0.8, 2.6]; b.add(x, 0.28, z, w, 0.55, d, '#7c5a3f'); b.add(x, 0.85, z, w * 0.9, 0.7, d * 0.9, '#5f8d45'); }
-  for (const [x, z] of [[-HALF_L - 1, 1], [-HALF_L - 1, -1], [0, -1], [HALF_L + 1, -1], [HALF_L + 1, 1]]) b.add(x, 3.8, z * (HALF_W + 1.2), 0.16, 7.6, 0.16, steel);
-  for (const [x, y, z] of bulbs(HALF_L, HALF_W)) b.add(x, y, z, 0.16, 0.16, 0.16, '#ffe9bd');
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.rod(TANK.x + x * 1.1, TANK.legs / 2, TANK.z + z * 1.1, 0.2, TANK.legs, 0.2, steel);
+  b.rod(TANK.x, TANK.legs + TANK.h / 2, TANK.z, TANK.r * 1.8, TANK.h, TANK.r * 1.8, '#7c5a3f', true); b.rod(TANK.x, TANK.legs + TANK.h + 0.3, TANK.z, TANK.r * 1.3, 0.6, TANK.r * 1.3, '#2c2e31', true);
+  for (const [x, z] of FANS) { b.add(x, 0.7, z, 2.2, 1.4, 1.4, '#b9bec2'); b.rod(x, 1.42, z, 0.9, 0.06, 0.9, '#2c2e31', true); }
+  for (const [x, z] of PLANTERS) { const [w, d] = Math.abs(x) < 20 ? [2.6, 0.8] : [0.8, 2.6]; b.add(x, 0.28, z, w, 0.55, d, '#7c5a3f'); b.ball(x, 0.85, z, w * 0.9, 0.7, d * 0.9, '#5f8d45'); }
+  for (const [x, z] of [[-HALF_L - 1, 1], [-HALF_L - 1, -1], [0, -1], [HALF_L + 1, -1], [HALF_L + 1, 1]]) b.rod(x, 3.8, z * (HALF_W + 1.2), 0.16, 7.6, 0.16, steel);
+  for (const [x, y, z] of bulbs(HALF_L, HALF_W)) b.ball(x, y, z, 0.16, 0.16, 0.16, '#ffe9bd');
   for (let i = 0; i < 56; i++) {
     const s = i % 2 ? 1 : -1, u = Math.random() * 2 - 1, off = 1 + Math.random() * 1.6;
     const [x, z] = i % 4 < 2 ? [u * (HALF_L - 1), s * (HALF_W + off)] : [s * (HALF_L + off + 1.4), u * (HALF_W - 1)];
-    b.add(x, 0.4, z, 0.4, 0.8, 0.3, pick(['#2b3440', '#3d3d3a', '#5a4a3a']));
-    b.add(x, 1.12, z, 0.5, 0.65, 0.32, pick(['#D97757', '#6A9BCC', '#788C5D', '#E8E6DC', '#e0b94f']));
-    b.add(x, 1.6, z, 0.28, 0.3, 0.28, pick(SKINS));
+    b.rod(x, 0.4, z, 0.4, 0.8, 0.3, pick(['#2b3440', '#3d3d3a', '#5a4a3a']));
+    b.ball(x, 1.12, z, 0.5, 0.65, 0.32, pick(['#D97757', '#6A9BCC', '#788C5D', '#E8E6DC', '#e0b94f']));
+    b.ball(x, 1.6, z, 0.28, 0.3, 0.28, pick(SKINS));
   }
 }
 
-/** Same interface as buildWorld in world.js. */
-export function buildBlockWorld(clubs) {
+/** Same interface as buildWorld in world.js. round: balls and tubes instead of boxes. */
+export function buildBlockWorld(clubs, round = false) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
   const isCage = ARENA === 'cage', key = ([home, away]) => `${home.id} ${home.shirt} ${away.shirt}`;
   let venue = null, dressed = null;
   const build = (playing) => {
-    if (venue) { venue.removeFromParent(); venue.material.dispose(); venue.dispose(); }
-    const b = new Blocks();
+    if (venue) { venue.removeFromParent(); for (const m of venue.children) { m.material.dispose(); m.dispose(); } }
+    const b = new Blocks(round);
     if (isCage) cage(b); else stadium(b, playing);
     markings(b, '#ffffff');
     goals(b);
@@ -189,10 +208,10 @@ export function buildBlockWorld(clubs) {
     dressed = key(playing);
   };
   build(clubs);
-  const sky = new Blocks();
+  const sky = new Blocks(round);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
-    sky.add(Math.cos(a) * r, y, Math.sin(a) * r, 40, 6, 22, '#ffffff'); sky.add(Math.cos(a) * r + 6, y + 6, Math.sin(a) * r, 20, 6, 14, '#ffffff');
+    sky.ball(Math.cos(a) * r, y, Math.sin(a) * r, 40, round ? 13 : 6, 22, '#ffffff'); sky.ball(Math.cos(a) * r + 6, y + 6, Math.sin(a) * r, 20, round ? 14 : 6, 14, '#ffffff');
   }
   const clouds = sky.mesh();
   scene.add(clouds);
@@ -204,19 +223,20 @@ export function buildBlockWorld(clubs) {
 
   const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra })); scene.add(m); return m; };
   const flat = (m) => { m.rotation.x = -Math.PI / 2; return m; };
-  /** Square outline; `half` is the distance from the centre to an outer edge. */
-  const frame = (half, thick) => new THREE.RingGeometry((half - thick) * Math.SQRT2, half * Math.SQRT2, 4, 1, Math.PI / 4);
+  /** Square outline, or a circle; `half` is the distance from the centre to an outer edge. */
+  const frame = (half, thick) => (round ? new THREE.RingGeometry(half - thick, half, 28) : new THREE.RingGeometry((half - thick) * Math.SQRT2, half * Math.SQRT2, 4, 1, Math.PI / 4));
   const clear = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
 
-  // A cube of a ball: white, with a coloured pair of faces so you see it roll.
-  const faces = ['#D97757', '#D97757', '#ffffff', '#ffffff', '#ffffff', '#ffffff'].map((color) => new THREE.MeshLambertMaterial({ color }));
-  const size = BALL_R * 1.7;
-  const ballMesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), faces);
+  // White, with coloured ends (two faces of the cube) so you see it roll.
+  const size = BALL_R * 1.7, ends = '#D97757', white = '#ffffff';
+  const ballMesh = round
+    ? new THREE.Mesh(tint(new THREE.SphereGeometry(BALL_R, 18, 13).rotateZ(Math.PI / 2), (x) => (Math.abs(x) > BALL_R * 0.72 ? ends : white)), new THREE.MeshLambertMaterial({ vertexColors: true }))
+    : new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [ends, ends, white, white, white, white].map((color) => new THREE.MeshLambertMaterial({ color })));
   scene.add(ballMesh);
-  const blob = flat(part(new THREE.PlaneGeometry(BALL_R * 2.2, BALL_R * 2.2), '#000000', { ...clear, opacity: 0.35 }));
+  const blob = flat(part(round ? new THREE.CircleGeometry(BALL_R * 1.1, 16) : new THREE.PlaneGeometry(BALL_R * 2.2, BALL_R * 2.2), '#000000', { ...clear, opacity: 0.35 }));
   const ring = flat(part(frame(0.75, 0.2), '#D97757', clear));
   ring.visible = false;
-  const marker = part(new THREE.BoxGeometry(0.35, 0.35, 0.35), '#D97757');
+  const marker = part(round ? new THREE.SphereGeometry(0.22, 14, 10) : new THREE.BoxGeometry(0.35, 0.35, 0.35), '#D97757');
   marker.rotation.set(Math.PI / 4, 0, Math.PI / 4);
   const meRing = flat(part(frame(0.6, 0.12), '#FAF9F5', clear));
   const aimDot = part(frame(0.2, 0.08), '#ffffff', { ...clear, opacity: 0.8, depthTest: false });
@@ -265,11 +285,41 @@ const lower = [['shorts', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 
   );
 });
 const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
-const UPPER = skinned(upper, UPPER_SLOTS), LOWER = skinned(lower, LOWER_SLOTS);
+const BLOCKS = [skinned(upper, UPPER_SLOTS), skinned(lower, LOWER_SLOTS)];
+
+// The same people, rounded: a ball for a head, a bean for a body, sausages for limbs.
+const oval = (w, h, d) => new THREE.SphereGeometry(0.5, 14, 10).scale(w, h, d);
+const bean = (w, h, d) => { const r = Math.max(w, d) / 2; return new THREE.CapsuleGeometry(r, Math.max(0.001, h - r * 2), 4, 12).scale(w / 2 / r, 1, d / 2 / r); };
+const cap = () => new THREE.SphereGeometry(0.152, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.47).rotateZ(0.42);
+const roundUpper = [
+  ['shirt', bean(0.29, 0.76, 0.46), 'chest', all('chest'), [0, -0.05, 0]],
+  ['trim', oval(0.19, 0.08, 0.2), 'chest', all('chest'), [0, 0.32, 0]],
+  ['skin', oval(0.28, 0.3, 0.28), 'head', all('head'), [0, 0.005, 0]],
+  ['skin', oval(0.055, 0.055, 0.055), 'head', all('head'), [0.142, -0.015, 0]],
+  ['hair', cap(), 'head', all('head'), [-0.004, 0.012, 0]],
+];
+const roundLower = [['shorts', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, -0.02, 0]]];
+[-1, 1].forEach((side, i) => {
+  roundUpper.push(
+    ['dark', oval(0.025, 0.045, 0.04), 'head', all('head'), [0.127, 0.03, side * 0.05]],
+    ['shirt', bean(0.16, 0.3, 0.16), `arm${i}`, all(`arm${i}`), [0, -0.07, side * 0.05]],
+    ['arm', bean(0.11, 0.28, 0.11), `arm${i}`, all(`arm${i}`), [0, -0.2, side * 0.055]],
+    ['arm', bean(0.1, 0.32, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
+    ['hand', oval(0.13, 0.14, 0.12), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
+  );
+  roundLower.push(
+    ['shorts', bean(0.22, 0.34, 0.2), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
+    ['skin', bean(0.15, 0.36, 0.15), `leg${i}`, all(`leg${i}`), [0, -0.31, 0]],
+    ['socks', bean(0.135, 0.46, 0.135), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
+    ['boots', oval(0.24, 0.12, 0.13), `foot${i}`, all(`foot${i}`), [0.03, -0.015, 0]],
+    ['boots', oval(0.15, 0.09, 0.125), `toe${i}`, all(`toe${i}`), [0.03, 0.012, 0]],
+  );
+});
+const ROUND = [skinned(roundUpper, UPPER_SLOTS), skinned(roundLower, LOWER_SLOTS)];
 export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-/** Boxy body in one player's colours: { upper, lower }, one material each. */
-export function blockBody(colors) {
+/** Boxy or round body in one player's colours: { upper, lower }, one material each. */
+export function blockBody(colors, round) {
   const paint = (geo, slots) => {
     const g = geo.clone(), c = new THREE.Color(), rgb = new Float32Array(g.attributes.position.count * 3);
     for (const { start, count, materialIndex } of geo.groups) {
@@ -280,5 +330,6 @@ export function blockBody(colors) {
     g.clearGroups();
     return g;
   };
-  return { upper: paint(UPPER, UPPER_SLOTS), lower: paint(LOWER, LOWER_SLOTS) };
+  const [upperGeo, lowerGeo] = round ? ROUND : BLOCKS;
+  return { upper: paint(upperGeo, UPPER_SLOTS), lower: paint(lowerGeo, LOWER_SLOTS) };
 }

@@ -24,7 +24,7 @@ export class Portraits {
 
   /** An <img> of someone (a Player, or an entry of the bench). It fills in by itself. */
   html(p, club, blocks) {
-    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, blocks ? 'b' : ''].join();
+    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, blocks || ''].join();
     if (!this.done.has(key) && !this.jobs.has(key)) this.jobs.set(key, { club, blocks, who: { team: 0, index: -1, role: keeper ? 'GK' : 'MID', number: p.number, squad: p.squad, name: p.name, yaw: 0 } });
     return `<img class="face" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="" draggable="false">`;
   }

@@ -181,7 +181,7 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   for (const type of ['throw', 'corner', 'goalkick', 'freekick', 'penalty']) {
     m.state = 'play'; m.clock = 5; m.award(type, 0, m.human.pos.clone().set(20, 0, 10));
     const d = second();
-    assert.ok(Math.abs(d - 0.25) < 0.01, `${type}: ${d}`);
+    assert.ok(Math.abs(d - 0.1) < 0.01, `${type}: ${d}`);
   }
   m.clock = 1000; m.added = 1; second();
   assert.ok(m.state === 'dead' || m.state === 'restart', `the penalty is still to be taken: ${m.state}`);

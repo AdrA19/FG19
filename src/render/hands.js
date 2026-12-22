@@ -14,36 +14,36 @@ function on(turn, up, off = 0.012) {
 const WRIST = on(0.98, -0.93, 0.034), ELBOW = new THREE.Vector3(0.33, -0.64, 0.32);
 /** Knuckle, two joints and tip of each finger, first finger first: [turn, up] on the ball; then how thick it is. */
 const FINGERS = [
-  [[0.72, -0.16], [0.68, 0.1], [0.65, 0.27], [0.63, 0.41], 0.0128], [[0.92, -0.1], [0.9, 0.19], [0.89, 0.38], [0.88, 0.53], 0.0132],
-  [[1.12, -0.13], [1.13, 0.13], [1.15, 0.31], [1.16, 0.45], 0.0126], [[1.31, -0.23], [1.36, -0.03], [1.4, 0.1], [1.43, 0.22], 0.0112],
+  [[0.72, -0.16], [0.68, 0.1], [0.65, 0.27], [0.63, 0.41], 0.0155], [[0.92, -0.1], [0.9, 0.19], [0.89, 0.38], [0.88, 0.53], 0.0158],
+  [[1.12, -0.13], [1.13, 0.13], [1.15, 0.31], [1.16, 0.45], 0.0153], [[1.31, -0.23], [1.36, -0.03], [1.4, 0.1], [1.43, 0.22], 0.0138],
 ];
 const THUMB = [[0.86, -0.74], [0.6, -0.5], [0.42, -0.28], [0.32, -0.1]];
 const digits = [], palm = [], nails = [], creases = [];
 for (const [k, p, m, t, w] of FINGERS) {
-  const at = [on(...k, 0.015), on(...p, 0.0125), on(...m, 0.011), on(...t, 0.0095)];
-  digits.push([bone(at[0], at[1], w * 1.08, w), bone(at[1], at[2], w, w * 0.92), bone(at[2], at[3], w * 0.92, w * 0.78)]);
-  palm.push(bone(WRIST.clone().lerp(at[0], 0.16), at[0], 0.02, 0.0148));
-  nails.push([on(...t, 0.0095 + w * 0.72).lerp(on(...m, 0.0095 + w * 0.8), 0.06), w * 0.72]); creases.push(on(...p, 0.0125 + w), on(...m, 0.011 + w * 0.9));
+  const at = [on(k[0], k[1] - 0.05, 0.0115), on(...p, 0.015), on(...m, 0.0138), on(...t, 0.0125)];
+  digits.push([bone(at[0], at[1], w * 0.94, w), bone(at[1], at[2], w, w * 0.96), bone(at[2], at[3], w * 0.96, w * 0.84)]);
+  palm.push(bone(WRIST.clone().lerp(at[0], 0.16), at[0], 0.026, 0.0128));
+  nails.push([on(...t, 0.0125 + w * 0.78).lerp(on(...m, 0.0125 + w * 0.86), 0.06), w * 0.66]); creases.push(on(...p, 0.015 + w), on(...m, 0.0138 + w * 0.94));
 }
 {
-  const at = [on(...THUMB[0], 0.022), on(...THUMB[1], 0.017), on(...THUMB[2], 0.0145), on(...THUMB[3], 0.012)];
-  digits.push([bone(at[1], at[2], 0.0168, 0.015), bone(at[2], at[3], 0.015, 0.0122)]);
-  palm.push(bone(at[0], at[1], 0.026, 0.0185)); // the ball of the thumb
-  nails.push([on(...THUMB[3], 0.0225), 0.0098]); creases.push(on(...THUMB[2], 0.027));
+  const at = [on(...THUMB[0], 0.022), on(...THUMB[1], 0.02), on(...THUMB[2], 0.0175), on(...THUMB[3], 0.015)];
+  digits.push([bone(at[1], at[2], 0.0205, 0.0185), bone(at[2], at[3], 0.0185, 0.0155)]);
+  palm.push(bone(at[0], at[1], 0.032, 0.0225)); // the ball of the thumb
+  nails.push([on(...THUMB[3], 0.0285), 0.0108]); creases.push(on(...THUMB[2], 0.034));
 }
 // The forearm: narrow above the wrist, thickest below the elbow.
 const along = (t) => WRIST.clone().lerp(ELBOW, t);
-const ARM = [bone(on(0.98, -0.7, 0.022), WRIST, 0.024, 0.0265), bone(WRIST, along(0.2), 0.0265, 0.028), bone(along(0.2), along(0.42), 0.028, 0.034), bone(along(0.42), along(0.66), 0.034, 0.042), bone(along(0.66), along(1), 0.042, 0.044)];
+const ARM = [bone(on(0.98, -0.7, 0.022), WRIST, 0.03, 0.032), bone(WRIST, along(0.2), 0.032, 0.0345), bone(along(0.2), along(0.42), 0.0345, 0.041), bone(along(0.42), along(0.66), 0.041, 0.048), bone(along(0.66), along(1), 0.048, 0.05)];
 
 function flesh(p) {
   let hand = 1, d = 1, limb = 1;
-  for (const b of palm) hand = melt(hand, near(p, b), 0.018);
+  for (const b of palm) hand = melt(hand, near(p, b), 0.034); // one soft palm, no bones showing
   for (const b of ARM) limb = Math.min(limb, near(p, b));
-  hand = melt(hand, limb, 0.02);
+  hand = melt(hand, limb, 0.032);
   digits.forEach((bones, i) => {
     let f = 1;
     for (const b of bones) f = Math.min(f, near(p, b)); // the ends match, so nothing to blend
-    d = Math.min(d, melt(f, hand, i === 4 ? 0.022 : 0.011)); // thumb: with the web of skin beside it
+    d = Math.min(d, melt(f, hand, i === 4 ? 0.034 : 0.018)); // thumb: with the web of skin beside it
   });
   return d;
 }
@@ -62,11 +62,11 @@ function armGeometry() {
     v.fromBufferAttribute(arm.attributes.normal, i / 3);
     // Darker in the folds and next to the ball, warmer at the joints, and paler nails.
     p.set(x, y, z);
-    const fold = 1 - 0.18 * Math.min(1, Math.max(0, (0.005 - flesh(p.addScaledVector(v, 0.007))) / 0.004)), touch = 1 - 0.35 * Math.max(0, 1 - Math.max(0, Math.hypot(x, y, z) - BALL_R) / 0.022);
+    const fold = 1 - 0.1 * Math.min(1, Math.max(0, (0.005 - flesh(p.addScaledVector(v, 0.007))) / 0.004)), touch = 1 - 0.35 * Math.max(0, 1 - Math.max(0, Math.hypot(x, y, z) - BALL_R) / 0.022);
     p.set(x, y, z);
-    const joint = Math.max(...creases.map((c) => Math.exp(-c.distanceToSquared(p) / 5e-5))), nail = nails.some(([c, r]) => c.distanceTo(p) < r);
+    const joint = Math.max(...creases.map((c) => Math.exp(-c.distanceToSquared(p) / 9e-5))), nail = nails.some(([c, r]) => c.distanceTo(p) < r);
     const k = fold * touch;
-    if (nail) col.push(1.3 * k, 1.24 * k, 1.24 * k); else col.push(k * (1 - 0.05 * joint), k * (1 - 0.2 * joint), k * (1 - 0.22 * joint));
+    if (nail) col.push(1.3 * k, 1.24 * k, 1.24 * k); else col.push(k * (1 - 0.02 * joint), k * (1 - 0.08 * joint), k * (1 - 0.09 * joint));
   }
   arm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return arm;

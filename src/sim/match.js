@@ -27,7 +27,7 @@ const PRACTICE_SQUADS = {
   cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
 };
 // While one of these is set up the clock only creeps on; the rest is made up in added time (match minutes each).
-const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP = 0.25;
+const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP = 0.1;
 // After the whistle the ball runs on and everyone finds their place, before it
 // is put down (seconds).
 const SETTLE = { corner: 2.2, goalkick: 2.2, freekick: 2.2, penalty: 2.6 };
@@ -164,7 +164,7 @@ export class Match {
     if (this.human === p) return;
     if (this.human) { this.human.isHuman = false; this.human.input.faceYaw = null; }
     this.human = p;
-    if (p) { p.isHuman = true; this.emit('switch', { player: p }); }
+    if (p) { p.isHuman = true; p.jumpV = Math.min(0, p.jumpV); this.emit('switch', { player: p }); } // a jump they had just begun is not yours: back down
   }
 
   goalX(teamId) { return -this.teams[teamId].attackDir * HALF_L; } // own goal line x
@@ -725,9 +725,9 @@ export class Match {
     if (this.offsideFlags.has(p) && !missed) {
       this.offsideFlags.clear();
       this.emit('whistle', {});
-      this.emit('toast', { text: 'OFFSIDE' });
       const at = new V3(p.pos.x, 0, clamp(p.pos.z, -HALF_W + 1, HALF_W - 1));
-      if (!offsideCheck(this, p, near, at)) this.award('freekick', 1 - p.team, at);
+      const give = () => { this.emit('toast', { text: 'OFFSIDE' }); this.award('freekick', 1 - p.team, at); };
+      if (!offsideCheck(this, p, near, give)) give(); // nobody hears "offside" while it is still being checked
       return true;
     }
     this.offsideFlags.clear();
