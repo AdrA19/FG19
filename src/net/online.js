@@ -12,13 +12,15 @@ const GOAL_WAIT = 9.2, HALF_WAIT = 60; // seconds before it goes on without wait
 const SILENT = 2.5, GONE = 12; // seconds without a word: something is wrong; they are gone
 const clock = () => performance.now() / 1000;
 const club = (v, or) => (Number.isInteger(v) && CLUBS[v] ? v : or);
+/** Who they say they are. */
+const cleanWho = (m) => ({ name: String(m.name ?? '').trim().slice(0, 14), record: [0, 1, 2].map((i) => Math.round(num(m.record?.[i], 0, 9999))) });
 const cleanRules = (r) => ({
   arena: r?.arena === 'cage' ? 'cage' : 'full', together: !!r?.together, half: num(r?.half, 60, 360, 240), var: !!r?.var, injuries: !!r?.injuries,
   home: club(r?.home, 0), away: club(r?.away, 1), difficulty: ['amateur', 'normal', 'pro', 'world'].includes(r?.difficulty) ? r.difficulty : 'pro', keeper: ['amateur', 'normal', 'pro', 'world'].includes(r?.keeper) ? r.keeper : 'pro',
 });
 
 /**
- * ui: { me() -> { club, plan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why) }
+ * ui: { me() -> { name, record, club, plan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why) }
  * phase: 'making', 'waiting' (for the friend), 'joining', 'lobby', 'match'.
  */
 export class Online {
@@ -42,12 +44,14 @@ export class Online {
   tellRules() { this.link.send({ t: 'rules', rules: this.rules }); }
   /** Your club, plan or way of switching is another one now. */
   tellMe() { if (this.phase === 'lobby') this.link.send({ t: 'me', ...this.ui.me() }); }
+  /** What to call the other one. */
+  get name() { return this.friend?.name || 'Your friend'; }
   get versus() { return !this.rules?.together; }
   /** Host: on to the team sheets. */
   start() {
     if (!this.host || this.phase === 'joining' || !this.friend) return;
     const me = this.ui.me(), r = cleanRules({ ...this.rules, home: me.club, away: this.versus ? this.friend.club : this.rules.away });
-    if (this.versus && r.home === r.away) r.away = (r.home + 1) % CLUBS.length;
+    if (r.home === r.away) r.away = (r.home + 1) % CLUBS.length;
     this.rules = r; this.game++;
     const plans = [me.plan, this.versus ? this.friend.plan : null];
     this.link.send({ t: 'match', g: this.game, rules: r, plans });
@@ -70,7 +74,7 @@ export class Online {
     if (m.t === 'bye') { this.end('left'); return; }
     if (m.t === 'hello' || m.t === 'me') {
       if (m.t === 'hello' && m.v !== VERSION) { this.end('version'); return; }
-      this.friend = { club: club(m.club, 1), plan: cleanPlan(m.plan), seat: cleanSeat(m.seat) };
+      this.friend = { ...cleanWho(m), club: club(m.club, 1), plan: cleanPlan(m.plan), seat: cleanSeat(m.seat) };
       this.ui.changed();
       return;
     }

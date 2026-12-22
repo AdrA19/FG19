@@ -42,7 +42,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, control, defend and stamina, shown on the player card; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
-**Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less.
+**Dodges:** cut sharply at speed right in front of a defender, or the keeper, and you can break their ankles: they stumble and end up on the grass. A better dribbler with more control does it more often, a better defender falls for it less. With someone pressing you, spin and go round them: get to their other side with the ball and their ankles always go.
 
 **Player switching** is *Smart* by default: you are always the player closest to the ball, and a teammate who gets it is you at once. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
 
@@ -63,6 +63,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 Play with one friend, each on your own device: open **Online**, press *Get a code* and give them the five letters; they type them in and press *Join*. Play **against each other** (each has a team, with computer teammates) or **together** in one team against the computer, on the full pitch or in the cage.
 
+- **Your profile** on that page has your name, favourite club and position (whom you start as), and your results against friends. Your friend sees your name and results. It is kept in your browser.
 - Both press *Kick off*, and *Start the second half* at half time (after a minute it starts by itself).
 - Pausing or opening the tactics stops the match for both, and it goes on once both press *Resume*. Against each other there are 40 seconds of pause time per match in total; when they are used up the match goes on.
 - If your friend leaves your game, the computer plays on for them. If the one who made the game leaves, the match is over.

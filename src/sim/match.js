@@ -647,7 +647,7 @@ export class Match {
     const sp = p.vel.lenXZ();
     p.touchCd = Math.max(0, (p.touchCd || 0) - dt);
     if (this.spunOff(p, sp, dt)) return;
-    if (dt) this.dodge(p, sp, dt);
+    if (dt) { this.dodge(p, sp, dt); this.goRound(p, sp, dt); }
     // A good touch keeps it close; a poor one lets it run further ahead at speed.
     const loose = clamp(0.9 - p.attrs.control, 0, 0.5), ahead = p.input.closeControl ? 0.42 : 0.48 + Math.min(0.2, sp * 0.025) + loose * Math.min(1, sp / 7) * 0.55;
     const ex = p.pos.x + f.x * ahead - b.pos.x, ez = p.pos.z + f.z * ahead - b.pos.z;
@@ -679,9 +679,26 @@ export class Match {
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
       const chance = 0.3 + (angle - 0.7) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (p.isHuman ? 0.08 : -0.2);
       if (this.rng() > clamp(chance, 0, 0.75)) continue;
-      q.stun = q.trip = TRIP_TIME; q.tackleCd = Math.max(q.tackleCd, TRIP_TIME + 0.2);
-      this.emit('ankles', { player: q, by: p });
+      this.breakAnkles(q, p);
       return;
+    }
+  }
+  breakAnkles(q, by) {
+    q.stun = q.trip = TRIP_TIME; q.tackleCd = Math.max(q.tackleCd, TRIP_TIME + 0.2);
+    this.emit('ankles', { player: q, by });
+  }
+  /** Someone is right on you, you spin and go round them: they can't turn that fast. */
+  goRound(p, sp, dt) {
+    const fade = 1 - Math.min(1, dt / 1.1);
+    for (const q of this.opponents(p.team)) {
+      const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, side = Math.atan2(dz, dx);
+      if (Math.hypot(dx, dz) > 2.6 || q.stun > 0 || q.slide > 0 || q.dive > 0 || !q.onGround) { q.beaten = null; continue; }
+      if (q.beaten?.by !== p) q.beaten = { by: p, side, near: 0, round: 0, turn: 0 };
+      const g = q.beaten;
+      g.near += dt; g.turn = g.turn * fade + p.turning; g.round = g.round * fade + angleDiff(g.side, side); g.side = side;
+      if (g.near < 0.25 || sp < 2 || g.turn < 1.6 || Math.abs(g.round) < 1.4) continue;
+      q.beaten = null;
+      if (p.isHuman || this.rng() < 0.3) this.breakAnkles(q, p); // yours always works, the computer's now and then
     }
   }
 
@@ -689,7 +706,7 @@ export class Match {
   spunOff(p, sp, dt) {
     const b = this.ball, turn = b.lastTouch === p && this.carried === p ? Math.abs(angleDiff(p.carryYaw, p.yaw)) : 0;
     if (this.carried !== p) { this.carried = p; p.turned = 0; }
-    p.carryYaw = p.yaw;
+    p.carryYaw = p.yaw; p.turning = turn;
     p.turned = p.turned * (1 - Math.min(1, dt / 0.6)) + turn;
     const limit = (1.6 + 9 * Math.max(0, p.attrs.control - 0.5)) * (1 - 0.25 * Math.min(1, sp / 8)) * (p.input.closeControl ? 1.5 : 1) * (p.isHuman ? 1 : 1.3);
     if (p.turned < limit) return false;

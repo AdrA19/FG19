@@ -67,6 +67,7 @@ export class Player {
     this.touchCd = 0; // time until the dribbler's next touch (animation and sound)
     this.stun = 0; // after a failed tackle / being tackled
     this.trip = 0; // legs tied in knots by a dodge: seconds left
+    this.turning = 0; // the same, in this step alone
     this.swerve = new V3(); // which way they were going a moment ago, with the ball
     this.slide = 0; // remaining slide-tackle time
     this.tackleCd = 0;

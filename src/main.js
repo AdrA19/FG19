@@ -57,6 +57,8 @@ if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 settings.online = { arena: 'full', together: false, half: 240, var: true, injuries: true, difficulty: 'pro', keeper: 'pro', ...settings.online };
+settings.profile = { name: '', club: CLUBS[settings.home] ? settings.home : 0, record: [0, 0, 0], goals: [0, 0], ...settings.profile }; // won, drawn, lost; for, against
+if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
 // A season in each league, saved after every match; `league` is the one on show.
@@ -327,7 +329,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   };
   if (duel) {
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
-    Object.assign(opts, { arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
+    Object.assign(opts, { position: settings.position, arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
   }
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
   running = true; syncCage();
@@ -593,12 +595,20 @@ function initLeagueFiles() {
 let sheetAt = ''; // the state of play when the team sheet was opened
 let netNote = '', netCode = '', wasHeld = false;
 const friendIs = () => match.friend?.human || match.them;
-const mine = () => ({ club: CLUBS[settings.home] ? settings.home : 0, plan: settings.tactics, seat: { ...mySeat(), position: settings.switching === 'off' ? settings.position : 'ST' } });
-const rulesNow = () => { const [a, b] = pickedClubs(); return { ...settings.online, home: a.id, away: b.id }; };
+const mine = () => ({ name: settings.profile.name, record: settings.profile.record, club: settings.profile.club, plan: settings.tactics, seat: mySeat() });
+/** Your favourite club, and whom you'd play together. */
+const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
+const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
+/** Full time against a friend: it goes on your profile. */
+function recordFriendly() {
+  const [a, b] = match.teams.map((t) => t.score), { record, goals } = settings.profile;
+  record[a > b ? 0 : a === b ? 1 : 2]++;
+  goals[0] += a; goals[1] += b;
+  saveSettings();
+}
 function drawOnline() {
   if ($('menu').dataset.screen !== 'online' || running) return;
-  const [a, b] = pickedClubs();
-  onlineScreen($('online-body'), { net, rules: settings.online, home: a.id, away: b.id, note: netNote, code: netCode });
+  onlineScreen($('online-body'), { net, me: settings.profile, position: settings.position, rules: settings.online, ...onlineClubs(), note: netNote, code: netCode });
 }
 /** Close whatever is over the match: it goes on. */
 function goOn() {
@@ -609,12 +619,12 @@ function goOn() {
 }
 /** What you are waiting for, in the pause menu, on the team sheet and at full time. */
 function drawWaiting() {
-  const on = live(), sheet = on && (beforeKickoff || (tacticsOpen && sheetAt === 'halftime')), line = !on ? '' : sheet ? (net.ready[1 - net.me] ? 'Your friend is ready.' : 'The match starts when you are both ready.') : pauseLine(net);
+  const on = live(), sheet = on && (beforeKickoff || (tacticsOpen && sheetAt === 'halftime')), line = !on ? '' : sheet ? (net.ready[1 - net.me] ? `${net.name} is ready.` : 'The match starts when you are both ready.') : pauseLine(net);
   for (const id of ['pause-net', 'tactics-net']) $(id).textContent = line;
-  const button = (id, waiting, text) => { const b = $(id); b.disabled = waiting; if (waiting) b.textContent = 'Waiting for your friend…'; else if (text) b.textContent = text; };
+  const button = (id, waiting, text) => { const b = $(id); b.disabled = waiting; if (waiting) b.textContent = `Waiting for ${net.name === 'Your friend' ? 'your friend' : net.name}…`; else if (text) b.textContent = text; };
   button('resume', on && !!net.held?.ok[net.me], 'Resume');
   button('tactics-close', !!sheet && net.ready[net.me], beforeKickoff ? 'Kick off' : tacticsOpen && sheetAt === 'halftime' ? 'Start the second half' : 'Back to the match');
-  button('again', on && net.again[net.me], on ? (net.again[1 - net.me] ? 'Play again: your friend wants to' : 'Play again') : duel ? 'Back to Online' : '');
+  button('again', on && net.again[net.me], on ? (net.again[1 - net.me] ? `Play again: ${net.name === 'Your friend' ? 'your friend' : net.name} wants to` : 'Play again') : duel ? 'Back to Online' : '');
   $('net-trouble').classList.toggle('hidden', !(on && net.trouble));
 }
 function openNet() {
@@ -632,13 +642,13 @@ function openNet() {
     changed: () => { drawOnline(); if (duel) drawWaiting(); },
     redraw: () => { if (tacticsOpen) redrawSheet(); },
     left: (why) => {
-      const playing = !!duel && running, { host } = net;
-      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing with a friend needs the internet.' : WHY[why] || WHY.lost;
+      const playing = !!duel && running, { host, name } = net;
+      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing with a friend needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name);
       if (!playing) { drawOnline(); return; }
       if (match.state === 'fulltime') { drawWaiting(); return; }
       if (!host) { show('online'); return; }
       match.dropFriend(); drawWaiting();
-      toast('Your friend is gone. The computer plays for them', 3);
+      toast(`${name} is gone. The computer plays for them`, 3);
     },
   });
 }
@@ -663,12 +673,14 @@ function initOnline() {
     if (action === 'start') { net.rules = rulesNow(); net.start(); return; }
     drawOnline();
   });
+  el.addEventListener('input', (e) => { if (e.target.id === 'on-name') { settings.profile.name = e.target.value.replace(/[<>"&`]/g, '').trim(); saveSettings(); } });
   el.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.target.id === 'on-code') join(); });
   el.addEventListener('change', (e) => {
     const { club } = e.target.dataset;
+    if (e.target.id === 'on-position') { settings.position = e.target.value; saveSettings(); drawPositions(); }
     if (!club) return;
-    const sel = $(`club-${club}`); // the same pick as on the Play page
-    sel.value = e.target.value; sel.dispatchEvent(new Event('change'));
+    if (club === 'home') settings.profile.club = Number(e.target.value); else settings.online.away = Number(e.target.value);
+    saveSettings();
     if (net?.host) net.setRules(rulesNow());
     net?.tellMe(); drawOnline();
   });
@@ -923,6 +935,7 @@ function handleEvents() {
         audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
         if (leagueGame) recordLeague();
         if (cupGame) recordCup();
+        if (live() && !duel.together) recordFriendly();
         const m = match;
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
         break;

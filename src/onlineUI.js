@@ -1,6 +1,7 @@
 // Draws the Online page: make a game or join one, the code, and who is playing whom.
 import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
 import { crest } from './crest.js';
+import { WORD } from './cards.js';
 
 const SITE = 'https://adra19.github.io/FG19/';
 export const WHY = {
@@ -8,34 +9,41 @@ export const WHY = {
   code: 'There is no game with that code. Check it with your friend; a code works for one game.',
   full: 'Someone else has already joined that game.',
   blocked: 'Your two networks won’t connect to each other. Try another one, such as a phone’s hotspot.',
-  left: 'Your friend left the game.',
+  left: 'NAME left the game.',
   lost: 'The connection was lost.',
   version: 'You have different versions of the game. Reload the page on both devices and try again.',
 };
 const LEVELS = [['amateur', 'Amateur'], ['normal', 'Normal'], ['pro', 'Pro'], ['world', 'World class']];
 const seg = (label, key, value, list) => `<div class="row"><label>${label}</label><div class="seg">${list.map(([v, t]) => `<button data-set="${key}" data-v="${v}"${String(value) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
 const clubs = (label, key, at) => `<div class="row"><label for="on-${key}">${label}</label><span class="pick"><i>${crest(at)}</i><select id="on-${key}" data-club="${key}">${LEAGUE_ORDER.map((l) => `<optgroup label="${LEAGUES[l].name}">${LEAGUES[l].clubs.map((i) => `<option value="${i}"${i === at ? ' selected' : ''}>${CLUBS[i].name} (${teamOverall(i)})</option>`).join('')}</optgroup>`).join('')}</select></span></div>`;
+const record = ([w, d, l]) => (w + d + l ? `Won ${w}, drawn ${d}, lost ${l}` : 'No matches yet');
+/** Who you are to the friends you play. */
+const profileForm = (me, position) => `<div class="row"><label for="on-name">Name</label><input id="on-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your name" value="${me.name}"></div>
+  ${clubs('Favourite club', 'home', me.club)}
+  <div class="row"><label for="on-position">Position</label><select id="on-position">${Object.entries(WORD).filter(([k]) => k !== 'GK').map(([k, t]) => `<option value="${k}"${k === position ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+  <div class="row"><label>Against friends</label><span class="record">${record(me.record)}${me.record.some(Boolean) ? `<small>Goals ${me.goals[0]} - ${me.goals[1]}</small>` : ''}</span></div>`;
 const side = (club, who) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${who}, overall ${teamOverall(club)}</small></div>`;
 
-function rulesForm(r, home, away) {
+function rulesForm(r, home, away, lobby) {
   const cage = r.arena === 'cage';
   return seg('Mode', 'arena', r.arena, [['full', 'Match 11v11'], ['cage', 'Cage 5v5']])
     + seg('You play', 'together', r.together, [[false, 'Against each other'], [true, 'Together']])
-    + clubs(r.together ? 'Your club, both of you' : 'Your club', 'home', home)
+    + (lobby ? clubs(r.together ? 'Your club, both of you' : 'Your club', 'home', home) : '')
     + (r.together ? clubs('Opponent', 'away', away) + seg('Opponent level', 'difficulty', r.difficulty, LEVELS) + seg('Opponent keeper', 'keeper', r.keeper, LEVELS) : '')
     + seg('Half length', 'half', r.half, [...(cage ? [[60, '1 min']] : []), [120, '2 min'], [240, '4 min'], [360, '6 min']])
     + (cage ? '' : seg('VAR', 'var', r.var, [[true, 'On'], [false, 'Off']]) + seg('Injuries', 'injuries', r.injuries, [[true, 'On'], [false, 'Off']]));
 }
 
-/** net: the game being set up, if any; rules: yours; home, away: clubs picked; note: what went wrong; code: typed so far. */
-export function onlineScreen(el, { net, rules, home, away, note, code }) {
+/** net: the game being set up, if any; me: your profile; position: where you like to play; rules: yours; home, away: clubs picked; note: what went wrong; code: typed so far. */
+export function onlineScreen(el, { net, me, position, rules, home, away, note, code }) {
   const say = note ? `<p class="net-note" role="alert">${note}</p>` : '', stop = '<button class="secondary" data-do="leave">Cancel</button>';
   if (window !== top) {
     el.innerHTML = `<h2>Online</h2><p>Online play doesn’t work inside this page. <a href="${SITE}" target="_blank" rel="noopener">Open the game on its website</a> on both devices to play a friend.</p>`;
   } else if (!net) {
     el.innerHTML = `<h2>Online</h2>${say}<h3>Join a friend</h3>
       <div class="row join"><label for="on-code">Their code</label><span><input id="on-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${code}"><button class="primary" data-do="join">Join</button></span></div>
-      <h3>Make a game</h3>${rulesForm(rules, home, away)}<button class="primary" data-do="make">Get a code</button>
+      <h3>Your profile</h3>${profileForm(me, position)}
+      <h3>Make a game</h3>${rulesForm(rules, home, away, false)}<button class="primary" data-do="make">Get a code</button>
       <p class="note">You connect straight to each other, so each device can see the other’s internet address. Play with people you know.</p>`;
   } else if (net.phase === 'making' || net.phase === 'joining') {
     el.innerHTML = `<h2>${net.host ? 'Making your game…' : `Looking for ${net.code}…`}</h2>${stop}`;
@@ -44,10 +52,11 @@ export function onlineScreen(el, { net, rules, home, away, note, code }) {
   } else {
     const r = net.rules, f = net.friend;
     const mine = net.host || !r?.together ? home : r.home;
-    el.innerHTML = !r || !f ? `<h2>Connected</h2>${stop}` : `<h2>Your friend is here</h2>
-      <div class="versus">${r.together ? side(net.host ? home : f.club, 'Both of you') : side(mine, 'You')}<span>v</span>${r.together ? side(net.host ? away : r.away, 'The computer') : side(f.club, 'Your friend')}</div>
-      ${net.host ? `${rulesForm(rules, home, away)}<button class="primary" data-do="start">Start the match</button>` : `${r.together ? '' : clubs('Your club', 'home', home)}
-      <p>${r.arena === 'cage' ? 'Cage 5v5' : '11v11'}, ${r.together ? 'together against the computer' : 'against each other'}, ${r.half / 60} minutes a half. Waiting for your friend to start the match.</p>`}
+    el.innerHTML = !r || !f ? `<h2>Connected</h2>${stop}` : `<h2>${net.name} is here</h2>
+      <div class="versus">${r.together ? side(net.host ? home : f.club, 'Both of you') : side(mine, 'You')}<span>v</span>${r.together ? side(net.host ? away : r.away, 'The computer') : side(f.club, net.name)}</div>
+      ${f.record.some(Boolean) ? `<p class="note center">${net.name} against friends: ${record(f.record).toLowerCase()}</p>` : ''}
+      ${net.host ? `${rulesForm(rules, home, away, true)}<button class="primary" data-do="start">Start the match</button>` : `${r.together ? '' : clubs('Your club', 'home', home)}
+      <p>${r.arena === 'cage' ? 'Cage 5v5' : '11v11'}, ${r.together ? 'together against the computer' : 'against each other'}, ${r.half / 60} minutes a half. Waiting for ${net.name === 'Your friend' ? 'your friend' : net.name} to start the match.</p>`}
       <button class="secondary" data-do="leave">Leave</button>`;
   }
 }
@@ -56,6 +65,6 @@ export function onlineScreen(el, { net, rules, home, away, note, code }) {
 export function pauseLine(net) {
   const { held, left, me } = net;
   if (!held) return left === 0 ? 'The pause time of this match is used up: it goes on while you are here.' : '';
-  const who = held.by === me ? 'You paused the match.' : 'Your friend paused the match.';
-  return `${who} ${held.ok[1 - me] ? 'Your friend is ready to go on.' : 'It goes on when you both press Resume.'}${left === null ? '' : ` ${Math.ceil(left)} s of pause time left in this match.`}`;
+  const who = held.by === me ? 'You paused the match.' : `${net.name} paused the match.`;
+  return `${who} ${held.ok[1 - me] ? `${net.name} is ready to go on.` : 'It goes on when you both press Resume.'}${left === null ? '' : ` ${Math.ceil(left)} s of pause time left in this match.`}`;
 }

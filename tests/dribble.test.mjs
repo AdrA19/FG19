@@ -96,6 +96,34 @@ for (const sprinting of [false, true]) {
   if (good < 20 || good > 50 || poor > good / 2 || straight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
 }
 
+// Pressed, you spin and go round them: that always does it. Running straight past, or spinning on the spot, doesn't.
+{
+  const round = (path) => {
+    let down = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[2]; m.state = 'play'; m.restart = null;
+      m.rng = () => 0.999; // no lucky dodge
+      h.pos.set(-3, 0, 0); h.yaw = 0; h.vel.set(4, 0, 0); h.attrs = { ...h.attrs, control: 0.85, dribble: 0.85 };
+      m.ball.reset(-2.5, 0); m.ball.owner = h;
+      let hit = false;
+      for (let i = 0; i < 200 && !hit; i++) {
+        for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+        foe.tackleCd = 1; if (foe.trip <= 0) { foe.pos.set(0, 0, 0); foe.vel.set(0, 0, 0); }
+        const [yaw, go] = path(h, i);
+        h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw) * go, 0, Math.sin(yaw) * go);
+        m.update(1 / 120);
+        hit = foe.trip > 0;
+      }
+      down += hit;
+    }
+    return down;
+  };
+  const circle = (h) => { const a = Math.atan2(h.pos.z, h.pos.x), d = Math.hypot(h.pos.x, h.pos.z); return h.pos.x < -1.7 ? [0, 1] : [a - Math.PI / 2 + (d - 1.6) * -0.8, 1]; };
+  const got = { round: round(circle), straight: round((h) => [h.pos.x < 0 ? -0.3 : 0.1, 1]), spot: round((h, i) => [h.pos.x < -1.7 ? 0 : i / 20, h.pos.x < -1.7 ? 1 : 0]) };
+  console.log('going round someone:', JSON.stringify(got));
+  if (got.round < 12 || got.straight || got.spot) fail('spinning round someone who presses is off');
+}
+
 // Players grip the turf: short stops and tight turns, no gliding.
 {
   const m = new Match({ humanTeam: 0, seed: 9 }), p = m.human;
