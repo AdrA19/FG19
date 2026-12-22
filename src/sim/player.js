@@ -38,6 +38,7 @@ export class Player {
     };
 
     this.isHuman = false;
+    this.watch = true; // eyes on the ball (renderer); false: looks ahead and only glances at it
     this.noTouch = 0;
     this.touchCd = 0; // time until the dribbler's next touch // seconds before this player may touch the ball again
     this.stun = 0; // after a failed tackle / being tackled

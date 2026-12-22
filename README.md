@@ -81,7 +81,7 @@ Set before kick-off under Game plan, or mid-match with **T** (or quick mentality
 
 - **Formation:** 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2 (changes roles and positions live)
 - **Mentality:** how high the whole block sits, how often players make runs, how keen they are to shoot from range
-- **Build-up:** Possession (short and patient), Balanced, Direct (long balls in behind), Counter (break fast after winning it back)
+- **Build-up:** Possession (short and patient), Balanced, Direct (long balls in behind), Counter (break fast after winning it back). It also decides how teammates move and look: Possession players face the ball and come short for it, Direct and Counter players look up the pitch and run in behind
 - **Pressing:** stand off, mid block, or high press (with a second presser cutting off the pass)
 - **Defensive line** and **width**, and whether wide players cross
 

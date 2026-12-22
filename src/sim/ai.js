@@ -1,4 +1,4 @@
-import { V3, clamp } from './vec.js';
+import { V3, clamp, angleDiff } from './vec.js';
 import { ROLE } from './player.js';
 import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, SCALE as K, SHOOT_SCALE } from './constants.js';
 
@@ -18,6 +18,26 @@ function moveTo(p, tx, tz, { sprint = false, arrive = 1.5, face = null } = {}) {
 }
 
 function faceToward(p, x, z) { return Math.atan2(z - p.pos.z, x - p.pos.x); }
+
+/**
+ * Which way to stand off the ball: 0 = up the pitch, 1 = at the ball. A
+ * possession side shows for the ball; a direct or counter-attacking one looks
+ * for the space behind; without the ball it depends who has to win it back.
+ */
+export function ballFocus(m, team, p, ours) {
+  const T = team.tactics;
+  let w;
+  if (ours) {
+    const breaking = T.buildup === 'counter' && m.time - team.wonAt < 6;
+    w = breaking ? 0.05 : { possession: 0.95, balanced: 0.6, direct: 0.35, counter: 0.5 }[T.buildup];
+    w -= T.mentality * 0.08;
+    w += p.role === ROLE.FWD ? -0.15 : p.role === ROLE.DEF ? 0.15 : 0;
+  } else if (p.role === ROLE.FWD) {
+    // Up front: hunt it in a high press, otherwise wait on the shoulder for the break.
+    w = T.press === 2 ? 1 : T.buildup === 'counter' || T.buildup === 'direct' ? 0.3 : 0.65;
+  } else w = 0.95;
+  return clamp(w, 0, 1);
+}
 
 // Earliest point where `p` can meet the loose ball.
 function interceptPoint(m, p, out) {
@@ -58,8 +78,13 @@ function formationTarget(m, team, p, inPoss, out) {
   if (p.role === ROLE.FWD && !inPoss && T.mentality <= -2) x -= 10 * K; // everyone back
   if (p.role === ROLE.DEF && !inPoss) x = Math.min(x, ballL - (4 - (T.line - 1) * 3) * K);
   if (p.role === ROLE.DEF && inPoss && T.mentality < 0) x = Math.min(x, -8 * K);
-  // Attacking runs
-  if (inPoss && p.ai.run > 0) x += 10 * K;
+  // Attacking runs: in behind, bending toward goal, or back to feet to offer a pass.
+  if (inPoss && p.ai.run > 0) {
+    if (p.ai.runKind === 'check') {
+      const away = 10 * K, dx = x - ballL, dz = z - b.z, d = Math.hypot(dx, dz) || 1;
+      if (d > away) { const k = Math.max(away / d, 0.55); x = ballL + dx * k; z = b.z + dz * k; }
+    } else { x += 14 * K; z *= 0.75; }
+  }
   if (inPoss) x = Math.min(x, Math.max(offsideLineX(m, team) - 0.6, ballL - 1));
   x = clamp(x, -HALF_L + 4 * K, HALF_L - 5 * K);
   z = clamp(z, -HALF_W + 2, HALF_W - 2);
@@ -389,6 +414,7 @@ export function thinkTeam(m, team, dt) {
     p.input.closeControl = false;
     p.input.touchDir.set(0, 0, 0);
     p.ai.run = Math.max(0, p.ai.run - dt);
+    p.watch = true;
     if (p.role === ROLE.GK) { keeperThink(m, team, p, dt); continue; }
     if (p === owner) { carrierThink(m, team, p, dt); continue; }
 
@@ -448,11 +474,20 @@ export function thinkTeam(m, team, dt) {
     const T2 = team.tactics;
     const counterRun = T2.buildup === 'counter' && m.time - team.wonAt < 4 && p.role === ROLE.FWD;
     const runRate = 0.25 * (1 + T2.mentality * 0.4) * (T2.buildup === 'direct' ? 1.6 : 1);
-    if (inPoss && p.role !== ROLE.DEF && p.ai.run <= 0 && (counterRun || m.rng() < dt * runRate)) p.ai.run = 2.5 + m.rng() * 2;
-    formationTarget(m, team, p, inPoss, tmp);
+    // A pass on its way to a teammate is still our ball: keep looking that way,
+    // and finish a run that has started.
+    const ours = inPoss || (!owner && m.passTarget?.team === team.id);
+    if (inPoss && p.role !== ROLE.DEF && p.ai.run <= 0 && (counterRun || m.rng() < dt * runRate)) {
+      p.ai.run = 2.5 + m.rng() * 2;
+      const short = { possession: 0.7, balanced: 0.4, direct: 0.1, counter: 0.25 }[T2.buildup] - T2.mentality * 0.1;
+      p.ai.runKind = !counterRun && m.rng() < short ? 'check' : 'behind';
+    }
+    if (!ours) p.ai.run = 0;
+    formationTarget(m, team, p, inPoss || p.ai.run > 0, tmp);
+    let mark = null;
     // Mark nearest attacker when defending in our half
     if (!inPoss && p.role === ROLE.DEF) {
-      let mark = null, md = 9 * K;
+      let md = 9 * K;
       for (const o of m.opponents(team.id)) {
         const d = o.pos.distXZ(tmp);
         if (d < md && o !== owner) { md = d; mark = o; }
@@ -464,7 +499,17 @@ export function thinkTeam(m, team, dt) {
       }
     }
     if (owner && owner.holding && !inPoss) tmp.x = dir * Math.min(tmp.x * dir, HALF_L - BOX_DEPTH - 3 * K);
-    const far = p.pos.distXZ(tmp) > 10;
-    moveTo(p, tmp.x, tmp.z, { sprint: far || p.ai.run > 0, arrive: 2.5, face: p.pos.distXZ(tmp) < 2 ? faceToward(p, b.pos.x, b.pos.z) : null });
+    const gap = p.pos.distXZ(tmp);
+    const focus = ballFocus(m, team, p, ours);
+    const checking = p.ai.run > 0 && p.ai.runKind === 'check', behind = p.ai.run > 0 && !checking;
+    // Running in behind: eyes and body forward, with a glance over the shoulder.
+    p.watch = checking || (!behind && focus >= 0.55);
+    let face = null;
+    if (checking ? gap < 6 : !behind && gap < 4) {
+      const ahead = dir > 0 ? 0 : Math.PI, toBall = faceToward(p, b.pos.x, b.pos.z);
+      face = checking ? toBall : ahead + angleDiff(ahead, toBall) * focus;
+      if (mark) face = toBall + clamp(angleDiff(toBall, faceToward(p, mark.pos.x, mark.pos.z)) * 0.4, -0.6, 0.6); // ball and man
+    }
+    moveTo(p, tmp.x, tmp.z, { sprint: gap > 10 || behind || (checking && gap > 5), arrive: 2.5, face });
   }
 }

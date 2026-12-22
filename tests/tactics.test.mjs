@@ -52,3 +52,34 @@ console.log('formation switch ok');
   const want = ['GK LB CB CB RB CM CDM CM LW ST RW', 'GK LB CB CB RB CDM CDM CAM LW ST RW', 'GK CB LM RM ST'];
   if (got.join() !== want.join()) { console.error('wrong position names', got); process.exit(1); }
 }
+
+// Off the ball, players look where the plan needs them to: a possession side
+// shows for the ball, a counter-attacking one looks up the pitch and runs.
+{
+  const look = (buildup) => {
+    let n = 0, atBall = 0, watching = 0, behind = 0;
+    for (const seed of [1, 2]) {
+      const m3 = new Match({ halfSeconds: 200, humanTeam: null, seed, aiAdapts: false, stickyBall: true, tactics: [{ buildup }, null] });
+      for (let i = 0; i < 120 * 90; i++) {
+        m3.update(1 / 120);
+        m3.drainEvents();
+        const o = m3.ball.owner;
+        if (m3.state !== 'play' || !o || o.team !== 0) continue;
+        for (const p of m3.teams[0].players) {
+          if (p === o || p.role === 'GK' || p.role === 'DEF') continue;
+          const dx = m3.ball.pos.x - p.pos.x, dz = m3.ball.pos.z - p.pos.z;
+          n++;
+          if (dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw) > 0.7 * Math.hypot(dx, dz)) atBall++;
+          if (p.watch) watching++;
+          if (p.ai.run > 0 && p.ai.runKind === 'behind') behind++;
+        }
+      }
+    }
+    return { atBall: atBall / n, watching: watching / n, behind: behind / n };
+  };
+  const keep = look('possession'), counter = look('counter');
+  console.log('possession', keep, 'counter', counter);
+  if (!(keep.watching > counter.watching + 0.3)) { console.error('possession players should watch the ball more'); process.exit(1); }
+  if (!(keep.atBall > counter.atBall)) { console.error('possession players should face the ball more'); process.exit(1); }
+  if (!(counter.behind > keep.behind + 0.1)) { console.error('counter-attackers should run in behind'); process.exit(1); }
+}

@@ -304,8 +304,10 @@ export class PlayerView {
       let rel = Math.atan2(dz, dx) - p.yaw;
       rel -= Math.round(rel / (Math.PI * 2)) * Math.PI * 2;
       const k = 1 - Math.exp(-9 * dt);
-      const yaw = Math.max(-1.25, Math.min(1.25, rel)) + q.py + q.sy + q.cy;
-      const pitch = Math.max(-0.6, Math.min(0.5, Math.atan2(ball.y - 1.7, Math.hypot(dx, dz)))) - (q.pz + q.sz + q.cz) * 0.8;
+      // Not everyone stares at it: some look where they are going and glance back.
+      const see = p.watch || p.isHuman || Math.hypot(dx, dz) < 5 || (time * 0.55 + p.index * 0.37) % 1 < 0.3 ? 1 : 0;
+      const yaw = Math.max(-1.25, Math.min(1.25, rel)) * see + q.py + q.sy + q.cy;
+      const pitch = Math.max(-0.6, Math.min(0.5, Math.atan2(ball.y - 1.7, Math.hypot(dx, dz)))) * see - (q.pz + q.sz + q.cz) * 0.8;
       this.lookYaw = (this.lookYaw || 0) + (yaw - (this.lookYaw || 0)) * k;
       this.lookPitch = (this.lookPitch || 0) + (pitch - (this.lookPitch || 0)) * k;
       B.neck.rotation.set(0, -this.lookYaw * 0.4, this.lookPitch * 0.4);
