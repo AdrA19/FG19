@@ -6,7 +6,7 @@ import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
-const SKINS = ['#bb805a', '#6b442f'];
+const SKINS = ['#bb805a', '#89583d'];
 const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
 const DARK_SKIN = SKINS[1], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
