@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, UPPER, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
+import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BUN, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
 import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
@@ -218,14 +218,16 @@ function faceTexture(skin, hair, eye, style, seed) {
     }
   };
   soft(47, -14, 20, 13, '#d2503a', 0.12); // cheeks
-  soft(48, -44, 15, 17, shade, 0.2); // hollow of the cheek
-  soft(40, -86, 20, 9, shade, 0.16); // along the jaw
+  soft(48, -44, 14, 15, shade, 0.3); // hollow of the cheek
+  soft(0, -89, 14, 9, pale, 0.34); // light on the chin
+  soft(48, -66, 14, 9, pale, 0.22); // and on the corner of the jaw
+  soft(27, -76, 8, 14, shade, 0.2); // either side of the chin
   soft(0, -20, 12, 12, '#d2503a', 0.12); // nose
   soft(0, 52, 44, 20, pale, 0.3); // forehead
   soft(22, 14, 9, 8, shade, 0.28); // beside the bridge of the nose
   soft(33, 17, 20, 7, shade, 0.22); // under the brow
   soft(0, -38, 15, 6, shade, 0.2); // under the nose
-  soft(0, -67, 17, 5, shade, 0.26); // under the lip
+  soft(0, -69, 18, 5, shade, 0.42); // under the lip
   for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
 
   // Short hair, fading out below the hairline in little strokes.
@@ -378,7 +380,7 @@ export class PlayerView {
     } else {
       const slots = kit(look);
       this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
-      this.upper = skinnedMesh(UPPER, UPPER_SLOTS.map((n) => slots[n]));
+      this.upper = skinnedMesh(upperWith(Math.floor((seed * 9.7 % 1) * HEADS.length)), UPPER_SLOTS.map((n) => slots[n]));
       this.hair = new THREE.Mesh(style.geo, slots.hair);
       this.hair.castShadow = this.hair.receiveShadow = true;
       if (style.bun) { const bun = new THREE.Mesh(BUN, slots.hair); bun.position.set(-0.13, 0.04, 0); this.hair.add(bun); }

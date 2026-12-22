@@ -104,13 +104,21 @@ const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))
 const HEAD = [
   [0.13, 0.004, 0.004, -0.014], [0.1235, 0.045, 0.036, -0.014], [0.108, 0.074, 0.059, -0.014], [0.085, 0.093, 0.0725, -0.012],
   [0.055, 0.1025, 0.0785, -0.01], [0.02, 0.104, 0.0785, -0.008], [-0.01, 0.099, 0.0765, -0.004], [-0.03, 0.093, 0.0705, 0.001],
-  [-0.048, 0.086, 0.066, 0.006], [-0.06, 0.08, 0.0625, 0.01], [-0.072, 0.0715, 0.0545, 0.0165], [-0.086, 0.0605, 0.045, 0.0245], [-0.098, 0.051, 0.0365, 0.031], [-0.107, 0.042, 0.0285, 0.036],
+  [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0675, 0.009], [-0.072, 0.077, 0.0635, 0.0145], [-0.086, 0.067, 0.054, 0.0225], [-0.098, 0.057, 0.0435, 0.03], [-0.107, 0.048, 0.035, 0.035],
 ];
 export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
 /** The edge of the jaw, x metres in front of the ears: level under the chin, then straight up to the corner below the ear. */
 const CHIN = 0.07, CORNER = -0.014;
-const jaw = (x) => (x > CORNER ? -0.105 + 0.049 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.18 : Math.min(-0.03, -0.056 + (CORNER - x) * 1.1));
+const jaw = (x) => (x > CORNER ? -0.106 + 0.038 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.25 : Math.min(-0.03, -0.068 + (CORNER - x) * 1.1));
 const PROFILE = rowsOf(HEAD, 12);
+/** Not everyone has the same head: wider or narrower at the jaw and the cheeks, a longer or stronger chin, a broader nose. */
+export const HEADS = [
+  { jaw: 0, long: 0.04, chin: 2 }, // square
+  { jaw: -0.07, long: 0.16, chin: 3, cheek: -0.03 }, // long
+  { jaw: 0.045, long: -0.02, chin: 0, cheek: 0.02, nose: 0.25 }, // heavy
+  { jaw: -0.08, long: 0.02, chin: 4, cheek: 0.04 }, // high cheekbones, pointed chin
+  { jaw: 0.025, long: 0.12, chin: 4, nose: 0.15 }, // big jaw
+];
 
 /** Radius front-back, radius sideways and x offset of the head at height y. */
 function headAt(y) {
@@ -124,21 +132,21 @@ const boxy = (v) => Math.sign(v) * Math.abs(v) ** BOXY;
 
 /** How far the features stand out (mm) at height y and z to the side (mm). */
 const hill = (d, r) => Math.exp(-((d / r) ** 2));
-function relief(y, z) {
+function relief(y, z, shape) {
   const s = Math.abs(z), at = (sy, sz, ry, rz, k) => k * hill(y - sy, ry) * hill(s - sz, rz);
   // The nose: from between the brows out to the tip, then sharply back under.
   const down = Math.max(0, Math.min(1, (26 - y) / 46)), under = Math.max(0, Math.min(1, (y + 34) / 10));
   const ridge = (2 + 16 * down ** 1.25) * under * under * (3 - 2 * under) * (y < 26 ? 1 : 0) * Math.min(1, (26 - y) / 10);
-  const wide = 6.5 + 4 * down ** 3;
+  const wide = (6.5 + 4 * down ** 3) * (1 + (shape.nose || 0));
   return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
     + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
-    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-67, 0, 5, 16, -2.2) + at(-90, 0, 11, 15, 5) + at(-93, 15, 9, 8, 2) // mouth, lips, a square chin
-    + at(-13, 52, 11, 15, 4.2) + at(-43, 47, 14, 13, -2.6); // cheekbones, and hollow below them
+    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 5.5, 18, -3.8) + at(-91, 0, 11, 14, 6.5 + shape.chin) + at(-95, 15, 9, 8, 3) // mouth, lips, the dip under them, a square chin
+    + at(-13, 52, 11, 15, 4.2) + at(-42, 46, 13, 12, -3.6) + at(-66, 56, 12, 12, 2.6); // cheekbones, the hollow below them, the corner of the jaw
 }
 /** Point on the face at height y and angle t from straight ahead. */
-function skull(y, t) {
+function skull(y, t, shape = HEADS[0]) {
   const [rx, rz, cx] = headAt(y), f = Math.cos(t), z = -boxy(Math.sin(t)) * rz;
-  const d = f > 0 ? relief(y * 1000, z * 1000) / 1000 * Math.min(1, f * 2.5) : 0;
+  const d = f > 0 ? relief(y * 1000, z * 1000, shape) / 1000 * Math.min(1, f * 2.5) : 0;
   return [cx + boxy(f) * rx + d, y, z];
 }
 // The face gets most of the picture painted on the head: its front 150 degrees take up 80% of the width.
@@ -149,7 +157,8 @@ export const paintAcross = (t) => { const a = Math.abs(t); return 0.5 + Math.sig
 /** The angle at which the head is z metres wide, at height y. */
 export const faceAngle = (z, y) => { const k = Math.min(1, Math.abs(z) / headAt(y)[1]); return Math.sign(z) * Math.asin(k ** (1 / BOXY)); };
 
-function head() {
+function head(shape = HEADS[0]) {
+  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) + (shape.cheek || 0) * hill(y + 0.013, 0.03)), v];
   const ys = [], low = -0.024, down = 26, under = [0.03, 0.1, 0.28, 0.6, 1];
   for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
   for (let y = 0.048; y > low; y -= 0.0033) ys.push(y);
@@ -158,16 +167,16 @@ function head() {
   const edge = Array.from({ length: 97 }, (_, s) => {
     const t = paintAngle(s / 96);
     let y = -0.08;
-    for (let k = 0; k < 12; k++) y += (jaw(skull(y, t)[0]) - y) * 0.5;
+    for (let k = 0; k < 12; k++) y += (jaw(skull(y, t, shape)[0]) - y) * 0.5;
     return y;
   });
   return grid(upper + down + under.length, 96, (r, u) => {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
-    if (r < upper) return [...skull(ys[r], t), v(ys[r])];
-    const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t);
-    if (r < upper + down) return [...p, v(y)];
+    if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
+    const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
+    if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down], nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036;
-    return [p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.012 * i * i, p[2] + (nz - p[2]) * i, v(y)];
+    return fit([p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.012 * i * i, p[2] + (nz - p[2]) * i, v(y)]);
   });
 }
 function ear(side) {
@@ -321,15 +330,14 @@ const PARTS = {
   sockTop: loft([[-0.05, 0.056, 0.0515, -0.002], [-0.056, 0.0605, 0.056, -0.003], [-0.09, 0.0625, 0.0565, -0.006], [-0.096, 0.058, 0.052, -0.006]], 18, 2),
   boot: boot(),
   sole: sole(),
-  neck: loft([[0.12, 0.049, 0.048, 0.004], [0.05, 0.05, 0.052], [-0.01, 0.054, 0.059, -0.005], [-0.045, 0.058, 0.075, -0.009], [-0.075, 0.062, 0.1, -0.012]], 20, 3, [[0.038, 0.02, 0.028, 0.03, 0.005], [0.05, 0.035, 0, 0.012, 0.003]]),
-  head: head(),
+  neck: loft([[0.11, 0.048, 0.046, 0.0], [0.05, 0.049, 0.049, -0.002], [-0.01, 0.054, 0.058, -0.005], [-0.045, 0.058, 0.075, -0.009], [-0.075, 0.062, 0.1, -0.012]], 20, 3, [[0.038, 0.02, 0.028, 0.03, 0.005], [0.05, 0.035, 0, 0.012, 0.003]]),
 };
 export const BUN = new THREE.SphereGeometry(0.042, 12, 10);
 
 // ---------------------------------------------------------------- skeleton
 /** name: [parent, x, y, z] in the parent's space. Limb 0 is the left one. */
 export const BONES = {
-  hips: [null, 0, 0.95, 0], waist: ['hips', 0, 0.1, 0], chest: ['waist', 0, 0.17, 0], neck: ['chest', 0, 0.35, 0], head: ['neck', 0, 0.152, 0],
+  hips: [null, 0, 0.95, 0], waist: ['hips', 0, 0.1, 0], chest: ['waist', 0, 0.17, 0], neck: ['chest', 0, 0.35, 0], head: ['neck', 0, 0.136, 0],
 };
 [-1, 1].forEach((side, i) => Object.assign(BONES, {
   [`arm${i}`]: ['chest', 0, 0.26, side * 0.19], [`elbow${i}`]: [`arm${i}`, 0, -0.3, 0], [`hand${i}`]: [`elbow${i}`, 0, -0.245, 0],
@@ -390,9 +398,9 @@ const spot = (d2, size) => Math.exp(-d2 / (size * size));
 const warm = (k, w) => [k * (1 + 0.1 * w), k * (1 - 0.13 * w), k * (1 - 0.16 * w)];
 const SHADE = {
   torso: (x, y, z) => (1 - 0.5 * spot((Math.abs(z) - 0.2) ** 2 + ((y - 0.4) * 0.7) ** 2, 0.06)) * (1 - 0.12 * step(0.1, 0.0, y) * (1 - step(0, -0.06, y))),
-  neck: (x, y) => (1 - 0.5 * step(-0.055, 0.004, y - 0.152 - jaw(x)) * step(-0.05, 0.02, x)) * // the shadow of the jaw
+  neck: (x, y) => (1 - 0.74 * step(-0.07, -0.008, y - BONES.head[2] - jaw(x)) * step(-0.05, 0.02, x)) * // the shadow of the jaw
     (1 - 0.35 * step(0.0, -0.03, y)),
-  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.5 * step(0.97, 0.7, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
+  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.72 * step(0.99, 0.8, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
   shorts: (side) => (x, y, z) => (1 - 0.45 * step(-0.075, 0, y)) * (1 - 0.4 * spot((z * side + 0.1) ** 2 + ((y + 0.12) * 0.5) ** 2, 0.06)),
   sleeve: (side) => (x, y, z) => 1 - 0.42 * step(0.03, -0.06, z * side) * step(0, -0.08, y),
   arm: (side) => (x, y, z) => warm((1 - 0.5 * step(-0.275, -0.2, y)) * (1 - 0.16 * step(0.02, -0.04, z * side)), spot((y + 0.31) ** 2 + (x + 0.04) ** 2, 0.05)),
@@ -403,7 +411,6 @@ const SHADE = {
 const upper = [
   ['shirt', PARTS.torso, 'hips', shirt, undefined, SHADE.torso], ['trim', PARTS.collar, 'hips', all('chest')],
   ['skin', PARTS.neck, 'neck', (x, y) => blend('chest', 'neck', step(-0.05, 0.03, y)), undefined, SHADE.neck],
-  ['face', PARTS.head, 'head', all('head'), undefined, SHADE.head],
   ['band', PARTS.band, 'arm0', all('arm0')],
 ];
 const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.6]];
@@ -427,5 +434,7 @@ const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.
 });
 export const UPPER_SLOTS = ['shirt', 'sleeve', 'cuff', 'trim', 'arm', 'hand', 'skin', 'face', 'band', 'strap'];
 export const LOWER_SLOTS = ['shorts', 'pelvis', 'skin', 'socks', 'sockTop', 'boots', 'sole'];
-export const UPPER = skinned(upper, UPPER_SLOTS);
+const uppers = [];
+/** The upper body with one of the HEADS on it. */
+export const upperWith = (i) => (uppers[i] ||= skinned([...upper, ['face', head(HEADS[i]), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
 export const LOWER = skinned(lower, LOWER_SLOTS);

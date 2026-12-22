@@ -97,3 +97,57 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   playRound(l); assert.deepEqual([l.out, l.banned], [{}, { 4: 1 }]);
   playRound(l); assert.deepEqual([l.out, l.banned], [{}, {}]);
 }
+
+// The cup: sixteen clubs, four rounds, one winner; out is out, and a level match goes on until someone scores.
+{
+  const { newCup, nextCup, isCup, myTie, playCupRound, cupOver, champion, knockedOut } = await import('../src/sim/cup.js');
+  let won = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const c = newCup({ club: 7, seed });
+    assert.equal(new Set(c.rounds[0].flatMap((m) => [m.home, m.away])).size, 16);
+    while (!cupOver(c)) { assert.ok(myTie(c) && isCup(JSON.parse(JSON.stringify(c)))); playCupRound(c); }
+    assert.ok(isCup(JSON.parse(JSON.stringify(c))) && c.rounds.length === 4);
+    assert.equal(champion(c) === 7, !knockedOut(c)); assert.equal(c.wins, champion(c) === 7 ? 1 : 0);
+    won += c.wins;
+  }
+  assert.ok(won < 20);
+  const c = newCup({ club: 3, seed: 9 });
+  for (let i = 0; i < 4; i++) playCupRound(c, { for: 2, against: 1, golden: i === 3 });
+  assert.ok(champion(c) === 3 && c.rounds[3][0].golden && nextCup(c, 5).wins === 1 && nextCup(c, 5).number === 2);
+
+  const g = new Match({ arena: 'cage', humanTeam: null, golden: true, halfSeconds: 20, clubs: [CLUBS[1], CLUBS[2]], seed: 6 });
+  for (let i = 0; i < 120 * 600 && g.state !== 'fulltime'; i++) { if (!g.golden && g.teams[0].score !== g.teams[1].score) g.teams[0].score = g.teams[1].score = 0; g.update(1 / 120); }
+  assert.ok(g.golden && g.state === 'fulltime' && Math.abs(g.teams[0].score - g.teams[1].score) === 1, `golden goal: ${g.state} ${g.teams.map((t) => t.score)}`);
+  new Match({});
+}
+
+// The other side's keeper has a level of their own.
+{
+  const side = (o) => new Match({ clubs: [CLUBS[1], CLUBS[2]], seed: 3, ...o }).teams[1].players.map((p) => p.attrs);
+  const [weak, strong] = [side({ difficulty: 'pro', keeper: 'amateur' }), side({ difficulty: 'pro', keeper: 'world' })];
+  assert.ok(strong[0].keeper > weak[0].keeper + 0.2);
+  assert.deepEqual(strong.slice(1), weak.slice(1));
+}
+
+// Keepers' legs are really there: a hard low ball at a shin or a trailing leg stops, whatever the gloves do. Between the feet it can go through.
+{
+  const m = new Match({ humanTeam: 0, seed: 5 }), gk = m.teams[1].players[0], b = m.ball, dir = m.teams[1].attackDir;
+  const at = (z, y, dive = false) => {
+    for (const p of m.players) if (p !== gk) p.pos.set(-40 * -dir, 0, 30);
+    m.state = 'play'; gk.pos.set(-dir * 48, 0, 0); gk.vel.set(0, 0, 0); gk.yaw = dir > 0 ? 0 : Math.PI; gk.stun = 0; gk.dive = 0;
+    if (dive) { gk.startDive(0, 0.01, 1.3, 0.3); gk.dive = 0.4; }
+    b.reset(gk.pos.x + dir * 0.6, z); b.pos.y = y; b.vel.set(-dir * 25, 0, 0); b.lastTouch = m.teams[0].players[5];
+    for (let i = 0; i < 12; i++) { b.step(1 / 120); m.legSave(gk); }
+    return b.vel.x * dir > 0;
+  };
+  assert.ok(at(0.2, 0.2) && at(-0.2, 0.2), 'the legs stop it');
+  assert.ok(!at(0, 0.12), 'through the legs');
+  assert.ok(!at(1.5, 0.2), 'nowhere near');
+  assert.ok(at(-0.4, 0.45, true) || at(0.4, 0.45, true), 'and in a dive');
+}
+{ // the clock runs in minutes and seconds
+  const m = new Match({ halfSeconds: 60 });
+  m.clock = 30; assert.equal(m.clockText, '22:30');
+  m.clock = 62; m.added = 3; assert.equal(m.clockText, '45:00 +1:30');
+  m.half = 2; m.added = null; m.clock = 1; assert.equal(m.clockText, '45:45');
+}

@@ -64,7 +64,8 @@ export function foul(m, by, on, how = {}) {
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
   const said = [];
   if (boxCheck) said.push(box ? 'Penalty given' : 'No penalty: outside the box');
-  if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : card ? 'Yellow card stands' : 'No card: just a foul') : card === 'red' ? 'Red card' : 'Yellow card, not red');
+  // No card has been shown yet, so say what it is, not that it "stands".
+  if (redCheck) said.push(card === 'red' ? 'Red card' : !card ? 'No card: just a foul' : boxCheck ? 'Yellow card' : 'Yellow card, not red');
   review(m, {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
     finish() { book(m, by, card); restart('beginRestart'); },
@@ -101,9 +102,16 @@ export function closeCall(m, p, near, flagged) {
   return flagged;
 }
 
+/** The flag is up and it was tight: look at the line before the free kick. */
+export function offsideCheck(m, p, near, at) {
+  if (!hasVar(m) || !near || near.over > 2.5) return false;
+  review(m, { text: 'Possible offside', time: near.time, player: p, line: near.line, changed: false, verdict: 'Offside', finish: () => m.award('freekick', 1 - p.team, at) });
+  return true;
+}
+
 /**
  * Look at a goal again: after a tight offside on the way to it, a ball won with
- * a challenge from behind, and now and then after a pass that was fine.
+ * a challenge from behind, or a pass in behind that was fine.
  */
 export function goalReview(m, teamId, scorer) {
   const { tight, missed, onside } = m;
@@ -123,6 +131,6 @@ export function goalReview(m, teamId, scorer) {
   });
   if (recent(tight, 15)) return look('Possible offside', tight, tight.off, tight.off ? 'No goal: offside' : 'Goal stands: onside');
   if (recent(missed, 12)) return look('Possible foul before the goal', missed, missed.foul, missed.foul ? 'No goal: foul in the build-up' : 'Goal stands: fair challenge');
-  if (recent(onside, 15) && m.rng() < 0.5) return look('Possible offside', onside, false, 'Goal stands: onside');
+  if (recent(onside, 15)) return look('Possible offside', onside, false, 'Goal stands: onside');
   return null;
 }

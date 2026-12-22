@@ -181,7 +181,8 @@ export class HumanController {
     if (!playing) { this.path.length = 0; this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
 
     // Context actions
-    if (inp.hit('Space')) h.jump();
+    // With the ball you don't jump: it goes up instead, ready for a volley.
+    if (inp.hit('Space')) { if (m.ball.owner === h || m.flick?.p === h) m.flickUp(h); else if (m.state === 'play') h.jump(); }
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.

@@ -17,7 +17,7 @@ export const rating = (p, at) => pct(overall(p.attrs, at));
 export const tier = (p, at) => { const v = p.attrs ? rating(p, at) : 0; return v >= 88 ? 'gold' : v >= 80 ? 'silver' : 'bronze'; };
 /** Black or white, whichever reads better on a shirt of this colour. */
 export const inkOn = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#191919' : '#ffffff'; };
-const booked = (p) => (p.red ? `<i class="bk red" title="${p.red === 'banned' ? 'Suspended' : 'Sent off'}"></i>` : p.yellow ? '<i class="bk" title="Booked"></i>' : '') + (p.hurt ? `<i class="hurt" title="${p.hurt === 'injury' ? 'Injured' : 'Hurt, but can play on'}"></i>` : '');
+const booked = (p) => (p.red ? `<i class="bk red" title="${p.red === 'banned' ? 'Suspended' : 'Sent off'}"></i>` : p.yellow ? '<i class="bk" title="Booked"></i>' : '') + (p.hurt === 'injury' ? `<i class="hurt" title="${p.hurt === 'injury' ? 'Injured' : 'Hurt, but can play on'}"></i>` : '');
 const energy = (p) => (p.fit === undefined ? '' : `<u title="Energy left"><s style="width:${pct(p.fit)}%"${p.fit < 0.8 ? ' class="low"' : ''}></s></u>`);
 export const label = (at, p) => `${at}${p?.attrs ? `<strong>${rating(p, at)}</strong>` : ''}`;
 

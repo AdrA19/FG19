@@ -21,7 +21,7 @@ export class Playlist {
   /** changed: called when the list, or the song that is on, is another. */
   constructor(changed) {
     this.changed = changed;
-    this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = '';
+    this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = ''; this.last = null; // last: the id of the song to start with
     this.el = document.createElement('audio');
     this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
     this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
@@ -76,7 +76,7 @@ export class Playlist {
       this.gain = ctx.createGain(); this.gain.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.gain).connect(out);
     }
-    if (v && !this.now) this.next();
+    if (v && !this.now) { const last = this.songs.find((s) => s.id === this.last && !s.bad); if (last) this.play(last); else this.next(); } // on with the one you heard last
     if (v === this.level) return;
     const was = this.level;
     this.level = v;

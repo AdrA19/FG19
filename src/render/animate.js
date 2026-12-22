@@ -290,8 +290,8 @@ export class Animator {
       Object.assign(q, { a0o: 0.05, a1o: 0.05, a0s: s, a1s: s, a0e: 0.45, a1e: 0.45, sz: -0.12, cz: -0.15 });
       support = 0;
     } else {
-      const pass = kind === 'pass', soft = kind === 'touch', tackle = kind === 'tackle';
-      const top = soft ? 0.45 : tackle ? 0.95 : pass ? 0.72 : 1.4;
+      const volley = kind === 'volley', pass = kind === 'pass', soft = kind === 'touch', tackle = kind === 'tackle';
+      const top = soft ? 0.45 : tackle ? 0.95 : pass ? 0.72 : volley ? 1.75 : 1.4;
       const T = this.lastStrike.T;
       const k = t / T;
       q[`l${i}h`] = curve([[0, soft ? 0.05 : -0.2], [0.09, top * 0.4], [0.28, top], [0.5, top * 0.85], [1, 0.25]], k);
@@ -299,12 +299,12 @@ export class Animator {
       q[`l${i}f`] = pass ? 0.05 : soft ? -0.2 : tackle ? 0.2 : curve([[0, -0.75], [0.3, -0.7], [1, -0.1]], k);
       q[`l${i}t`] = 0;
       q[`l${i}w`] = pass ? -out1 * 0.85 : 0; // side of the foot
-      q[`l${i}a`] = pass ? 0 : out1 * 0.1 * sin(PI * k);
+      q[`l${i}a`] = pass ? 0 : out1 * (volley ? 0.4 : 0.1) * sin(PI * k); // a volley comes round from the side
       if (!soft) {
         q[`l${j}h`] = 0.1; q[`l${j}k`] = -0.42; q[`l${j}f`] = 0.32; q[`l${j}t`] = 0; q[`l${j}a`] = -out1 * 0.05;
         const twist = out1 * sin(PI * min(1, k * 1.15)) * (pass ? 0.18 : 0.4);
         q.py = twist * 0.7; q.sy = -twist * 0.4; q.cy = -twist * 0.9;
-        const back = kind === 'lob' || kind === 'clear' || kind === 'punt' ? 0.24 : pass || tackle ? -0.02 : -0.1;
+        const back = volley ? 0.34 : kind === 'lob' || kind === 'clear' || kind === 'punt' ? 0.24 : pass || tackle ? -0.02 : -0.1;
         q.sz = back * 0.6; q.cz = back * 0.5;
         const swing = sin(PI * min(1, k * 1.1));
         q[`a${j}o`] = 0.55 + 0.4 * swing; q[`a${j}s`] = 0.2 + 0.7 * swing; q[`a${j}e`] = 0.45;

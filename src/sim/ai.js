@@ -52,6 +52,20 @@ function interceptPoint(m, p, out) {
   return 3;
 }
 
+/**
+ * When `p` can get in the way of someone running with the ball, and where
+ * (into `out`): a point on their way, so nobody chases from behind while the
+ * ones in front look on.
+ */
+function cutOff(p, owner, goalDir, out) {
+  const v = owner.vel;
+  for (let t = 0; t <= 3; t += 0.2) {
+    out.set(clamp(owner.pos.x + v.x * t, -HALF_L, HALF_L), 0, clamp(owner.pos.z + v.z * t, -HALF_W, HALF_W));
+    if (p.pos.distXZ(out) / 7.4 <= t + 0.15) return t + ((p.pos.x - owner.pos.x) * goalDir < -1 ? 0.5 : 0);
+  }
+  return 3 + p.pos.distXZ(owner.pos) / 7;
+}
+
 export function distToSegment(px, pz, ax, az, bx, bz) {
   const abx = bx - ax, abz = bz - az;
   const t = clamp(((px - ax) * abx + (pz - az) * abz) / (abx * abx + abz * abz || 1), 0, 1);
@@ -89,7 +103,7 @@ function formationTarget(m, team, p, inPoss, out) {
     } else { x = Math.max(x + 14 * K, last + 3); z *= 0.75; }
   }
   // Runs in behind are timed by eye: now and then someone goes a touch early.
-  const early = p.ai.run > 0 && p.ai.runKind !== 'check' ? 0.9 + 0.9 * Math.sin(m.time * 1.7 + p.index * 2.1) : 0;
+  const early = p.ai.run > 0 && p.ai.runKind !== 'check' ? 1.7 + 1.6 * Math.sin(m.time * 1.7 + p.index * 2.1) : 0;
   if (inPoss) x = Math.min(x, Math.max(line - 0.6 + early, ballL - 1));
   x = clamp(x, -HALF_L + 4 * K, HALF_L - 5 * K);
   z = clamp(z, -HALF_W + 2, HALF_W - 2);
@@ -105,6 +119,8 @@ function bestPass(m, p, team) {
   const maxD = T.buildup === 'possession' ? 30 : T.buildup === 'direct' ? 55 : 42;
   const distW = T.buildup === 'possession' ? 0.06 : 0.015;
   const opps = m.opponents(team.id);
+  // Nobody sees the line perfectly: now and then a runner who has gone a little early gets the ball.
+  const early = m.rng() < 0.6 ? 2.6 : 0.2;
   let best = null;
   for (const mate of team.players) {
     if (mate === p) continue;
@@ -126,8 +142,9 @@ function bestPass(m, p, team) {
       score -= lobPenalty;
     }
     if (mate.role === ROLE.GK) score -= 2.5;
+    if (mate.ai.run > 0 && mate.ai.runKind === 'behind' && gain > 4) score += mate.pos.x * dir > offsideLineX(m, team) - 8 ? 4 : 1.5; // a runner to slip in
     if (Math.abs(tx) > HALF_L - 1 || Math.abs(tz) > HALF_W - 1) continue;
-    if (m.offsideFlags && (mate.pos.x * dir > offsideLineX(m, team) + 0.2 && mate.pos.x * dir > p.pos.x * dir)) continue;
+    if (m.offsideFlags && (mate.pos.x * dir > offsideLineX(m, team) + early && mate.pos.x * dir > p.pos.x * dir)) continue;
     if (mate.isHuman && m.passRequest && m.time - m.passRequest.time < 2.5) score += 3;
     if (!best || score > best.score) best = { mate, score, kind, lane, open };
   }
@@ -319,7 +336,7 @@ function keeperThink(m, team, gk, dt) {
       const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
       gk.ai.missZ = off(); gk.ai.missY = off() * 0.6;
     }
-    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, m.diff.react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
+    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, (gk.team === m.opts.humanTeam ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
       const pr = m.predictBall(Math.max(0, t - 0.05), tmp);
       if (Math.abs(pr.z) < GOAL_W / 2 + 0.6 && pr.y < 3) {
         const meet = passing(m, gk), wide = Math.abs(meet.side);
@@ -369,7 +386,7 @@ function keeperThink(m, team, gk, dt) {
   const bx = b.pos.x - gx, near1 = Math.hypot(bx, b.pos.z - GOAL_W / 2), near2 = Math.hypot(bx, b.pos.z + GOAL_W / 2);
   const mid = (GOAL_W / 2) * (near2 - near1) / (near1 + near2), bz = b.pos.z - mid;
   const bd = Math.hypot(bx, bz) || 1;
-  const out = clamp(0.7 + bd * 0.14, 0.7, m.cage ? 2.2 : bd > 45 ? 14 : bd > 24 ? 4 : 3.6);
+  const out = clamp(0.7 + bd * 0.14, 0.7, m.cage ? 2.2 : bd > 45 ? 7 : bd > 24 ? 4 : 3.6);
   let tx = gx + (bx / bd) * out, tz = mid + (bz / bd) * out;
   tz = clamp(tz, -GOAL_W / 2 - 0.3, GOAL_W / 2 + 0.3);
   const near = bd < 25;
@@ -533,13 +550,18 @@ export function thinkTeam(m, team, dt) {
   let line = null; // of the last defender but one
   const rally = theirs && m.human?.team === team.id && m.human.input.pressing;
 
+  // You are running at our goal with nobody in their way: stopping you comes before marking.
+  const toGoal = owner ? Math.hypot(owner.pos.x + dir * HALF_L, owner.pos.z) : 99;
+  const danger = owner?.isHuman && !inPoss && !owner.holding && toGoal < 40 * K && owner.vel.x * dir < -3.5
+    && !team.players.some((p) => p.role !== ROLE.GK && p.stun <= 0 && (owner.pos.x - p.pos.x) * dir > 0.5 && p.pos.distXZ(owner.pos) < 5);
+
   // Chase assignment
   let presser = null, cover = null, presser2 = null;
   if (!inPoss) {
     const ranked = [];
     for (const p of team.players) {
       if (p.role === ROLE.GK) continue;
-      const t = owner ? p.pos.distXZ(owner.pos) / 7 : (interceptPoint(m, p, tmp), p.pos.distXZ(tmp) / 7);
+      const t = owner ? (danger ? cutOff(p, owner, -dir, tmp) : p.pos.distXZ(owner.pos) / 7) : (interceptPoint(m, p, tmp), p.pos.distXZ(tmp) / 7);
       ranked.push({ p, t });
     }
     ranked.sort((a, c) => a.t - c.t);
@@ -609,7 +631,8 @@ export function thinkTeam(m, team, dt) {
         const ox = owner.pos.x + owner.vel.x * 0.25, oz = owner.pos.z + owner.vel.z * 0.25;
         const gdx = gx - ox, gdz = -oz; const gl = Math.hypot(gdx, gdz) || 1;
         const d = p.pos.distXZ(owner.pos);
-        const tx = d > 2.2 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 2.2 ? oz + (gdz / gl) * 1.2 : oz;
+        let tx = d > 2.2 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 2.2 ? oz + (gdz / gl) * 1.2 : oz;
+        if (danger && d > 3 && cutOff(p, owner, -dir, tmp) < 3) { tx = tmp.x + (gdx / gl) * 0.8; tz = tmp.z + (gdz / gl) * 0.8; } // to where they are heading
         moveTo(p, tx, tz, { sprint: d > 1.4, arrive: 0.2, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
         challenge(m, team, p, owner, dt);
       } else {
@@ -627,9 +650,9 @@ export function thinkTeam(m, team, dt) {
     if (owner && !inPoss && !owner.holding) challenge(m, team, p, owner, dt); // whoever he runs past
     if (p === cover) {
       const gx = -dir * HALF_L;
-      const t = 0.25;
+      const t = danger ? clamp(6 / toGoal, 0.15, 0.4) : 0.25; // in their way
       const tx = b.pos.x + (gx - b.pos.x) * t, tz = b.pos.z * (1 - t);
-      moveTo(p, tx, tz, { sprint: p.pos.distXZ(tmp.set(tx, 0, tz)) > 5, arrive: 1, face: faceToward(p, b.pos.x, b.pos.z) });
+      moveTo(p, tx, tz, { sprint: p.pos.distXZ(tmp.set(tx, 0, tz)) > (danger ? 1.5 : 5), arrive: danger ? 0.5 : 1, face: faceToward(p, b.pos.x, b.pos.z) });
       continue;
     }
 
@@ -642,7 +665,7 @@ export function thinkTeam(m, team, dt) {
     // and finish a run that has started.
     const ours = inPoss || (!owner && m.passTarget?.team === team.id);
     if (inPoss && p.role !== ROLE.DEF && p.ai.run <= 0 && (counterRun || m.rng() < dt * runRate)) {
-      p.ai.run = 2.5 + m.rng() * 2;
+      p.ai.run = 3.5 + m.rng() * 2.5;
       const short = { possession: 0.7, balanced: 0.4, direct: 0.1, counter: 0.25 }[T2.buildup] - T2.mentality * 0.1;
       p.ai.runKind = !counterRun && m.rng() < short ? 'check' : 'behind';
     }
@@ -665,6 +688,11 @@ export function thinkTeam(m, team, dt) {
         const gx = -dir * HALF_L;
         tmp.x = mark.pos.x + Math.sign(gx - mark.pos.x) * 1.5;
         tmp.z = mark.pos.z * 0.9;
+      }
+      if (danger && !mark) { // squeeze in between the ball and the goal
+        const gx = -dir * HALF_L, k = 0.5, on = clamp((tmp.x - gx) / (owner.pos.x - gx || 1), 0.15, 0.75);
+        tmp.x += (gx + (owner.pos.x - gx) * on - tmp.x) * k;
+        tmp.z += (owner.pos.z * on - tmp.z) * k;
       }
     }
     if (owner && owner.holding && !inPoss) tmp.x = dir * Math.min(tmp.x * dir, HALF_L - BOX_DEPTH - 3 * K);

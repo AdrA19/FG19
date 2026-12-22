@@ -18,6 +18,11 @@ export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5
 /** Keepers' dives: how long, and how high the feet come off the ground. */
 export const DIVE_TIME = 0.85, DIVE_BASE = 0.3;
 
+// Keepers' legs from hip to ankle: forward, up, to the side. Standing ready, and in a dive the upper leg and the lower one.
+const SET_LEG = [[0, 0.77, 0.092], [0.2, 0.42, 0.17], [0, 0.07, 0.24]];
+const DIVE_LEGS = [[[0, 0.89, 0.092], [0.3, 0.57, 0.092], [0.14, 0.19, 0.092]], [[0, 0.89, 0.092], [-0.04, 0.45, 0.092], [-0.2, 0.07, 0.092]]];
+const FEET = new V3(), GLOVES = new V3();
+
 export class Player {
   constructor({ team, index, role, number, home, name, attrs, squad = index, pos = null }) {
     this.team = team; // 0 or 1
@@ -181,6 +186,24 @@ export class Player {
     feet.set(this.pos.x, this.pos.y + low, this.pos.z);
     gloves.set(this.pos.x - s * side, this.pos.y + low + long * Math.cos(lean), this.pos.z + c * side);
     return gloves;
+  }
+  /**
+   * A keeper's legs, each [hip, knee, ankle], as drawn in the ready stance and
+   * in a dive; null when running (see `lying` and the plain body for the rest).
+   */
+  legs(out) {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), flat = this.stretch(FEET, GLOVES);
+    if (this.role !== ROLE.GK || this.slide > 0 || (!flat && (this.vel.lenXZ() > 3 || this.stun > 0))) return null;
+    const down = this.dive <= 0, k = !flat ? 0 : down ? 1 : 1 - Math.exp(-16 * (DIVE_TIME - this.dive));
+    const lean = !flat ? 0 : (down ? 1.42 : k * this.diveDir.y) * this.diveSide, base = flat ? FEET.y : this.pos.y;
+    for (const i of [0, 1]) {
+      const side = i ? 1 : -1, pose = i === (this.diveSide > 0 ? 0 : 1) ? DIVE_LEGS[0] : DIVE_LEGS[1];
+      for (let j = 0; j < 3; j++) { // forward, up along the body, out to the side
+        const [f, u, o] = SET_LEG[j].map((v, n) => v + (pose[j][n] - v) * k), across = Math.cos(lean) * o * side + Math.sin(lean) * u;
+        out[i][j].set(this.pos.x + c * f - s * across, base + Math.cos(lean) * u - Math.sin(lean) * o * side, this.pos.z + s * f + c * across);
+      }
+    }
+    return out;
   }
   /** The line through anyone who is not upright, feet to head: diving, sliding or on the ground. As drawn, see render/animate.js. */
   lying(feet, head) {

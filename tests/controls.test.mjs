@@ -198,6 +198,30 @@ for (const [position, formation, index] of [['LB', '4-3-3', 1], ['RW', '4-3-3', 
 check(new Match({ arena: 'cage', humanTeam: 0, playerLock: true, position: 'CB' }).human.index === 1, 'cage positions');
 new Match({ humanTeam: 0 }); // back to the full pitch
 
+// Space with the ball: it goes up, you stay down. Then it is a volley, or it comes back to your feet.
+{
+  const s = setup();
+  give(s.m, s.h); s.tick(2);
+  s.inp.press('Space');
+  let high = 0, jumped = 0;
+  s.tick(70, () => { s.inp.release('Space'); high = Math.max(high, s.m.ball.pos.y); jumped = Math.max(jumped, s.h.pos.y); });
+  check(high > 0.9 && high < 1.5 && jumped === 0, `the ball should go up, not you: ${high.toFixed(2)} ${jumped}`);
+  check(s.m.ball.owner === s.h, 'and come back to your feet');
+  const hit = (flick) => {
+    s.h.noTouch = 0; give(s.m, s.h); s.m.ball.pos.x = s.h.pos.x + 0.5; s.tick(2); s.m.drainEvents();
+    if (flick) { s.inp.press('Space'); s.tick(8); s.inp.release('Space'); }
+    s.inp.press('KeyJ'); s.tick(18); s.inp.release('KeyJ');
+    let kick; s.tick(4, () => { kick ||= s.m.drainEvents().find((e) => e.type === 'kick'); });
+    return kick;
+  };
+  const plain = hit(false); s.tick(60);
+  const volley = hit(true);
+  check(plain && !plain.volley && volley?.volley && volley.strength > plain.strength, `a volley should be harder: ${plain?.strength} ${volley?.strength}`);
+  s.m.ball.reset(20, 20); s.m.ball.owner = null; s.tick(30);
+  s.inp.press('Space'); let up = 0; s.tick(20, () => { up = Math.max(up, s.h.pos.y); });
+  check(up > 0.3, 'without the ball you jump');
+}
+
 // The dotted path is where the kick really goes, and another button calls it off.
 for (const [key, action] of [['KeyJ', 'shot'], ['KeyC', 'lob'], ['KeyK', 'pass']]) {
   const s = setup();

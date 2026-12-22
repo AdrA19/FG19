@@ -62,6 +62,7 @@
       <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
       <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
       <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
+      <button id="t-flick" tabindex="-1">Jump</button>
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
@@ -73,12 +74,12 @@
       <div class="ctl"><kbd>Mouse</kbd><span class="fps-only">Look and aim</span><span class="cast-only">Aim at the cursor</span></div>
       <div class="ctl"><kbd>Scroll</kbd>Zoom</div>
       <div class="ctl"><kbd>Shift</kbd>Sprint</div>
-      <div class="ctl"><kbd>Space</kbd>Jump · header</div>
       <div class="when" data-ctx="attack">
         <div class="group">You have the ball</div>
         <div class="ctl"><kbd>L-click</kbd>Hard shot</div>
         <div class="ctl"><kbd>R-click</kbd>Low pass</div>
         <div class="ctl"><kbd>C</kbd>Lofted ball</div>
+        <div class="ctl"><kbd>Space</kbd>Flick up, then volley</div>
         <div class="ctl"><kbd>Q / E</kbd>Hold to curve left / right</div>
         <div class="ctl"><kbd>X</kbd>Close control</div>
         <p>Hold for power. Another button cancels.</p>
@@ -89,12 +90,14 @@
         <div class="ctl solo-only"><kbd>R-click</kbd>Call for the ball</div>
         <div class="ctl"><kbd>L-click</kbd>First-time shot</div>
         <div class="ctl"><kbd>C</kbd>First-time lofted ball</div>
+        <div class="ctl"><kbd>Space</kbd>Jump · header</div>
       </div>
       <div class="when" data-ctx="defend">
         <div class="group">Defending</div>
         <div class="ctl"><kbd>L-click</kbd>Pressure (hold)</div>
         <div class="ctl"><kbd>R-click</kbd>Slide tackle</div>
         <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
+        <div class="ctl"><kbd>Space</kbd>Jump · header</div>
       </div>
       <div class="keys">
         <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
@@ -105,7 +108,7 @@
   <div id="menu" data-screen="home">
     <nav>
       <button class="brand" data-go="home">FG 19</button>
-      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
+      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="cup">Cup</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
     </nav>
 
     <section class="home" data-for="home">
@@ -117,6 +120,7 @@
       <aside id="home-league"></aside>
       <div class="modes">
         <button data-mode="league"><b>League</b><span>Three leagues, 48 clubs</span></button>
+        <button data-mode="cup"><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
         <button data-mode="match"><b>Match</b><span>11v11 on the full pitch</span></button>
         <button data-mode="cage"><b>Cage</b><span>5v5 on a rooftop, off the walls</span></button>
         <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
@@ -138,8 +142,10 @@
           <div class="seg" data-opt="venue"><button data-v="home">Home</button><button data-v="away">Away</button></div></div>
         <div class="row"><label>Opponent level</label>
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Opponent keeper</label>
+          <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row" data-show="match cage"><label>Half length</label>
-          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+          <div class="seg" data-opt="half"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row" data-show="match"><label>VAR</label>
           <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row" data-show="match"><label>Injuries</label>
@@ -152,8 +158,10 @@
         <div class="league-set">
         <div class="row"><label>Opponent level</label>
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Opponent keeper</label>
+          <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Half length</label>
-          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+          <div class="seg" data-opt="half"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row"><label>Your leagues as a file</label>
           <div class="file-buttons"><button id="league-save" class="secondary">Save to file</button><button id="league-load" class="secondary">Load from file</button></div>
           <input id="league-file" type="file" accept=".json,application/json" hidden></div>
@@ -161,9 +169,23 @@
         </div>
     </section>
 
+    <section class="sheet wide" data-for="cup">
+        <div id="cup-body"></div>
+        <div class="league-set">
+        <div class="row"><label>Opponent level</label>
+          <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Opponent keeper</label>
+          <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Half length</label>
+          <div class="seg" data-opt="half"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        </div>
+    </section>
+
     <section class="sheet wide" data-for="plan">
         <h2>Game plan</h2>
         <p class="note">Your teammates follow this in every match. <span class="key-hint">Press T to change it while you play.</span></p>
+        <div class="row"><label>Team for</label>
+          <div class="seg" id="plan-for"><button data-v="full">Match 11v11</button><button data-v="cage">Cage 5v5</button></div></div>
         <div class="sheet-cols"><div id="menu-pitch" class="team-pitch"></div><div id="menu-tactics" class="tactics-form"></div></div>
     </section>
 
@@ -226,7 +248,6 @@
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
           <tr><td>Scroll wheel</td><td>Zoom in and out. Broadcast zooms in on your player</td></tr>
           <tr><td>Shift</td><td>Sprint</td></tr>
-          <tr><td>Space</td><td>Jump and head the ball</td></tr>
         </table>
         <table class="controls">
           <tr><th></th><th>With the ball</th><th>Teammate has it</th><th>Defending</th></tr>
@@ -234,6 +255,7 @@
           <tr><td>Right click / K</td><td>Low pass</td><td>Switch player (One player: call for the ball)</td><td>Slide tackle</td></tr>
           <tr><td>C / L / middle click</td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
           <tr><td>Q / E</td><td>Hold with a kick to curve it left / right</td><td></td><td></td></tr>
+          <tr><td>Space</td><td>Flick the ball up: kick before it lands to volley, or press again to keep it up</td><td>Jump and head the ball</td><td>Jump and head the ball</td></tr>
           <tr><td>X</td><td>Close control</td><td></td><td></td></tr>
         </table>
         <p class="note">Hold a kick for more power, then let go to strike.</p>

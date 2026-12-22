@@ -107,24 +107,24 @@ function showSpot(ghost, spot, cage, p) {
 }
 
 /** Just the shape of a game plan, for the menu: nobody has been picked yet. */
-export function renderShape(el, tactics, club, onMove, face) {
+export function renderShape(el, tactics, club, onMove, face, cage = false) {
   const board = pitch(el, false), names = squadNames(club.id);
-  slotsOf(tactics).forEach((slot, i) => {
-    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot });
+  slotsOf(tactics, cage).forEach((slot, i) => {
+    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), number = (cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i], squad = SHIRT_NUMBERS.indexOf(number);
     n.className = 'tok';
-    n.innerHTML = smallCard({ name: names[i], number: SHIRT_NUMBERS[i], squad: i, role: slot.role }, { at, role: slot.role, club, face });
+    n.innerHTML = smallCard({ name: names[squad], number, squad, role: slot.role }, { at, role: slot.role, club, face });
     n.title = WORD[at];
-    place(n, slot);
+    place(n, slot, cage);
     if (i) {
       draggable(n, {
         make: () => n.cloneNode(true),
-        over: (ghost, x, y) => showSpot(ghost, spotAt(board, x, y)),
-        drop: (x, y) => { const spot = spotAt(board, x, y); if (spot) onMove(moved(tactics, false, i, spot)); },
+        over: (ghost, x, y) => showSpot(ghost, spotAt(board, x, y, cage), cage),
+        drop: (x, y) => { const spot = spotAt(board, x, y, cage); if (spot) onMove(moved(tactics, cage, i, spot)); },
       });
     }
     board.append(n);
   });
-  resetButton(el, tactics, false, onMove);
+  resetButton(el, tactics, cage, onMove);
 }
 
 /** Everyone in a game plan, before there is a match. */

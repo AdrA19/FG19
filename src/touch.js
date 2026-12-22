@@ -65,6 +65,9 @@ export function initTouch(input, { pause, tactics, newBall, replay, look }) {
     for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => input.virtual(code, false));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  const flick = $('t-flick');
+  flick.addEventListener('pointerdown', (e) => { e.preventDefault(); flick.setPointerCapture(e.pointerId); input.virtual('Space', true); });
+  for (const t of ['pointerup', 'pointercancel']) flick.addEventListener(t, () => input.virtual('Space', false));
   $('t-pause').addEventListener('click', pause);
   $('t-ball').addEventListener('click', newBall);
   $('t-tactics').addEventListener('click', tactics);

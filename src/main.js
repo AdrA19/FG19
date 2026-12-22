@@ -20,6 +20,8 @@ import { Hands } from './render/hands.js';
 import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen } from './clips.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
+import { newCup, nextCup, isCup, myTie, playCupRound } from './sim/cup.js';
+import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
@@ -46,6 +48,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   settings.effects = was(loadSettings().effects ?? 1);
   delete settings.volume;
 }
+settings.keeper ||= settings.difficulty; // it used to be one setting
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
@@ -69,6 +72,12 @@ function saveLeague() {
   try { localStorage.setItem(LEAGUES_KEY, JSON.stringify({ at: leagueAt, seasons })); } catch { /* not saved */ }
 }
 
+// The cage cup, saved the same way.
+const CUP_KEY = 'fg19.cup.v1';
+let cup = null;
+try { const c = JSON.parse(localStorage.getItem(CUP_KEY)); if (isCup(c)) cup = c; } catch { /* none */ }
+function saveCup() { try { if (cup) localStorage.setItem(CUP_KEY, JSON.stringify(cup)); else localStorage.removeItem(CUP_KEY); } catch { /* not saved */ } }
+
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -81,8 +90,11 @@ const FOV = 82; // first person, before zooming
 // One scene per arena, built the first time it is needed.
 const worlds = {};
 let leagueGame = false; // the match being played counts for the league
+let cupGame = false; // or for the cup
+/** Where you came from, and go back to. */
+const origin = () => (leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
-const arenaFor = () => (leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
+const arenaFor = () => (cupGame ? 'cage' : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
 const blocky = () => settings.graphics === 'ultra';
 function worldFor(arena) {
   setArena(arena);
@@ -225,7 +237,11 @@ function demoCamera() {
 const input = new Input(canvas);
 input.catching = () => running && !paused && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
 const audio = new Audio();
-const playlist = new Playlist(() => { drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length); });
+const playlist = new Playlist(() => {
+  if (playlist.now && playlist.now.id !== settings.song) { settings.song = playlist.now.id; saveSettings(); } // where to start next time
+  drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length);
+});
+playlist.last = settings.song;
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
@@ -270,23 +286,25 @@ const ballQuat = new THREE.Quaternion();
 
 /** Pick your side and plan first, then kick off. Practice starts at once. */
 function prepareMatch(forLeague = false) {
-  startMatch(forLeague, forLeague === true || settings.mode !== 'practice');
+  startMatch(forLeague, forLeague === true || forLeague === 'cup' || settings.mode !== 'practice');
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders'. */
 function startMatch(forLeague = false, plan = false, lesson = null) {
   if (!lesson) tutorial = null;
   const f = forLeague === true && league ? fixture(league) : null;
-  leagueGame = !!f;
-  const [me, them] = f ? [CLUBS[league.club], CLUBS[f.home === league.club ? f.away : f.home]] : pickedClubs();
-  const mode = f ? 'league' : lesson ? 'practice' : settings.mode;
-  boardFlip = f ? f.away === league.club : !lesson && playAway();
+  const tie = forLeague === 'cup' && cup ? myTie(cup) : null;
+  leagueGame = !!f; cupGame = !!tie;
+  const at = f || tie, us = f ? league.club : cup?.club;
+  const [me, them] = at ? [CLUBS[us], CLUBS[at.home === us ? at.away : at.home]] : pickedClubs();
+  const mode = f ? 'league' : tie ? 'cage' : lesson ? 'practice' : settings.mode;
+  boardFlip = at ? at.away === us : !lesson && playAway();
   const clubs = boardFlip ? kits(them, me).reverse() : kits(me, them);
   clearViews(); demo = null;
   setVenue();
   match = new Match({
-    arena: arenaFor(), practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
+    arena: arenaFor(), golden: cupGame, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: !!f || settings.var === 'on', injuries: !!f || settings.injuries === 'on', // always in the league
-    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
@@ -305,7 +323,7 @@ function startMatch(forLeague = false, plan = false, lesson = null) {
   $('result').classList.add('hidden');
   $('hud').classList.remove('hidden');
   document.body.dataset.playing = mode;
-  $('quit').textContent = f ? 'Quit (this match won’t count)' : 'Quit to home';
+  $('quit').textContent = at ? 'Quit (this match won’t count)' : 'Quit to home';
   document.body.classList.toggle('pro', settings.switching === 'off');
   running = true; paused = false;
   audio.start(); applySettings();
@@ -414,7 +432,7 @@ addEventListener('keydown', (e) => {
   if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) input.lock(true); // back from a pause: moving takes the mouse again
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
-  if (beforeKickoff) { if (e.code === 'Escape') show(leagueGame ? 'league' : 'home'); return; }
+  if (beforeKickoff) { if (e.code === 'Escape') show(origin()); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
   if (replay.on) { // the match is standing still: only these keys mean anything
@@ -465,7 +483,7 @@ function show(screen) {
   varLine.visible = false;
   $('var').classList.remove('show');
   document.body.classList.remove('replaying');
-  leagueGame = false; tutorial = null;
+  leagueGame = cupGame = false; tutorial = null;
   syncCage();
   input.unlock();
   for (const id of ['hud', 'pause', 'result']) $(id).classList.add('hidden');
@@ -475,6 +493,7 @@ function show(screen) {
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   if (screen === 'league') drawLeague(); else forgetFile();
+  if (screen === 'cup') drawCup();
   if (screen === 'plan') drawPlan();
   if (screen === 'clips') clipsScreen($('clips'));
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
@@ -489,10 +508,13 @@ function openLeague(i) {
   pick.legs = league ? league.legs : 1;
 }
 openLeague(leagueAt);
+let planCage = settings.mode === 'cage'; // which team the Game plan screen shows
 function drawPlan() {
   const plan = (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawPlan(); };
   renderTacticsForm($('menu-tactics'), () => settings.tactics, plan);
-  renderShape($('menu-pitch'), settings.tactics, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]));
+  $('menu-tactics').classList.toggle('for-cage', planCage);
+  for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
+  renderShape($('menu-pitch'), settings.tactics, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]), planCage);
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 /** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
@@ -524,6 +546,34 @@ function initLeagueFiles() {
   });
   return () => { if (waiting) { ask(null); say('Nothing was replaced.'); } };
 }
+const cupPick = { club: 0, league: 0 };
+function drawCup() { cupScreen($('cup-body'), cup, cupPick); }
+function initCup() {
+  cupPick.club = CLUBS[settings.home] ? settings.home : 0; cupPick.league = CLUBS[cupPick.club].league;
+  $('cup-body').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { club, league: which, do: action } = b.dataset;
+    if (which) { cupPick.league = Number(which); if (CLUBS[cupPick.club].league !== cupPick.league) cupPick.club = LEAGUES[cupPick.league].clubs[0]; }
+    if (club) cupPick.club = Number(club);
+    if (action === 'play') { prepareMatch('cup'); return; }
+    if (action === 'start') cup = newCup({ club: cupPick.club, seed: newSeed() });
+    if (action === 'skip') playCupRound(cup);
+    if (action === 'next') cup = nextCup(cup, newSeed());
+    if (action === 'reset') {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really start again? This cup and the number you’ve won will be deleted. Press again to confirm'; return; }
+      cup = null;
+    }
+    if (action) { saveCup(); $('menu').scrollTop = 0; }
+    drawCup();
+  });
+}
+/** Full time in a cup match: it counts from here, even if you close the page. */
+function recordCup() {
+  const [a, b] = match.teams;
+  playCupRound(cup, { for: a.score, against: b.score, golden: match.golden });
+  saveCup();
+}
 const newSeed = () => (Math.random() * 1e9) | 0;
 function startNextSeason() { league = nextSeason(league, newSeed(), pick.legs); saveLeague(); }
 let forgetFile = () => {};
@@ -553,7 +603,7 @@ function initLeague() {
   $('lesson').querySelector('.ls-play').addEventListener('click', () => show('play'));
   for (const b of document.querySelectorAll('.modes [data-mode]')) {
     b.addEventListener('click', () => {
-      if (b.dataset.mode === 'league') show('league');
+      if (b.dataset.mode === 'league' || b.dataset.mode === 'cup') show(b.dataset.mode);
       else { document.querySelector(`[data-opt=mode] [data-v=${b.dataset.mode}]`).click(); show('play'); }
     });
   }
@@ -583,7 +633,7 @@ function syncMode() {
   $('start').textContent = settings.mode === 'practice' ? 'Start practice' : 'Kick off';
 }
 function initMenu() {
-  for (const seg of document.querySelectorAll('.seg')) {
+  for (const seg of document.querySelectorAll('.seg[data-opt]')) {
     const key = seg.dataset.opt;
     for (const b of seg.querySelectorAll('button')) {
       b.classList.toggle('on', String(settings[key]) === b.dataset.v);
@@ -628,14 +678,16 @@ function initMenu() {
   $('start').addEventListener('click', () => prepareMatch());
   syncMode();
   initLeague();
+  initCup();
+  for (const b of document.querySelectorAll('#plan-for button')) b.addEventListener('click', () => { planCage = b.dataset.v === 'cage'; drawPlan(); });
   for (const b of document.querySelectorAll('#tactics-tabs button')) {
     b.addEventListener('click', () => {
       tacticsTab(b.dataset.tab);
     });
   }
-  $('tactics-back').addEventListener('click', () => show(leagueGame ? 'league' : 'home'));
+  $('tactics-back').addEventListener('click', () => show(origin()));
   $('tactics-close').addEventListener('click', () => toggleTactics(false));
-  $('again').addEventListener('click', () => { if (leagueGame) show('league'); else prepareMatch(); });
+  $('again').addEventListener('click', () => { if (leagueGame || cupGame) show(origin()); else prepareMatch(); });
   $('result-events').addEventListener('click', (e) => { const b = e.target.closest('[data-clip]'); if (b) watchClip(sheet[b.dataset.clip]); });
   $('result-home').addEventListener('click', () => show('home'));
   $('resume').addEventListener('click', () => setPaused(false));
@@ -644,7 +696,7 @@ function initMenu() {
   $('replay-video').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(true); });
   $('replay-video').firstChild.textContent = `Download ${formatName()}`;
   $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle, #replay-save, #replay-video')) endReplay(); });
-  $('quit').addEventListener('click', () => show(leagueGame ? 'league' : 'home'));
+  $('quit').addEventListener('click', () => show(origin()));
   const bind = (id, key, prop = 'value', conv = Number) => {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
@@ -731,6 +783,7 @@ function handleEvents() {
       case 'fulltime': {
         audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
         if (leagueGame) recordLeague();
+        if (cupGame) recordCup();
         const m = match;
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
         break;
@@ -818,9 +871,9 @@ function showResult() {
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
-  $('result-league').textContent = !leagueGame ? '' : finished(league)
+  $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : finished(league)
     ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;
-  $('again').textContent = leagueGame ? 'See the table' : 'Play again';
+  $('again').textContent = leagueGame ? 'See the table' : cupGame ? 'Back to the cup' : 'Play again';
   $('result').classList.remove('hidden');
 }
 
@@ -1173,13 +1226,17 @@ const actionBtns = [...document.querySelectorAll('.act')];
 const key = (slot) => (input.touch ? ACTION_LABEL[controller.actions[slot]] : ['L-click', 'R-click', 'C'][slot]);
 function updateActions(h) {
   if (!h) return;
+  const up = match.flick?.p === h, flick = up || match.ball.owner === h ? 'Flick' : 'Jump';
+  if ($('t-flick').textContent !== flick) $('t-flick').textContent = flick;
   for (const el of actionBtns) {
     const slot = Number(el.dataset.slot);
     const c = controller.charge?.slot === slot ? controller.charge : null;
     const pressing = controller.press?.slot === slot;
     // While held, the button shows what it is doing, not the new context.
     const action = c ? c.action : pressing ? 'press' : controller.actions[slot];
-    if (el.dataset.action !== action) { el.dataset.action = action; el.children[1].textContent = ACTION_LABEL[action]; }
+    const label = up && action === 'shot' ? 'Volley' : ACTION_LABEL[action];
+    if (el.dataset.action !== action) el.dataset.action = action;
+    if (el.children[1].textContent !== label) el.children[1].textContent = label;
     el.classList.toggle('down', !!c || pressing || controller.slotDown(slot));
     el.classList.toggle('off', action === 'switch' && match.opts.playerLock);
     el.style.setProperty('--p', c ? controller.power : 0);
@@ -1205,7 +1262,7 @@ function updateHUD(dt) {
   const [a, b] = board();
   $('sb-score').textContent = `${a.score} - ${b.score}`;
   $('tactic-tag').textContent = `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`;
-  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.minuteText;
+  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText;
   const h = match.human;
   const fps = viewMode === 'fps';
   if (document.body.dataset.view !== viewMode) document.body.dataset.view = viewMode;
@@ -1220,7 +1277,7 @@ function updateHUD(dt) {
   $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : '';
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
-  $('pc-hurt').classList.toggle('hidden', off || !h?.hurt);
+  $('pc-hurt').classList.toggle('hidden', off || h?.hurt !== 'injury'); // a knock wears off by itself
   $('pc-card').className = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
   $('player-card').classList.toggle('sent-off', off);
   if (off) {
@@ -1230,7 +1287,7 @@ function updateHUD(dt) {
     $('pc-num').textContent = h.number;
     $('pc-name').textContent = h.name;
     $('pc-pos').textContent = positionName(h, match.cage);
-    if (statsOf !== h) { statsOf = h; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
+    if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
     $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
     $('stamina-fill').style.width = `${h.breath * 100}%`;
     $('stamina-fill').style.background = h.breath < 0.25 ? '#D97757' : '#788C5D';
@@ -1264,17 +1321,21 @@ function updateHUD(dt) {
     $('hint').textContent = hint;
   }
 
-  // Off-screen ball indicator (first person)
+  // The way to the ball: at the edge of the screen, or over the ball once it is in view.
   const arrow = $('ball-arrow');
-  if (fps && h && !h.holding) {
+  if (h && !h.holding) {
     const bp = match.ball.pos;
     tmpV.set(bp.x, bp.y, bp.z).project(camera);
     const behind = tmpV.z > 1;
     let nx = tmpV.x, ny = tmpV.y;
     if (behind) { nx = -nx; ny = -ny; }
     const off = behind || Math.abs(nx) > 0.95 || Math.abs(ny) > 0.95;
-    arrow.classList.toggle('hidden', !off);
-    if (off) {
+    arrow.classList.remove('hidden');
+    if (!off) {
+      tmpV.set(bp.x, bp.y + 0.3, bp.z).project(camera);
+      arrow.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - tmpV.y * 0.5) * innerHeight - 18}px) rotate(180deg)`;
+      $('ball-dist').textContent = '';
+    } else {
       const ang = Math.atan2(ny, nx);
       const m = Math.max(Math.abs(nx), Math.abs(ny)) || 1;
       const ex = (nx / m) * 0.9, ey = (ny / m) * 0.9;
