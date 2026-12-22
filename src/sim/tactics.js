@@ -69,6 +69,20 @@ export function positionName({ role, home: { x, z } }, cage = false) {
   return x <= -20 ? 'CDM' : x > -10 ? 'CAM' : 'CM';
 }
 
+// Not every formation has every position: the nearest thing to it.
+const NEAREST = {
+  LB: ['LM'], RB: ['RM'], LM: ['LW', 'LB'], RM: ['RW', 'RB'], LW: ['LM'], RW: ['RM'],
+  CM: ['CDM', 'CAM', 'LM'], CDM: ['CM', 'CB'], CAM: ['CM', 'ST'], CB: [], ST: [],
+};
+/** Who plays `position` (LB, CDM, ST...) or the closest to it; undefined if nobody does. */
+export function playerAt(players, position, cage = false) {
+  for (const want of [position, ...(NEAREST[position] || [])]) {
+    const p = players.find((q) => positionName(q, cage) === want);
+    if (p) return p;
+  }
+  return undefined;
+}
+
 // The AI opponent adapts its plan to the score and clock.
 export function adaptAI(match, team) {
   const t = team.tactics;

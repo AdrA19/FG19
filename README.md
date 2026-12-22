@@ -1,6 +1,6 @@
 # FG 19 — First-Person Football
 
-An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim with a crosshair that is always on screen, and control one player at a time: you take over the best placed defender or switch with Tab, or stay with one player. A classic broadcast camera is there too.
+An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim with a crosshair that is always on screen, and control one player at a time: you are always the player closest to the ball, or stay with one player in the position you like. A classic broadcast camera is there too.
 
 Plain static files, no build step, so it runs straight from **GitHub Pages**.
 
@@ -24,22 +24,22 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | X | Close control / shield |
 | Q / E (hold) | Curl the next kick left / right |
 | Space | Jump (headers) |
-| Tab | Switch to the best placed teammate; press again for the next one. In broadcast view, point at a teammate to pick them |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | V | Toggle first person / broadcast camera |
+| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode, touch cam, volume) |
+| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
 | Button | You have the ball | A teammate has it | Opponents have it |
 | --- | --- | --- | --- |
-| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle; tap next to the carrier to tackle at once |
-| Right click / K | **Low**: ground pass to the ringed teammate | Call for the ball | **Slide** tackle |
+| Left click / J | **Hard**: shot where you aim, volley or header | First-time shot | **Pressure**: hold to close down the ball and tackle, and your teammates press with you; tap next to the carrier to tackle at once |
+| Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
-**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with Tab and they stay yours for a moment. Choose *Manual* (only Tab) or *One player* (stay with the striker) in Settings or on the pause screen.
+**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* you also choose **your position** (LB, CDM, ST and so on, from your formation), and can call for the ball.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 
@@ -58,7 +58,7 @@ In Settings and on the pause screen:
 
 - **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
-- **Pixel mode**: big square pixels and fewer colours. It works with any of the three. Text switches from Source Serif 4 to JetBrains Mono.
+- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the three. Text switches from Source Serif 4 to JetBrains Mono.
 
 ## Ball control
 

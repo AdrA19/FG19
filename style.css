@@ -50,6 +50,7 @@ body[data-view=broadcast] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%
 .pixel .modes span, .pixel #home-league p, .pixel table.league, .pixel .lg-list { font-size: 13px; }
 .pixel .seg button, .pixel select { font-size: 12px; }
 .pixel .row label { font-size: 14px; }
+body:not(.pixel) .pixel-only { display: none; }
 .pixel #controls-panel { width: 256px; font-size: 11.5px; }
 .pixel .act { font-size: 11px; }
 .pixel #hint { font-size: 13px; }
@@ -97,6 +98,14 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #toast.show { opacity: 1; }
 #hint { position: absolute; bottom: 194px; left: 50%; transform: translateX(-50%); font-size: 15px; color: var(--text-2); padding: 5px 14px; white-space: nowrap; }
 #hint:empty { display: none; }
+/* Replays: the match HUD steps aside. */
+#replay { display: none; position: fixed; inset: 0; padding: 16px; justify-content: space-between; align-items: flex-start; font-family: var(--font); }
+.replaying #replay { display: flex; }
+.replaying #hud { visibility: hidden; }
+#replay > b { padding: 6px 14px; border-radius: 8px; background: var(--orange); color: #fff; font-size: 18px; box-shadow: var(--card-shadow); }
+#replay div { display: flex; gap: 8px; }
+#replay button { min-height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font: 600 14px var(--font); color: var(--slate); background: var(--glass); border: 1px solid var(--light-gray); border-radius: 8px; box-shadow: var(--card-shadow); cursor: pointer; }
+.touch #replay kbd { display: none; }
 
 /* Sits right on top of the player card (under it on touch, where the card is at the top). */
 #feetcam-frame { position: absolute; left: 16px; bottom: 78px; width: 300px; height: 170px; border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
@@ -156,6 +165,10 @@ kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(
 .touch .act[data-slot="0"] { right: 0; bottom: 0; width: 88px; height: 88px; }
 .touch .act[data-slot="1"] { right: 98px; bottom: 0; }
 .touch .act[data-slot="2"] { right: 22px; bottom: 96px; width: 70px; height: 70px; }
+@media (max-width: 760px) { /* small phones: fit between the scoreboard and the minimap */
+  .touch #touch-top { left: auto; right: 167px; transform: none; gap: 4px; }
+  .touch #touch-top button { padding: 0 7px; font-size: 12px; }
+}
 @media (orientation: portrait) {
   .touch #touch-ui::after { content: "Turn your phone sideways to play"; position: absolute; top: 40%; left: 50%; transform: translateX(-50%); background: var(--ivory); padding: 8px 14px; border-radius: 8px; white-space: nowrap; }
 }
@@ -166,7 +179,7 @@ body:not([data-mode=practice]) [data-show=practice], body[data-mode=practice] [d
 body:not([data-playing=practice]) .practice-only, body:not([data-playing=practice]) #t-ball,
 body[data-playing=cage] #tactics [data-tactic=Formation], body[data-playing=cage] #tactics [data-tactic="Crosses from wide"], #pause .menu-only,
 body[data-playing=practice] .match-only { display: none !important; }
-body.pro .whole-team { display: none !important; }
+body.pro .whole-team, body:not(.pro) .solo-only { display: none !important; }
 .panel p.note, .sheet p.note { font-size: 13px; color: var(--text-3); margin: 0 0 12px; }
 
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(25, 25, 25, 0.45); z-index: 10; }

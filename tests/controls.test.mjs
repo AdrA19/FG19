@@ -56,6 +56,7 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
 // Support: a teammate has it.
 {
   const s = setup();
+  s.m.opts.playerLock = true; // only when you play one player
   give(s.m, s.m.teams[0].players[5]);
   check(s.c.readContext(s.h) === 'support', 'context should be support');
   s.inp.press('KeyK'); s.c.update(1 / 60, true);
@@ -103,6 +104,49 @@ for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   s.inp.release('KeyJ'); s.c.update(1 / 60, true);
   check(!s.c.press, 'letting go stops the pressure');
 }
+
+// Holding pressure brings the teammates along.
+{
+  const spread = (pressing) => {
+    let sum = 0, n = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = new Match({ humanTeam: 0, seed, stickyBall: true, autoSwitch: false });
+      m.state = 'play'; m.restart = null;
+      const foe = m.teams[1].players[6];
+      give(m, foe);
+      for (let i = 0; i < 120 * 3; i++) {
+        m.human.input.pressing = pressing;
+        foe.pos.set(0, 0, 0); give(m, foe); foe.ai.decide = 9; // keeps it, unmoved
+        m.update(1 / 120);
+        if (i < 120) continue;
+        const near = m.teams[0].players.filter((p) => p !== m.human && p.role !== 'GK').map((p) => p.pos.distXZ(m.ball.pos)).sort((a, b) => a - b);
+        sum += near[0] + near[1] + near[2] + near[3]; n += 4;
+      }
+    }
+    return sum / n;
+  };
+  const alone = spread(false), together = spread(true);
+  console.log(`nearest four teammates to the ball: ${alone.toFixed(1)} m, while you press ${together.toFixed(1)} m`);
+  check(together < alone - 1, 'teammates should press with you');
+}
+
+// The switch button also takes you to a teammate on the ball, unless you play one player.
+{
+  const s = setup();
+  give(s.m, s.m.teams[0].players[5]);
+  s.inp.press('KeyK'); s.c.update(1 / 60, true);
+  check(s.m.human === s.m.teams[0].players[5] && !s.m.passRequest, 'low button should switch to the ball carrier');
+}
+
+// Playing one player: the position you chose, or the nearest thing to it.
+for (const [position, formation, index] of [['LB', '4-3-3', 1], ['RW', '4-3-3', 10], ['CDM', '4-3-3', 6], ['LW', '4-4-2', 5], ['ST', '4-3-3', 9], ['GK', '4-3-3', 9], ['??', '4-3-3', 9]]) {
+  const m = new Match({ humanTeam: 0, playerLock: true, position, tactics: [{ formation }, null] });
+  check(m.human.index === index, `${position} in a ${formation} should be player ${index}, not ${m.human.index}`);
+  m.switchToBest();
+  check(m.human.index === index, 'and stay so');
+}
+check(new Match({ arena: 'cage', humanTeam: 0, playerLock: true, position: 'CB' }).human.index === 1, 'cage positions');
+new Match({ humanTeam: 0 }); // back to the full pitch
 
 // Switching looks where the new player was looking, not where you were.
 {
@@ -217,14 +261,16 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   const tab = smart((s, t, dir) => { s.h.pos.set(25 * dir, 0, 0); t[3].pos.set(-7 * dir, 0, 0); t[4].pos.set(-12 * dir, 0, 0); });
   tab.m.switchToBest(); const first = tab.m.human;
   tab.m.switchToBest(); const second = tab.m.human;
-  check(first === tab.mates[3] && second === tab.mates[4], 'Tab should go to the best, then the next best');
+  check(first === tab.mates[3] && second === tab.mates[4], 'switching should go to the best, then the next best');
   const ours = smart((s, t, dir) => { t[7].pos.set(20, 0, 20); t[3].pos.set(1 * dir, 0, 1); give(s.m, t[7]); });
   ours.m.switchToBest();
-  check(ours.m.human === ours.mates[7], 'Tab should go to the teammate with the ball');
+  check(ours.m.human === ours.mates[7], 'switching should go to the teammate with the ball');
   // Broadcast: the teammate under the cursor.
   const point = smart((s, t) => { t[6].pos.set(30, 0, 20); s.c.cursor = t[6].pos.clone(); });
   point.inp.press('Tab'); point.c.update(1 / 60, false);
-  check(point.m.human === point.mates[6], 'Tab should pick the teammate under the cursor');
+  check(point.m.human === point.h, 'Tab does nothing');
+  point.inp.press('KeyC'); point.c.update(1 / 60, false);
+  check(point.m.human === point.mates[6], 'Switch should pick the teammate under the cursor');
 }
 // Broadcast view: kicks go to the mouse cursor.
 {

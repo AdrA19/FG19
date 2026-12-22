@@ -13,9 +13,11 @@ const SLOTS = [
 ];
 export const ACTIONS = {
   attack: ['shot', 'pass', 'lob'],
-  support: ['shot', 'call', 'lob'],
+  support: ['shot', 'switch', 'lob'],
   defend: ['press', 'slide', 'switch'],
 };
+// Playing one player only, you can't switch to whoever has it: call for it instead.
+const SOLO_SUPPORT = ['shot', 'call', 'lob'];
 
 /**
  * Turns keyboard/mouse into intents for the human-controlled player.
@@ -48,6 +50,9 @@ export class HumanController {
   slotDown(i) { const s = SLOTS[i]; return this.input.btn(s.btn) || s.keys.some((k) => this.input.down(k)); }
 
   /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
+  /** What the three buttons do right now. */
+  get actions() { return this.context === 'support' && this.m.opts.playerLock ? SOLO_SUPPORT : ACTIONS[this.context]; }
+
   readContext(h) {
     const m = this.m, b = m.ball, o = b.owner;
     if (m.state === 'restart' && m.restart) {
@@ -174,14 +179,13 @@ export class HumanController {
 
     // Context actions
     if (inp.hit('Space')) h.jump();
-    if (inp.hit('Tab')) this.switchPlayer(h, fps);
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.
     const curl = (inp.down('KeyE') ? 1 : 0) - (inp.down('KeyQ') ? 1 : 0);
     for (let slot = 0; slot < 3; slot++) {
       if (!this.slotHit(slot)) continue;
-      const action = ACTIONS[this.context][slot];
+      const action = this.actions[slot];
       if (action === 'press') this.startPress(h, slot);
       else if (action === 'slide') this.slide(h);
       else if (action === 'switch') {

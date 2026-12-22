@@ -6,6 +6,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/sim.test.mjs && node tests/tactics.test.mjs && node tests/dribble.test.mjs && node tests/controls.test.mjs && node tests/modes.test.mjs && node tests/animation.test.mjs && node tests/league.test.mjs"
+    "test": "node tests/sim.test.mjs && node tests/tactics.test.mjs && node tests/dribble.test.mjs && node tests/controls.test.mjs && node tests/modes.test.mjs && node tests/animation.test.mjs && node tests/league.test.mjs && node tests/replay.test.mjs"
   }
 }

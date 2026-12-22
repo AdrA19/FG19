@@ -1,0 +1,110 @@
+// Instant replay: remembers what the last few seconds looked like and shows
+// them again. The match itself is never rewound; for each replay frame the old
+// values are lent to the players and the ball, drawn, and taken back.
+const SECONDS = 10, RATE = 60; // remembered time, frames per second
+const EVERY = 120 / RATE; // match ticks per frame
+const TAU = Math.PI * 2;
+// Everything the renderer reads. Numbers that glide between frames come first.
+const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'kickAnim', 'celebrate'];
+const JUMP = ['kickSide', 'kickKind', 'holding', 'watch'];
+const P = 10 + GLIDE.length; // pos, vel, yaw, diveDir, then GLIDE
+const B = 9; // ball pos, vel, spin
+
+function readBall(b, out, i) {
+  for (const v of [b.pos, b.vel, b.spin]) { out[i++] = v.x; out[i++] = v.y; out[i++] = v.z; }
+}
+function readPlayer(p, out, i) {
+  for (const v of [p.pos, p.vel, p.diveDir]) { out[i++] = v.x; out[i++] = v.y; out[i++] = v.z; }
+  out[i++] = p.yaw;
+  for (const k of GLIDE) out[i++] = p[k];
+}
+function writeBall(b, s, i) { b.pos.set(s[i], s[i + 1], s[i + 2]); b.vel.set(s[i + 3], s[i + 4], s[i + 5]); b.spin.set(s[i + 6], s[i + 7], s[i + 8]); }
+function writePlayer(p, s, i) {
+  p.pos.set(s[i], s[i + 1], s[i + 2]); p.vel.set(s[i + 3], s[i + 4], s[i + 5]); p.diveDir.set(s[i + 6], s[i + 7], s[i + 8]);
+  p.yaw = s[i + 9];
+  GLIDE.forEach((k, n) => { p[k] = s[i + 10 + n]; });
+}
+
+export class Replay {
+  constructor(match) {
+    this.m = match;
+    const n = match.players.length, make = (Numbers) => ({ t: -1, num: new Numbers(B + n * P), etc: new Array(n * JUMP.length) });
+    this.frames = Array.from({ length: SECONDS * RATE }, () => make(Float32Array));
+    this.live = make(Float64Array); // full precision: the match must get back exactly what it lent
+    this.shown = make(Float32Array);
+    this.count = 0; // frames ever written
+    this.on = false;
+  }
+
+  /** Call after every match tick. */
+  record() {
+    if (this.m.tick % EVERY === 0) this.read(this.frames[this.count++ % this.frames.length]);
+  }
+
+  read(f) {
+    f.t = this.m.time;
+    readBall(this.m.ball, f.num, 0);
+    this.m.players.forEach((p, i) => {
+      readPlayer(p, f.num, B + i * P);
+      JUMP.forEach((k, j) => { f.etc[i * JUMP.length + j] = p[k]; });
+    });
+  }
+  write(f) {
+    writeBall(this.m.ball, f.num, 0);
+    this.m.players.forEach((p, i) => {
+      writePlayer(p, f.num, B + i * P);
+      JUMP.forEach((k, j) => { p[k] = f.etc[i * JUMP.length + j]; });
+    });
+  }
+
+  at(n) { return this.frames[n % this.frames.length]; }
+  get oldest() { return Math.max(0, this.count - this.frames.length); }
+
+  /** Play match time `from`..`to`, slowing down from `slowAt`. False if there is too little to show. */
+  start({ from, to, slowAt = Infinity, focus = null }) {
+    if (this.count - this.oldest < RATE / 2) return false;
+    this.end = Math.min(to, this.at(this.count - 1).t);
+    this.time = Math.max(from, this.at(this.oldest).t);
+    if (this.end - this.time < 0.5) return false;
+    Object.assign(this, { on: true, slowAt, focus, speed: 1 });
+    return true;
+  }
+
+  /** Move on by `dt` seconds of real time; false once it is over. */
+  advance(dt) {
+    this.speed = this.time >= this.slowAt ? 0.4 : 1;
+    this.time += dt * this.speed;
+    if (this.time >= this.end) this.on = false;
+    return this.on;
+  }
+
+  /** Lend the old values to the match, run `draw`, take them back. */
+  show(draw) {
+    this.read(this.live);
+    try { this.write(this.frameAt(this.time)); draw(); } finally { this.write(this.live); }
+  }
+
+  frameAt(t) {
+    let n = this.oldest;
+    let hi = this.count - 1;
+    while (n < hi) { const mid = (n + hi + 1) >> 1; if (this.at(mid).t <= t) n = mid; else hi = mid - 1; }
+    const a = this.at(n), b = this.at(Math.min(n + 1, this.count - 1)), out = this.shown;
+    const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+    const A = a.num, C = b.num, O = out.num;
+    // Players and ball are put back in place at restarts: cut, don't slide them there.
+    const glide = (i, len) => {
+      const cut = Math.hypot(C[i] - A[i], C[i + 2] - A[i + 2]) > 1.5;
+      for (let j = i; j < i + len; j++) O[j] = cut ? A[j] : A[j] + (C[j] - A[j]) * k;
+      return cut;
+    };
+    glide(0, B);
+    for (let i = B; i < O.length; i += P) {
+      if (glide(i, P)) continue;
+      const y = i + 9; let d = C[y] - A[y];
+      d -= Math.round(d / TAU) * TAU;
+      O[y] = A[y] + d * k;
+    }
+    out.etc = a.etc;
+    return out;
+  }
+}

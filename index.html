@@ -23,6 +23,7 @@
 <body>
   <canvas id="view"></canvas>
 
+  <div id="replay"><b>Replay</b><div><button id="replay-angle">Side view<kbd>V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
   <div id="hud" class="hidden">
     <div id="scoreboard">
       <span class="team" id="sb-home">HOME</span>
@@ -58,7 +59,7 @@
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
-      <div id="touch-top"><button id="t-ball">New ball</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
+      <div id="touch-top"><button id="t-ball">New ball</button><button id="t-replay">Replay</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
     </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
@@ -67,7 +68,6 @@
       <div class="ctl"><kbd>Scroll</kbd>Zoom</div>
       <div class="ctl"><kbd>Shift</kbd>Sprint</div>
       <div class="ctl"><kbd>Space</kbd>Jump · header</div>
-      <div class="ctl whole-team"><kbd>Tab</kbd>Switch player</div>
       <div class="when" data-ctx="attack">
         <div class="group">You have the ball</div>
         <div class="ctl"><kbd>L-click</kbd>Hard shot</div>
@@ -79,7 +79,8 @@
       </div>
       <div class="when" data-ctx="support">
         <div class="group">Teammate has the ball</div>
-        <div class="ctl"><kbd>R-click</kbd>Call for a pass</div>
+        <div class="ctl whole-team"><kbd>R-click</kbd>Switch player</div>
+        <div class="ctl solo-only"><kbd>R-click</kbd>Call for the ball</div>
         <div class="ctl"><kbd>L-click</kbd>First-time shot</div>
         <div class="ctl"><kbd>C</kbd>First-time lofted ball</div>
       </div>
@@ -90,7 +91,7 @@
         <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
       </div>
       <div class="keys">
-        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>V</kbd> Camera</span><span><kbd>Esc</kbd> Pause</span>
+        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
       </div>
     </div>
   </div>
@@ -159,16 +160,20 @@
         <p class="note"><b>Normal:</b> the ball sticks to your feet. <b>Advanced:</b> every touch is loose, so you have to control it.</p>
         <div class="row"><label>Player switching</label>
           <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
-        <p class="note"><b>Smart:</b> you’re always the player closest to the ball. <b>Manual:</b> only when you press Tab. <b>One player:</b> stay with the striker.</p>
+        <p class="note"><b>Smart:</b> you’re always the player closest to the ball. <b>Manual:</b> only when you press Switch. <b>One player:</b> play one position all match and call for the ball.</p>
+        <div class="row solo-only"><label>Your position</label><div class="seg" id="positions"></div></div>
         <div class="row"><label>Theme</label>
           <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
         <div class="row"><label>Graphics</label>
           <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Low</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
         <div class="row"><label>Pixel mode</label>
           <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+        <div class="row pixel-only"><label>Pixel size</label>
+          <div class="seg" data-opt="pixelSize"><button data-v="auto">Auto</button><button data-v="2">2x</button><button data-v="3">3x</button><button data-v="4">4x</button><button data-v="6">6x</button><button data-v="8">8x</button></div></div>
         <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
         <div class="row"><label for="invert">Invert Y</label><input type="checkbox" id="invert"></div>
         <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
+        <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
         <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
         </div>
     </section>
@@ -181,12 +186,11 @@
           <tr><td>Scroll wheel</td><td>Zoom in and out. Broadcast zooms in on your player</td></tr>
           <tr><td>Shift</td><td>Sprint</td></tr>
           <tr><td>Space</td><td>Jump and head the ball</td></tr>
-          <tr><td>Tab</td><td>Switch to the best placed teammate. Press again for the next one. In broadcast view, point at a teammate to pick them</td></tr>
         </table>
         <table class="controls">
           <tr><th></th><th>With the ball</th><th>Teammate has it</th><th>Defending</th></tr>
-          <tr><td>Left click / J</td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold), tackle (tap)</td></tr>
-          <tr><td>Right click / K</td><td>Low pass</td><td>Call for a pass</td><td>Slide tackle</td></tr>
+          <tr><td>Left click / J</td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold: teammates press too), tackle (tap)</td></tr>
+          <tr><td>Right click / K</td><td>Low pass</td><td>Switch player (One player: call for the ball)</td><td>Slide tackle</td></tr>
           <tr><td>C / L / middle click</td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
           <tr><td>Q / E</td><td>Curl left / right</td><td></td><td></td></tr>
           <tr><td>X</td><td>Close control</td><td></td><td></td></tr>
@@ -196,6 +200,7 @@
           <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
           <tr><td>T</td><td>Tactics</td></tr>
           <tr><td>V</td><td>First person / broadcast camera</td></tr>
+          <tr><td>R</td><td>Replay the last few seconds. During a replay, V changes the angle and R, Space or a click skips it</td></tr>
           <tr><td>B</td><td>New ball (practice)</td></tr>
           <tr><td>H</td><td>Show or hide the controls panel</td></tr>
           <tr><td>Esc / P</td><td>Pause</td></tr>

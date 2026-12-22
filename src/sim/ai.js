@@ -383,6 +383,11 @@ export function thinkTeam(m, team, dt) {
   const inPoss = owner && owner.team === team.id;
   const dir = team.attackDir;
 
+  // You are holding Pressure: the team hunts the ball with you.
+  // It carries on while they pass it around.
+  const theirs = owner ? owner.team !== team.id && !owner.holding : m.lastOwnerTeam === 1 - team.id;
+  const rally = theirs && m.human?.team === team.id && m.human.input.pressing;
+
   // Chase assignment
   let presser = null, cover = null, presser2 = null;
   if (!inPoss) {
@@ -399,12 +404,15 @@ export function thinkTeam(m, team, dt) {
     cover = presser ? ai[1]?.p : ai[0]?.p;
     const T = team.tactics;
     const ballL = b.pos.x * dir;
-    if (owner && presser) {
+    if (rally && owner) {
+      // The two nearest go: one at the ball, one across the easy pass.
+      presser = ai[0]?.p; presser2 = ai[1]?.p; cover = ai[2]?.p;
+    } else if (owner && presser) {
       // How far up the pitch do we hunt the ball?
       const pressFrom = [-8, 12, 99][T.press] * K;
       if (ballL > pressFrom && presser.pos.distXZ(owner.pos) > 6) { cover = presser; presser = null; }
     }
-    if (owner && T.press === 2 && presser) { presser2 = cover; cover = ai[2]?.p; }
+    if (!rally && owner && T.press === 2 && presser) { presser2 = cover; cover = ai[2]?.p; }
     if (owner && owner.holding) presser = cover = presser2 = null; // give the keeper room
     if (!owner) cover = null; // loose ball: just the closest goes
   }
@@ -485,9 +493,12 @@ export function thinkTeam(m, team, dt) {
     if (!ours) p.ai.run = 0;
     formationTarget(m, team, p, inPoss || p.ai.run > 0, tmp);
     let mark = null;
+    if (rally && p.role !== ROLE.DEF) { // squeeze up around the ball
+      tmp.x += (b.pos.x - tmp.x) * 0.5; tmp.z += (b.pos.z - tmp.z) * 0.5;
+    }
     // Mark nearest attacker when defending in our half
     if (!inPoss && p.role === ROLE.DEF) {
-      let md = 9 * K;
+      let md = (rally ? 14 : 9) * K;
       for (const o of m.opponents(team.id)) {
         const d = o.pos.distXZ(tmp);
         if (d < md && o !== owner) { md = d; mark = o; }
@@ -510,6 +521,6 @@ export function thinkTeam(m, team, dt) {
       face = checking ? toBall : ahead + angleDiff(ahead, toBall) * focus;
       if (mark) face = toBall + clamp(angleDiff(toBall, faceToward(p, mark.pos.x, mark.pos.z)) * 0.4, -0.6, 0.6); // ball and man
     }
-    moveTo(p, tmp.x, tmp.z, { sprint: gap > 10 || behind || (checking && gap > 5), arrive: 2.5, face });
+    moveTo(p, tmp.x, tmp.z, { sprint: gap > (rally ? 3 : 10) || behind || (checking && gap > 5), arrive: 2.5, face });
   }
 }

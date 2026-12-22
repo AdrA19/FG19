@@ -3,7 +3,7 @@
 const RADIUS = 56; // px from the stick's centre to full jogging speed
 const LOOK_GAIN = 2.2;
 
-export function initTouch(input, { pause, tactics, newBall, look }) {
+export function initTouch(input, { pause, tactics, newBall, replay, look }) {
   const $ = (id) => document.getElementById(id);
   const view = input.el, stickEl = $('stick'), knob = $('stick-knob');
   let move = null, drag = null; // { id, x, y }
@@ -68,4 +68,5 @@ export function initTouch(input, { pause, tactics, newBall, look }) {
   $('t-pause').addEventListener('click', pause);
   $('t-ball').addEventListener('click', newBall);
   $('t-tactics').addEventListener('click', tactics);
+  $('t-replay').addEventListener('click', replay);
 }

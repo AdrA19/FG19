@@ -13,12 +13,13 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PlayerView } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch } from './touch.js';
-import { HumanController, ACTIONS } from './controller.js';
+import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
+import { Replay } from './replay.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { defaultTactics, positionName, describe, MENTALITY } from './sim/tactics.js';
+import { defaultTactics, positionName, playerAt, FORMATIONS, CAGE_FORMATION, describe, MENTALITY } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -28,7 +29,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, graphics: 'high', pixel: 'off', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -98,7 +99,8 @@ function applyQuality() {
 }
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
-  const ratio = pixelMode() ? 1 / Math.max(2, Math.round(innerHeight / 270)) : settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1;
+  const square = Number(settings.pixelSize) || Math.max(2, Math.round(innerHeight / 270)); // auto: about 270 rows
+  const ratio = pixelMode() ? 1 / square : settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1;
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
   // Same whole-pixel size as the canvas.
@@ -166,11 +168,12 @@ function demoCamera() {
 
 const input = new Input(canvas);
 const audio = new Audio();
-initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), look: () => viewMode === 'fps' });
+initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
+let replay = null, goalAt = null; // goalAt: { time, scorer } of a goal still to be shown again
 const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
@@ -185,12 +188,14 @@ function startMatch(forLeague = false) {
   match = new Match({
     arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null, stickyBall: settings.ballControl !== 'advanced',
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
-    playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', clubs, seed: (Math.random() * 1e9) | 0,
+    playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
   running = true;
   makeViews();
   controller = new HumanController(match, input, settings);
+  replay = new Replay(match); goalAt = null;
+  document.body.classList.remove('replaying');
   viewMode = settings.view;
   board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); });
   $('menu').classList.add('hidden');
@@ -227,6 +232,7 @@ let tacticsOpen = false;
 function applySwitching() {
   match.opts.autoSwitch = settings.switching === 'smart';
   match.opts.playerLock = settings.switching === 'off';
+  if (match.opts.playerLock) match.setHuman(match.atPosition(settings.position));
   document.body.classList.toggle('pro', settings.switching === 'off');
 }
 function toggleTactics(on) {
@@ -240,6 +246,7 @@ function toggleTactics(on) {
     $('tactics-score').textContent = `${scoreLine()} · ${match.minute}'`;
     renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, (patch) => {
       match.setTactics(0, patch);
+      if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
       Object.assign(settings.tactics, patch); saveSettings();
     });
   } else {
@@ -252,6 +259,13 @@ addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
+  if (replay.on) { // the match is standing still: only these keys mean anything
+    if (e.code === 'KeyV') nextAngle();
+    else if (['KeyR', 'Space', 'Enter'].includes(e.code) && !paused && !e.repeat) endReplay();
+    else if (e.code === 'KeyP' || (e.code === 'Escape' && viewMode !== 'fps')) setPaused(!paused);
+    return;
+  }
+  if (e.code === 'KeyR' && !paused && !e.repeat) { watchReplay(); return; }
   const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
   if (e.code === 'Escape' && viewMode !== 'fps') setPaused(!paused);
@@ -268,7 +282,7 @@ addEventListener('keydown', (e) => {
 const zoom = Object.assign({ fps: 1, broadcast: 1 }, settings.zoom);
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (!running || paused) return;
+  if (!running || paused || replay.on) return;
   // Wheels report pixels, lines or pages.
   const step = clamp(e.deltaY * [1, 33, 400][e.deltaMode], -240, 240);
   zoom[viewMode] = clamp(zoom[viewMode] * Math.exp(-step * 0.0025), 0.75, 4);
@@ -282,6 +296,8 @@ canvas.addEventListener('click', () => { if (running && !paused && viewMode === 
 function show(screen) {
   const fresh = running || !demo;
   running = paused = false;
+  if (replay) replay.on = false;
+  document.body.classList.remove('replaying');
   leagueGame = false;
   input.unlock();
   for (const id of ['hud', 'pause', 'result']) $(id).classList.add('hidden');
@@ -355,8 +371,9 @@ function initMenu() {
         if (key === 'theme') applyTheme();
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
+        if (key === 'pixelSize') resize();
         if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
-        if (key === 'switching' && match) applySwitching();
+        if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); }
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
       });
     }
@@ -374,16 +391,37 @@ function initMenu() {
   $('again').addEventListener('click', () => { if (leagueGame) show('league'); else startMatch(); });
   $('result-home').addEventListener('click', () => show('home'));
   $('resume').addEventListener('click', () => setPaused(false));
+  $('replay-angle').addEventListener('click', (e) => { e.currentTarget.blur(); nextAngle(); });
+  $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle')) endReplay(); });
   $('quit').addEventListener('click', () => show(leagueGame ? 'league' : 'home'));
   const bind = (id, key, prop = 'value', conv = Number) => {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean);
 }
-function syncSettings() { $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; fillSliders(); }
+/** The positions of the current formation, for playing one player only. */
+function drawPositions() {
+  const cage = running ? match.cage : arenaFor() === 'cage';
+  const players = running ? match.teams[0].players : (cage ? CAGE_FORMATION : FORMATIONS[settings.tactics.formation]).map((s) => ({ role: s.role, home: s }));
+  const names = [...new Set(players.map((p) => positionName(p, cage)))].filter((n) => n !== 'GK');
+  const mine = playerAt(players, settings.position, cage);
+  $('positions').replaceChildren(...names.map((n) => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.classList.toggle('on', !!mine && positionName(mine, cage) === n);
+    b.addEventListener('click', () => {
+      settings.position = n; saveSettings();
+      if (running) applySwitching();
+      drawPositions();
+    });
+    return b;
+  }));
+}
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; fillSliders(); }
 function fillSliders() { for (const el of [$('sens'), $('vol')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.volume); }
+document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
 
 // ---------------------------------------------------------------- events
@@ -406,6 +444,7 @@ function handleEvents() {
         audio.goal();
         const club = match.teams[e.team].club;
         const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
+        goalAt = { time: match.time, scorer: e.scorer };
         toast('GOAL!', 3);
         $('hint').textContent = `${club.name} — ${who}`;
         hintHold = 3;
@@ -511,7 +550,90 @@ function updateCamera(dt) {
   }
 }
 
+// ---------------------------------------------------------------- replay
+const ANGLES = ['Side view', 'Behind the goal', 'Player’s eyes'];
+let angle = 0;
+function nextAngle() {
+  angle = (angle + 1) % ANGLES.length;
+  $('replay-angle').firstChild.textContent = ANGLES[angle];
+  camState.cut = true;
+}
+function beginReplay(opts) {
+  if (replay.on || !replay.start(opts)) return;
+  input.releaseAll();
+  controller.charge = controller.press = controller.buffered = null;
+  controller.held = null;
+  // Stay on one side of the pitch, the far one from the action, and behind the goal it heads for.
+  replay.show(() => { replay.side = match.ball.pos.z > 0 ? -1 : 1; });
+  const last = replay.frameAt(replay.end).num;
+  replay.goal = Math.sign(last[0]) || 1;
+  $('replay-angle').firstChild.textContent = ANGLES[angle];
+  document.body.classList.add('replaying');
+  camState.cut = true;
+}
+/** The last few seconds, whenever you like. */
+function watchReplay() {
+  if (!running || paused || match.state === 'fulltime') return;
+  if (goalAt) { goalReplay(); return; }
+  beginReplay({ from: match.time - 6, to: match.time, slowAt: match.time - 2, focus: match.human });
+}
+function goalReplay() {
+  const { time, scorer } = goalAt;
+  beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human });
+  goalAt = null;
+}
+function endReplay() {
+  replay.on = false;
+  input.releaseAll();
+  document.body.classList.remove('replaying');
+  toastTimer = Math.min(toastTimer, 0.01);
+  if (match.state === 'goal') match.stateTime = 9; // seen it: straight to the kick-off
+  camState.cut = true;
+}
+function replayCamera(dt) {
+  const b = match.ball.pos, p = replay.focus;
+  const edge = match.cage ? -0.4 : 1;
+  let fov = 40;
+  if (angle === 2 && p) {
+    camera.position.set(p.pos.x + Math.cos(p.yaw) * 0.12, p.pos.y + HEAD_H - 0.06 - (p.slide > 0 ? 0.9 : 0), p.pos.z + Math.sin(p.yaw) * 0.12);
+    camera.rotation.set(-0.12, -p.yaw - Math.PI / 2, 0);
+    fov = FOV;
+  } else {
+    if (angle === 1) tmpV.set(replay.goal * (HALF_L + (match.cage ? -0.4 : 9)), match.cage ? 3.7 : 6, // in the cage: over the bar, inside the fence
+      b.z * 0.4);
+    else tmpV.set(b.x - replay.goal * 5, match.cage ? 6 : 4.5, clamp(b.z + replay.side * 15, -HALF_W - edge, HALF_W + edge));
+    tmpV2.set(b.x, Math.max(0.8, b.y * 0.7), b.z);
+    camState.pos.lerp(tmpV, camState.cut ? 1 : Math.min(1, dt * 5));
+    camState.look.lerp(tmpV2, camState.cut ? 1 : Math.min(1, dt * 10));
+    camState.cut = false;
+    camera.position.copy(camState.pos);
+    camera.lookAt(camState.look);
+  }
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+function replayFrame(dt) {
+  if (!paused) {
+    const skip = input.btnHit(0) || input.btnHit(2);
+    if (skip || !replay.advance(dt)) { endReplay(); return; }
+    audio.update(dt, 0.2);
+  }
+  const step = paused ? 0 : dt * replay.speed;
+  sceneTime += step;
+  replay.show(() => {
+    replayCamera(paused ? 0 : dt * replay.speed);
+    for (const v of views) {
+      v.setFirstPerson(angle === 2 && v.p === replay.focus);
+      v.update(camera, false, match.ball.pos, sceneTime, 0);
+    }
+    drawBall(match.ball, 1, step);
+  });
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot]) o.visible = false;
+  feetCamOn = false;
+}
+
 // --------------------------------------------------------------- render sync
+let sceneTime = 0; // seconds of movement drawn so far; runs slow in slow motion
 function drawBall(b, big, dt) {
   world.ballMesh.scale.setScalar(big);
   world.ballMesh.position.set(b.pos.x, b.pos.y + BALL_R * (big - 1), b.pos.z);
@@ -536,11 +658,12 @@ function drawBall(b, big, dt) {
 function syncScene(dt) {
   const h = match.human;
   const fps = viewMode === 'fps';
+  sceneTime += dt;
   for (const v of views) {
     const isMe = v.p === h;
     v.setFirstPerson(fps && isMe);
     const showLabel = fps ? (!isMe && v.p.team === h?.team) : false;
-    v.update(camera, showLabel, match.ball.pos, performance.now() / 1000, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
+    v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
   // Looks smaller from the broadcast camera, still resting on the grass. Only
@@ -596,7 +719,7 @@ const mm = $('minimap').getContext('2d');
 const ACTION_LABEL = { shot: 'Hard', pass: 'Low', lob: 'Lofted', press: 'Pressure', slide: 'Slide', switch: 'Switch', call: 'Call' };
 const actionBtns = [...document.querySelectorAll('.act')];
 /** How the hint names an action button: the key, or its label on touch. */
-const key = (slot) => (input.touch ? ACTION_LABEL[ACTIONS[controller.context][slot]] : ['L-click', 'R-click', 'C'][slot]);
+const key = (slot) => (input.touch ? ACTION_LABEL[controller.actions[slot]] : ['L-click', 'R-click', 'C'][slot]);
 function updateActions(h) {
   if (!h) return;
   for (const el of actionBtns) {
@@ -604,7 +727,7 @@ function updateActions(h) {
     const c = controller.charge?.slot === slot ? controller.charge : null;
     const pressing = controller.press?.slot === slot;
     // While held, the button shows what it is doing, not the new context.
-    const action = c ? c.action : pressing ? 'press' : ACTIONS[controller.context][slot];
+    const action = c ? c.action : pressing ? 'press' : controller.actions[slot];
     if (el.dataset.action !== action) { el.dataset.action = action; el.children[1].textContent = ACTION_LABEL[action]; }
     el.classList.toggle('down', !!c || pressing || controller.slotDown(slot));
     el.classList.toggle('off', action === 'switch' && match.opts.playerLock);
@@ -731,15 +854,19 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (running && match) {
+  if (running && match && replay.on) replayFrame(dt);
+  else if (running && match) {
     if (!paused) {
       if (viewMode === 'fps' && !input.locked && !input.touch) { input.mouse.dx = 0; input.mouse.dy = 0; }
       controller.cursor = viewMode === 'fps' ? null : cursorSpot();
       controller.zoom = zoom[viewMode];
       controller.update(dt, viewMode === 'fps');
       acc += dt;
-      while (acc >= SIM_DT) { match.update(SIM_DT); acc -= SIM_DT; }
+      while (acc >= SIM_DT) { match.update(SIM_DT); replay.record(); acc -= SIM_DT; }
       handleEvents();
+      // Goals are shown again once the players have celebrated for a moment.
+      if (goalAt && match.state !== 'goal') goalAt = null;
+      else if (goalAt && settings.replays && !match.opts.practice && match.time - goalAt.time > 1.8) goalReplay();
       const bp = match.ball.pos;
       const tension = Math.max(0, 1 - (HALF_L - Math.abs(bp.x)) / (30 * SCALE));
       audio.update(dt, tension);
@@ -759,7 +886,8 @@ function frame(now) {
     camera.position.copy(camState.pos);
     camera.lookAt(camState.pos.x - 1.5, 1.4, camState.pos.z - 15);
     if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
-    for (const v of views) { v.setFirstPerson(false); v.update(camera, false, demo.ball.pos, now / 1000, 0); }
+    sceneTime += dt;
+    for (const v of views) { v.setFirstPerson(false); v.update(camera, false, demo.ball.pos, sceneTime, 0); }
     drawBall(demo.ball, 1, dt);
   }
   input.endFrame();

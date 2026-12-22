@@ -2,7 +2,7 @@ import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
 import { Ball, solveElevation } from './ball.js';
 import { Player, ROLE } from './player.js';
 import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
-import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION } from './tactics.js';
+import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt } from './tactics.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, PEN_SPOT, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, G, SIM_DT, setArena,
@@ -26,7 +26,7 @@ const tmpB = new V3();
 
 export class Match {
   constructor(opts = {}) {
-    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, seed: 7, clubs: null, autoSwitch: false,
+    this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, position: 'ST', seed: 7, clubs: null, autoSwitch: false,
       arena: 'full', // 'full' (11-a-side) | 'cage' (5-a-side, walls)
       practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
       stickyBall: false, // true: the ball stays at the dribbler's feet
@@ -82,8 +82,7 @@ export class Match {
     }
     this.human = null;
     if (this.opts.humanTeam !== null && this.opts.humanTeam !== undefined) {
-      const t = this.teams[this.opts.humanTeam];
-      this.setHuman(this.striker(t));
+      this.setHuman(this.atPosition(this.opts.position));
     }
     this.kickoffTeam = 0;
     this.setupKickoff(0);
@@ -91,6 +90,12 @@ export class Match {
 
   // Slot 9 is the striker in every formation; the cage's is the last slot.
   striker(team) { return team.players.find((p) => p.index === (this.cage ? 4 : 9)) || team.players[team.players.length - 1]; }
+
+  /** Your player for a position such as 'LB'; the striker if there is no such thing. */
+  atPosition(position) {
+    const t = this.teams[this.opts.humanTeam];
+    return (position !== 'GK' && playerAt(t.players, position, this.cage)) || this.striker(t);
+  }
 
   // One predicted ball trajectory per tick, shared by all AI queries.
   predictBall(t, out = new V3()) {
