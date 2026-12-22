@@ -7,6 +7,7 @@ import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
 const SKINS = ['#bb805a', '#89583d'];
+const SKIN_MIX = [SKINS[0], SKINS[0], SKINS[1]]; // about two in three have the lighter one
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
 const DARK_SKIN = SKINS[1], DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
@@ -373,7 +374,7 @@ export class PlayerView {
     const art = (isGK ? club.gkArt : club.art) || null, plain = isGK && art ? art.colours : club; // art: a kit from a file
     const shortsColor = isGK && !art ? club.gk : plain.shorts; // keepers are one colour from head to toe
     const socksColor = isGK && !art ? club.gk : plain.socks;
-    const skinColor = pick(SKINS, 1.3);
+    const skinColor = pick(SKIN_MIX, 1.3);
     const hairColor = pick(skinColor === DARK_SKIN ? DARK_HAIR : HAIR, 2.1);
     const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
     this.skinColor = skinColor;
