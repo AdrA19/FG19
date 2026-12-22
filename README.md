@@ -2,17 +2,13 @@
 
 An original football game (11-a-side, 5-a-side cage and practice) for the browser, built around a **first-person mode**: you see the match through your player's eyes, aim with a crosshair that is always on screen, and control one player at a time: you are always the player closest to the ball, or stay with one player in the position you like. A classic broadcast camera is there too.
 
-Plain static files, no build step, so it runs straight from **GitHub Pages**.
+This is the `source` branch: what the game is made from. The `main` branch holds only the finished game, one `index.html`, and is what **GitHub Pages** serves.
 
 ## Play
 
-- **Online:** enable GitHub Pages for this repo (see below), then open `https://<user>.github.io/<repo>/`.
-- **Offline:** open the online version once while connected; after that it also starts without internet. Your browser's *Install* or *Add to Home Screen* puts it with your apps. (New files must be listed in `sw.js`; a test checks this.)
-- **Locally:** serve the folder over HTTP (ES modules don't load from `file://`):
-  ```bash
-  python3 -m http.server 8000
-  ```
-  then open http://localhost:8000.
+- **Online:** https://adra19.github.io/FG19/
+- **Offline:** open the online version once while connected; after that it also starts without internet. Your browser's *Install* or *Add to Home Screen* puts it with your apps.
+- **From the source files:** `npm start`, then open http://localhost:8000/game.html.
 
 ## Controls
 
@@ -115,7 +111,15 @@ npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
 
 ## Deploying to GitHub Pages
 
-The site is plain static files served from the repository root: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. Every push to `main` republishes it. The `Tests` workflow runs `npm test` on every push and pull request.
+GitHub Pages serves the root of `main`. Work here, on `source`, then put the result on `main`:
+
+```bash
+npm run single && npm test
+git worktree add ../site main
+node site.mjs ../site   # then commit and push in ../site
+```
+
+Never merge `main` into this branch or this branch into `main`: `main` has none of these files. The `Tests` workflow runs `npm test` on every push here.
 
 ## Cards, VAR, injuries and the bench
 

@@ -1,8 +1,7 @@
 name: Tests
 
-# The site itself is published by GitHub Pages ("Deploy from a branch"),
-# which serves the repository root as-is. This workflow only runs the
-# headless simulation tests on every push and pull request.
+# GitHub Pages serves the `main` branch, which holds only the finished game.
+# This runs the headless tests on every push of the source.
 on:
   push:
   pull_request:
