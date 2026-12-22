@@ -13,7 +13,7 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
-      if (!e.repeat) this.pressed.add(e.code);
+      if (!e.repeat && !(e.code === 'Tab' && (e.altKey || e.ctrlKey || e.metaKey))) this.pressed.add(e.code); // Alt+Tab is for leaving
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });

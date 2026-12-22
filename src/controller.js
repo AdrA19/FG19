@@ -146,7 +146,7 @@ export class HumanController {
     this.takeOver();
     this.context = this.readContext(h);
 
-    if (fps && inp.hit('KeyZ')) this.locked = !this.locked;
+    if (fps && inp.hit('Tab')) this.locked = !this.locked;
     this.follows = fps && this.locked && this.ballToWatch(h);
     if (this.follows) this.watchBall(h, dt);
     else if (fps) {

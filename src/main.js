@@ -434,6 +434,7 @@ function toggleTactics(on) {
 addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
   if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) input.lock(true); // back from a pause: moving takes the mouse again
+  if (e.code === 'Tab' && !paused && !tacticsOpen && !beforeKickoff && !replay.on && match.state !== 'fulltime') e.preventDefault(); // playing, it locks on to the ball; in menus it still moves between buttons
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
   if (beforeKickoff) { if (e.code === 'Escape') show(origin()); return; }

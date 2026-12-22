@@ -315,16 +315,16 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
-// Z keeps your eyes on the ball until you press it again; with the ball at your feet you look where you like.
+// Tab keeps your eyes on the ball until you press it again; with the ball at your feet you look where you like.
 {
-  const s = setup(), z = () => { s.inp.pressed.add('KeyZ'); s.tick(); };
+  const s = setup(), tab = () => { s.inp.pressed.add('Tab'); s.tick(); };
   const off = () => { const e = s.c.eye(), d = s.c.lookDir(), b = s.m.ball.pos, x = b.x - e.x, y = b.y - e.y, q = b.z - e.z; return Math.acos(Math.min(1, (x * d.x + y * d.y + q * d.z) / Math.hypot(x, y, q))); };
   const roll = (x, z0) => { s.m.ball.reset(s.h.pos.x + x, s.h.pos.z + z0); s.m.ball.vel.set(0, 0, 6); };
   roll(-15, 4); s.tick(20); check(off() > 1, 'unlocked: your own view');
-  z(); s.tick(40); check(off() < 0.08, `locked: eyes on the ball (${off().toFixed(2)})`);
+  tab(); s.tick(40); check(off() < 0.08, `locked: eyes on the ball (${off().toFixed(2)})`);
   s.inp.mouse.dx = 300; s.tick(5); s.inp.mouse.dx = 0; check(off() < 0.08, 'the mouse does not pull you off it');
   give(s.m, s.h); s.inp.mouse.dx = 100; const yaw = s.c.yaw; s.tick(3); s.inp.mouse.dx = 0; check(Math.abs(s.c.yaw - yaw) > 0.3, 'your ball: look freely');
-  s.m.ball.owner = null; z(); roll(15, -9); s.m.ball.vel.set(0, 0, 0); const was = s.c.yaw; s.tick(20); check(Math.abs(s.c.yaw - was) < 0.01, 'pressed again: unlocked');
+  s.m.ball.owner = null; tab(); roll(15, -9); s.m.ball.vel.set(0, 0, 0); const was = s.c.yaw; s.tick(20); check(Math.abs(s.c.yaw - was) < 0.01, 'pressed again: unlocked');
 }
 // Taking over someone who has just jumped for the ball: they come down, you only jump when you say so.
 {
