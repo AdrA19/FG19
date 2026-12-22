@@ -62,7 +62,7 @@ export const LAYOUTS = { lying: { from: lying, collar: [341, 193], cuff: [25, 40
 export const SIZES = { shirt: [1024, 512], sleeves: [512, 128], shorts: [512, 256], socks: [256, 256] };
 
 // Spots with cloth in one layout and nothing in the other.
-const LYING = [[60, 190], [60, 155], [40, 205], [470, 150], [490, 200], [180, 320]], STANDING = [[280, 330], [100, 135], [480, 300], [475, 335], [8, 470], [500, 490]];
+const LYING = [[60, 190], [60, 155], [40, 205], [470, 150], [490, 200], [470, 190]], STANDING = [[280, 330], [100, 135], [480, 300], [475, 335], [8, 470], [500, 490]];
 /** Which way this sheet is laid out. */
 export function layoutOf(data, n) {
   const at = ([x, y]) => (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4, spots = [...LYING, ...STANDING].map(at);
@@ -73,11 +73,17 @@ export function layoutOf(data, n) {
   if (!stands && lies > 3) return 'lying';
   // No empty space to go by, as when something is painted behind the pieces.
   // The older layout is the same left and right, the newer one above and below.
-  const unlike = (a, b) => { const i = at(a), j = at(b); return Math.min(120, Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) + Math.abs(data[i + 2] - data[j + 2])); };
-  let across = 0, down = 0, n1 = 0, n2 = 0;
-  for (let x = 76; x < 255; x += 4) for (let y = 120; y < 376; y += 4) { across += unlike([x, y], [511 - x, y]); n1++; }
-  for (let x = 140; x < 500; x += 4) for (let y = 120; y < 193; y += 4) { down += unlike([x, y], [x, 387 - y]); n2++; }
-  return across / n1 < Math.min(45, down / n2) ? 'standing' : 'lying';
+  // In blocks of 16, so that small print and thin stripes don't count.
+  const blocks = Array.from({ length: 1024 }, (_, k) => {
+    const sum = [0, 0, 0];
+    for (let y = 2; y < 16; y += 4) for (let x = 2; x < 16; x += 4) { const i = at([(k % 32) * 16 + x, (k >> 5) * 16 + y]); for (let c = 0; c < 3; c++) sum[c] += data[i + c] / 16; }
+    return sum;
+  });
+  const unlike = (x, y, x2, y2) => Math.min(150, blocks[y * 32 + x].reduce((t, v, c) => t + Math.abs(v - blocks[y2 * 32 + x2][c]), 0));
+  let across = 0, down = 0;
+  for (let x = 0; x < 16; x++) for (let y = 17; y < 32; y++) across += unlike(x, y, 31 - x, y) / 240;
+  for (let x = 9; x < 31; x++) for (let y = 8; y < 12; y++) down += unlike(x, y, x, 23 - y) / 88;
+  return across < down / 2 ? 'standing' : 'lying';
 }
 
 /** One part as pixels. `data`: the sheet, n x n, four bytes a pixel. */

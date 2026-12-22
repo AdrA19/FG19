@@ -38,7 +38,7 @@ for (const empty of [[0, 0, 0, 0], [255, 255, 255, 255]]) {
 }
 { // Something painted behind the pieces: no empty space to tell by.
   const full = (f) => { const d = new Uint8ClampedArray(512 * 512 * 4); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) d.set([...f(x, y), 255], (y * 512 + x) * 4); return d; };
-  const stripes = (k) => (Math.floor(k / 9) % 2 ? [200, 30, 60] : [230, 230, 235]);
+  const stripes = (k) => (Math.floor(k / 40) % 2 ? [200, 30, 60] : [230, 230, 235]);
   check(layoutOf(full((x, y) => stripes(Math.abs(x - 255.5) + y)), 512) === 'standing', 'a full sheet in the older layout is not known');
   check(layoutOf(full((x, y) => stripes(Math.abs(y - 193.5) + x)), 512) === 'lying', 'a full sheet in the newer layout is not known');
 }
