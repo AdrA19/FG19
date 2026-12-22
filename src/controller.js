@@ -201,6 +201,8 @@ export class HumanController {
       else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
     }
     if (m.human !== h) { this.path.length = 0; return; } // switched: the new player takes over next frame
+    // Holding the shot button as they win the ball: that is Pressure now.
+    if (this.charge?.slot === 0 && this.context === 'defend' && m.ball.owner) { this.charge = null; this.held = 0; h.input.pressing = true; }
     // Still held after a restart, a slide or losing the ball again: carry on.
     if (!this.press && this.held !== null && !this.charge && this.context === 'defend') this.press = { slot: this.held, near: 0 };
     if (this.press) this.updatePress(h, dt, fps);

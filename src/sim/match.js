@@ -311,7 +311,7 @@ export class Match {
       if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; }
       const wasSliding = p.slide > 0;
       p.step(dt, this.ball.owner === p);
-      if (wasSliding && p.slide <= 0) p.stun = p.isHuman && p.input.pressing ? 0.12 : 0.45;
+      if (wasSliding && p.slide <= 0) p.stun = !p.isHuman ? 0.45 : p.input.sprint ? 0 : p.input.pressing ? 0.12 : 0.45;
     }
     // Player–player collisions
     const ps = this.players;
@@ -739,7 +739,7 @@ export class Match {
       else this.looseBall(p, 0.7);
       return true;
     }
-    p.stun = 0.45;
+    p.stun = p.isHuman && p.input.sprint ? 0 : 0.45; // holding Sprint you run straight on
     if (fromBehind && this.rng() < (this.cage ? 0.06 : 0.3)) this.foul(p, o); // street rules in the cage
     return false;
   }

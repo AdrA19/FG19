@@ -118,6 +118,32 @@ for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   check(!s.c.press, 'letting go stops the pressure');
 }
 
+// With Shift held you sprint straight on after a missed tackle or a slide.
+for (const move of ['miss', 'slide']) {
+  const s = setup();
+  s.foe.pos.set(1.2, 0, 0); give(s.m, s.foe, -0.3); s.tick();
+  s.inp.press('KeyW'); s.inp.press('ShiftLeft'); s.tick(2);
+  if (move === 'miss') { const rng = s.m.rng; s.m.rng = () => 0.999; check(!s.m.tackle(s.h), 'this tackle should miss'); s.m.rng = rng; } else {
+    s.foe.pos.set(-40, 0, 25); s.m.ball.reset(-30, 20);
+    s.m.slideTackle(s.h);
+    for (let i = 0; i < 80 && s.h.slide > 0; i++) s.tick();
+  }
+  check(s.h.stun <= 0, `${move} should not freeze you while sprinting`);
+  s.foe.pos.set(-40, 0, 25); s.m.ball.reset(-30, 20);
+  s.tick(30);
+  check(s.h.input.sprint && s.h.vel.lenXZ() > 6.5, `no sprint after ${move}: ${s.h.vel.lenXZ().toFixed(1)} m/s`);
+}
+
+// Holding the first button as they win the ball becomes Pressure, not a shot.
+{
+  const s = setup();
+  give(s.m, s.m.teams[0].players[5]); s.tick();
+  s.inp.press('KeyJ'); s.tick(5);
+  check(s.c.charge, 'waiting for a pass, the button charges a first-time shot');
+  s.foe.pos.set(12, 0, 0); give(s.m, s.foe, -0.5); s.tick(3);
+  check(s.c.press && !s.c.charge && s.h.input.pressing, 'holding on should press once they have it');
+}
+
 // Holding pressure brings the teammates along.
 {
   const spread = (pressing) => {

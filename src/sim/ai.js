@@ -390,8 +390,9 @@ export function thinkTeam(m, team, dt) {
     cover = presser ? ai[1]?.p : ai[0]?.p;
     const T = team.tactics;
     const ballL = b.pos.x * dir;
-    if (rally && owner) {
-      // The two nearest go: one at the ball, one across the easy pass.
+    if (rally) {
+      // The three nearest go, and keep going while it is passed around: one goal
+      // side, one from the other side, one across the easy pass.
       presser = ai[0]?.p; presser2 = ai[1]?.p; cover = ai[2]?.p;
     } else if (owner && presser) {
       // How far up the pitch do we hunt the ball?
@@ -400,7 +401,7 @@ export function thinkTeam(m, team, dt) {
     }
     if (!rally && owner && T.press === 2 && presser) { presser2 = cover; cover = ai[2]?.p; }
     if (owner && owner.holding) presser = cover = presser2 = null; // give the keeper room
-    if (!owner) cover = null; // loose ball: just the closest goes
+    if (!owner && !rally) cover = null; // loose ball: just the closest goes
   }
 
   for (const p of team.players) {
@@ -423,6 +424,17 @@ export function thinkTeam(m, team, dt) {
       continue;
     }
 
+    if (rally && (p === presser2 || p === cover)) {
+      if (owner) {
+        // Close right in; the third stands off a little, on the way back to their goal.
+        const off = p === cover ? 3 : p.pos.distXZ(owner.pos) > 3 ? 1 : 0.6;
+        tmp.set(owner.pos.x + owner.vel.x * 0.25 + dir * off, 0, owner.pos.z + owner.vel.z * 0.25 - Math.sign(owner.pos.z) * (p === cover ? 2 : 0));
+      } else interceptPoint(m, p, tmp);
+      const d = p.pos.distXZ(tmp);
+      moveTo(p, tmp.x, tmp.z, { sprint: d > 2.5, arrive: 0.6, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
+      if (owner && p === presser2 && p.pos.distXZ(owner.pos) < 1.5 && p.tackleCd <= 0 && m.rng() < dt * 1.5) m.tackle(p);
+      continue;
+    }
     if (p === presser2 && owner) {
       // Second presser cuts off the easiest pass back / inside.
       const tx = owner.pos.x - dir * 4, tz = owner.pos.z * 0.6;
@@ -478,8 +490,9 @@ export function thinkTeam(m, team, dt) {
     if (!ours) p.ai.run = 0;
     formationTarget(m, team, p, inPoss || p.ai.run > 0, tmp);
     let mark = null;
-    if (rally && p.role !== ROLE.DEF) { // squeeze up around the ball
-      tmp.x += (b.pos.x - tmp.x) * 0.5; tmp.z += (b.pos.z - tmp.z) * 0.5;
+    if (rally) { // squeeze up around the ball, the back line less so
+      const k = p.role === ROLE.DEF ? 0.25 : 0.6;
+      tmp.x += (b.pos.x - tmp.x) * k; tmp.z += (b.pos.z - tmp.z) * k;
     }
     // Mark nearest attacker when defending in our half
     if (!inPoss && p.role === ROLE.DEF) {
