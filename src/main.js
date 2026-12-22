@@ -553,7 +553,8 @@ function handleEvents() {
       }
       case 'restart':
         if (e.kind === 'kickoff' && match.human) { controller.yaw = match.human.yaw; controller.pitch = -0.08; } // everyone is back in place
-        if (e.kind !== 'kickoff' && e.kind !== 'penalty') toast(e.text, 1.2);
+        if (e.kind === 'kickoff') toast(e.team === 0 ? 'Your kick-off' : `${match.teams[e.team].club.short} kick-off`, 1.6);
+        else if (e.kind !== 'penalty') toast(e.text, 1.2);
         if (e.kind === 'goalkick' && match.lastKick.kind === 'shot' && match.time - match.lastKick.time < 3) audio.ooh(); // just wide
         if (e.kind === 'freekick' && e.team === 1) audio.boo();
         if (e.kind === 'penalty') audio.react(1);
