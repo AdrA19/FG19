@@ -66,12 +66,7 @@ In Settings and on the pause screen:
 
 ## Ball control
 
-Pick it in Settings, or change it mid-match on the pause screen. It applies to both teams.
-
-- **Normal** (default): the ball sticks to your feet until you kick it or get tackled.
-- **Advanced**: every touch is loose, as below.
-
-**Advanced dribbling is touch-based:** the ball isn't stuck to your feet. Each touch knocks it ahead in the direction you're moving and it rolls freely until you reach it again. Jogging gives a normal touch, **Shift** pushes it further (fast but easy to lose), **X** keeps it tight, and letting go of the movement keys traps it under your foot. Anyone, teammate or opponent, who gets a foot to it first can play it.
+The ball sticks to your feet until you kick it or get tackled. **X** keeps it extra tight.
 
 The **touch cam** (a small over-the-shoulder view) pops up when the ball is at your feet but out of your first-person view.
 

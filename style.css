@@ -182,6 +182,10 @@ kbd { font-family: var(--font); font-size: 10.5px; font-weight: 700; color: var(
 }
 
 /* ------------------------------------------------------------ menus */
+/* Only the explanation of the chosen option */
+.switch-note span { display: none; }
+.row:has([data-v=smart].on) + .switch-note [data-is=smart], .row:has([data-v=manual].on) + .switch-note [data-is=manual],
+.row:has([data-v=off].on) + .switch-note [data-is=off] { display: inline; }
 /* Rows that only apply to some modes */
 body:not([data-mode=practice]) [data-show=practice], body[data-mode=practice] [data-show="match cage"],
 body:not([data-playing=practice]) .practice-only, body:not([data-playing=practice]) #t-ball,

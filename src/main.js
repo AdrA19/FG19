@@ -29,7 +29,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', ballControl: 'normal', volume: 0.6, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, view: 'fps', switching: 'smart', position: 'ST', half: 240, difficulty: 'pro', home: 0, away: 1 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
@@ -186,7 +186,7 @@ function startMatch(forLeague = false) {
   clearViews(); demo = null;
   setVenue();
   match = new Match({
-    arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null, stickyBall: settings.ballControl !== 'advanced',
+    arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null, stickyBall: true,
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
@@ -372,7 +372,6 @@ function initMenu() {
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'pixelSize') resize();
-        if (key === 'ballControl' && match) match.opts.stickyBall = settings.ballControl !== 'advanced';
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); }
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
       });

@@ -155,12 +155,9 @@
         <div id="settings-form">
         <div class="row menu-only"><label>View</label>
           <div class="seg" data-opt="view"><button data-v="fps">First person</button><button data-v="broadcast">Broadcast</button></div></div>
-        <div class="row"><label>Ball control</label>
-          <div class="seg" data-opt="ballControl"><button data-v="normal">Normal</button><button data-v="advanced">Advanced</button></div></div>
-        <p class="note"><b>Normal:</b> the ball sticks to your feet. <b>Advanced:</b> every touch is loose, so you have to control it.</p>
         <div class="row"><label>Player switching</label>
           <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
-        <p class="note"><b>Smart:</b> you’re always the player closest to the ball. <b>Manual:</b> only when you press Switch. <b>One player:</b> play one position all match and call for the ball.</p>
+        <p class="note switch-note"><span data-is="smart">You’re always the player closest to the ball.</span><span data-is="manual">You only change player when you press Switch.</span><span data-is="off">Play one position all match and call for the ball.</span></p>
         <div class="row solo-only"><label>Your position</label><div class="seg" id="positions"></div></div>
         <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
         <div class="row"><label>Theme</label>
