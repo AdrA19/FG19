@@ -47,7 +47,7 @@ export class Audio {
     const ctx = given || new AC();
     this.ctx = ctx; this.given = !!given;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.6;
+    this.master.gain.value = 1;
     // A goal, the crowd and the net at once must not crackle: above 0.7 it bends
     // instead of cutting off. (A compressor here would swallow every kick.)
     const half = ctx.createGain(), limit = ctx.createWaveShaper();
@@ -88,7 +88,8 @@ export class Audio {
   /** The page went out of sight, or came back. */
   sleep(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
 
-  setVolume(all, effects) { if (this.master) { this.master.gain.value = all; this.effects.gain.value = effects; } }
+  /** Of everything but the music. */
+  setVolume(v) { if (this.effects) this.effects.gain.value = v; }
 
   /**
    * Play one version of a sound, never the same twice running.

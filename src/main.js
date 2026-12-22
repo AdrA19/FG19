@@ -37,9 +37,15 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, effects: 1, playlist: 'both', shuffle: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
+if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
+  const was = (v) => Math.round(v * settings.volume * 20) / 20;
+  settings.playlistVolume = settings.music = was(settings.music);
+  settings.effects = was(loadSettings().effects ?? 1);
+  delete settings.volume;
+}
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
@@ -231,7 +237,7 @@ function updateMusic() {
   audio.music.chip = pixelMode();
   const mine = playlist.some && (settings.playlist === 'both' || settings.playlist === (running ? 'match' : 'home')), cage = running && match.cage;
   playlist.shuffle = settings.shuffle;
-  playlist.setLevel(mine ? settings.music * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
+  playlist.setLevel(mine ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
   audio.samba(mine || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
   audio.music.setLevel(mine || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
@@ -332,14 +338,18 @@ const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.sc
 
 function setPaused(on) {
   if (!running || (on && match.state === 'fulltime')) return;
-  paused = on;
+  paused = on; pausedAt = performance.now();
   input.releaseAll();
   $('pause').classList.toggle('hidden', !on);
   if (on) { audio.hush(); input.unlock(); $('pause-settings').append($('settings-form')); syncSettings(); }
-  else if (viewMode === 'fps') input.lock();
+  else if (viewMode === 'fps') input.lock(true);
 }
+let pausedAt = 0;
+/** Esc pauses and goes back. In first person the browser may use the same press to let go of the mouse, which pauses too: that is one press, not two. */
+const escape = () => { if (!paused || performance.now() - pausedAt > 250) setPaused(!paused); };
 
 input.onLockChange = (locked) => {
+  if (locked && (paused || tacticsOpen)) { input.unlock(); return; } // it came too late
   if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && match.state !== 'fulltime') setPaused(true);
 };
 let tacticsOpen = false, beforeKickoff = false;
@@ -395,12 +405,13 @@ function toggleTactics(on) {
     else if (match.state === 'halftime') { halfTimeOf = match; match.stateTime = 9; } // straight on with it
     paused = false;
     tutorial?.event({ type: 'plan' });
-    if (viewMode === 'fps') input.lock();
+    if (viewMode === 'fps') input.lock(true);
   }
 }
 
 addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
+  if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) input.lock(true); // back from a pause: moving takes the mouse again
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
   if (beforeKickoff) { if (e.code === 'Escape') show(leagueGame ? 'league' : 'home'); return; }
@@ -411,13 +422,14 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'KeyF' && !paused) filmReplay(false);
     else if (e.code === 'KeyM' && !paused) filmReplay(true);
     else if (['KeyR', 'Space', 'Enter'].includes(e.code) && !paused && !e.repeat) endReplay();
-    else if (e.code === 'KeyP' || (e.code === 'Escape' && viewMode !== 'fps')) setPaused(!paused);
+    else if (e.code === 'KeyP') setPaused(!paused);
+    else if (e.code === 'Escape') escape();
     return;
   }
   if (e.code === 'KeyR' && !paused && !e.repeat) { watchReplay(); return; }
   const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
-  if (e.code === 'Escape' && viewMode !== 'fps') setPaused(!paused);
+  if (e.code === 'Escape') { escape(); return; }
   if (e.code === 'KeyP') setPaused(!paused);
   if (e.code === 'KeyB' && !paused) match.newBall();
   if (e.code === 'KeyN' && !paused) tutorial?.skip();
@@ -637,7 +649,7 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('vol', 'volume'); bind('music', 'music'); bind('effects', 'effects'); bind('shuffle', 'shuffle', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('shuffle', 'shuffle', 'checked', Boolean);
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   $('songs-next').addEventListener('click', () => playlist.next());
@@ -661,9 +673,9 @@ function drawPositions() {
     },
   });
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('vol').value = settings.volume; $('music').value = settings.music; $('effects').value = settings.effects; $('shuffle').checked = settings.shuffle; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('vol'), $('music'), $('effects')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
-function applySettings() { audio.setVolume(settings.volume, settings.effects); }
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('shuffle').checked = settings.shuffle; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function applySettings() { audio.setVolume(settings.effects); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
 

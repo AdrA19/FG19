@@ -30,7 +30,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, volume, music, effects, your playlist) |
+| Esc / P | Pause, and back to the match (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, music, effects, your playlist) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
@@ -103,9 +103,10 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
-
-**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Volume, music and effects each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both; they are kept in your browser and never sent anywhere.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
+- `FG19.html`: the whole game packed into one file. Download it and open it, no server or connection needed. `npm run single` makes it again after a change (`single.mjs`; the tests fail if it is an old one).
+
+**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both; they are kept in your browser and never sent anywhere.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly

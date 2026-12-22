@@ -20,7 +20,7 @@ export class Input {
     addEventListener('blur', () => this.releaseAll());
     // The click that only catches the mouse is not a shot. (Where it can't be caught, every click plays.)
     this.catching = () => false; this.noLock = false;
-    document.addEventListener('pointerlockerror', () => { this.noLock = true; });
+    document.addEventListener('pointerlockerror', () => { if (!this.quiet) this.noLock = true; });
     el.addEventListener('mousedown', (e) => { if (this.catching() && !this.noLock) { e.preventDefault(); return; } this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
     // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
@@ -52,8 +52,10 @@ export class Input {
     this.stick.x = this.stick.y = 0; this.stick.sprint = false;
   }
 
-  lock() {
+  /** quiet: only a try. For a moment after Esc browsers say no, which doesn't mean they never will. */
+  lock(quiet = false) {
     if (this.touch || !this.el.requestPointerLock) return;
+    this.quiet = quiet;
     const plain = () => { try { const r = this.el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* needs a user gesture */ } };
     try {
       const r = this.el.requestPointerLock({ unadjustedMovement: true });
