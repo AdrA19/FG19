@@ -560,11 +560,11 @@ function updateCamera(dt) {
   }
 }
 
-// A faint line along the path of the kick you are charging.
+// A see-through line along the path of the kick you are charging.
 // Drawn over everything, so nothing hides it.
 const PATH_N = 40;
 const pathLine = new THREE.Group();
-const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.65, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
 ribbon.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_N * 6), 3));
 ribbon.geometry.setIndex(Array.from({ length: PATH_N - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
 ribbon.frustumCulled = false;
