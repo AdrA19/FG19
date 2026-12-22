@@ -52,13 +52,14 @@ export class Match {
     this.stateTime = 0;
     this.events = [];
     this.players = [];
-    this.goals = []; // { team, index, minute }: index is null for an own goal
+    this.goals = []; // { team, index, minute, name, assist }: index is null for an own goal, and name whose it was
+    this.cards = []; // { team, color, name, minute }
     this.lastKick = { time: -10, player: null, kind: null };
     this.passTarget = null;
     this.passRequest = null; // {player, time} human calling for the ball
     this.offsideFlags = new Set();
     this.restart = null;
-    this.stats = [{ shots: 0, onTarget: 0, passes: 0, possession: 0 }, { shots: 0, onTarget: 0, passes: 0, possession: 0 }];
+    this.stats = [0, 1].map(() => ({ shots: 0, onTarget: 0, passes: 0, possession: 0, fouls: 0 }));
 
     this.teams = [0, 1].map((id) => ({
       id,
@@ -504,6 +505,8 @@ export class Match {
   }
 
   touch(p) {
+    const before = this.ball.lastTouch;
+    if (before && before !== p) this.fedBy = { player: before, name: before.name, time: this.time }; // an assist, if a goal comes of it
     this.ball.lastTouch = p;
   }
 
@@ -766,6 +769,8 @@ export class Match {
     this.emit('kick', { player: p, strength: speed, kind });
 
     if (isRestart) {
+      this.fedBy = null;
+      this.freeKick = this.restart.type === 'freekick' ? { team: p.team, time: this.time } : null;
       this.state = 'play';
       this.stateTime = 0;
       this.restart = null;
@@ -857,7 +862,7 @@ export class Match {
       const cx = gk.pos.x, cz = gk.pos.z;
       const diving = gk.dive > 0;
       const reachH = diving ? 1.45 : 0.85;
-      const top = diving ? 2.2 : 2.45 + gk.pos.y;
+      const top = diving ? 2.2 + gk.pos.y * 0.6 : 2.45 + gk.pos.y;
       const dh = Math.hypot(b.pos.x - cx, b.pos.z - cz);
       if (dh < reachH && b.pos.y < top && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
@@ -958,7 +963,8 @@ export class Match {
     this.countOnTarget(teamId);
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
-    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute });
+    const f = this.fedBy, assist = scorer && f && f.player !== scorer && f.player.team === teamId && this.time - f.time < 10 ? f.name : null;
+    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, name: this.ball.lastTouch?.name ?? null, assist });
     if (scorer) scorer.goals++;
     this.goalCheck = goalReview(this, teamId, scorer);
     this.emit('goal', { team: teamId, scorer, own: !scorer });

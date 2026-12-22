@@ -30,6 +30,7 @@ function deserves(m, by, on, { slide, hadBall }, inBox) {
 export function foul(m, by, on, how = {}) {
   if (m.state !== 'play') return;
   m.emit('whistle', {});
+  m.stats[by.team].fouls++;
   const at = on.pos.clone();
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
@@ -63,6 +64,7 @@ function book(m, p, card) {
   if (!card) return;
   const team = m.teams[p.team], second = card === 'yellow' && p.yellow > 0;
   const off = (card === 'red' || second) && team.players.length > FEWEST;
+  m.cards.push({ team: p.team, color: off ? 'red' : 'yellow', name: p.name, minute: m.minute });
   m.emit('card', { team: p.team, color: off ? 'red' : 'yellow', second: second && off, name: p.name, number: p.number, attrs: p.attrs, mine: p.isHuman });
   if (off) sendOff(m, p); else p.yellow = 1;
 }

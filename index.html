@@ -146,10 +146,10 @@
         </div>
     </section>
 
-    <section class="sheet" data-for="plan">
+    <section class="sheet wide" data-for="plan">
         <h2>Game plan</h2>
         <p class="note">Your teammates follow this in every match. Press T to change it while you play.</p>
-        <div id="menu-tactics" class="tactics-form"></div>
+        <div class="sheet-cols"><div id="menu-pitch" class="team-pitch"></div><div id="menu-tactics" class="tactics-form"></div></div>
     </section>
 
     <section class="sheet" data-for="settings">
@@ -222,13 +222,18 @@
   </div>
 
   <div id="tactics" class="overlay hidden" data-tab="plan">
-    <div class="panel">
-      <h2>Tactics</h2>
+    <div class="panel team-sheet">
+      <h2 id="tactics-title">Tactics</h2>
       <p class="sub" id="tactics-score"></p>
-      <div class="seg" id="tactics-tabs"><button data-tab="plan" class="on">Game plan</button><button data-tab="players">Players and bench</button></div>
-      <div id="game-tactics" class="tactics-form"></div>
-      <div id="game-squad"></div>
-      <button id="tactics-close" class="primary">Back to the match</button>
+      <div class="sheet-cols">
+        <div id="game-pitch" class="team-pitch"></div>
+        <div>
+          <div class="seg" id="tactics-tabs"><button data-tab="plan" class="on">Game plan</button><button data-tab="players">Bench</button></div>
+          <div id="game-tactics" class="tactics-form"></div>
+          <div id="game-squad"></div>
+        </div>
+      </div>
+      <div class="sheet-end"><button id="tactics-back" class="secondary">Back to the menu</button><button id="tactics-close" class="primary">Back to the match</button></div>
     </div>
   </div>
 
@@ -236,6 +241,8 @@
     <div class="panel">
       <h2>Full time</h2>
       <div id="result-score"></div>
+      <div id="result-events"></div>
+      <p id="result-best"></p>
       <table id="result-stats" class="controls"></table>
       <p id="result-league" class="note"></p>
       <button id="again" class="primary">Play again</button>

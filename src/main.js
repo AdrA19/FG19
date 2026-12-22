@@ -17,7 +17,7 @@ import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { renderTacticsForm } from './tacticsUI.js';
-import { renderSquad } from './squadUI.js';
+import { renderSquad, renderShape } from './squadUI.js';
 import { newLeague, nextSeason, isLeague, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { defaultTactics, positionName, playerAt, FORMATIONS, CAGE_FORMATION, describe, MENTALITY } from './sim/tactics.js';
@@ -220,7 +220,11 @@ let bookingFor = 0, booked = null, varFor = 0; // seconds the card and the VAR b
 const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
-function startMatch(forLeague = false) {
+/** Pick your side and plan first, then kick off. Practice starts at once. */
+function prepareMatch(forLeague = false) {
+  startMatch(forLeague, forLeague === true || settings.mode !== 'practice');
+}
+function startMatch(forLeague = false, plan = false) {
   const f = forLeague === true && league ? fixture(league) : null;
   leagueGame = !!f;
   const clubs = f ? [CLUBS[league.club], CLUBS[f.home === league.club ? f.away : f.home]] : pickedClubs();
@@ -252,9 +256,10 @@ function startMatch(forLeague = false) {
   running = true; paused = false;
   audio.start(); audio.setVolume(settings.volume);
   audio.stands = !match.cage && !match.opts.practice;
+  camState.cut = true;
+  if (plan) { beforeKickoff = true; toggleTactics(true); return; }
   audio.whistle();
   if (viewMode === 'fps') input.lock();
-  camState.cut = true;
 }
 
 /** Teams in scoreboard order: home side first. */
@@ -274,7 +279,19 @@ function setPaused(on) {
 input.onLockChange = (locked) => {
   if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && match.state !== 'fulltime') setPaused(true);
 };
-let tacticsOpen = false;
+let tacticsOpen = false, beforeKickoff = false;
+let halfTimeOf = null; // the match whose half-time talk has been given
+function tacticsTab(tab) {
+  $('tactics').dataset.tab = tab;
+  for (const b of $('tactics-tabs').children) b.classList.toggle('on', b.dataset.tab === tab);
+}
+/** The changes made before kick-off, all in place at once and without a word. */
+function kickOff() {
+  beforeKickoff = false;
+  for (const e of match.drainEvents()) if (e.type === 'squad') squadChanged(e);
+  match.setupKickoff(0);
+  audio.whistle();
+}
 function applySwitching() {
   match.opts.autoSwitch = settings.switching === 'smart';
   match.opts.playerLock = settings.switching === 'off';
@@ -290,14 +307,24 @@ function toggleTactics(on) {
     paused = true;
     audio.hush();
     input.unlock();
-    $('tactics-score').textContent = `${scoreLine()} · ${match.minute}'`;
-    renderSquad($('game-squad'), match);
+    const interval = match.state === 'halftime';
+    $('tactics-title').textContent = beforeKickoff ? 'Before kick-off' : interval ? 'Half time' : 'Tactics';
+    $('tactics-score').textContent = beforeKickoff ? board().map((t) => t.club.name).join(' v ') : interval ? scoreLine() : `${scoreLine()} · ${match.minute}'`;
+    $('tactics-close').textContent = beforeKickoff ? 'Kick off' : interval ? 'Start the second half' : 'Back to the match';
+    $('tactics-back').classList.toggle('hidden', !beforeKickoff);
+    tacticsTab('plan');
+    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, 0, () => tacticsTab('players'));
     renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, (patch) => {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
+      if (patch.formation) redraw();
       Object.assign(settings.tactics, patch); saveSettings();
     });
+    $('tactics').firstElementChild.scrollTop = 0;
+    if (beforeKickoff || interval) $('tactics-close').focus({ preventScroll: true });
   } else {
+    if (beforeKickoff) kickOff();
+    else if (match.state === 'halftime') { halfTimeOf = match; match.stateTime = 9; } // straight on with it
     paused = false;
     if (viewMode === 'fps') input.lock();
   }
@@ -306,6 +333,7 @@ function toggleTactics(on) {
 addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
   if (e.repeat) return; // a key held down is one press
+  if (beforeKickoff) { if (e.code === 'Escape') show(leagueGame ? 'league' : 'home'); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
   if (replay.on) { // the match is standing still: only these keys mean anything
@@ -344,7 +372,7 @@ canvas.addEventListener('click', () => { if (running && !paused && viewMode === 
 /** Leave the match (if any) and open a screen of the menu. */
 function show(screen) {
   const fresh = running || !demo;
-  running = paused = tacticsOpen = false;
+  running = paused = tacticsOpen = beforeKickoff = false;
   $('tactics').classList.add('hidden');
   audio.hush();
   if (replay) replay.on = false;
@@ -360,11 +388,13 @@ function show(screen) {
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   if (screen === 'league') drawLeague();
-  if (screen === 'plan') renderTacticsForm($('menu-tactics'), () => settings.tactics, (patch) => { Object.assign(settings.tactics, patch); saveSettings(); });
+  if (screen === 'plan') renderTacticsForm($('menu-tactics'), () => settings.tactics, (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawShape(); });
+  if (screen === 'plan') drawShape();
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
 const pick = { club: league ? league.club : CLUBS[settings.home] ? settings.home : 0, legs: league ? league.legs : 1 };
+const drawShape = () => renderShape($('menu-pitch'), settings.tactics.formation, CLUBS[settings.home] || CLUBS[0]);
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 const newSeed = () => (Math.random() * 1e9) | 0;
 function startNextSeason() { league = nextSeason(league, newSeed(), pick.legs); saveLeague(); }
@@ -375,7 +405,7 @@ function initLeague() {
     const { club, legs, do: action } = b.dataset;
     if (club) pick.club = Number(club);
     if (legs) pick.legs = Number(legs);
-    if (action === 'play') { startMatch(true); return; }
+    if (action === 'play') { prepareMatch(true); return; }
     if (action === 'start') { league = newLeague({ club: pick.club, legs: pick.legs, seed: newSeed() }); saveLeague(); }
     if (action === 'skip') { playRound(league); saveLeague(); }
     if (action === 'next') startNextSeason();
@@ -395,7 +425,7 @@ function initLeague() {
   }
   $('home-main').addEventListener('click', () => {
     if (!league) show('play');
-    else if (finished(league)) { startNextSeason(); show('league'); } else startMatch(true);
+    else if (finished(league)) { startNextSeason(); show('league'); } else prepareMatch(true);
   });
   $('home-second').addEventListener('click', () => show('league'));
 }
@@ -437,17 +467,17 @@ function initMenu() {
     sel.value = settings[key];
     sel.addEventListener('change', () => { settings[key] = Number(sel.value); saveSettings(); if (!running) startDemo(); });
   }
-  $('start').addEventListener('click', () => startMatch());
+  $('start').addEventListener('click', () => prepareMatch());
   syncMode();
   initLeague();
   for (const b of document.querySelectorAll('#tactics-tabs button')) {
     b.addEventListener('click', () => {
-      $('tactics').dataset.tab = b.dataset.tab;
-      for (const o of b.parentElement.children) o.classList.toggle('on', o === b);
+      tacticsTab(b.dataset.tab);
     });
   }
+  $('tactics-back').addEventListener('click', () => show(leagueGame ? 'league' : 'home'));
   $('tactics-close').addEventListener('click', () => toggleTactics(false));
-  $('again').addEventListener('click', () => { if (leagueGame) show('league'); else startMatch(); });
+  $('again').addEventListener('click', () => { if (leagueGame) show('league'); else prepareMatch(); });
   $('result-home').addEventListener('click', () => show('home'));
   $('resume').addEventListener('click', () => setPaused(false));
   $('replay-angle').addEventListener('click', (e) => { e.currentTarget.blur(); nextAngle(); });
@@ -578,6 +608,17 @@ function handleEvents() {
   match.ball.events.length = 0;
 }
 
+/** Goals count most, then assists; between equals, the winners' and then the earlier one. */
+function playerOfTheMatch() {
+  const points = new Map(), lead = match.teams[0].score - match.teams[1].score;
+  const add = (team, name, n) => { const k = `${team}:${name}`; points.set(k, (points.get(k) || (lead && (lead > 0) === (team === 0) ? 0.5 : 0)) + n); };
+  for (const g of match.goals) {
+    if (g.index !== null) add(g.team, g.name, 2);
+    if (g.assist) add(g.team, g.assist, 1);
+  }
+  const top = [...points].sort((x, y) => y[1] - x[1])[0];
+  return top ? top[0].slice(2) : null;
+}
 function showResult() {
   input.unlock();
   $('result-score').textContent = scoreLine();
@@ -588,7 +629,13 @@ function showResult() {
     ['Shots', a.shots, b.shots],
     ['On target', a.onTarget, b.onTarget],
     ['Passes', a.passes, b.passes],
+    ['Fouls', a.fouls, b.fouls],
   ];
+  // Who scored and who was booked, each side under its own name.
+  const events = [...match.goals.map((g) => ({ ...g, goal: true })), ...match.cards].sort((x, y) => x.minute - y.minute);
+  $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${Math.max(1, e.minute)}'</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}<span>${e.name || 'Goal'}${e.goal && e.index === null ? ' <small>own goal</small>' : e.assist ? ` <small>from ${e.assist}</small>` : ''}</span></li>`).join('')}</ul>`).join('');
+  const best = playerOfTheMatch();
+  $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   $('result-league').textContent = !leagueGame ? '' : finished(league)
     ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;
@@ -1047,6 +1094,7 @@ function frame(now) {
       footSounds();
       // Goals are shown again once the players have celebrated for a moment.
       if (goalAt && match.state !== 'goal') goalAt = null;
+      if (match.state === 'halftime' && match.stateTime > 1.5 && halfTimeOf !== match) { halfTimeOf = match; toggleTactics(true); }
       if (varAt && match.state !== 'var') varAt = null;
       else if (varAt && settings.replays && match.stateTime > 1.1) varReplay();
       if (goalAt && settings.replays && !match.opts.practice && match.time - goalAt.time > 1.8) goalReplay();

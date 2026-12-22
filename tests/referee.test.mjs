@@ -1,6 +1,7 @@
 // Cards, VAR and the bench.
 import assert from 'node:assert/strict';
 import { Match } from '../src/sim/match.js';
+import { V3 } from '../src/sim/vec.js';
 import { HALF_L, BOX_DEPTH } from '../src/sim/constants.js';
 import { VAR_TIME } from '../src/sim/referee.js';
 import { sendOff } from '../src/sim/squad.js';
@@ -122,5 +123,24 @@ for (const over of [0.8, -0.5]) {
 { // street rules: no cards, no VAR
   const m = start({ arena: 'cage' }); m.foul(m.teams[1].players[2], m.teams[0].players[3], { slide: true, hadBall: true });
   assert.equal(m.state, 'restart'); assert.ok(!m.drainEvents().some((e) => e.type === 'card'));
+}
+// The full-time screen: who scored, from whom, and who was booked.
+{
+  const m = start(), [a, b] = [m.teams[0].players[6], m.teams[0].players[9]];
+  m.touch(a); m.touch(b); m.scoreGoal(0);
+  assert.deepEqual([m.goals[0].name, m.goals[0].assist], [b.name, a.name]);
+  m.touch(m.teams[1].players[3]); m.scoreGoal(0); // off a defender
+  assert.deepEqual([m.goals[1].index, m.goals[1].name, m.goals[1].assist], [null, m.teams[1].players[3].name, null]);
+  m.state = 'play'; m.opts.var = false; const by = m.teams[1].players[6], on = m.teams[0].players[6];
+  for (const p of [by, on]) p.pos.set(-10, 0, 0);
+  dice(m, 0.3); m.foul(by, on, { slide: true });
+  assert.deepEqual(m.cards.map((c) => [c.team, c.color, c.name]), [[1, 'yellow', by.name]]); assert.equal(m.stats[1].fouls, 1);
+}
+// Free kicks: a small wall in front of goal, and nobody else crowding the ball.
+for (const [x, z, wall] of [[30, 6, 3], [0, 10, 0], [-20, -12, 0]]) {
+  const m = start(), at = new V3(x, 0, z);
+  m.beginRestart('freekick', 0, at, m.human); run(m, 4);
+  const d = m.teams[1].players.filter((p) => p.role !== 'GK').map((p) => p.pos.distXZ(at));
+  assert.equal(d.filter((q) => q < 11).length, wall, `${wall} in the wall at ${x},${z}`);
 }
 console.log('referee ok');

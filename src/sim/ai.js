@@ -1,6 +1,6 @@
 import { V3, clamp, angleDiff } from './vec.js';
 import { ROLE } from './player.js';
-import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, SCALE as K, SHOOT_SCALE } from './constants.js';
+import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, FK_DIST, SCALE as K, SHOOT_SCALE } from './constants.js';
 
 const tmp = new V3();
 const tmp2 = new V3();
@@ -267,7 +267,7 @@ function keeperThink(m, team, gk, dt) {
         const tk = clamp((gk.pos.x - b.pos.x) / b.vel.x, 0, 2);
         const at = m.predictBall(tk, tmp2);
         const lateral = Math.hypot(at.z - gk.pos.z, 0);
-        if (lateral > 0.9 && tk < 0.75 && gk.onGround) {
+        if (lateral > 0.9 && tk < 0.55 && gk.onGround) { // any sooner and the leap is over before the ball comes
           // Dive!
           const need = clamp((at.z - gk.pos.z) / Math.max(tk, 0.25), -7.5, 7.5);
           gk.diveDir.set((at.x - gk.pos.x) * 0.5, 0, need);
@@ -312,6 +312,38 @@ function keeperThink(m, team, gk, dt) {
   moveTo(gk, tx, tz, { arrive: 1.0, face: faceToward(gk, b.pos.x, b.pos.z) });
 }
 
+/**
+ * Defending a free kick: a wall of three on the near post side if they could
+ * shoot, and everyone else well back, off the ball's way to goal and out of the
+ * passes to feet. `at` is where the shape would put `p`, and is moved.
+ */
+const WALL = 3;
+function giveRoom(m, team, p, at) {
+  const { at: b } = m.restart, gx = -team.attackDir * HALF_L, toGoal = Math.hypot(gx - b.x, b.z);
+  m.restart.wall ||= toGoal > 28 ? [] : team.players.filter((q) => q.role !== ROLE.GK && !q.isHuman)
+    .sort((q, r) => q.pos.distXZ(b) - r.pos.distXZ(b)).slice(0, WALL); // whoever is nearest, settled once
+  const wall = m.restart.wall.indexOf(p);
+  if (wall >= 0) {
+    const tz = Math.sign(b.z || 1) * GOAL_W * 0.25 - b.z, l = Math.hypot(gx - b.x, tz) || 1, ux = (gx - b.x) / l, uz = tz / l, side = (wall - 1) * 0.65;
+    at.set(b.x + ux * (FK_DIST + 0.2) - uz * side, 0, b.z + uz * (FK_DIST + 0.2) + ux * side);
+    return;
+  }
+  // Not in the lane to goal...
+  const ux = (gx - b.x) / toGoal, uz = -b.z / toGoal, along = (at.x - b.x) * ux + (at.z - b.z) * uz, off = (at.z - b.z) * ux - (at.x - b.x) * uz;
+  if (along > 0 && along < toGoal - 7 && Math.abs(off) < 4) { const k = (off < 0 ? -4 : 4) - off; at.x -= uz * k; at.z += ux * k; }
+  // ...nor on the way to one of their players near the ball...
+  for (const q of m.opponents(team.id)) {
+    const d = q.pos.distXZ(b);
+    if (q === m.restart.taker || d > 32 || distToSegment(at.x, at.z, b.x, b.z, q.pos.x, q.pos.z) > 2.5) continue;
+    at.x = q.pos.x + Math.sign(gx - q.pos.x) * 2.5; at.z = q.pos.z * 0.95; // goal side of them instead
+    break;
+  }
+  // ...and a few steps further off than they must be.
+  const room = FK_DIST + 4, d = at.distXZ(b) || 1;
+  if (d < room) { at.x = b.x + ((at.x - b.x) / d) * room; at.z = b.z + ((at.z - b.z) / d) * room; }
+}
+const REACT = 0.35; // seconds to see where a free kick is going
+
 function restartThink(m, team, dt) {
   const r = m.restart;
   const b = m.ball;
@@ -355,6 +387,7 @@ function restartThink(m, team, dt) {
         tmp.z = ((p.index * 7) % 11 - 5) * 1.6;
       }
     }
+    if (r.type === 'freekick' && !attacking && !m.cage) giveRoom(m, team, p, tmp);
     if (r.type === 'kickoff') {
       const slotX = Math.min(p.home.x * 0.95, -1.5);
       tmp.set(slotX * dir, 0, p.home.z * dir);
@@ -414,6 +447,7 @@ export function thinkTeam(m, team, dt) {
     p.watch = true;
     if (p.role === ROLE.GK) { keeperThink(m, team, p, dt); continue; }
     if (p === owner) { carrierThink(m, team, p, dt); continue; }
+    if (m.freeKick && m.freeKick.team !== team.id && m.time - m.freeKick.time < REACT) { p.input.move.set(0, 0, 0); continue; }
 
     // Expected pass receiver goes to meet the ball.
     if (m.passTarget === p && !owner) {
