@@ -60,9 +60,10 @@ Press **Save** while a replay runs and the clip is kept in this browser, on the 
 
 In Settings and on the pause screen:
 
-- **High**: glowing lights and sharp shadows. **Low**: faster, without the glow.
+- **High**: glowing lights and sharp shadows. **Medium**: faster, without the glow.
+- **Low (circles)**: simple round people, a round crowd and plain colours, for slower computers.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
-- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the three. Text switches from Source Serif 4 to JetBrains Mono.
+- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
 
 ## Ball control
 
