@@ -349,7 +349,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 .bk { flex: none; display: inline-block; width: 11px; height: 15px; border-radius: 2px; background: #f2c230; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); }
 .bk.red, #booking.red .bk { background: #c8322b; }
 @media (max-height: 480px) { #toast { top: 58px; font-size: 26px; padding: 4px 18px; } #hint { bottom: 150px; font-size: 13px; padding: 3px 10px; } #booking { padding: 5px 12px 5px 10px; } #booking b { font-size: 15px; } #booking .bk { width: 21px; height: 30px; } #booking.hurt .bk { width: 28px; height: 28px; } }
-body.cage .no-cage, body.league-match .own-rules { display: none; } /* street rules: none of that */
+body:not(.own-match) .own-rules { display: none; } /* league, cage and practice have rules of their own */
 /* Injured: a red cross */
 .hurt:not(#booking) { flex: none; display: inline-block; width: 15px; height: 15px; border-radius: 3px; background: linear-gradient(#c8322b 0 0) center / 9px 3px no-repeat, linear-gradient(#c8322b 0 0) center / 3px 9px no-repeat, #fff; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); vertical-align: -2px; }
 #pc-card { margin-left: auto; } #pc-card.hidden + #pc-hurt { margin-left: auto; }

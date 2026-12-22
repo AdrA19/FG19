@@ -140,6 +140,10 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row" data-show="match cage"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        <div class="row" data-show="match"><label>VAR</label>
+          <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        <div class="row" data-show="match"><label>Injuries</label>
+          <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <button id="start" class="primary">Kick off</button>
     </section>
 
@@ -192,11 +196,10 @@
         <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
         <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
         <div class="row"><label for="sides">Show whose goal and half is whose</label><input type="checkbox" id="sides"></div>
-        <div class="row no-cage own-rules"><label>VAR</label>
+        <div class="row own-rules"><label>VAR</label>
           <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div class="row no-cage own-rules"><label>Injuries</label>
+        <div class="row own-rules"><label>Injuries</label>
           <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <p class="note no-cage">League matches always have VAR and injuries.</p>
         <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>

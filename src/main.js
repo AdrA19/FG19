@@ -564,7 +564,7 @@ function recordLeague() {
   saveLeague();
 }
 /** In the cage, or with it picked in the menu: some settings don't apply. */
-function syncCage() { document.body.classList.toggle('league-match', running && leagueGame); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
+function syncCage() { document.body.classList.toggle('own-match', running && !leagueGame && !match.cage && !match.opts.practice); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
 function syncMode() {
   document.body.dataset.mode = settings.mode;
   syncCage();
