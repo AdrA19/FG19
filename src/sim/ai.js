@@ -265,7 +265,7 @@ function behindOf(p, owner) {
 
 /**
  * Go for the ball at someone's feet: hard and often from the front or the side,
- * hardly ever through their back, and careful once booked. Just out of reach,
+ * hardly ever through their back (but anything goes in the cage), and careful once booked. Just out of reach,
  * now and then a slide, when the ball is nearer than the player.
  */
 function challenge(m, team, p, owner, dt) {
@@ -273,7 +273,7 @@ function challenge(m, team, p, owner, dt) {
   const d = p.pos.distXZ(m.ball.pos);
   if (d > 2.6) return;
   const behind = behindOf(p, owner);
-  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (p.yellow ? 0.02 : 0.06) : 1.4);
+  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (m.cage ? 0.5 : p.yellow ? 0.02 : 0.06) : m.cage ? 1.8 : 1.4);
   if (d <= 1.3) { if (m.rng() < keen) m.tackle(p); return; }
   const facing = Math.cos(p.yaw) * (m.ball.pos.x - p.pos.x) + Math.sin(p.yaw) * (m.ball.pos.z - p.pos.z) > 0.9 * d;
   if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && d < p.pos.distXZ(owner.pos) - 0.25 && m.rng() < keen * 0.12) m.slideTackle(p);

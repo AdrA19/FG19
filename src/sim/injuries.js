@@ -8,7 +8,7 @@ const BAD = 0.35; // how often it is more than a knock
 
 /** `risk`: the chance that this hurts `p`. */
 export function injure(m, p, risk) {
-  if (!m.opts.injuries || m.cage || m.opts.practice || p.hurt === 'injury' || m.luck() >= risk) return;
+  if (!m.opts.injuries || m.cage || m.opts.practice || p.hurt === 'injury' || m.luck() >= risk) return null;
   p.hurt = m.luck() < BAD ? 'injury' : 'knock';
   p.hurtFor = KNOCK;
   const bad = p.hurt === 'injury';
@@ -16,6 +16,7 @@ export function injure(m, p, risk) {
   if (bad) p.attrs = Object.fromEntries(Object.entries(p.attrs).map(([k, v]) => [k, v / 2]));
   if (m.ball.owner === p) m.ball.owner = null;
   m.emit('injury', { team: p.team, name: p.name, number: p.number, bad });
+  return p.hurt; // what they got just now
 }
 
 /** Pulled up at a sprint: only when the legs are going. Asked every few seconds. */

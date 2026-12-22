@@ -1005,8 +1005,11 @@ export class Match {
         b.owner = null;
         b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
-        if (o && o.team !== p.team) { o.stun = 0.7; o.noTouch = 0.6; injure(this, o, 0.02); }
+        if (o && o.team !== p.team) { o.stun = 0.7; o.noTouch = 0.6; }
         this.emit('tackle', { player: p, slide: true });
+        // Got the ball, but hurt them doing it: that is a foul too.
+        const hurt = o && o.team !== p.team && injure(this, o, 0.02);
+        if (hurt) { this.foul(p, o, { slide: true, hadBall: true, hurt }); return; }
       }
       if (p.ai.slideTouched || p.ai.slideFouled) continue;
       for (const q of this.opponents(p.team)) {

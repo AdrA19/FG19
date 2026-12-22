@@ -184,3 +184,12 @@ for (const opts of [{ autoSwitch: true }, {}, { playerLock: true, position: 'CB'
   m.award(type, 0, new V3(gx - Math.sign(gx) * (type === 'penalty' ? 11 : 24), 0, type === 'penalty' ? 0 : 6)); run(m, 4);
   assert.equal(m.restart?.type, type); assert.ok(m.restart.taker.isHuman, `${type} ${JSON.stringify(opts)}`);
 }
+{ // hurting someone brings a card far more often
+  const cards = (luck) => { let n = 0; for (let seed = 1; seed <= 60; seed++) {
+    const m = start({ injuries: true, var: false, seed }), by = m.teams[1].players[5], on = m.teams[0].players[6];
+    m.luck = () => luck; on.pos.set(0, 0, 0); by.pos.set(0.5, 0, 0.8);
+    m.foul(by, on, {}); if (by.yellow || by.sentOff || m.drainEvents().some((e) => e.type === 'card')) n++;
+  } return n; };
+  const calm = cards(0.99), hurt = cards(0);
+  assert.ok(hurt > 45 && calm < 15, `cards in 60 fouls: ${calm} when fine, ${hurt} when hurt`);
+}

@@ -15,7 +15,7 @@ export const strict = (m) => !m.cage && !m.opts.practice;
 const hasVar = (m) => strict(m) && m.opts.var;
 
 /** What the foul deserves: 'red', 'yellow' or null. */
-function deserves(m, by, on, { slide, hadBall }, inBox) {
+function deserves(m, by, on, { slide, hadBall, hurt }, inBox) {
   const dir = m.teams[on.team].attackDir, r = m.rng();
   const f = dirFromYaw(on.yaw), dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z;
   const behind = f.x * dx + f.z * dz < -0.4 * Math.hypot(dx, dz);
@@ -24,7 +24,10 @@ function deserves(m, by, on, { slide, hadBall }, inBox) {
   const through = hadBall && toGoal < 32 && Math.abs(on.pos.z) < 18
     && !m.teams[by.team].players.some((p) => p !== by && p.role !== ROLE.GK && p.pos.x * dir > on.pos.x * dir - 0.5 && Math.abs(p.pos.z - on.pos.z) < 12);
   // Red is for a slide that takes out someone through on goal, or a very bad one.
-  if (through) return slide && !inBox && r < 0.35 ? 'red' : 'yellow';
+  if (through && hurt !== 'injury') return slide && !inBox && r < 0.35 ? 'red' : 'yellow';
+  // Someone got hurt: a card far more often, and worse for a real injury than for a knock.
+  if (hurt === 'injury') return r < (slide ? 0.45 : 0.2) ? 'red' : r < 0.95 ? 'yellow' : null;
+  if (hurt) return r < (slide ? 0.12 : 0.04) ? 'red' : r < (slide ? 0.75 : 0.55) ? 'yellow' : null;
   if (slide) return r < (behind ? 0.02 : 0) ? 'red' : r < (behind ? 0.4 : 0.15) ? 'yellow' : null;
   return behind && r < 0.12 ? 'yellow' : null;
 }
@@ -34,7 +37,7 @@ export function foul(m, by, on, how = {}) {
   if (m.cage) { if (m.ball.owner === on) m.ball.owner = null; return; } // street rules: play on
   m.emit('whistle', {});
   m.stats[by.team].fouls++;
-  injure(m, on, how.slide ? 0.1 : 0.03);
+  how.hurt ??= injure(m, on, how.slide ? 0.1 : 0.03);
   const at = on.pos.clone();
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
@@ -44,7 +47,7 @@ export function foul(m, by, on, how = {}) {
   };
   let card = strict(m) ? deserves(m, by, on, how, box) : null;
   // Already booked: mostly a last warning.
-  const warned = card === 'yellow' && by.yellow > 0 && m.rng() < 0.7;
+  const warned = card === 'yellow' && !how.hurt && by.yellow > 0 && m.rng() < 0.7;
   if (warned) card = null;
   // What the referee gives at first.
   let saidBox = box, saidCard = card, tight = false;
