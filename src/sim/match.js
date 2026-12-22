@@ -399,6 +399,8 @@ export class Match {
         }
       }
     }
+    // A bump by the fence must not put anyone through it.
+    for (const p of ps) { p.pos.x = clamp(p.pos.x, -RUN_X, RUN_X); p.pos.z = clamp(p.pos.z, -RUN_Z, RUN_Z); }
   }
 
   // Keep the ball dead while the restart is set up; keep opponents back.

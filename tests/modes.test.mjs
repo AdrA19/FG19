@@ -9,7 +9,7 @@ const DT = 1 / 120;
 
 // Cage: full matches, five a side, ball never leaves, never a throw-in.
 let goals = 0;
-for (const seed of [1, 2]) {
+for (const seed of [1, 2, 3, 4, 5]) {
   const m = new Match({ arena: 'cage', halfSeconds: 150, humanTeam: null, seed });
   check(m.players.length === 10, 'cage should be 5v5');
   let escaped = 0, badRestart = 0;
@@ -18,8 +18,7 @@ for (const seed of [1, 2]) {
     const b = m.ball.pos;
     if (Math.abs(b.z) > HALF_W || b.y > CAGE_H || (Math.abs(b.x) > HALF_L && Math.abs(b.z) > GOAL_W / 2 + 0.2)) escaped++;
     for (const e of m.drainEvents()) if (e.type === 'restart' && ['throw', 'corner', 'goalkick'].includes(e.kind)) badRestart++;
-    // A shove can push a player's centre a few centimetres into the fence for a tick.
-    for (const p of m.players) if (Math.abs(p.pos.x) > HALF_L + 0.1 || Math.abs(p.pos.z) > HALF_W + 0.1) escaped++;
+    for (const p of m.players) if (Math.abs(p.pos.x) > HALF_L || Math.abs(p.pos.z) > HALF_W) escaped++;
   }
   check(m.state === 'fulltime', 'cage match should finish');
   check(escaped === 0, `something left the cage ${escaped} times`);

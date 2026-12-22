@@ -62,7 +62,7 @@ console.log('formation switch ok');
 {
   const look = (buildup) => {
     let n = 0, atBall = 0, watching = 0, behind = 0;
-    for (const seed of [1, 2]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const m3 = new Match({ halfSeconds: 200, humanTeam: null, seed, aiAdapts: false, tactics: [{ buildup }, null] });
       for (let i = 0; i < 120 * 90; i++) {
         m3.update(1 / 120);
