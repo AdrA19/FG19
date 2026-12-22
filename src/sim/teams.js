@@ -139,12 +139,15 @@ const SKILLS = { //  pace, shot, pass, dribble, defend
 };
 // How long their legs last.
 const STAMINA = { GK: 0.6, CB: 0.76, LB: 0.88, RB: 0.88, CDM: 0.88, CM: 0.9, CAM: 0.8, LM: 0.87, RM: 0.87, LW: 0.82, RW: 0.82, ST: 0.78 };
+// How well the ball stays with them: through sharp turns, on the first touch and in a tackle.
+const CONTROL = { GK: 0.45, CB: 0.62, LB: 0.71, RB: 0.71, CDM: 0.77, CM: 0.85, CAM: 0.92, LM: 0.84, RM: 0.84, LW: 0.87, RW: 0.87, ST: 0.81 };
 export function makeAttrs(position, rng, quality = 0.8) {
   const j = (v) => Math.max(0.3, Math.min(0.99, v * quality / 0.8 + (rng() - 0.5) * 0.12));
   const [pace, shot, pass, dribble, defend] = SKILLS[position].map(j);
   const luck = (pace * 7919 + defend * 6007) % 1; // from the others, not the dice
   const stamina = Math.max(0.3, Math.min(0.99, STAMINA[position] * quality / 0.8 + (luck - 0.5) * 0.12));
-  return { pace, shot, pass, dribble, defend, stamina, keeper: position === 'GK' ? j(0.85) : 0.1 };
+  const control = Math.max(0.3, Math.min(0.99, CONTROL[position] * quality / 0.8 + ((shot * 7919 + pass * 6007) % 1 - 0.5) * 0.12));
+  return { pace, shot, pass, dribble, control, defend, stamina, keeper: position === 'GK' ? j(0.85) : 0.1 };
 }
 /** One number for how good someone is in a position, 0..1: what matters there counts most. */
 export function overall(attrs, position) {

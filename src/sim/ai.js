@@ -311,14 +311,16 @@ function keeperThink(m, team, gk, dt) {
   gk.input.faceYaw = null;
 
   if (gk.holding || b.owner === gk) {
-    gk.input.move.set(dir * 0.3, 0, 0);
+    // A few steps out with it on the big pitch; in the cage back to the goal, which is never far from trouble.
+    const more = (m.cage ? 1.4 : 9) - Math.abs(gk.pos.x - gx);
+    gk.input.move.set(Math.abs(more) < 0.3 ? 0 : dir * clamp(more, m.cage ? -0.6 : 0, 0.3), 0, m.cage && Math.abs(gk.pos.z) > 1 ? -Math.sign(gk.pos.z) * 0.4 : 0);
     gk.input.faceYaw = dir > 0 ? 0 : Math.PI;
     if (gk.holding && gk.ai.hold < 1.2) return;
     // Give it to someone with room, or wait a moment for one. With the ball at our feet there is no waiting.
     const opt = bestPass(m, gk, team), near = opt && opt.mate.pos.distXZ(gk.pos) < 35;
     if (near && opt.kind === 'pass' && opt.lane > 3 && opt.open > 4) m.kick(gk, { kind: 'pass', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
     else if (near && opt.open > 7) m.kick(gk, { kind: 'lob', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
-    else if (!gk.holding || gk.ai.hold > (nearestOpp(m, gk).d < 6 ? 2.2 : 3.6)) {
+    else if (!gk.holding || gk.ai.hold > (m.cage ? 1.8 : nearestOpp(m, gk).d < 6 ? 2.2 : 3.6)) {
       // Long, to whoever up the pitch has the most room.
       const free = (q) => nearestOpp(m, q).d - Math.abs(q.pos.x) * 0.05;
       const up = team.players.filter((q) => q !== gk && q.role !== ROLE.DEF && q.pos.distXZ(gk.pos) > 25).sort((p, q) => free(q) - free(p))[0];
@@ -365,7 +367,7 @@ function keeperThink(m, team, gk, dt) {
   // the hands, and beyond it to sweep up a long ball behind the defence.
   const ballInBox = Math.abs(b.pos.x - gx) < BOX_DEPTH && Math.abs(b.pos.z) < BOX_W / 2;
   if (!b.owner && m.state === 'play' && Math.hypot(b.pos.x - gx, b.pos.z) < 35 && b.vel.lenXZ() < 16) {
-    const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < BOX_DEPTH - 0.5 && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
+    const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < (m.cage ? 3.4 : BOX_DEPTH - 0.5) && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
     const first = (list) => list.reduce((s, p) => (p === gk || p.stun > 0 ? s : Math.min(s, interceptPoint(m, p, tmp2))), 9);
     const theirs = first(m.opponents(team.id)), ours = first(team.players);
     const go = hands && ballInBox ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0) && !(ours < mine - 0.3 && ours < theirs - 0.8)

@@ -240,7 +240,9 @@ function demoCamera() {
 }
 
 const input = new Input(canvas);
-input.catching = () => running && !paused && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
+/** A half is over: nothing to play until the next one starts, so the mouse is free. */
+const whistled = () => match.state === 'fulltime' || (match.state === 'halftime' && halfTimeOf !== match);
+input.catching = () => running && !paused && !whistled() && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
 const audio = new Audio();
 const playlist = new Playlist(() => {
   if (playlist.now && playlist.now.id !== settings.song) { settings.song = playlist.now.id; saveSettings(); } // where to start next time
@@ -372,8 +374,9 @@ let pausedAt = 0;
 const escape = () => { if (!paused || performance.now() - pausedAt > 250) setPaused(!paused); };
 
 input.onLockChange = (locked) => {
-  if (locked && (paused || tacticsOpen)) { input.unlock(); return; } // it came too late
-  if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && match.state !== 'fulltime') setPaused(true);
+  if (locked && (paused || tacticsOpen || whistled())) { input.unlock(); return; } // it came too late
+  if (!locked && performance.now() - input.lockedAt < 400) return; // it never really had it
+  if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && !whistled()) setPaused(true);
 };
 let tacticsOpen = false, beforeKickoff = false;
 let halfTimeOf = null; // the match whose half-time talk has been given
@@ -475,7 +478,7 @@ canvas.addEventListener('wheel', (e) => {
   camState.cut = true;
   settings.zoom = zoom; saveSettings();
 }, { passive: false });
-canvas.addEventListener('click', () => { if (running && !paused && viewMode === 'fps' && !input.locked) input.lock(); });
+canvas.addEventListener('click', () => { if (input.catching()) input.lock(); });
 
 // -------------------------------------------------------------- menu UI
 /** Leave the match (if any) and open a screen of the menu. */
@@ -756,6 +759,8 @@ function handleEvents() {
     switch (e.type) {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind === 'shot' || e.kind === 'clear'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
+      case 'spill': audio.kick(3, heard(e.player.pos)); if (e.player === match.human) toast('Too sharp: you lost the ball', 1); break;
+      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); toast(e.player === match.human ? 'They broke your ankles!' : 'ANKLES BROKEN!', 1.4); break;
       case 'catch': audio.glove(heard(match.ball.pos)); break;
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4)), heard(match.ball.pos)); break;
       case 'tackle': audio.tackle(heard(e.player.pos)); audio.react(0.2); break;
@@ -1074,6 +1079,8 @@ function beginReplay(opts) {
   hands.hide(); world.ballMesh.visible = true;
   // Stay on one side of the pitch, the far one from the action, and behind the goal it heads for.
   replay.show(() => { replay.side = match.ball.pos.z > 0 ? -1 : 1; });
+  // If it was you, their eyes are yours: exactly what you saw, every look and turn.
+  replay.mine = [opts.slowAt, replay.end].some((t) => replay.frameAt(t).eye?.p === replay.focus);
   const last = replay.frameAt(replay.end).num;
   replay.goal = Math.sign(last[0]) || 1;
   replay.follow = replay.line = null;
@@ -1141,7 +1148,12 @@ function replayCamera(dt) {
   const p = replay.focus, b = replay.follow ? replay.follow.pos : match.ball.pos;
   const edge = match.cage ? -0.4 : 1;
   let fov = 40;
-  if (angle === 2 && p) {
+  const eye = replay.mine && replay.eye;
+  if (angle === 2 && eye) {
+    camera.position.set(eye.x, eye.y, eye.z);
+    camera.rotation.set(eye.rx, eye.ry, eye.rz);
+    fov = eye.fov;
+  } else if (angle === 2 && p) {
     camera.position.set(p.pos.x + Math.cos(p.yaw) * 0.12, p.pos.y + HEAD_H - 0.06 - (p.slide > 0 ? 0.9 : 0), p.pos.z + Math.sin(p.yaw) * 0.12);
     camera.rotation.set(-0.12, -p.yaw - Math.PI / 2, 0);
     fov = FOV;
@@ -1169,8 +1181,9 @@ function replayFrame(dt) {
   sceneTime += step;
   replay.show(() => {
     replayCamera(paused ? 0 : dt * replay.speed);
+    const eye = replay.mine && replay.eye;
     for (const v of views) {
-      v.setFirstPerson(angle === 2 && v.p === replay.focus);
+      v.setFirstPerson(angle === 2 && (eye ? v.p === eye.p || Math.hypot(v.p.pos.x - eye.x, v.p.pos.z - eye.z) < 0.6 : v.p === replay.focus));
       v.update(camera, false, match.ball.pos, sceneTime, 0);
     }
     drawBall(match.ball, 1, step);
@@ -1471,7 +1484,7 @@ let last = performance.now();
 let acc = 0, speed = 1;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
   if (running && match && replay.on) replayFrame(dt);
   else if (running && match) {
@@ -1487,6 +1500,7 @@ function frame(now) {
       keepClips();
       tutorial?.update(dt, viewMode === 'fps');
       footSounds();
+      if (input.locked && whistled()) input.unlock();
       // Goals are shown again once the players have celebrated for a moment.
       if (goalAt && match.state !== 'goal') goalAt = null;
       if (match.state === 'halftime' && match.stateTime > 1.5 && halfTimeOf !== match) { halfTimeOf = match; toggleTactics(true); }
@@ -1502,6 +1516,8 @@ function frame(now) {
     const settling = match.settling;
     $('cut').style.opacity = match.state === 'dead' ? Math.max(0, 1 - settling / 0.3) : match.state === 'restart' && !['kickoff', 'throw'].includes(match.restart.type) ? Math.max(0, 1 - match.stateTime / 0.3) : 0;
     updateCamera(dt);
+    const { position: at, rotation: r } = camera;
+    match.eye = viewMode === 'fps' && match.human ? { p: match.human, x: at.x, y: at.y, z: at.z, rx: r.x, ry: r.y, rz: r.z, fov: camera.fov } : null; // for the replay
     syncScene(paused ? dt : dt * speed);
     updateHUD(dt);
     updateFeetCam();

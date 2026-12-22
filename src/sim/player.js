@@ -20,6 +20,8 @@ const EFFORT = { sprint: { GK: 1, DEF: 0.9, MID: 0.95, FWD: 1.15 }, tackle: { GK
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
 /** Keepers' dives: how long, and how high the feet come off the ground. */
+/** Sent the wrong way by a dodge: how long until they are back up, and until they hit the grass. */
+export const TRIP_TIME = 1.7, TRIP_FALL = 0.32;
 export const DIVE_TIME = 0.85, DIVE_BASE = 0.3;
 
 // Keepers' legs from hip to ankle: forward, up, to the side. Standing ready, and in a dive the upper leg and the lower one.
@@ -41,7 +43,7 @@ export class Player {
     this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
-    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
+    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, control: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
 
     this.pos = new V3();
     this.from = new V3(); // where they were a step ago
@@ -61,8 +63,11 @@ export class Player {
     this.isHuman = false;
     this.watch = true; // eyes on the ball (renderer); false: looks ahead and only glances at it
     this.noTouch = 0; // seconds before this player may touch the ball again
+    this.turned = 0; // how much they have just turned with the ball (radians, soon forgotten)
     this.touchCd = 0; // time until the dribbler's next touch (animation and sound)
     this.stun = 0; // after a failed tackle / being tackled
+    this.trip = 0; // legs tied in knots by a dodge: seconds left
+    this.swerve = new V3(); // which way they were going a moment ago, with the ball
     this.slide = 0; // remaining slide-tackle time
     this.tackleCd = 0;
     this.kickAnim = 0; // 0..1 kick animation progress (renderer)
@@ -106,6 +111,7 @@ export class Player {
     this.tackleCd = Math.max(0, this.tackleCd - dt);
     this.kickAnim = Math.max(0, this.kickAnim - dt * 3.2);
     this.celebrate = Math.max(0, this.celebrate - dt);
+    this.trip = this.stun > 0 ? Math.max(0, this.trip - dt) : 0;
     if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
 
     const v = this.vel;
@@ -218,8 +224,9 @@ export class Player {
   lying(feet, head) {
     if (this.stretch(feet, head)) return head;
     const sliding = this.slide > 0;
-    if (!sliding && (this.stun <= 0.6 || this.role === ROLE.GK)) return null;
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), [f, fy, h, hy] = sliding ? [0.75, 0.14, -0.88, 0.62] : [-0.45, 0.1, 1.27, 0.28];
+    const sat = this.trip > 0;
+    if (!sliding && ((sat ? this.trip > TRIP_TIME - TRIP_FALL : this.stun <= 0.6) || (this.role === ROLE.GK && !sat))) return null;
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), [f, fy, h, hy] = sliding ? [0.75, 0.14, -0.88, 0.62] : sat ? [0.7, 0.12, -0.5, 1] : [-0.45, 0.1, 1.27, 0.28];
     feet.set(this.pos.x + c * f, this.pos.y + fy, this.pos.z + s * f);
     head.set(this.pos.x + c * h, this.pos.y + hy, this.pos.z + s * h);
     return head;

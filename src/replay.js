@@ -5,7 +5,7 @@ const SECONDS = 10, RATE = 60; // remembered time, frames per second
 const EVERY = 120 / RATE; // match ticks per frame
 const TAU = Math.PI * 2;
 // Everything the renderer reads. Numbers that glide between frames come first.
-const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'kickAnim', 'celebrate'];
+const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate'];
 const JUMP = ['kickSide', 'kickKind', 'holding', 'watch'];
 const P = 10 + GLIDE.length; // pos, vel, yaw, diveDir, then GLIDE
 const B = 9; // ball pos, vel, spin
@@ -23,6 +23,16 @@ function writePlayer(p, s, i) {
   p.pos.set(s[i], s[i + 1], s[i + 2]); p.vel.set(s[i + 3], s[i + 4], s[i + 5]); p.diveDir.set(s[i + 6], s[i + 7], s[i + 8]);
   p.yaw = s[i + 9];
   GLIDE.forEach((k, n) => { p[k] = s[i + 10 + n]; });
+}
+
+/** Your eyes between two frames. */
+function between(a, b, k) {
+  if (!a || !b) return a || null;
+  const out = { p: a.p };
+  for (const i of ['x', 'y', 'z', 'rx', 'rz', 'fov']) out[i] = a[i] + (b[i] - a[i]) * k;
+  const d = b.ry - a.ry;
+  out.ry = a.ry + (d - Math.round(d / TAU) * TAU) * k;
+  return out;
 }
 
 export class Replay {
@@ -48,13 +58,14 @@ export class Replay {
     const frames = [];
     for (let n = this.oldest; n < this.count; n++) {
       const f = this.at(n);
-      if (f.t >= from && f.t <= to) frames.push({ t: f.t, num: f.num.slice(), etc: [...f.etc] });
+      if (f.t >= from && f.t <= to) frames.push({ t: f.t, eye: f.eye, num: f.num.slice(), etc: [...f.etc] });
     }
     return { frames, players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
   }
 
   read(f) {
     f.t = this.m.time;
+    f.eye = this.m.eye; // what you saw, if through a player's eyes: { p, x, y, z, rx, ry, rz, fov }
     readBall(this.m.ball, f.num, 0);
     this.players.forEach((p, i) => {
       readPlayer(p, f.num, B + i * P);
@@ -118,6 +129,7 @@ export class Replay {
       O[y] = A[y] + d * k;
     }
     out.etc = a.etc;
+    out.eye = this.eye = between(a.eye, b.eye, k);
     return out;
   }
 }

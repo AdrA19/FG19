@@ -50,6 +50,52 @@ for (const sprinting of [false, true]) {
   if (far > 1.1 || m.ball.owner !== h) fail('ball ran away on a turn or stop');
 }
 
+// Spinning round and round loses the ball, sooner with less control; an ordinary turn never does.
+{
+  const spin = (control, turn, rate = 9) => {
+    const m = new Match({ humanTeam: 0, seed: 9 }), h = m.human; m.state = 'play'; m.restart = null;
+    h.pos.set(0, 0, 0); h.yaw = 0; h.attrs = { ...h.attrs, control }; m.ball.reset(0.5, 0); m.ball.owner = h;
+    let yaw = 0, gap = 0;
+    for (let i = 0; i < 240; i++) {
+      for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+      if (yaw < turn) yaw += rate / 120;
+      h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw));
+      m.update(1 / 120); gap = Math.max(gap, m.ball.pos.distXZ(h.pos));
+      if (m.ball.owner !== h) return { lost: yaw, gap };
+    }
+    return { lost: null, gap };
+  };
+  const poor = spin(0.55, 20), good = spin(0.92, 20);
+  console.log('spinning loses it after', poor.lost?.toFixed(1), 'and', good.lost?.toFixed(1), 'rad');
+  if (!poor.lost || (good.lost && good.lost < poor.lost + 1.5)) fail('control should decide how much you can spin');
+  if (spin(0.62, Math.PI / 2).lost || spin(0.8, Math.PI).lost) fail('a normal turn lost the ball');
+  if (!(spin(0.95, 0).gap < spin(0.55, 0).gap - 0.05)) fail('more control should keep it closer');
+}
+
+// A sharp cut in front of a defender puts some of them on the grass, more often with a better dribbler; running straight never does.
+{
+  const tries = (skill, defend, cut, slot = 2) => {
+    let down = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[slot]; m.state = 'play'; m.restart = null;
+      h.pos.set(-20, 0, 0); h.yaw = 0; h.vel.set(6, 0, 0); h.attrs = { ...h.attrs, control: skill, dribble: skill }; foe.attrs = { ...foe.attrs, defend, keeper: defend };
+      m.ball.reset(-19.5, 0); m.ball.owner = h;
+      for (let i = 0; i < 120; i++) {
+        for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
+        if (foe.trip <= 0) foe.pos.set(-14, 0, 0.3);
+        const yaw = cut && h.pos.x > -16.2 ? 1.3 : 0;
+        h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw)); h.input.sprint = true;
+        m.update(1 / 120);
+      }
+      down += m.drainEvents().some((e) => e.type === 'ankles');
+    }
+    return down;
+  };
+  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false);
+  console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on`);
+  if (good < 20 || good > 50 || poor > good / 2 || straight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
+}
+
 // Players grip the turf: short stops and tight turns, no gliding.
 {
   const m = new Match({ humanTeam: 0, seed: 9 }), p = m.human;

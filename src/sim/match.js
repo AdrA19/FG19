@@ -1,6 +1,6 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE } from './player.js';
+import { Player, ROLE, TRIP_TIME } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
@@ -33,6 +33,8 @@ const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP
 const SETTLE = { corner: 2.2, goalkick: 2.2, freekick: 2.2, penalty: 2.6 };
 const LOST = { goal: 0.7, card: 0.5, var: 1.2, squad: 0.3 };
 const LABELS = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
+/** How hard someone is to take the ball off. */
+const onBall = (o) => 0.35 * o.attrs.dribble + 0.65 * o.attrs.control;
 const tmpA = new V3();
 const tmpB = new V3();
 const tmpC = new V3(), tmpD = new V3();
@@ -213,7 +215,7 @@ export class Match {
         p.pos.set(x * d, 0, z * d);
         p.vel.set(0, 0, 0);
         p.yaw = d > 0 ? 0 : Math.PI;
-        p.stun = p.slide = p.dive = p.jumpV = p.celebrate = p.kickAnim = 0; p.holding = false; p.stamina = Math.max(p.stamina, 0.6 * p.maxStamina);
+        p.stun = p.trip = p.slide = p.dive = p.jumpV = p.celebrate = p.kickAnim = 0; p.holding = false; p.stamina = Math.max(p.stamina, 0.6 * p.maxStamina);
       });
     }
     // Taker on the ball, partner beside.
@@ -239,7 +241,7 @@ export class Match {
         p.pos.set(-x * team.attackDir, 0, p.home.z * 0.7 * team.attackDir);
         p.vel.set(0, 0, 0);
         p.yaw = team.attackDir > 0 ? 0 : Math.PI;
-        p.stun = p.slide = p.dive = p.jumpV = p.celebrate = 0; p.stamina = p.maxStamina;
+        p.stun = p.trip = p.slide = p.dive = p.jumpV = p.celebrate = 0; p.stamina = p.maxStamina;
       }
     }
     this.human.pos.set(dir * (HALF_L - BOX_DEPTH * 1.7), 0, 0);
@@ -644,9 +646,13 @@ export class Match {
     const f = dirFromYaw(p.yaw, tmpA);
     const sp = p.vel.lenXZ();
     p.touchCd = Math.max(0, (p.touchCd || 0) - dt);
-    const ahead = p.input.closeControl ? 0.42 : 0.5 + Math.min(0.2, sp * 0.025);
+    if (this.spunOff(p, sp, dt)) return;
+    if (dt) this.dodge(p, sp, dt);
+    // A good touch keeps it close; a poor one lets it run further ahead at speed.
+    const loose = clamp(0.9 - p.attrs.control, 0, 0.5), ahead = p.input.closeControl ? 0.42 : 0.48 + Math.min(0.2, sp * 0.025) + loose * Math.min(1, sp / 7) * 0.55;
     const ex = p.pos.x + f.x * ahead - b.pos.x, ez = p.pos.z + f.z * ahead - b.pos.z;
-    b.vel.x = p.vel.x + ex * 16; b.vel.z = p.vel.z + ez * 16;
+    const grip = 18 - loose * 14;
+    b.vel.x = p.vel.x + ex * grip; b.vel.z = p.vel.z + ez * grip;
     b.spin.set(0, 0, 0);
     if (b.lastTouch !== p) this.touch(p);
     if (sp > 1 && p.touchCd <= 0) {
@@ -656,6 +662,44 @@ export class Match {
       p.kickSide = -p.kickSide || 1;
       this.emit('dribble', { player: p });
     }
+  }
+
+  /** A sharp cut at speed right in front of someone: a good enough one and their legs go the wrong way. */
+  dodge(p, sp, dt) {
+    const w = p.swerve, k = Math.min(1, dt / 0.16), l = w.lenXZ();
+    w.x += (p.vel.x - w.x) * k; w.z += (p.vel.z - w.z) * k;
+    if (sp < 3 || l < 3 || this.time < (p.cutAt ?? -9) + 0.9) return;
+    const angle = Math.acos(clamp((w.x * p.vel.x + w.z * p.vel.z) / (l * sp), -1, 1));
+    if (angle < 0.7) return;
+    p.cutAt = this.time;
+    for (const q of this.opponents(p.team)) {
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      // They stood in the way it was going, or came with it, and have to turn round now.
+      if (q.stun > 0 || q.slide > 0 || q.dive > 0 || !q.onGround || d > 2.7 || (dx * w.x + dz * w.z) / (d * l || 1) < 0.1) continue;
+      const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
+      const chance = 0.3 + (angle - 0.7) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (p.isHuman ? 0.08 : -0.2);
+      if (this.rng() > clamp(chance, 0, 0.75)) continue;
+      q.stun = q.trip = TRIP_TIME; q.tackleCd = Math.max(q.tackleCd, TRIP_TIME + 0.2);
+      this.emit('ankles', { player: q, by: p });
+      return;
+    }
+  }
+
+  /** Turning too much or too sharply for their control: the ball gets away. Closer control and less speed help. */
+  spunOff(p, sp, dt) {
+    const b = this.ball, turn = b.lastTouch === p && this.carried === p ? Math.abs(angleDiff(p.carryYaw, p.yaw)) : 0;
+    if (this.carried !== p) { this.carried = p; p.turned = 0; }
+    p.carryYaw = p.yaw;
+    p.turned = p.turned * (1 - Math.min(1, dt / 0.6)) + turn;
+    const limit = (1.6 + 9 * Math.max(0, p.attrs.control - 0.5)) * (1 - 0.25 * Math.min(1, sp / 8)) * (p.input.closeControl ? 1.5 : 1) * (p.isHuman ? 1 : 1.3);
+    if (p.turned < limit) return false;
+    p.turned = 0; p.noTouch = 0.4;
+    b.owner = null;
+    // It rolls on the way it was going, away from the feet.
+    const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, on = 1.8 + sp * 0.35;
+    b.vel.set(p.vel.x * 0.5 + (dx / d) * on, 0, p.vel.z * 0.5 + (dz / d) * on);
+    this.emit('spill', { player: p });
+    return true;
   }
 
   // Distance from the ball to the player's reach zone (feet slightly ahead).
@@ -683,7 +727,7 @@ export class Match {
       return;
     }
     const rel = tmpA.copy(b.vel).sub(p.vel).len();
-    const control = p.attrs.dribble;
+    const { control } = p.attrs;
     if (rel > 17 + 8 * control) {
       // Too hot to handle: it ricochets off.
       tmpB.copy(b.pos).sub(p.pos); tmpB.y = 0; tmpB.normalize();
@@ -695,7 +739,7 @@ export class Match {
       return;
     }
     if (this.passTarget === p) this.passTarget = null;
-    b.owner = p;
+    b.owner = p; this.carried = null;
     if (b.pos.y > 0.5) b.vel.y = 0.8; // off the chest or thigh
     p.touchCd = 0;
     this.carryBall(p, 0);
@@ -1005,7 +1049,7 @@ export class Match {
     const fromBehind = of.dot(tmpB) < -0.4;
     // Your own tackles get a helping hand.
     const help = p.isHuman ? 0.28 : 0;
-    const chance = clamp(0.52 + help + 0.55 * (p.attrs.defend - o.attrs.dribble) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
+    const chance = clamp(0.52 + help + 0.6 * (p.attrs.defend - onBall(o)) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
     if (this.rng() < chance) {
       if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.emit('tackle', { player: p }); }
       else this.looseBall(p, 0.7);
@@ -1036,7 +1080,7 @@ export class Match {
         p.ai.slideTouched = true;
         const o = b.owner;
         // Good defenders reach further and time it better; a good dribbler can skip past.
-        if (o && o.team !== p.team && this.rng() > clamp(0.8 + 0.6 * (p.attrs.defend - o.attrs.dribble), 0.35, 0.95)) continue;
+        if (o && o.team !== p.team && this.rng() > clamp(0.8 + 0.65 * (p.attrs.defend - onBall(o)), 0.35, 0.95)) continue;
         b.owner = null;
         b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);

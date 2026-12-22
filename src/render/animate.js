@@ -8,7 +8,7 @@
 //
 // Local axes: +x front, +y up, +z the player's right. Leg/arm 0 is the left one.
 
-import { strideRate, DIVE_BASE } from '../sim/player.js';
+import { strideRate, DIVE_BASE, TRIP_TIME, TRIP_FALL } from '../sim/player.js';
 
 export const HIP_Y = 0.95, HIP_DROP = 0.06, THIGH = 0.44, SHIN = 0.41, ANKLE_Y = 0.075;
 const TAU = Math.PI * 2;
@@ -91,6 +91,17 @@ const FALL = {
   l0a: 0.1, l0h: 0.25, l0k: -0.85, l0f: -0.7, l0t: 0, l1a: -0.12, l1h: -0.05, l1k: -0.2, l1f: -0.9, l1t: 0, l0w: 0, l1w: 0,
   a0o: 0.5, a0s: 1.75, a0e: 1.3, a1o: 0.6, a1s: 1.45, a1e: 1.2, a0w: 0, a1w: 0,
 };
+// Ankles broken: the legs cross and buckle, arms out for balance, then down on the backside.
+const BUCKLE = {
+  bx: 0.02, by: -0.03, brx: 0.3, brz: 0.22, px: 0, py: 0.35, pz: 0, sx: -0.3, sy: -0.4, sz: 0.05, cx: -0.2, cy: -0.3, cz: 0,
+  l0a: -0.34, l0w: 0.7, l0h: 0.5, l0k: -1.0, l0f: 0.25, l0t: 0, l1a: -0.3, l1w: -0.6, l1h: 0.05, l1k: -0.55, l1f: 0.35, l1t: 0,
+  a0o: 1.5, a0w: 0, a0s: 0.5, a0e: 0.4, a1o: 1.2, a1w: 0, a1s: -0.5, a1e: 0.7,
+};
+const SEAT = {
+  bx: 0.1, by: -0.75, brx: 0, brz: 0.42, px: 0, py: 0, pz: 0, sx: 0, sy: 0.1, sz: 0.05, cx: 0, cy: 0.1, cz: 0,
+  l0a: 0.16, l0w: 0, l0h: 1.12, l0k: -0.2, l0f: 0.1, l0t: 0, l1a: 0.2, l1w: 0, l1h: 1.75, l1k: -1.45, l1f: 0.1, l1t: 0,
+  a0o: 0.35, a0w: 0, a0s: -1.0, a0e: 0.1, a1o: 0.35, a1w: 0, a1s: -1.0, a1e: 0.1,
+};
 const SLIDE = {
   bx: 0.5, by: -0.37, brx: 0.12, brz: 0.95, px: 0, py: -0.15, pz: 0, sz: -0.25, cz: -0.3, sx: 0, cx: 0, sy: 0.15, cy: 0.2,
   l0a: 0.12, l0w: 0, l0h: 1.0, l0k: -1.75, l0f: -0.3, l0t: 0, l1a: -0.06, l1w: 0, l1h: 0.6, l1k: -0.06, l1f: 0.25, l1t: 0,
@@ -108,7 +119,7 @@ export class Animator {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { move: 0, fall: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
+    this.w = { move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -131,9 +142,10 @@ export class Animator {
     this.motion(dt);
     const v = hypot(this.gx, this.gz);
     const flying = p.dive > 0 || (gk && p.stun > 0 && !p.onGround);
-    const floored = gk && !flying && p.stun > 0.2 && p.onGround;
-    const fallen = !gk && p.stun > 0.6 && p.slide <= 0;
-    const free = !flying && !floored && !fallen && p.slide <= 0;
+    const tripped = p.trip > 0 && p.slide <= 0, down = tripped && p.trip < TRIP_TIME - TRIP_FALL && p.trip > 0.35;
+    const floored = gk && !flying && !tripped && p.stun > 0.2 && p.onGround;
+    const fallen = !gk && !tripped && p.stun > 0.6 && p.slide <= 0;
+    const free = !flying && !floored && !fallen && !tripped && p.slide <= 0;
 
     const near = ball ? hypot(ball.x - p.pos.x, ball.z - p.pos.z) : 99;
     this.fade('ready', free && near < 16 && p.celebrate <= 0, 5, dt);
@@ -150,6 +162,8 @@ export class Animator {
 
     mix(out, SLIDE, this.fade('slide', p.slide > 0, p.slide > 0 ? 16 : 7, dt));
     mix(out, FALL, this.fade('fall', fallen, fallen ? 9 : 6, dt));
+    mix(out, BUCKLE, this.fade('buckle', tripped && p.trip > TRIP_TIME - TRIP_FALL, 14, dt));
+    mix(out, SEAT, this.fade('seat', down, down ? 11 : 6, dt));
     if (flying) { this.diveSide = p.diveSide; this.lean = p.diveDir.y || 1.2; }
     this.dive(this.fade('dive', flying || floored, flying ? 16 : 6, dt), this.fade('down', floored, 12, dt));
 

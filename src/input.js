@@ -15,9 +15,13 @@ export class Input {
       if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
       if (!e.repeat && !(e.code === 'Tab' && (e.altKey || e.ctrlKey || e.metaKey))) this.pressed.add(e.code); // Alt+Tab is for leaving
       this.keys.add(e.code);
+      if (e.code === 'Escape') this.esc = true;
     });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
-    addEventListener('blur', () => this.releaseAll());
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code); this.released.add(e.code);
+      if (e.code === 'Escape') { this.esc = false; if (this.later) { this.later = false; this.lock(true); } }
+    });
+    addEventListener('blur', () => { this.esc = false; this.releaseAll(); });
     // The click that only catches the mouse is not a shot. (Where it can't be caught, every click plays.)
     this.catching = () => false; this.noLock = false;
     document.addEventListener('pointerlockerror', () => { if (!this.quiet) this.noLock = true; });
@@ -55,6 +59,8 @@ export class Input {
   /** quiet: only a try. For a moment after Esc browsers say no, which doesn't mean they never will. */
   lock(quiet = false) {
     if (this.touch || !this.el.requestPointerLock) return;
+    if (this.esc) { this.later = true; return; } // Esc is still held: the browser would take the mouse away again at once
+    this.lockedAt = performance.now();
     this.quiet = quiet;
     const plain = () => { try { const r = this.el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* needs a user gesture */ } };
     try {
@@ -62,7 +68,7 @@ export class Input {
       if (r && r.catch) r.catch(plain);
     } catch { plain(); }
   }
-  unlock() { if (document.exitPointerLock) document.exitPointerLock(); }
+  unlock() { this.later = false; if (document.exitPointerLock) document.exitPointerLock(); }
 
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
