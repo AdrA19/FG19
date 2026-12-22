@@ -37,7 +37,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -236,7 +236,7 @@ function updateMusic() {
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = pixelMode();
   const mine = playlist.some && (settings.playlist === 'both' || settings.playlist === (running ? 'match' : 'home')), cage = running && match.cage;
-  playlist.shuffle = settings.shuffle;
+  playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
   playlist.setLevel(mine ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
   audio.samba(mine || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
   audio.music.setLevel(mine || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
@@ -653,6 +653,7 @@ function initMenu() {
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   $('songs-next').addEventListener('click', () => playlist.next());
+  $('songs-repeat').addEventListener('click', () => { settings.repeat = !settings.repeat; saveSettings(); syncSettings(); });
   bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean); bind('sides', 'sides', 'checked', Boolean);
 }
 const drawStats = (el, attrs) => { el.innerHTML = statRow(attrs); };
@@ -668,12 +669,12 @@ function drawPositions() {
     mine, cage, club, face: faceOf(club),
     onPick: (p, at) => {
       settings.position = at; settings.spot = p.index; saveSettings();
-      if (running) applySwitching();
+      if (running) { applySwitching(); setPaused(false); return; } // straight back to the match, as them
       drawPositions();
     },
   });
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('shuffle').checked = settings.shuffle; $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('shuffle').checked = settings.shuffle; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
 function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.effects); }
 document.body.classList.toggle('pro', settings.switching === 'off');

@@ -55,7 +55,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **Tutorial**: short lessons on the practice pitch, from looking around to tackling and tactics. Each one waits until you have done it (N skips it).
 - **League**: 48 made-up clubs in three leagues (the FG League, the Premier Division and the Liga Primera). Pick one and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season. *Save to file* on the League page writes your seasons to a JSON file, and *Load from file* brings them back, in any browser.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
-- **Cage 5v5** on a small fenced street court. The ball never goes out: play it off the walls. Street rules: no offside, free kicks, penalties, VAR or injuries.
+- **Cage 5v5** on a small fenced court on a city rooftop. The ball never goes out: play it off the walls. Street rules: no offside, free kicks, penalties, VAR or injuries.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
 ## Saved replays
@@ -106,7 +106,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 - `FG19.html`: the whole game packed into one file. Download it and open it, no server or connection needed. `npm run single` makes it again after a change (`single.mjs`; the tests fail if it is an old one).
 
-**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both; they are kept in your browser and never sent anywhere.
+**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat; they are kept in your browser and never sent anywhere.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly

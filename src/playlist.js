@@ -21,9 +21,9 @@ export class Playlist {
   /** changed: called when the list, or the song that is on, is another. */
   constructor(changed) {
     this.changed = changed;
-    this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.note = '';
+    this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = '';
     this.el = document.createElement('audio');
-    this.el.addEventListener('ended', () => this.next());
+    this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
     this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
     this.ready = store('readonly', (s) => s.getAll()).then((all) => { this.songs = [...all.sort((a, b) => a.id - b.id), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
   }

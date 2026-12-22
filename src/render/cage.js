@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { HALF_L, HALF_W, GOAL_W, GOAL_H, BOX_DEPTH, BOX_W, CIRCLE_R, PEN_SPOT, CAGE_H } from '../sim/constants.js';
 
-// The cage: a small street court fenced in with mesh, in the middle of town.
+// The cage: a small court fenced in with mesh, on a roof high above the city.
 const PPM = 40;
 const MARGIN = 0.6;
 
@@ -71,7 +72,36 @@ function facadeTextures(wall, cols, rows) {
     }
     g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, y * 40 + 38, c.width, 2);
   }
-  return [tex(c), tex(e)];
+  return [tex(c, true), tex(e, true)];
+}
+
+/** Roofing felt, 4 m of it: grit, seams and the odd patch. */
+function feltTexture() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = '#8b8780'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.1)'; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); }
+  g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(150, 40, 70, 90);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; for (const at of [0, 128]) g.fillRect(0, at, 256, 3);
+  return tex(c, true);
+}
+
+/** Many boxes as one: the sides of each (windows of a fixed size), or their tops. */
+function boxes(list, tops) {
+  const pos = [], nor = [], uv = [];
+  for (const [x, z, w, d, top] of list) {
+    const h = top - STREET, geo = new THREE.BoxGeometry(w, h, d).toNonIndexed(), { position, normal, uv: at } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const face = Math.floor(i / 6); // +x -x +y -y +z -z
+      if (tops ? face !== 2 : face === 2 || face === 3) continue;
+      pos.push(position.getX(i) + x, position.getY(i) + STREET + h / 2, position.getZ(i) + z);
+      nor.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      uv.push(at.getX(i) * Math.round((face < 2 ? d : w) / 2.2) / 12, at.getY(i) * Math.round(h / 3.1) / 8);
+    }
+    geo.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
 }
 
 export function buildCage(scene, glowTex) {
@@ -84,12 +114,17 @@ export function buildCage(scene, glowTex) {
     return m;
   };
 
-  // Court and the street around it
+  // Court, and the roof around it: with a hole where the court is, so the two never fight
   const court = add(new THREE.PlaneGeometry((HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2), std({ map: courtTexture(), roughness: 0.8 }), 0, 0, 0);
   court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
-  const street = add(new THREE.PlaneGeometry(400, 400), std({ color: '#777570', roughness: 1 }), 0, -0.03, 0);
-  street.rotation.x = -Math.PI / 2; street.receiveShadow = true;
-  street.material.depthWrite = false; street.renderOrder = -1; // under the court, never through it
+  const square = (Shape, x, z) => new Shape([[-x, -z], [x, -z], [x, z], [-x, z]].map(([u, v]) => new THREE.Vector2(u, v)));
+  const outline = square(THREE.Shape, ROOF.x, ROOF.z);
+  outline.holes.push(square(THREE.Path, HALF_L + MARGIN, HALF_W + MARGIN));
+  const felt = feltTexture(); felt.repeat.set(1 / 4, 1 / 4); // the shape's own metres
+  const deck = add(new THREE.ShapeGeometry(outline), std({ map: felt, roughness: 1 }), 0, 0, 0);
+  deck.rotation.x = -Math.PI / 2; deck.receiveShadow = true;
+  const street = add(new THREE.PlaneGeometry(1000, 1000), std({ color: '#777570', roughness: 1 }), 0, STREET, 0);
+  street.rotation.x = -Math.PI / 2;
 
   // Fence: posts, rails, mesh and a low painted wall
   const steel = std({ color: '#4c5257', roughness: 0.45, metalness: 0.5 });
@@ -151,22 +186,49 @@ export function buildCage(scene, glowTex) {
     scene.add(glow); glows.push(glow);
   }
 
-  // The neighbourhood: blocks of flats around a square, with trees
-  const facades = ['#b5684f', '#cbb89a', '#8f9aa3', '#d9d2c0', '#a5583f', '#7f8b78'].map((w) => { const [map, lit] = facadeTextures(w, 12, 8); return std({ map, emissiveMap: lit, emissive: '#ffffff', roughness: 0.95 }); });
-  const roof = std({ color: '#5a5854', roughness: 1 });
-  let bi = 0;
-  const block = (x, z, w, d, h) => {
-    const f = facades[bi++ % facades.length];
-    add(new THREE.BoxGeometry(w, h, d), [f, f, roof, roof, f, f], x, h / 2, z);
-  };
-  const heights = [16, 22, 13, 27, 18, 24, 15, 20];
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) block(-55 + i * 22, s * 40, 20, 16, heights[(i * 3 + (s > 0 ? 2 : 0)) % 8]);
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) block(s * 52, -21 + i * 21, 16, 19, heights[(i * 2 + (s > 0 ? 5 : 1)) % 8]);
-  const trunk = std({ color: '#5b4331', roughness: 1 }), leaves = std({ color: '#5f7d45', roughness: 1, flatShading: true });
-  for (const [x, z] of [[-28, -21], [-14, -23], [6, -22], [22, -23], [30, -18], [-30, 19], [-10, 23], [12, 22], [27, 21]]) {
-    const k = 0.85 + Math.random() * 0.5;
-    add(new THREE.CylinderGeometry(0.15 * k, 0.24 * k, 3 * k, 7), trunk, x, 1.5 * k, z, true);
-    for (const [dx, dy, dz, r] of [[0, 4, 0, 1.6], [0.9, 3.4, 0.4, 1.1], [-0.8, 3.6, -0.5, 1.2]]) add(new THREE.IcosahedronGeometry(r * k, 1), leaves, x + dx * k, dy * k, z + dz * k, true);
+  // Little lamps on strings
+  const strung = bulbs(HALF_L, HALF_W), dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), lampMat, strung.length), at = new THREE.Matrix4();
+  strung.forEach((p, i) => dot.setMatrixAt(i, at.makeTranslation(...p)));
+  scene.add(dot);
+
+  // The city: towers all around, ours among them
+  const facades = FACADES.map((w) => { const [map, lit] = facadeTextures(w, 12, 8); return std({ map, emissiveMap: lit, emissive: '#ffffff', roughness: 0.95 }); });
+  facades.forEach((f, i) => add(boxes([...TOWERS.filter((_, k) => k % facades.length === i), ...(i ? [] : [[0, 0, ROOF.x * 2, ROOF.z * 2, -0.02]])], false), f, 0, 0, 0));
+  add(boxes(TOWERS, true), std({ color: '#5a5854', roughness: 1 }), 0, 0, 0);
+  const beacon = new THREE.SpriteMaterial({ map: glowTex, color: '#ff5a46', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  for (const [x, z, , , top] of TOWERS) {
+    if (top < 14) continue;
+    add(new THREE.CylinderGeometry(0.1, 0.25, 9, 6), steel, x, top + 4.5, z);
+    const red = new THREE.Sprite(beacon); red.scale.set(5, 5, 1); red.position.set(x, top + 9, z); scene.add(red);
+  }
+
+  // On the roof: a wall round the edge, the stairs, a water tower, air conditioning, plants
+  const brick = std({ color: '#a5583f', roughness: 0.95 }), stone = std({ color: '#cfc8b8', roughness: 0.9 }), metal = std({ color: '#b9bec2', roughness: 0.5, metalness: 0.4 }), dark = std({ color: '#2c2e31', roughness: 0.8 });
+  const box = (w, h, d, mat, x, y, z) => { const m = add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, true); m.receiveShadow = true; return m; };
+  for (const s of [-1, 1]) {
+    box(ROOF.x * 2, ROOF.wall, 0.35, brick, 0, ROOF.wall / 2, s * (ROOF.z - 0.18)); box(ROOF.x * 2 + 0.1, 0.1, 0.5, stone, 0, ROOF.wall + 0.05, s * (ROOF.z - 0.18));
+    box(0.35, ROOF.wall, ROOF.z * 2 - 0.7, brick, s * (ROOF.x - 0.18), ROOF.wall / 2, 0); box(0.5, 0.1, ROOF.z * 2 - 0.8, stone, s * (ROOF.x - 0.18), ROOF.wall + 0.05, 0);
+  }
+  box(HUT.w, HUT.h, HUT.d, brick, HUT.x, HUT.h / 2, HUT.z); box(HUT.w + 0.4, 0.18, HUT.d + 0.4, stone, HUT.x, HUT.h + 0.09, HUT.z);
+  box(1.1, 2.1, 0.08, dark, HUT.x + 1.2, 1.05, HUT.z + HUT.d / 2 + 0.02); box(0.7, 0.22, 0.16, lampMat, HUT.x + 1.2, 2.45, HUT.z + HUT.d / 2 + 0.06);
+  add(new THREE.CylinderGeometry(0.03, 0.05, 4, 6), steel, HUT.x - 1.8, HUT.h + 2, HUT.z, true);
+  const dish = add(new THREE.SphereGeometry(0.75, 18, 8, 0, Math.PI * 2, 0, 0.9), std({ color: '#dfe2e4', roughness: 0.5, side: THREE.DoubleSide }), HUT.x - 0.4, HUT.h + 1.1, HUT.z, true);
+  dish.rotation.x = -2;
+  const wood = std({ color: '#7c5a3f', roughness: 0.95 });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) add(new THREE.CylinderGeometry(0.09, 0.09, TANK.legs, 6), steel, TANK.x + x * 1.1, TANK.legs / 2, TANK.z + z * 1.1, true);
+  add(new THREE.CylinderGeometry(TANK.r, TANK.r, TANK.h, 20), wood, TANK.x, TANK.legs + TANK.h / 2, TANK.z, true);
+  for (const y of [0.3, 1.35, 2.4]) add(new THREE.CylinderGeometry(TANK.r + 0.03, TANK.r + 0.03, 0.08, 20, 1, true), steel, TANK.x, TANK.legs + y, TANK.z);
+  add(new THREE.ConeGeometry(TANK.r + 0.2, 1.1, 20), dark, TANK.x, TANK.legs + TANK.h + 0.55, TANK.z, true);
+  for (const [x, z] of FANS) {
+    box(2.2, 1.2, 1.4, metal, x, 0.75, z);
+    add(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 20), dark, x, 1.38, z);
+    box(1.9, 0.7, 0.04, dark, x, 0.75, z - Math.sign(z) * 0.71);
+  }
+  const leaves = std({ color: '#5f7d45', roughness: 1, flatShading: true });
+  for (const [x, z] of PLANTERS) {
+    const long = Math.abs(x) < 20; // along the wall behind it
+    box(long ? 2.6 : 0.8, 0.55, long ? 0.8 : 2.6, wood, x, 0.28, z);
+    for (const u of [-0.85, 0, 0.85]) add(new THREE.IcosahedronGeometry(0.5 + (u ? 0 : 0.14), 1), leaves, x + (long ? u : 0), 0.85, z + (long ? 0 : u), true);
   }
 
   // People watching through the fence
@@ -197,8 +259,10 @@ export function buildCage(scene, glowTex) {
     setDay(day) {
       lampMat.emissiveIntensity = day ? 0 : 3.5;
       for (const g of glows) g.visible = !day;
+      beacon.opacity = day ? 0.25 : 1;
       for (const f of facades) { f.emissiveIntensity = day ? 0 : 0.8; f.color.set(day ? '#ffffff' : '#6d7486'); }
       street.material.color.set(day ? '#8a8780' : '#3b3d44');
+      deck.material.color.set(day ? '#ffffff' : '#a9adb8');
       leaves.color.set(day ? '#6d8f4e' : '#33452c');
     },
   };

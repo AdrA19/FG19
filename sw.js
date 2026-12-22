@@ -3,7 +3,7 @@
 const CACHE = 'fg19';
 // Everything the game loads (tests/offline.test.mjs checks that none is missing).
 const FILES = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/192.png', 'icons/512.png',
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/icon.svg',
   'vendor/fonts/jetbrains-mono.woff2',
   'vendor/fonts/source-serif-4.woff2',
   'sounds/applause-1.mp3',
@@ -76,6 +76,7 @@ const FILES = [
   'src/render/hands.js',
   'src/render/players.js',
   'src/render/portraits.js',
+  'src/render/rooftop.js',
   'src/render/world.js',
   'src/replay.js',
   'src/playlist.js',

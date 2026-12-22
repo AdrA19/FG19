@@ -3,6 +3,7 @@ import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
   CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R, CAGE_H, ARENA,
 } from '../sim/constants.js';
+import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { skinned } from './body.js';
 
 // Ultra low graphics: everything is a coloured box. No textures, no shadows,
@@ -125,7 +126,8 @@ function stadium(b, clubs) {
 }
 
 function cage(b) {
-  b.add(0, -0.6, 0, 400, 1, 400, '#77756f');
+  b.add(0, STREET - 0.5, 0, 1000, 1, 1000, '#77756f');
+  b.add(0, (STREET - 0.1) / 2, 0, ROOF.x * 2, -0.1 - STREET, ROOF.z * 2, '#8f8b84'); // the tower it stands on
   b.add(0, -0.06, 0, HALF_L * 2 + 1.2, 0.1, HALF_W * 2 + 1.2, '#4d7ba3');
   for (const s of [-1, 1]) b.add(s * (HALF_L - BOX_DEPTH / 2), -0.045, 0, BOX_DEPTH, 0.1, BOX_W, '#c96a4a');
   const paint = ['#191919', '#D97757', '#6A9BCC', '#FAF9F5', '#788C5D'], steel = '#4c5257';
@@ -143,23 +145,24 @@ function cage(b) {
     side(false, s * (HALF_L + 0.12), -HALF_W, -g, 0); side(false, s * (HALF_L + 0.12), g, HALF_W, 0);
     side(false, s * (HALF_L + 0.12), -g, g, GOAL_H + 0.08);
   }
-  // Flats around the square, with window blocks facing the court
-  const walls = ['#b5684f', '#cbb89a', '#8f9aa3', '#d9d2c0', '#a5583f', '#7f8b78'], heights = [16, 22, 13, 27, 18, 24, 15, 20];
-  let n = 0;
-  const flat = (x, z, w, d) => {
-    const h = heights[(n * 3) % 8], alongX = Math.abs(z) > Math.abs(x) * 0.7;
-    b.add(x, h / 2, z, w, h, d, walls[n++ % 6]);
-    const face = alongX ? z - Math.sign(z) * d / 2 : x - Math.sign(x) * w / 2;
-    for (let y = 2.5; y < h - 1; y += 3.5) for (let u = -7; u <= 7; u += 3.5) {
+  // The city, with window blocks on the sides that face you
+  TOWERS.forEach(([x, z, w, d, top], n) => {
+    b.add(x, (top + STREET) / 2, z, w, top - STREET, d, FACADES[n % 6]);
+    if (Math.max(Math.abs(x) / 47, Math.abs(z) / 41) > 2.5) return;
+    for (let y = top - 2; y > Math.max(STREET, top - 24); y -= 4) for (let u = -0.36; u <= 0.37; u += 0.24) {
       const c = Math.random() < 0.4 ? '#ffd38a' : '#46586a';
-      if (alongX) b.add(x + u, y, face, 1.5, 1.8, 0.3, c); else b.add(face, y, z + u, 0.3, 1.8, 1.5, c);
+      if (z) b.add(x + u * w, y, z - Math.sign(z) * d / 2, 2.4, 2, 0.4, c);
+      if (x) b.add(x - Math.sign(x) * w / 2, y, z + u * d, 0.4, 2, 2.4, c);
     }
-  };
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) flat(-55 + i * 22, s * 40, 20, 16);
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) flat(s * 60, -21 + i * 21, 16, 19);
-  for (const [x, z] of [[-28, -21], [-14, -23], [6, -22], [22, -23], [30, -18], [-30, 19], [27, 21]]) {
-    b.add(x, 1.5, z, 0.5, 3, 0.5, '#5b4331'); b.add(x, 4, z, 3, 2.4, 3, '#5f8d45'); b.add(x, 5.6, z, 1.8, 1, 1.8, '#6b9a4e');
-  }
+  });
+  for (const s of [-1, 1]) { b.add(0, ROOF.wall / 2, s * (ROOF.z - 0.18), ROOF.x * 2, ROOF.wall, 0.35, '#a5583f'); b.add(s * (ROOF.x - 0.18), ROOF.wall / 2, 0, 0.35, ROOF.wall, ROOF.z * 2 - 0.7, '#a5583f'); }
+  b.add(HUT.x, HUT.h / 2, HUT.z, HUT.w, HUT.h, HUT.d, '#b5684f'); b.add(HUT.x, HUT.h + 0.1, HUT.z, HUT.w + 0.4, 0.2, HUT.d + 0.4, '#cfc8b8'); b.add(HUT.x + 1.2, 1.05, HUT.z + HUT.d / 2, 1.1, 2.1, 0.1, '#2c2e31');
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(TANK.x + x * 1.1, TANK.legs / 2, TANK.z + z * 1.1, 0.2, TANK.legs, 0.2, steel);
+  b.add(TANK.x, TANK.legs + TANK.h / 2, TANK.z, TANK.r * 1.8, TANK.h, TANK.r * 1.8, '#7c5a3f'); b.add(TANK.x, TANK.legs + TANK.h + 0.3, TANK.z, TANK.r * 1.3, 0.6, TANK.r * 1.3, '#2c2e31');
+  for (const [x, z] of FANS) { b.add(x, 0.7, z, 2.2, 1.4, 1.4, '#b9bec2'); b.add(x, 1.42, z, 0.9, 0.06, 0.9, '#2c2e31'); }
+  for (const [x, z] of PLANTERS) { const [w, d] = Math.abs(x) < 20 ? [2.6, 0.8] : [0.8, 2.6]; b.add(x, 0.28, z, w, 0.55, d, '#7c5a3f'); b.add(x, 0.85, z, w * 0.9, 0.7, d * 0.9, '#5f8d45'); }
+  for (const [x, z] of [[-HALF_L - 1, 1], [-HALF_L - 1, -1], [0, -1], [HALF_L + 1, -1], [HALF_L + 1, 1]]) b.add(x, 3.8, z * (HALF_W + 1.2), 0.16, 7.6, 0.16, steel);
+  for (const [x, y, z] of bulbs(HALF_L, HALF_W)) b.add(x, y, z, 0.16, 0.16, 0.16, '#ffe9bd');
   for (let i = 0; i < 56; i++) {
     const s = i % 2 ? 1 : -1, u = Math.random() * 2 - 1, off = 1 + Math.random() * 1.6;
     const [x, z] = i % 4 < 2 ? [u * (HALF_L - 1), s * (HALF_W + off)] : [s * (HALF_L + off + 1.4), u * (HALF_W - 1)];
