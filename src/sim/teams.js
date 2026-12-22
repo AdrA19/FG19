@@ -71,6 +71,9 @@ CLUBS.forEach((c, i) => { c.id = i; });
 /** { name, clubs }: clubs are places in CLUBS. */
 export const LEAGUES = LEAGUE_CLUBS.map(([name], i) => ({ name, clubs: CLUBS.filter((c) => c.league === i).map((c) => c.id) }));
 
+/** The order leagues are offered in (places in LEAGUES). */
+export const LEAGUE_ORDER = [1, 2, 0];
+
 // ------------------------------------------------------------------- kits
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const near = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 125; };

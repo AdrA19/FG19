@@ -35,7 +35,11 @@ console.log('formation switch ok');
   let teamKicks = 0;
   for (let i = 0; i < 120 * 90; i++) {
     m2.update(1 / 120);
-    for (const e of m2.drainEvents()) if (e.type === 'kick' && e.player.team === 0) teamKicks++;
+    for (const e of m2.drainEvents()) {
+      if (e.type === 'kick' && e.player.team === 0) teamKicks++;
+      // Conceding makes you the striker for the kick-off, on purpose: back to the defender.
+      if (e.type === 'restart' && e.kind === 'kickoff' && e.team === 0) m2.setHuman(start);
+    }
   }
   if (teamKicks < 5) { console.error('AI teammates did not play'); process.exit(1); }
   if (m2.human !== start) { console.error('human was auto-switched'); process.exit(1); }

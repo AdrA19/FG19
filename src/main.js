@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { CLUBS, LEAGUES, kits, typicalAttrs } from './sim/teams.js';
+import { CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -30,18 +30,31 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', difficulty: 'pro', home: 0, away: 1 },
+  { sensitivity: 1, touchCam: true, replays: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', volume: 0.6, music: 0.5, view: 'fps', switching: 'smart', position: 'ST', half: 240, venue: 'home', var: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
-// The league you're in, saved after every match.
-const LEAGUE_KEY = 'fg19.league.v1';
-let league = null;
-try { league = JSON.parse(localStorage.getItem(LEAGUE_KEY)); } catch { /* none */ }
-if (!isLeague(league)) league = null;
-const saveLeague = () => { try { if (league) localStorage.setItem(LEAGUE_KEY, JSON.stringify(league)); else localStorage.removeItem(LEAGUE_KEY); } catch { /* not saved */ } };
+// A season in each league, saved after every match; `league` is the one on show.
+const LEAGUES_KEY = 'fg19.leagues.v1';
+const seasons = {}; // by place in LEAGUES
+let leagueAt = LEAGUE_ORDER[0];
+try {
+  const saved = JSON.parse(localStorage.getItem(LEAGUES_KEY));
+  if (saved) {
+    LEAGUES.forEach((_, i) => { const l = saved.seasons?.[i]; if (isLeague(l) && CLUBS[l.club].league === i) seasons[i] = l; });
+    if (LEAGUES[saved.at]) leagueAt = saved.at;
+  } else { // from when there was one league
+    const old = JSON.parse(localStorage.getItem('fg19.league.v1'));
+    if (isLeague(old)) { seasons[0] = old; if (old.round > 0) leagueAt = 0; }
+  }
+} catch { /* none */ }
+let league = seasons[leagueAt] || null;
+function saveLeague() {
+  if (league) seasons[leagueAt] = league; else delete seasons[leagueAt];
+  try { localStorage.setItem(LEAGUES_KEY, JSON.stringify({ at: leagueAt, seasons })); } catch { /* not saved */ }
+}
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
@@ -407,7 +420,15 @@ function show(screen) {
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
-const pick = { club: league ? league.club : CLUBS[settings.home] ? settings.home : 0, legs: league ? league.legs : 1 };
+const pick = { club: 0, legs: 1 };
+/** Show another league: the season you have there, or its clubs to pick from. */
+function openLeague(i) {
+  leagueAt = i;
+  league = seasons[i] || null;
+  pick.club = league ? league.club : CLUBS[settings.home]?.league === i ? settings.home : LEAGUES[i].clubs[0];
+  pick.legs = league ? league.legs : 1;
+}
+openLeague(leagueAt);
 function drawPlan() {
   const plan = (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawPlan(); };
   renderTacticsForm($('menu-tactics'), () => settings.tactics, plan);
@@ -421,7 +442,7 @@ function initLeague() {
     const b = e.target.closest('button');
     if (!b) return;
     const { club, legs, league: which, do: action } = b.dataset;
-    if (which) pick.club = LEAGUES[which].clubs[0];
+    if (which) { openLeague(Number(which)); saveLeague(); startDemo(); }
     if (club) pick.club = Number(club);
     if (legs) pick.legs = Number(legs);
     if (action === 'play') { prepareMatch(true); return; }
@@ -429,7 +450,7 @@ function initLeague() {
     if (action === 'skip') { playRound(league); saveLeague(); }
     if (action === 'next') startNextSeason();
     if (action === 'reset') {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really leave? The table and results will be deleted. Press again to confirm'; return; }
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really start again? This table and its results will be deleted. Press again to confirm'; return; }
       league = null; saveLeague();
     }
     drawLeague();
@@ -483,7 +504,7 @@ function initMenu() {
   }
   for (const [id, key] of [['club-home', 'home'], ['club-away', 'away']]) {
     const sel = $(id);
-    for (const g of LEAGUES) {
+    for (const g of LEAGUE_ORDER.map((i) => LEAGUES[i])) {
       const group = document.createElement('optgroup');
       group.label = g.name;
       group.append(...g.clubs.map((i) => new Option(CLUBS[i].name, i)));
