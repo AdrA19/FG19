@@ -452,7 +452,9 @@ export class PlayerView {
       // Not everyone stares at it: some look where they are going and glance back.
       const see = p.watch || p.isHuman || Math.hypot(dx, dz) < 5 || (time * 0.55 + p.index * 0.37) % 1 < 0.3 ? 1 : 0;
       const yaw = Math.max(-1.25, Math.min(1.25, rel)) * see + q.py + q.sy + q.cy;
-      const pitch = Math.max(-0.6, Math.min(0.5, Math.atan2(ball.y - 1.7, Math.hypot(dx, dz)))) * see - (q.pz + q.sz + q.cz) * 0.8;
+      // Head up: the eyes do most of the looking down, and the neck makes up for a body that leans.
+      const angle = Math.atan2(ball.y - 1.7, Math.hypot(dx, dz));
+      const pitch = (angle > 0 ? Math.min(0.5, angle) : Math.max(-0.16, angle * 0.35)) * see - (q.pz + q.sz + q.cz) + 0.03;
       this.lookYaw = (this.lookYaw || 0) + (yaw - (this.lookYaw || 0)) * k;
       this.lookPitch = (this.lookPitch || 0) + (pitch - (this.lookPitch || 0)) * k;
       B.neck.rotation.set(0, -this.lookYaw * 0.4, this.lookPitch * 0.4);
