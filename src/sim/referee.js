@@ -44,19 +44,23 @@ export function foul(m, by, on, how = {}) {
   const warned = card === 'yellow' && by.yellow > 0 && m.rng() < 0.7;
   if (warned) card = null;
   // What the referee gives at first.
-  let saidBox = box, saidCard = card;
+  let saidBox = box, saidCard = card, tight = false;
   if (hasVar(m)) {
     const inX = BOX_DEPTH - Math.abs(at.x - m.goalX(by.team)), inZ = BOX_W / 2 - Math.abs(at.z), edge = Math.min(inX, inZ);
-    if (Math.abs(edge) < 1.2 && m.rng() < 0.45) saidBox = !box;
+    tight = Math.abs(edge) < 1.2;
+    if (tight && m.rng() < 0.45) saidBox = !box;
     if (card === 'red' && m.rng() < 0.4) saidCard = 'yellow';
     else if (card === 'yellow' && m.rng() < 0.05) saidCard = 'red';
   }
-  m.emit('toast', { text: saidBox ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : 'FOUL' });
+  // Only a foul on the edge of the box is checked for a penalty, and nobody
+  // hears "penalty" until that is settled. Well inside, it is simply given.
+  const boxCheck = tight && (box || saidBox);
+  m.emit('toast', { text: box && !boxCheck ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : 'FOUL' });
   // A bad one from behind gets a second look even when yellow was right.
-  const boxCheck = box || saidBox, redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && card === 'yellow' && m.rng() < 0.35);
+  const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && card === 'yellow' && m.rng() < 0.35);
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
   const said = [];
-  if (boxCheck) said.push(box === saidBox ? 'Penalty confirmed' : box ? 'Penalty given' : 'No penalty: outside the box');
+  if (boxCheck) said.push(box ? 'Penalty given' : 'No penalty: outside the box');
   if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : 'Yellow card stands') : card === 'red' ? 'Red card' : 'Yellow card, not red');
   review(m, {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,

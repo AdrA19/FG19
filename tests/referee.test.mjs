@@ -74,7 +74,7 @@ for (let i = 0; i < 11; i++) for (const playerLock of [false, true]) {
   const b = make();
   dice(b.m, 0.9, 0.9); b.m.foul(b.by, b.on, { slide: true });
   seen = run(b.m, VAR_TIME + 0.1);
-  assert.equal(seen.find((e) => e.type === 'verdict').text, 'Penalty confirmed');
+  assert.equal(seen.find((e) => e.type === 'verdict').text, 'Penalty given');
   // Without VAR there is no wait and no mistake.
   const c = make(); c.m.opts.var = false; c.m.foul(c.by, c.on, { slide: true });
   assert.equal(c.m.restart.type, 'penalty');
