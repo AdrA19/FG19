@@ -155,7 +155,7 @@ function startDemo() {
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, stickyBall: true, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, dots]) o.visible = false;
   makeViews();
   camState.pos.copy(demoCamera());
 }
@@ -550,6 +550,32 @@ function updateCamera(dt) {
   }
 }
 
+// Dots along the path of the kick you are charging.
+const DOTS = 26;
+const dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, toneMapped: false }), DOTS);
+dots.frustumCulled = false;
+const dotM = new THREE.Matrix4();
+for (let i = 0; i < DOTS; i++) dots.setColorAt(i, new THREE.Color(i === DOTS - 1 ? '#D97757' : '#ffffff'));
+function drawPath(path) {
+  dots.visible = path.length > 1;
+  if (!dots.visible) return;
+  if (dots.parent !== scene) scene.add(dots);
+  // Spaced along the way, closer together near you in first person; the last
+  // one, in orange, is where it ends.
+  const len = [0];
+  for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z));
+  for (let n = 0, i = 1; n < DOTS; n++) {
+    const at = len.at(-1) * ((n + 1) / DOTS) ** (viewMode === 'fps' ? 2 : 1);
+    while (i < path.length - 1 && len[i] < at) i++;
+    const a = path[i - 1], b = path[i], k = clamp((at - len[i - 1]) / (len[i] - len[i - 1] || 1), 0, 1);
+    tmpV.set(a.x + (b.x - a.x) * k, Math.max(0.08, a.y + (b.y - a.y) * k), a.z + (b.z - a.z) * k);
+    // About the same size on screen near and far.
+    const size = clamp(camera.position.distanceTo(tmpV) * (viewMode === 'fps' ? 0.007 : 0.0028) / zoom[viewMode], 0.02, 0.2) * (n === DOTS - 1 ? 1.8 : 1);
+    dots.setMatrixAt(n, dotM.makeScale(size, size, size).setPosition(tmpV));
+  }
+  dots.instanceMatrix.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------- replay
 const ANGLES = ['Side view', 'Behind the goal', 'Player’s eyes'];
 let angle = 0;
@@ -562,6 +588,7 @@ function beginReplay(opts) {
   if (replay.on || !replay.start(opts)) return;
   input.releaseAll();
   controller.charge = controller.press = controller.buffered = null;
+  controller.path.length = 0;
   controller.held = null;
   // Stay on one side of the pitch, the far one from the action, and behind the goal it heads for.
   replay.show(() => { replay.side = match.ball.pos.z > 0 ? -1 : 1; });
@@ -628,7 +655,7 @@ function replayFrame(dt) {
     }
     drawBall(match.ball, 1, step);
   });
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, dots]) o.visible = false;
   feetCamOn = false;
 }
 
@@ -669,6 +696,7 @@ function syncScene(dt) {
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
   drawBall(match.ball, fps || pixelMode() ? 1 : 0.75, dt);
+  drawPath(controller.path);
   // Pass-target ring
   const pc = controller.passCandidate;
   world.ring.visible = !!pc;
@@ -769,9 +797,11 @@ function updateHUD(dt) {
   if (hintHold <= 0) {
     let hint = '';
     const r = match.restart;
-    if (match.state === 'restart' && r && r.taker === h) {
+    if (match.state === 'restart' && r && r.taker === h && !controller.charge) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
       hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
+    } else if (controller.charge && !input.touch) {
+      hint = `${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {

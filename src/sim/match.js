@@ -24,6 +24,12 @@ const PRACTICE_SQUADS = {
 const tmpA = new V3();
 const tmpB = new V3();
 
+function launch(b, { speed, spin }, yaw, elev) {
+  const ce = Math.cos(elev);
+  b.vel.set(Math.cos(yaw) * ce * speed, Math.sin(elev) * speed, Math.sin(yaw) * ce * speed);
+  b.spin.copy(spin);
+}
+
 export class Match {
   constructor(opts = {}) {
     this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, position: 'ST', seed: 7, clubs: null, autoSwitch: false,
@@ -610,33 +616,19 @@ export class Match {
     return null;
   }
 
-  /**
-   * Execute a kick. spec: { kind: 'shot'|'pass'|'lob'|'clear', power 0..1,
-   *   target: V3 (aim point), receiver?: Player, curl: -1..1 }
-   * Returns true if the ball was struck.
-   */
-  kick(p, spec) {
-    const isRestart = this.state === 'restart';
-    if (isRestart) {
-      if (this.restart.taker !== p || !this.takerReady()) return false;
-    }
-    const reach = isRestart ? 'foot' : this.canReach(p);
-    if (!reach) return false;
-    if (!isRestart && this.checkOffside(p)) return false;
-    const b = this.ball;
-    if (p.holding) { p.holding = false; b.pos.y = 1.0; }
+  /** The physics of a kick from `from`, before human error: speed, angles, spin. */
+  strike(p, spec, from, reach) {
     const a = p.attrs;
     const power = clamp(spec.power ?? 0.6, 0, 1);
     const curl = clamp(spec.curl || 0, -1, 1);
-    const from = b.pos;
     const target = spec.target.clone();
     const dx = target.x - from.x, dz = target.z - from.z;
     let dist = Math.hypot(dx, dz) || 1;
     let hx = dx / dist, hz = dz / dist;
-    const kind = isRestart && this.restart.type === 'throw' ? 'throw' : spec.kind;
+    const kind = this.state === 'restart' && this.restart.type === 'throw' ? 'throw' : spec.kind;
     const header = reach === 'head';
     const sprinting = p.input.sprint && p.vel.lenXZ() > 6;
-    const volley = !header && b.pos.y > 0.35 && b.owner !== p;
+    const volley = !header && from.y > 0.35 && this.ball.owner !== p;
 
     let speed, elev, spin = new V3();
     // Accuracy model: base skill error, overpowering, sprinting, volleys.
@@ -690,20 +682,67 @@ export class Match {
       elev = kind === 'throw' ? 0.5 : kind === 'clear' ? 0.75 : 0.42 + 0.2 * (1 - power);
       // Range equation with drag fudge
       speed = Math.sqrt((G * dist) / Math.sin(2 * elev)) * (1 + 0.0055 * dist);
-      if (kind === 'throw') { speed = Math.min(speed, 15); b.pos.y = 2.0; }
+      if (kind === 'throw') { speed = Math.min(speed, 15); }
       speed = Math.min(speed, 32);
       const right = new V3(-hz, 0, hx);
       spin.copy(right).scale(8); // backspin, lets it hang
       spin.y = -curl * 30;
       err *= 1.2;
     }
+    return { kind, header, speed, elev, elevBias, yaw: Math.atan2(hz, hx), spin, err };
+  }
+
+  /** Where the ball would go if `p` kicked it now, struck cleanly: points up to where it lands. */
+  previewKick(p, spec, out) {
+    const reach = this.state === 'restart' ? 'foot' : this.canReach(p), b = this.pathBall || (this.pathBall = new Ball());
+    if (reach) b.pos.copy(this.ball.pos);
+    else b.pos.copy(p.pos).addScaled(dirFromYaw(p.yaw), 0.5); // waiting for it: as if it were at their feet
+    if (p.holding) b.pos.y = 1;
+    b.pos.y = Math.max(b.pos.y, BALL_R);
+    const k = this.strike(p, spec, b.pos, reach || 'foot');
+    if (k.kind === 'throw') b.pos.y = 2;
+    launch(b, k, k.yaw, k.elev + k.elevBias);
+    b.prev.copy(b.pos); b.owner = null;
+    const x0 = b.pos.x, z0 = b.pos.z, r = spec.receiver;
+    const reachD = k.kind === 'pass' && r ? Math.hypot(r.pos.x - x0, r.pos.z - z0) : k.kind === 'pass' ? 30 : Infinity;
+    out.length = 0;
+    out.push(b.pos.clone());
+    let high = false;
+    for (let i = 1; i <= 360; i++) { // three seconds at most
+      b.step(SIM_DT);
+      high ||= b.pos.y > 0.5;
+      const down = high && b.pos.y <= BALL_R + 0.01;
+      const end = down || b.events.length > (high ? 0 : 99) || Math.abs(b.pos.x) > HALF_L + 0.3 || Math.hypot(b.pos.x - x0, b.pos.z - z0) > reachD || b.vel.lenXZ() < 2;
+      if (end || i % 4 === 0) out.push(b.pos.clone());
+      if (end) break;
+    }
+    b.events.length = 0;
+    return out;
+  }
+
+  /**
+   * Execute a kick. spec: { kind: 'shot'|'pass'|'lob'|'clear', power 0..1,
+   *   target: V3 (aim point), receiver?: Player, curl: -1..1 }
+   * Returns true if the ball was struck.
+   */
+  kick(p, spec) {
+    const isRestart = this.state === 'restart';
+    if (isRestart) {
+      if (this.restart.taker !== p || !this.takerReady()) return false;
+    }
+    const reach = isRestart ? 'foot' : this.canReach(p);
+    if (!reach) return false;
+    if (!isRestart && this.checkOffside(p)) return false;
+    const b = this.ball;
+    if (p.holding) { p.holding = false; b.pos.y = 1.0; }
+    const from = b.pos;
+    const { kind, header, speed, spin, err, elevBias, ...k } = this.strike(p, spec, from, reach);
+    if (kind === 'throw') b.pos.y = 2.0;
 
     // Apply error
-    const yaw = Math.atan2(hz, hx) + (this.rng() - 0.5) * 2 * err;
-    elev = elev + (this.rng() - 0.5) * 2 * err * 0.7 + elevBias;
-    const ce = Math.cos(elev);
-    b.vel.set(Math.cos(yaw) * ce * speed, Math.sin(elev) * speed, Math.sin(yaw) * ce * speed);
-    b.spin.copy(spin);
+    const yaw = k.yaw + (this.rng() - 0.5) * 2 * err;
+    const elev = k.elev + (this.rng() - 0.5) * 2 * err * 0.7 + elevBias;
+    launch(b, { speed, spin }, yaw, elev);
     b.owner = null;
     if (b.pos.y < BALL_R) b.pos.y = BALL_R;
 

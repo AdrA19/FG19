@@ -33,6 +33,7 @@ export class HumanController {
     this.yaw = 0;
     this.pitch = -0.08;
     this.charge = null; // { action, slot, t }
+    this.path = []; // where the kick being charged would go
     this.press = null; // { slot, near } while Pressure is held
     this.held = null; // the slot Pressure was started with, until it is let go
     this.context = 'attack';
@@ -175,7 +176,7 @@ export class HumanController {
     h.input.pressing = this.held !== null;
     const aim = this.computeAim(fps);
     const playing = m.state === 'play' || (m.state === 'restart' && m.restart && m.restart.taker === h);
-    if (!playing) { this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
+    if (!playing) { this.path.length = 0; this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }
 
     // Context actions
     if (inp.hit('Space')) h.jump();
@@ -186,6 +187,10 @@ export class HumanController {
     for (let slot = 0; slot < 3; slot++) {
       if (!this.slotHit(slot)) continue;
       const action = this.actions[slot];
+      if (this.charge && this.charge.slot !== slot) { // changed your mind: any other button calls the kick off
+        this.charge = null;
+        if (this.context !== 'defend') continue;
+      }
       if (action === 'press') this.startPress(h, slot);
       else if (action === 'slide') this.slide(h);
       else if (action === 'switch') {
@@ -195,7 +200,7 @@ export class HumanController {
       else if (action === 'call') m.requestPass(h);
       else this.charge = { action, slot, t: 0 }; // hold to charge, release to strike
     }
-    if (m.human !== h) return; // switched: the new player takes over next frame
+    if (m.human !== h) { this.path.length = 0; return; } // switched: the new player takes over next frame
     // Still held after a restart, a slide or losing the ball again: carry on.
     if (!this.press && this.held !== null && !this.charge && this.context === 'defend') this.press = { slot: this.held, near: 0 };
     if (this.press) this.updatePress(h, dt, fps);
@@ -214,28 +219,31 @@ export class HumanController {
     const wantLob = this.charge?.action === 'lob';
     this.passCandidate = (m.ball.owner === h || this.charge) ? (cursor && this.mateAt(h, cursor)) || m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45) : null;
 
+    // The path the ball would take, for the renderer.
+    if (this.charge) m.previewKick(h, this.kickSpec({ action: this.charge.action, power: this.power, curl }, h, dir, aim, fps), this.path);
+    else this.path.length = 0;
+
     if (this.buffered) {
       if (m.time > this.buffered.until) { this.buffered = null; return; }
-      const b = this.buffered;
-      let spec;
-      if (b.action === 'shot') {
-        spec = { kind: 'shot', power: b.power, target: cursor ? this.cursorShot(aim, b.power) : aim.clone(), curl: b.curl };
-        // Aiming at the ground near your feet = a driven ball along the floor.
-        if (aim.y === 0) spec.target.y = 0.1;
-      } else if (b.action === 'pass') {
-        const r = this.passCandidate;
-        if (r) spec = { kind: 'pass', power: b.power, target: r.pos.clone(), receiver: r, curl: b.curl };
-        else spec = { kind: 'pass', power: b.power, target: h.pos.clone().addScaled(dir, 20), curl: b.curl };
-      } else {
-        const r = this.passCandidate;
-        if (r) spec = { kind: 'lob', power: b.power, target: r.pos.clone(), receiver: r, curl: b.curl };
-        else {
-          const t = cursor ? cursor.clone() : fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * b.power);
-          spec = { kind: 'lob', power: b.power, target: t, curl: b.curl };
-        }
-      }
+      const spec = this.kickSpec(this.buffered, h, dir, aim, fps);
       if (m.kick(h, spec)) this.buffered = null;
     }
+  }
+
+  /** What a kick of this power would be, aimed where you are aiming now. */
+  kickSpec({ action, power, curl }, h, dir, aim, fps) {
+    const cursor = fps ? null : this.cursor, r = this.passCandidate;
+    if (action === 'shot') {
+      const target = cursor ? this.cursorShot(aim, power) : aim.clone();
+      // Aiming at the ground near your feet = a driven ball along the floor.
+      if (aim.y === 0) target.y = 0.1;
+      return { kind: 'shot', power, target, curl };
+    }
+    const kind = action;
+    if (r) return { kind, power, target: r.pos.clone(), receiver: r, curl };
+    if (kind === 'pass') return { kind, power, target: h.pos.clone().addScaled(dir, 20), curl };
+    const target = cursor ? cursor.clone() : fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * power);
+    return { kind, power, target, curl };
   }
 
   /** To the teammate under the cursor in broadcast view, else the best placed. */

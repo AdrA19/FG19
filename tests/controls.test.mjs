@@ -148,6 +148,38 @@ for (const [position, formation, index] of [['LB', '4-3-3', 1], ['RW', '4-3-3', 
 check(new Match({ arena: 'cage', humanTeam: 0, playerLock: true, position: 'CB' }).human.index === 1, 'cage positions');
 new Match({ humanTeam: 0 }); // back to the full pitch
 
+// The dotted path is where the kick really goes, and another button calls it off.
+for (const [key, action] of [['KeyJ', 'shot'], ['KeyC', 'lob'], ['KeyK', 'pass']]) {
+  const s = setup();
+  const dir = s.m.teams[0].attackDir;
+  s.h.pos.set(dir * 30, 0, 4); s.c.yaw = dir > 0 ? 0 : Math.PI; s.c.pitch = 0;
+  give(s.m, s.h, 0.5 * dir);
+  s.inp.press(key);
+  for (let i = 0; i < 25; i++) { s.c.update(1 / 60, true); s.inp.pressed.clear(); }
+  check(s.c.path.length > 5, `${action} should show a path`);
+  const before = JSON.stringify([s.m.ball.pos, s.m.ball.vel, s.m.time]);
+  s.m.rng = () => 0.5; // struck perfectly
+  const path = s.c.path.map((p) => p.clone());
+  s.m.previewKick(s.h, s.c.kickSpec({ action, power: s.c.power, curl: 0 }, s.h, { x: dir, y: 0, z: 0 }, s.c.aimPoint, true), []);
+  check(before === JSON.stringify([s.m.ball.pos, s.m.ball.vel, s.m.time]), 'looking ahead should not touch the match');
+  const spec = s.c.kickSpec({ action, power: s.c.power, curl: 0 }, s.h, { x: dir, y: 0, z: 0 }, s.c.aimPoint, true);
+  check(s.m.kick(s.h, spec), `${action} should be struck`);
+  let worst = 0;
+  for (let i = 1; i < path.length - 1; i++) { for (let n = 0; n < 4; n++) s.m.ball.step(1 / 120); worst = Math.max(worst, s.m.ball.pos.distXZ(path[i]), Math.abs(s.m.ball.pos.y - path[i].y)); }
+  check(worst < 0.05, `${action} should follow its path, was ${worst.toFixed(2)} m off`);
+
+  const off = setup();
+  give(off.m, off.h); off.tick();
+  give(off.m, off.h);
+  off.inp.press(key); off.tick(6, () => give(off.m, off.h));
+  check(off.c.charge?.action === action, 'charging');
+  const other = key === 'KeyK' ? 'KeyC' : 'KeyK';
+  off.inp.press(other); off.tick(2, () => give(off.m, off.h));
+  check(!off.c.charge && off.c.path.length === 0, 'another button should cancel the kick');
+  off.inp.release(other); off.inp.release(key); off.tick(3, () => give(off.m, off.h));
+  check(off.m.lastKick.player !== off.h && !off.c.buffered, 'and letting go should not kick');
+}
+
 // Switching looks where the new player was looking, not where you were.
 {
   const s = setup();
