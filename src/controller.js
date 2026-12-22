@@ -1,5 +1,5 @@
 import { V3, clamp, dirFromYaw, angleDiff } from './sim/vec.js';
-import { HEAD_H, GOAL_W } from './sim/constants.js';
+import { HEAD_H, GOAL_W, HALF_L, HALF_W } from './sim/constants.js';
 
 const CHARGE_TIME = 0.55; // seconds to full power
 const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
@@ -305,6 +305,32 @@ export class HumanController {
     if (this.m.ball.owner && h.pos.distXZ(this.m.ball.pos) < TACKLE_RANGE) this.m.tackle(h);
   }
 
+  /**
+   * Where to run: to meet them on their way, a little goal side, and from
+   * close in straight for the ball. Your own movement keys still count: lean
+   * to a side, or drop off.
+   */
+  closeDown(h, o, d) {
+    const m = this.m, b = m.ball, top = h.maxSpeed(false), to = new V3(), mine = h.input.move;
+    const goalX = -Math.sign(m.attackGoalX(h.team)) * HALF_L;
+    // The first moment we can both be there.
+    let t = 0;
+    for (; t < 2.5; t += 0.1) {
+      if (o) to.copy(b.pos).addScaled(o.vel, t); else m.predictBall(t, to);
+      if (Math.hypot(to.x - h.pos.x, to.z - h.pos.z) <= top * t + 0.6) break;
+    }
+    if (o && d > 2.5) { // a little to our goal's side of the ball; close in, the ball itself
+      const gx = goalX - to.x, gz = -to.z, gl = Math.hypot(gx, gz) || 1;
+      to.x += (gx / gl) * 0.8; to.z += (gz / gl) * 0.8;
+    }
+    to.x = clamp(to.x, -HALF_L, HALF_L); to.z = clamp(to.z, -HALF_W, HALF_W);
+    let vx = to.x - h.pos.x, vz = to.z - h.pos.z;
+    const l = Math.hypot(vx, vz) || 1;
+    vx = vx / l + mine.x * 0.45; vz = vz / l + mine.z * 0.45;
+    const k = Math.max(1, Math.hypot(vx, vz));
+    mine.set(vx / k, 0, vz / k);
+  }
+
   /** Pressure: run the player at the ball, goal side, and tackle when close. */
   updatePress(h, dt, fps) {
     const m = this.m, b = m.ball, o = b.owner;
@@ -312,13 +338,7 @@ export class HumanController {
     if (over || !this.slotDown(this.press.slot)) { this.press = null; return; }
     if (o && o.holding) return; // the keeper has it in hand
     const d = h.pos.distXZ(b.pos);
-    const t = Math.min(0.7, d / 8);
-    const goal = m.attackGoalX(h.team);
-    const to = o ? b.pos.clone().addScaled(o.vel, t) : m.predictBall(t, new V3());
-    if (o && d > 2.5) to.x -= Math.sign(goal) * 0.8;
-    const dx = to.x - h.pos.x, dz = to.z - h.pos.z;
-    const l = Math.hypot(dx, dz);
-    if (l > 0.05) h.input.move.set(dx / l, 0, dz / l);
+    this.closeDown(h, o, d);
     h.input.closeControl = false;
     if (fps) {
       // Keep the ball in view while closing down; the mouse can still look away.
@@ -330,7 +350,7 @@ export class HumanController {
     this.press.near += dt;
     const f = dirFromYaw(o.yaw);
     const behind = f.x * (h.pos.x - o.pos.x) + f.z * (h.pos.z - o.pos.z) < -0.4 * h.pos.distXZ(o.pos);
-    if (this.press.near > (behind ? 1.1 : 0.25) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
+    if (this.press.near > (behind ? 0.9 : 0.12) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
   }
 
   /** Slide at the ball if it is roughly in front and near, else straight ahead. */

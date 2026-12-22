@@ -82,7 +82,7 @@ const FILES = [
   'src/cupUI.js',
   'src/playlist.js',
   'src/sim/cup.js',
-  'src/squadUI.js',
+  'src/shouts.js', 'src/squadUI.js',
   'src/sim/ai.js',
   'src/sim/ball.js',
   'src/sim/constants.js',

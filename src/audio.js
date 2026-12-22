@@ -162,6 +162,8 @@ export class Audio {
   }
   /** So close! */
   ooh() { this.fromStands('ooh', 0.75); this.react(0.6); }
+  /** A chance wasted. */
+  groan() { this.fromStands('groan', 0.7); }
   /** The home crowd didn't like that. */
   boo() { this.fromStands('boo', 0.6); }
   cheer(vol = 0.6) { this.fromStands('cheer', vol, { rise: 0.1 }); }
@@ -173,6 +175,7 @@ export class Audio {
       return;
     }
     this.fromStands('roar', 0.75);
+    this.fromStands('cheer', 0.5, { delay: 1.1 });
     this.fromStands('applause', 0.35, { delay: 3, rise: 1.5 });
     this.react(1.5);
   }

@@ -16,6 +16,7 @@ import { initTouch } from './touch.js';
 import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
+import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen } from './clips.js';
 import { renderTacticsForm } from './tacticsUI.js';
@@ -279,7 +280,7 @@ initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(tr
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
-let replay = null, goalAt = null; // goalAt: { time, scorer } of a goal still to be shown again
+let replay = null, goalAt = null, missAt = -1; // goalAt: { time, scorer } of a goal still to be shown again; missAt: the last shot that went wide
 let varAt = null; // { time, player, line } of what the video referee is looking at
 let statsOf = null; // whose numbers the player card shows
 let bookingFor = 0, booked = null, waiting = [], varFor = 0; // seconds the card or injury (more may be waiting) and the VAR banner stay up
@@ -735,11 +736,11 @@ document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
 
 // ---------------------------------------------------------------- events
-let toastTimer = 0;
+let toastTimer = 0, toastNext = null; // toastNext: [text, dur], after the one that is on
 function toast(text, dur = 1.6) {
   const el = $('toast');
   el.textContent = text; el.classList.add('show');
-  toastTimer = dur;
+  toastTimer = dur; toastNext = null;
 }
 /** How something at `pos` sounds from where you are: quieter further off, and to the left or right. */
 function heard(pos) {
@@ -759,15 +760,19 @@ function handleEvents() {
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4)), heard(match.ball.pos)); break;
       case 'tackle': audio.tackle(heard(e.player.pos)); audio.react(0.2); break;
       case 'whistle': audio.whistle(e.long); foulAt = match.time; break;
-      case 'shot': audio.react(0.5); break;
-      case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); toast(e.caught ? 'SAVED' : 'PARRIED', 1); break;
+      case 'shot': audio.react(0.5); if (match.lastKick.volley) toast('VOLLEY!', 0.9); break;
+      case 'miss':
+        toast(missShout(e), 1.3); missAt = match.time;
+        if (!hosts(e.player.team)) audio.cheer(0.35); else if (e.by < 1.5) audio.ooh(); else audio.groan();
+        break;
+      case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); toast(saveShout(e.caught, match.lastKick.speed), 1); break;
       case 'goal': {
         audio.goal(hosts(e.team));
         const club = match.teams[e.team].club;
         const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
-        toast('GOAL!', 3);
+        toast(goalShout(match, e), 3);
         $('hint').textContent = `${club.name} — ${who}`;
         hintHold = 3;
         break;
@@ -775,7 +780,7 @@ function handleEvents() {
       case 'restart':
         if (e.kind === 'kickoff' && match.human) { controller.yaw = match.human.yaw; controller.pitch = -0.08; } // everyone is back in place
         if (e.kind === 'kickoff') toast(e.team === 0 ? 'Your kick-off' : `${match.teams[e.team].club.short} kick-off`, 1.6);
-        else if (e.kind !== 'penalty') toast(e.text, 1.2);
+        else if (e.kind !== 'penalty') { if (toastTimer > 0.3 && missAt === match.time) toastNext = [e.text, 1.2]; else toast(e.text, 1.2); }
         if (e.kind === 'goalkick' && match.lastKick.kind === 'shot' && match.time - match.lastKick.time < 3) audio.ooh(); // just wide
         if (e.kind === 'freekick' && !hosts(e.team)) audio.boo();
         if (e.kind === 'corner' && hosts(e.team)) audio.cheer(0.4);
@@ -901,21 +906,35 @@ function cursorSpot() {
   const t = -o.y / d.y;
   return cursorAt.set(clamp(o.x + d.x * t, -HALF_L, HALF_L), 0, clamp(o.z + d.z * t, -HALF_W, HALF_W));
 }
-// From player to player: a quick glide from the old one's eyes to the new one's.
-// You are the new one from the start, only the picture catches up.
-const glide = { t: 1, time: 0.2, k: 1, from: new THREE.Vector3(), x: 0, y: 0, who: null, mark: new THREE.Vector3() };
+// From player to player: out of the old one, over the grass, in behind the new
+// one (so you see who it is) and into their eyes. You are the new one from the
+// start, only the picture catches up.
+const glide = { t: 1, time: 0.3, k: 1, x: 0, y: 0, from: new THREE.Vector3(), who: null, at: new THREE.Vector3(), over: new THREE.Vector3(), mark: new THREE.Vector3() };
 let drawnHuman = null; // who you were in the last picture
 function startGlide() {
-  if (calm.matches || !drawnHuman || drawnHuman === match.human) return;
+  if (!drawnHuman || drawnHuman === match.human) return;
+  slowFor = 0;
+  if (calm.matches) return;
+  glide.who = drawnHuman; glide.at.set(drawnHuman.pos.x, drawnHuman.pos.y, drawnHuman.pos.z);
   glide.from.copy(camera.position); glide.x = camera.rotation.x; glide.y = camera.rotation.y;
   glide.mark.set(world.meRing.position.x, 0, world.meRing.position.z);
-  glide.who = drawnHuman; glide.t = 0;
-  glide.time = clamp(0.16 + drawnHuman.pos.distXZ(match.human.pos) * 0.004, 0.18, 0.3);
+  glide.t = 0;
+  glide.time = clamp(0.26 + drawnHuman.pos.distXZ(match.human.pos) * 0.006, 0.28, 0.45);
+}
+// The match slows down for a moment as you change players, so you can see where
+// you are: how fast it goes now, 1 = normally. Your own controls don't slow down.
+let slowFor = 9; // seconds since the switch
+function pace(dt) {
+  slowFor += dt;
+  if (match.state !== 'play') slowFor = 9;
+  const u = clamp((slowFor - 0.4) / 0.3, 0, 1);
+  return 0.35 + 0.65 * u * u * (3 - 2 * u);
 }
 function stepGlide(dt) {
   if (match.state !== 'play') glide.t = 1;
   glide.t = Math.min(1, glide.t + dt / glide.time);
-  glide.k = 1 - (1 - glide.t) ** 3; // away fast, softly in
+  const u = glide.t ** 0.8; // off at once, soft at both ends
+  glide.k = u * u * (3 - 2 * u);
   drawnHuman = match.human;
 }
 function updateCamera(dt) {
@@ -925,7 +944,7 @@ function updateCamera(dt) {
   // Zoom answers at once; only the slight widening at a sprint eases in.
   const rushing = fps && h.input.sprint && Math.hypot(h.vel.x, h.vel.z) > 6;
   camState.rush += ((rushing ? 7 : 0) - camState.rush) * Math.min(1, dt * 8);
-  camera.fov = (fps ? FOV + camState.rush : 42) / zoom[viewMode];
+  camera.fov = (fps ? FOV + camState.rush + 7 * Math.sin(Math.PI * glide.k) : 42) / zoom[viewMode];
   camera.updateProjectionMatrix();
 
   if (fps) {
@@ -939,10 +958,14 @@ function updateCamera(dt) {
     camera.position.copy(tmpV);
     camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : 0);
     if (glide.t < 1) {
-      const { from, k } = glide, r = camera.rotation, turn = r.y - glide.y;
-      const up = Math.sin(Math.PI * k) * Math.min(1.2, from.distanceTo(tmpV) * 0.05); // a little over their heads
-      camera.position.lerpVectors(from, tmpV, k); camera.position.y += up;
-      r.set(glide.x + (r.x - glide.x) * k, glide.y + (turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2) * k, r.z);
+      const { who, at, over, from, k } = glide, r = camera.rotation, turn = r.y - glide.y;
+      // It leaves from someone who is still running.
+      from.x += who.pos.x - at.x; from.z += who.pos.z - at.z; at.set(who.pos.x, who.pos.y, who.pos.z);
+      const far = from.distanceTo(tmpV), back = Math.min(3, far * 0.3);
+      over.set(tmpV.x - f.x * back, tmpV.y + Math.min(2, far * 0.12), tmpV.z - f.z * back);
+      const a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k;
+      camera.position.set(from.x * a + over.x * b + tmpV.x * c, from.y * a + over.y * b + tmpV.y * c, from.z * a + over.z * b + tmpV.z * c);
+      r.set(glide.x + (r.x - glide.x) * k - 0.5 * b * Math.min(0.3, far * 0.02), glide.y + (turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2) * k, r.z * k);
     }
   } else {
     const b = match.ball.pos;
@@ -1186,7 +1209,7 @@ function syncScene(dt) {
   for (const v of views) {
     const isMe = v.p === h;
     // Nobody's head is in the way as the picture leaves one player and reaches the other.
-    v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < 1.5 : isMe));
+    v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < (isMe ? 0.9 : 1.5) : isMe));
     const showLabel = !isMe && v.p.team === h?.team && (fps || v.p.hurt === 'injury');
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
@@ -1207,10 +1230,10 @@ function syncScene(dt) {
   // Controlled player marker (broadcast)
   world.marker.visible = !fps && !!h;
   world.marker.scale.setScalar(1.8);
-  world.meRing.visible = !fps && !!h;
+  world.meRing.visible = (!fps || glide.t < 1) && !!h; // through your own eyes: only while you are on your way to them
   if (h) {
     // Shrinks in on the new player after a switch.
-    tmpV.set(h.pos.x, 0, h.pos.z); if (glide.t < 1) tmpV.lerpVectors(glide.mark, tmpV, glide.k); // it slides over to them
+    tmpV.set(h.pos.x, 0, h.pos.z); if (!fps && glide.t < 1) tmpV.lerpVectors(glide.mark, tmpV, glide.k); // it slides over to them
     world.meRing.position.set(tmpV.x, 0.025, tmpV.z);
     world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.15));
   }
@@ -1322,7 +1345,7 @@ function updateHUD(dt) {
   }
 
   toastTimer -= dt;
-  if (toastTimer <= 0) $('toast').classList.remove('show');
+  if (toastTimer <= 0) { if (toastNext) { const next = toastNext; toastNext = null; toast(...next); } else $('toast').classList.remove('show'); }
 
   updateActions(h);
 
@@ -1441,7 +1464,7 @@ function drawMinimap() {
 
 // ----------------------------------------------------------------- loop
 let last = performance.now();
-let acc = 0;
+let acc = 0, speed = 1;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -1453,8 +1476,9 @@ function frame(now) {
       controller.cursor = viewMode === 'fps' ? null : cursorSpot();
       controller.zoom = zoom[viewMode];
       controller.update(dt, viewMode === 'fps');
+      speed = pace(dt);
       acc += dt;
-      while (acc >= SIM_DT) { match.update(SIM_DT); replay.record(); acc -= SIM_DT; }
+      while (acc >= SIM_DT) { match.update(SIM_DT * speed); replay.record(); acc -= SIM_DT; } // smaller steps when slow, not fewer: smooth
       handleEvents();
       keepClips();
       tutorial?.update(dt, viewMode === 'fps');
@@ -1474,7 +1498,7 @@ function frame(now) {
     const settling = match.settling;
     $('cut').style.opacity = match.state === 'dead' ? Math.max(0, 1 - settling / 0.3) : match.state === 'restart' && !['kickoff', 'throw'].includes(match.restart.type) ? Math.max(0, 1 - match.stateTime / 0.3) : 0;
     updateCamera(dt);
-    syncScene(dt);
+    syncScene(paused ? dt : dt * speed);
     updateHUD(dt);
     updateFeetCam();
   } else if (demo) {

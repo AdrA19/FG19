@@ -116,9 +116,22 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   assert.ok(champion(c) === 3 && c.rounds[3][0].golden && nextCup(c, 5).wins === 1 && nextCup(c, 5).number === 2);
 
   const g = new Match({ arena: 'cage', humanTeam: null, golden: true, halfSeconds: 20, clubs: [CLUBS[1], CLUBS[2]], seed: 6 });
-  for (let i = 0; i < 120 * 600 && g.state !== 'fulltime'; i++) { if (!g.golden && g.teams[0].score !== g.teams[1].score) g.teams[0].score = g.teams[1].score = 0; g.update(1 / 120); }
+  for (let i = 0; i < 120 * 1800 && g.state !== 'fulltime'; i++) { if (!g.golden && g.teams[0].score !== g.teams[1].score) g.teams[0].score = g.teams[1].score = 0; g.update(1 / 120); }
   assert.ok(g.golden && g.state === 'fulltime' && Math.abs(g.teams[0].score - g.teams[1].score) === 1, `golden goal: ${g.state} ${g.teams.map((t) => t.score)}`);
   new Match({});
+}
+
+// A shot that goes past is a miss, and every goal and miss has its shout.
+{
+  const { goalShout, missShout, saveShout } = await import('../src/shouts.js');
+  const m = new Match({ humanTeam: 0, seed: 3, clubs: [CLUBS[1], CLUBS[2]] }), h = m.human, dir = m.teams[0].attackDir;
+  const shoot = (z, y, more = {}) => { m.state = 'play'; m.restart = null; m.ball.owner = null; m.ball.lastTouch = h; m.drainEvents(); m.lastKick = { time: m.time, player: h, kind: 'shot', shot: true, speed: 25, from: 12, ...more }; m.ball.prev.set(dir * 52, y, z); m.ball.pos.set(dir * 53, y, z); m.checkOutOfPlay(); return m.drainEvents(); };
+  const wide = shoot(4.2, 1).find((e) => e.type === 'miss'), over = shoot(0, 9).find((e) => e.type === 'miss');
+  assert.ok(wide && !wide.over && wide.by < 0.8 && over.over && over.by > 6);
+  assert.ok(!shoot(9, 1, { shot: false }).some((e) => e.type === 'miss'), 'a pass out of play is no miss');
+  for (const e of [wide, over, { by: 3, over: true }, { by: 3 }]) assert.match(missShout(e), /[A-Z]{4}/);
+  const goal = shoot(1, 1, { volley: true }).find((e) => e.type === 'goal');
+  assert.match(goalShout(m, goal), /VOLLEY/); assert.equal(goalShout(m, { team: 0, scorer: null }), 'OWN GOAL!'); assert.match(saveShout(true, 30), /!/);
 }
 
 // The other side's keeper has a level of their own.

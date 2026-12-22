@@ -12,8 +12,10 @@ export function strideRate(v) {
   return fa + (fb - fa) * Math.min(1, (v - a) / (b - a));
 }
 
-// Energy a tackle takes, on the feet and sliding: as much as 2.3 and 3.8 seconds of sprinting.
-export const TACKLE_COST = 0.06, SLIDE_COST = 0.1, SPRINT_COST = 0.026;
+// Energy it takes: a second of sprinting, a tackle on the feet, a slide. It is
+// a defender's job to tackle, and hard work for a striker; so is running back and forth.
+const COST = { sprint: 0.026, tackle: 0.03, slide: 0.09 };
+const EFFORT = { sprint: { GK: 1, DEF: 0.9, MID: 0.95, FWD: 1.15 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.5 } };
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
@@ -94,6 +96,11 @@ export class Player {
     return s;
   }
 
+  /** Spend energy: 'sprint' (for so many seconds), 'tackle' or 'slide'. */
+  spend(what, times = 1) {
+    this.stamina = Math.max(0, this.stamina - COST[what] * times * (EFFORT[what] || EFFORT.tackle)[this.role]);
+  }
+
   step(dt, hasBall) {
     this.noTouch = Math.max(0, this.noTouch - dt);
     this.tackleCd = Math.max(0, this.tackleCd - dt);
@@ -152,8 +159,8 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // Sprinting costs everyone the same. The stamina stat is how much you have and how fast it comes back.
-    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * SPRINT_COST;
+    // What it costs goes by position. The stamina stat is how much you have and how fast it comes back.
+    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.spend('sprint', dt);
     else this.stamina += dt * (sp < 2 ? 0.05 : 0.025) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
@@ -236,7 +243,7 @@ export class Player {
     const f = this.facing;
     const sp = Math.max(this.vel.lenXZ(), 5) + 2.5;
     this.vel.set(f.x * sp, 0, f.z * sp);
-    this.slide = 0.75; this.stamina = Math.max(0, this.stamina - SLIDE_COST);
+    this.slide = 0.75; this.spend('slide');
     this.tackleCd = 1.4;
     return true;
   }

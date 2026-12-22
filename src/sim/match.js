@@ -1,6 +1,6 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE, TACKLE_COST } from './player.js';
+import { Player, ROLE } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
@@ -931,7 +931,7 @@ export class Match {
     this.touch(p);
     if (isRestart && ['throw', 'corner', 'goalkick'].includes(this.restart.type)) { this.offsideFlags.clear(); this.nearLine?.clear(); } // never offside from these
     else this.snapshotOffside(p);
-    this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot' };
+    this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot', volley: k.volley, set: isRestart ? this.restart.type : null, from: Math.hypot(this.attackGoalX(p.team) - b.pos.x, b.pos.z) };
     this.passTarget = spec.receiver || null;
     if (kind === 'shot') {
       this.stats[p.team].shots++;
@@ -964,7 +964,7 @@ export class Match {
       return false;
     }
     if (o.team === p.team || o.holding) return false;
-    p.stamina = Math.max(0, p.stamina - TACKLE_COST);
+    p.spend('tackle');
     if (d > TACKLE) return false;
     // Approaching from behind is harder and riskier.
     const of = dirFromYaw(o.yaw, tmpA);
@@ -1165,6 +1165,8 @@ export class Match {
       if (lastTeam === def) {
         this.award('corner', 1 - def, new V3(s * (HALF_L - 0.3), 0, Math.sign(p.z || 1) * (HALF_W - 0.3)));
       } else {
+        const k = this.lastKick, wide = Math.max(0, Math.abs(p.z) - GOAL_W / 2), high = Math.max(0, p.y - GOAL_H);
+        if (k.shot && k.player.team !== def && this.time - k.time < 4) this.emit('miss', { player: k.player, by: Math.hypot(wide, high), over: high > wide });
         this.award('goalkick', def, new V3(s * (HALF_L - 5.5), 0, Math.sign(p.z || 1) * 5));
       }
       return;
