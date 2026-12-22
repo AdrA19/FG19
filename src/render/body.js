@@ -190,21 +190,22 @@ function ear(side) {
   return g;
 }
 
-/** Where the hair starts at angle `a` round the head: lower in the middle, back at the temples. */
-export function hairline({ front = 0.075, side = 0.0, back = -0.06 }, a) {
+/** Where the hair starts at angle `a` round the head: lower in the middle, back at the temples. Behind the ears it comes down between `nape` (how far round to the back). */
+export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.3, 0.75] }, a) {
   const f = Math.sin(a); // 1 front, 0 sides, -1 back
-  const line = f > 0 ? side + (front - 0.009 - side) * Math.min(1, f * 1.7) ** 1.5 : side + (back - side) * Math.min(1, -f * 1.6);
+  const line = f > 0 ? side + (front - 0.009 - side) * Math.min(1, f * 1.7) ** 1.5 : side + (back - side) * step(nape[0], nape[1], -f);
   return line + 0.008 * Math.exp(-(((f - 0.78) / 0.12) ** 2)) + (Math.sin(a * 31) + Math.sin(a * 47 + 1)) * 0.0011;
 }
 /** Hair: a shell over the skull down to the hairline. `crest` keeps it to a strip along the middle. */
 function hair(style) {
-  const { thick = 0.012, sides = thick, rough = 0, crest = 0, quiff = 0 } = style;
+  const { thick = 0.012, sides = thick, rough = 0, crest = 0, quiff = 0, long = false } = style;
   const rows = 26, seg = 72;
   const noise = (a, r) => Math.sin(a * 9 + r * 1.1) * Math.sin(a * 5 - r * 1.7) + Math.sin(a * 17 + r * 2.6) * 0.5;
   return grid(rows, seg, (r, u) => {
     const a = u * Math.PI * 2, f = Math.sin(a), line = hairline(style, a), t = r / (rows - 1);
     const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9;
-    const [rx, rz, cx] = headAt(f < 0 ? Math.max(y, -0.045) : y); // at the back it hangs straight down
+    // Long hair hangs straight down at the back; short hair follows the head in to the neck.
+    const [rx, rz, cx] = f < 0 ? (long ? headAt(Math.max(y, -0.045)) : headAt(y).map((v, i) => (i < 2 && y < -0.02 ? Math.max(v, 0.054) : v))) : headAt(y);
     // Grow straight out of the skull, so thick hair stays round.
     const up = Math.max(0, Math.min(1, y / HEAD_TOP)) ** 1.6, out = Math.sqrt(1 - up * up);
     let k = sides + (thick - sides) * Math.max(0, Math.min(1, (y - 0.02) / 0.07));
@@ -219,9 +220,9 @@ function hair(style) {
 export const HAIR = [
   { thick: 0.009, sides: 0.004 }, // crop
   { thick: 0.017, sides: 0.004, rough: 0.004, front: 0.08 }, // textured top, faded sides
-  { thick: 0.014, sides: 0.01, back: -0.09, side: -0.02, bun: true }, // tied back
-  { thick: 0.016, sides: 0.011, rough: 0.004, side: -0.03, back: -0.1, front: 0.072 }, // long and loose
-  { thick: 0.003, sides: 0.002 }, // buzz cut
+  { thick: 0.014, sides: 0.01, back: -0.055, side: -0.005, bun: true }, // tied back
+  { thick: 0.014, sides: 0.012, rough: 0.003, side: -0.012, back: -0.145, nape: [0.1, 0.38], front: 0.072, long: true }, // long and loose, behind the ears down to the collar
+  { thick: 0.0012, sides: 0.0008, front: 0.08, side: 0.008, back: -0.045, buzz: true }, // buzz cut: the scalp shows through
 ].map((style) => ({ ...style, geo: hair(style) }));
 
 // ---------------------------------------------------------------- hands

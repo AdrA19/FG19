@@ -325,8 +325,9 @@ function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, soc
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.9, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.62);
-  const face = std({ map: faceTexture(skinColor, hairColor, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
-  const hair = mat(hairColor, 0.78, { map: strandTexture(), vertexColors: false });
+  const hairTint = style.buzz ? mix(hairColor, skinColor, 0.12) : hairColor;
+  const face = std({ map: faceTexture(skinColor, hairTint, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
+  const hair = mat(hairTint, 0.78, { ...(!style.buzz && { map: strandTexture() }), side: THREE.DoubleSide, vertexColors: false });
   const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
