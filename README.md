@@ -56,6 +56,17 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **Rooftop Cup**: 16 clubs from all the leagues, drawn at random, knock each other out in the cage. Same rules as Cage 5v5; if it is level at full time, the next goal wins. Saved after every match.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
+## Online
+
+Play with one friend, each on your own device: open **Online**, press *Get a code* and give them the five letters; they type them in and press *Join*. Play **against each other** (each has a team, with computer teammates) or **together** in one team against the computer, on the full pitch or in the cage.
+
+- Both press *Kick off*, and *Start the second half* at half time (after a minute it starts by itself).
+- Pausing or opening the tactics stops the match for both, and it goes on once both press *Resume*. Against each other there are 40 seconds of pause time per match in total; when they are used up the match goes on.
+- If your friend leaves your game, the computer plays on for them. If the one who made the game leaves, the match is over.
+- The two devices talk directly to each other (WebRTC), so each can see the other's internet address. The free public [PeerJS](https://peerjs.com) server only brings them together, and its relay helps when two networks don't let them connect directly. If that service is down, you can't join.
+
+The match runs in the browser of the one who made the game (`src/net/host.js`); the friend's browser shows a copy (`src/net/guest.js`) in which their own player moves at once and the rest follows.
+
 ## Saved replays
 
 Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
