@@ -30,12 +30,15 @@ function closestOnSegment(p, a, b, out) {
   return out.set(a.x + abx * t, a.y + aby * t, a.z + abz * t);
 }
 
+export const GRASS_GRIP = 0.25;
+
 export class Ball {
   constructor() {
     this.pos = new V3(0, BALL_R, 0);
     this.prev = new V3(0, BALL_R, 0);
     this.vel = new V3();
-    this.spin = new V3(); // angular velocity, rad/s (world axes)
+    this.spin = new V3();
+    this.grip = GRASS_GRIP; // how much sidespin bends it along the grass; set by each kick // angular velocity, rad/s (world axes)
     this.owner = null; // player currently dribbling
     this.lastTouch = null; // last player to touch
     this.events = []; // 'bounce' | 'post' | 'net' | 'board' | 'cage', consumed by audio/match
@@ -69,7 +72,7 @@ export class Ball {
       // On grass sidespin still bends the ball slightly, then dies quickly.
       tmp.copy(this.spin).cross(v);
       tmp.y = 0;
-      v.addScaled(tmp, BALL_MAGNUS * 0.25 * dt);
+      v.addScaled(tmp, BALL_MAGNUS * this.grip * dt);
       this.spin.scale(1 - 2.5 * dt);
       // Rolling resistance
       const h = v.lenXZ();

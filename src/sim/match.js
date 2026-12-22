@@ -1,5 +1,5 @@
 import { V3, clamp, makeRng, dirFromYaw } from './vec.js';
-import { Ball, solveElevation } from './ball.js';
+import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE } from './player.js';
 import { CLUBS, SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
@@ -24,10 +24,11 @@ const PRACTICE_SQUADS = {
 const tmpA = new V3();
 const tmpB = new V3();
 
-function launch(b, { speed, spin }, yaw, elev) {
+function launch(b, { speed, spin, grip = GRASS_GRIP }, yaw, elev) {
   const ce = Math.cos(elev);
   b.vel.set(Math.cos(yaw) * ce * speed, Math.sin(elev) * speed, Math.sin(yaw) * ce * speed);
   b.spin.copy(spin);
+  b.grip = grip;
 }
 
 export class Match {
@@ -558,7 +559,7 @@ export class Match {
     const sprinting = p.input.sprint && p.vel.lenXZ() > 6;
     const volley = !header && from.y > 0.35 && this.ball.owner !== p;
 
-    let speed, elev, spin = new V3();
+    let speed, elev, spin = new V3(), grip;
     // Accuracy model: base skill error, overpowering, sprinting, volleys.
     const skill = kind === 'shot' ? a.shot : a.pass;
     let err = (0.012 + (1 - skill) * 0.05) * (1 + (sprinting ? 0.6 : 0) + (volley ? 0.8 : 0) + (header ? 0.5 : 0));
@@ -596,8 +597,9 @@ export class Match {
       const arrive = p.isHuman ? 8 + 11 * power : 3 + 9 * power;
       speed = Math.min(34, Math.sqrt(arrive * arrive + 2 * (BALL_ROLL_DECEL + 0.6) * dist) * 1.04);
       if (!spec.receiver) speed = p.isHuman ? 13 + 20 * power : 7 + 18 * power;
-      elev = from.y > 0.3 ? -0.05 : 0.02;
-      spin.y = -curl * 20;
+      elev = from.y > 0.3 ? -0.05 : curl && p.isHuman ? 0 : 0.02;
+      spin.y = -curl * (p.isHuman ? 130 : 20);
+      if (curl && p.isHuman) grip = 2.3; // yours bend properly along the ground
     } else {
       // lob / cross / clearance / throw: lofted ball that lands on target
       if (spec.receiver) {
@@ -619,8 +621,15 @@ export class Match {
     }
     let yaw = Math.atan2(hz, hx);
     // Your curled kicks start out wide and bend back to where you aimed.
-    if (curl && p.isHuman && kind !== 'pass') yaw += (0.5 * BALL_MAGNUS * spin.y * dist) / (speed * Math.cos(elev));
-    return { kind, header, speed, elev, elevBias, yaw, spin, err };
+    if (curl && p.isHuman && !header) {
+      let t = dist / (speed * Math.cos(elev)), turn = 0.5 * BALL_MAGNUS * spin.y * t;
+      if (kind === 'pass') { // on grass the spin grips less and soon dies (see Ball.step)
+        t *= 1.2;
+        turn = BALL_MAGNUS * grip * spin.y * (1 / 2.5 - (1 - Math.exp(-2.5 * t)) / (6.25 * t));
+      }
+      yaw += turn;
+    }
+    return { kind, header, speed, elev, elevBias, yaw, spin, grip, err };
   }
 
   /** Where the ball would go if `p` kicked it now, struck cleanly: points up to where it lands. */
@@ -667,13 +676,14 @@ export class Match {
     const b = this.ball;
     if (p.holding) { p.holding = false; b.pos.y = 1.0; }
     const from = b.pos;
-    const { kind, header, speed, spin, err, elevBias, ...k } = this.strike(p, spec, from, reach);
+    const { kind, header, speed, spin, grip, err, elevBias, ...k } = this.strike(p, spec, from, reach);
     if (kind === 'throw') b.pos.y = 2.0;
 
     // Apply error
     const yaw = k.yaw + (this.rng() - 0.5) * 2 * err;
-    const elev = k.elev + (this.rng() - 0.5) * 2 * err * 0.7 + elevBias;
-    launch(b, { speed, spin }, yaw, elev);
+    let elev = k.elev + (this.rng() - 0.5) * 2 * err * 0.7 + elevBias;
+    if (grip) elev = Math.min(elev, 0); // a curled low pass stays on the grass
+    launch(b, { speed, spin, grip }, yaw, elev);
     b.owner = null;
     if (b.pos.y < BALL_R) b.pos.y = BALL_R;
 
