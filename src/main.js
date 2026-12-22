@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs } from './sim/teams.js';
+import { CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -665,7 +665,7 @@ function initMenu() {
     for (const g of LEAGUE_ORDER.map((i) => LEAGUES[i])) {
       const group = document.createElement('optgroup');
       group.label = g.name;
-      group.append(...g.clubs.map((i) => new Option(CLUBS[i].name, i)));
+      group.append(...g.clubs.map((i) => new Option(`${CLUBS[i].name} (${teamOverall(i)})`, i)));
       sel.append(group);
     }
     sel.value = settings[key];

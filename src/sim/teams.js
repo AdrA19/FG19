@@ -156,5 +156,10 @@ export function overall(attrs, position) {
   [attrs.pace, attrs.shot, attrs.pass, attrs.dribble, attrs.defend].forEach((v, i) => { const w = SKILLS[position][i] ** 4; sum += v * w; all += w; });
   return sum / all;
 }
+/** A club's overall as you would play with them, like the number on a player's card: the average of its first eleven. */
+export function teamOverall(club) {
+  const eleven = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'], quality = 0.82 + (CLUBS[club].rating - 80) / 100;
+  return Math.round(eleven.reduce((sum, at) => sum + overall(makeAttrs(at, () => 0.5, quality), at), 0) / eleven.length * 100);
+}
 /** The typical player in a position, for the settings screen. */
 export const typicalAttrs = (position) => makeAttrs(position, () => 0.5);

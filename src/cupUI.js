@@ -1,5 +1,5 @@
 // Draws the Rooftop Cup: picking a club, your next match and the bracket.
-import { CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
+import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
 import { crest } from './crest.js';
 import { ROUNDS, myTie, cupOver, champion, knockedOut, winner } from './sim/cup.js';
 
@@ -20,7 +20,7 @@ export function cupScreen(el, c, pick) {
     el.innerHTML = `<div class="lg-head"><h2>Rooftop Cup</h2><p>16 clubs, 5v5 in the cage, four wins to lift it.</p></div>
       <p class="note">Cage rules: no offside, fouls, penalties, VAR or injuries. If it’s level at full time, the next goal wins.</p>
       <div class="row league-tabs"><label>Choose your club from</label><div class="seg">${LEAGUE_ORDER.map((i) => `<button data-league="${i}"${pick.league === i ? ' class="on"' : ''}>${LEAGUES[i].name}</button>`).join('')}</div></div>
-      <div class="clubs small">${LEAGUES[pick.league].clubs.map((i) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${crest(i)}<b>${CLUBS[i].name}</b><small>Rating ${CLUBS[i].rating}</small></button>`).join('')}</div>
+      <div class="clubs small">${LEAGUES[pick.league].clubs.map((i) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}">${crest(i)}<b>${CLUBS[i].name}</b><small>Overall ${teamOverall(i)}</small></button>`).join('')}</div>
       ${busy ? `<p class="note">This starts a new cup. The one you are in as ${CLUBS[c.club].name} ends${c.wins ? '; the cups you have won still count' : ''}.</p>` : ''}
       <div class="cup-buttons"><button class="primary" data-do="start">${busy ? 'Start a new cup' : 'Enter the cup'} as ${CLUBS[pick.club].name}</button>${c ? '<button class="secondary" data-do="back">Back</button>' : ''}</div>`;
     return;
@@ -28,7 +28,7 @@ export function cupScreen(el, c, pick) {
   const tie = myTie(c), side = (club, text) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${text}</small></div>`;
   let main;
   if (tie) {
-    main = `<h3>${c.round === 3 ? 'The final' : `Next: ${one(c.round).replace(/s$/, '')}`}</h3><div class="versus">${side(tie.home, `Rating ${CLUBS[tie.home].rating}`)}<span>v</span>${side(tie.away, `Rating ${CLUBS[tie.away].rating}`)}</div>
+    main = `<h3>${c.round === 3 ? 'The final' : `Next: ${one(c.round).replace(/s$/, '')}`}</h3><div class="versus">${side(tie.home, `Overall ${teamOverall(tie.home)}`)}<span>v</span>${side(tie.away, `Overall ${teamOverall(tie.away)}`)}</div>
       <p class="note">Lose and you’re out. If it’s level at full time, the next goal wins.</p>
       <div class="cup-buttons"><button class="primary" data-do="play">Play ${one(c.round).replace(/s$/, '')}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button></div>
       <div class="cup-buttons"><button class="secondary" data-do="choose">Change team</button></div>`;

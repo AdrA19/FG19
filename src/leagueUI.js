@@ -1,5 +1,5 @@
 // Draws the league: the card on the homepage and the League screen.
-import { CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
+import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
 import { crest } from './crest.js';
 import { fixture, finished, table, topScorers, position, missing } from './sim/league.js';
 
@@ -54,8 +54,8 @@ export function leagueScreen(el, l, pick) {
   const tabs = `<div class="row league-tabs"><label>League</label><div class="seg">${LEAGUE_ORDER.map((i) => `<button data-league="${i}"${LEAGUES[i].clubs === clubs ? ' class="on"' : ''}>${LEAGUES[i].name}</button>`).join('')}</div></div>`;
   const legs = (n) => `<div class="row"><label>Season length</label><div class="seg legs">${[1, 2].map((v) => [v, `${(clubs.length - 1) * v} matches`]).map(([v, t]) => `<button data-legs="${v}"${n === v ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
   if (!l) {
-    el.innerHTML = `${tabs}<div class="lg-head"><h2>Choose your club</h2><p>A higher rating means better players.</p></div>
-      <div class="clubs">${clubs.map((i) => [CLUBS[i], i]).map(([c, i]) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}"><span class="badge">${crest(i)}${shirt(i)}</span><b>${c.name}</b><small>Rating ${c.rating}</small></button>`).join('')}</div>
+    el.innerHTML = `${tabs}<div class="lg-head"><h2>Choose your club</h2><p>A higher overall means better players.</p></div>
+      <div class="clubs">${clubs.map((i) => [CLUBS[i], i]).map(([c, i]) => `<button data-club="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}"><span class="badge">${crest(i)}${shirt(i)}</span><b>${c.name}</b><small>Overall ${teamOverall(i)}</small></button>`).join('')}</div>
       ${legs(pick.legs)}<button class="primary" data-do="start">Start the season as ${CLUBS[pick.club].name}</button>`;
     return;
   }
@@ -65,7 +65,7 @@ export function leagueScreen(el, l, pick) {
   let main;
   if (o) {
     const c = CLUBS[o.club], away = o.home ? o.club : l.club, home = o.home ? l.club : o.club;
-    const place = (club) => (played ? ordinal(position(l, club)) : `Rating ${CLUBS[club].rating}`);
+    const place = (club) => (played ? ordinal(position(l, club)) : `Overall ${teamOverall(club)}`);
     main = `<h3>Next match</h3><div class="versus">${side(home, `Home, ${place(home)}`)}<span>v</span>${side(away, `Away, ${place(away)}`)}</div>
       <p class="note">At ${CLUBS[home].ground.name}. ${c.name} usually play ${c.plan.formation}, ${{ possession: 'keep the ball', direct: 'go long', counter: 'hit on the break', balanced: 'mix it up' }[c.plan.buildup]} and ${['sit back', 'press in midfield', 'press high'][c.plan.press]}.</p>${missing(l).map((p) => `<p class="note"><i class="${p.banned ? 'bk red' : 'hurt'}"></i> ${p.name} is ${p.banned ? `suspended for ${p.matches > 1 ? `${p.matches} matches` : 'this match'}` : 'injured and misses this match'}</p>`).join('')}
       <button class="primary" data-do="play">Play round ${l.round + 1}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button>`;
