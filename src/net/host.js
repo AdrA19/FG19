@@ -69,7 +69,7 @@ export class Host {
       }
       default: return false;
     }
-    for (const e of m.events.slice(from)) e.theirs = true; // they know
+    if (['flick', 'swap', 'plan', 'seat', 'auto'].includes(c.k)) for (const e of m.events.slice(from)) e.theirs = true; // they know
     if (!['plan', 'swap'].includes(c.k)) return false;
     this.flush(true);
     return true;
@@ -77,7 +77,7 @@ export class Host {
 
   // --------------------------------------------------------- what they get to see
   /** The events of this frame, before they are handled here. */
-  sent(list) { for (const e of list) if (!e.theirs && !LOCAL.has(e.type)) this.news.push(e.type === 'fulltime' ? { ...e, stats: this.m.stats } : e); }
+  sent(list) { for (const e of list) if (!e.theirs && !LOCAL.has(e.type)) this.news.push(e.type === 'fulltime' ? { ...e, stats: this.m.stats } : e.type === 'restart' ? { ...e, yaw: this.m.friend?.human?.yaw } : e); }
 
   after(now) {
     this.flush(now > this.checked + 0.5);

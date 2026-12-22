@@ -8,7 +8,7 @@ import { strideRate } from '../sim/player.js';
 import { V3, angleDiff } from '../sim/vec.js';
 import { G } from '../sim/constants.js';
 import { squadNames } from '../sim/teams.js';
-import { readSnapshot, other, unpack } from './wire.js';
+import { readSnapshot, other, unpack, cleanPlan } from './wire.js';
 
 const FROZEN = ['goal', 'var', 'halftime', 'fulltime'];
 const TIMERS = ['slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate'];
@@ -19,7 +19,7 @@ export class Replica extends Match {
   /** flip: you are the host's opponent, and see the pitch from the other side: your team is always team 0. */
   constructor(opts, link, { flip, game }) {
     super({ ...opts, humanTeam: 0 });
-    Object.assign(this, { link, flip, game, seq: 0, past: [], trip: 0, lead: 0, snapAt: -1, quiet: -1, ghost: new Ball(), shift: new V3(), ballShift: new V3() });
+    Object.assign(this, { link, flip, game, seq: 0, past: [], kicked: -9, trip: 0, lead: 0, snapAt: -1, quiet: -1, ghost: new Ball(), shift: new V3(), ballShift: new V3() });
     this.byId = new Map(this.players.map((p) => [p.id, p]));
     for (const p of this.players) { p.shift = new V3(); p.toYaw = p.yaw; }
     this.names = this.teams.map((t) => squadNames(t.club.id));
@@ -42,6 +42,9 @@ export class Replica extends Match {
       if (this.flip && Number.isFinite(v.line)) v.line = -v.line;
       if (this.flip && Number.isFinite(v.yaw)) v.yaw += Math.PI;
       if (v.type === 'squad') { v.changed = []; delete v.gone; if (!v.on) continue; } // who is who has been seen to
+      if (v.type === 'card') v.mine = v.friends;
+      if (v.type === 'kick' && v.player === this.human && this.time - this.kicked < 1) continue; // you heard it already
+      if (v.type === 'restart' && this.human && Number.isFinite(v.yaw)) this.human.yaw = v.yaw;
       if (v.type === 'placed' && v.player) v.player.yaw = v.player.toYaw = v.yaw;
       if (v.stats) this.stats = this.flip ? [v.stats[1], v.stats[0]] : v.stats;
       if (v.type !== 'var') v.time = this.time;
@@ -54,7 +57,7 @@ export class Replica extends Match {
     for (const team of this.teams) {
       const from = list[this.side(team.id)], names = this.names[team.id];
       const person = (q) => ({ name: names[q.squad] || '', number: q.number, squad: q.squad, natural: q.natural, attrs: { ...q.attrs }, fit: q.fit, yellow: q.yellow, goals: q.goals, hurt: q.hurt, ...(q.red && { red: q.red }) });
-      Object.assign(team.tactics, from.tactics);
+      Object.assign(team.tactics, cleanPlan(from.tactics));
       team.subs = from.subs;
       team.bench = from.bench.map(person); team.off = from.off.map(person);
       const changed = [], here = [];
@@ -160,13 +163,15 @@ export class Replica extends Match {
       } else this.coast(p, dt, k);
     }
     if (this.state === 'restart' && this.restart) { this.holdRestart(dt); return; }
-    if (this.state !== 'play') { this.rollOn(dt); return; }
+    if (this.state !== 'play') { this.rollOn(dt); this.nudge(k); return; }
     if (b.owner?.holding === true) { this.controlBall(dt); return; }
     if (b.owner) { this.carryBall(b.owner, dt); b.step(dt); return; }
     this.flicked(dt);
     b.step(dt);
-    b.pos.addScaled(this.ballShift, k); this.ballShift.scale(1 - k);
+    this.nudge(k);
   }
+  /** The ball, a little closer to where it really is. */
+  nudge(k) { this.ball.pos.addScaled(this.ballShift, k); this.ballShift.scale(1 - k); }
   coast(p, dt, k) {
     for (const t of ['slide', 'dive', 'stun', 'trip', 'celebrate', 'noTouch', 'tackleCd']) p[t] = Math.max(0, p[t] - dt);
     p.kickAnim = Math.max(0, p.kickAnim - dt * 3.2);
@@ -200,6 +205,7 @@ export class Replica extends Match {
     const s = this.flip ? -1 : 1;
     this.ask('kick', { kind, power, x: target.x * s, y: target.y, z: target.z * s, to: receiver ? other(receiver.id, this.flip) : -1, curl, exact: !!exact, open: !!open });
     p.kickAnim = 1; p.kickKind = kind; p.noTouch = 0.28;
+    this.kicked = this.time; this.emit('kick', { player: p, strength: 8 + power * 20, kind });
     this.hush();
     return true;
   }
