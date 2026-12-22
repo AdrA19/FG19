@@ -38,7 +38,7 @@ export const CAGE_H = 5; // height of the cage's roof net
 
 export const G = 9.81;
 export const BALL_R = 0.18; // a little larger than life, so it reads well on screen
-export const BALL_MASS = 0.43;
+const BALL_MASS = 0.43;
 // Quadratic air drag coefficient: 0.5 * rho * Cd * A / m
 export const BALL_DRAG = 0.5 * 1.2 * 0.25 * Math.PI * 0.11 * 0.11 / BALL_MASS; // real ball size: flight stays true
 // Magnus acceleration = MAGNUS * (spin x velocity)

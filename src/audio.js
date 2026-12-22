@@ -3,7 +3,7 @@
 import { Music } from './music.js';
 
 // How many versions there are of each: sounds/kick-1.mp3, kick-2.mp3, ...
-export const SOUNDS = {
+const SOUNDS = {
   kick: 3, shot: 3, tap: 3, bounce: 2, step: 4, slide: 2, tackle: 2, catch: 2, net: 2, post: 2, fence: 2, whoosh: 1, whistle: 2, drum: 1, clap: 2, click: 1,
   calm: 1, loud: 1, roar: 2, cheer: 2, chant: 1, english: 3, spanish: 3, samba: 1, applause: 1, ooh: 2, groan: 1, boo: 1,
 };

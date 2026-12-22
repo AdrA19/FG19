@@ -36,7 +36,6 @@ export const angleDiff = (a, b) => {
 };
 // Yaw convention: facing angle 0 points along +x, angle increases toward +z.
 export const dirFromYaw = (yaw, out = new V3()) => out.set(Math.cos(yaw), 0, Math.sin(yaw));
-export const yawOf = (x, z) => Math.atan2(z, x);
 
 // Seedable RNG so headless tests are reproducible.
 export function makeRng(seed = 1) {

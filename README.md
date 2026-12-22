@@ -68,8 +68,6 @@ Play with one friend, each on your own device: open **Online**, press *Get a cod
 - If your friend leaves your game, the computer plays on for them. If the one who made the game leaves, the match is over.
 - The two devices talk directly to each other (WebRTC), so each can see the other's internet address. The free public [PeerJS](https://peerjs.com) server only brings them together, and its relay helps when two networks don't let them connect directly. If that service is down, you can't join.
 
-The match runs in the browser of the one who made the game (`src/net/host.js`); the friend's browser shows a copy (`src/net/guest.js`) in which their own player moves at once and the rest follows.
-
 ## Saved replays
 
 Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
@@ -107,6 +105,18 @@ Set before kick-off under Game plan, or mid-match with **T** (or quick mentality
 
 The AI opponent changes its own plan when it's losing or protecting a lead late on.
 
+## Cards, VAR, injuries and the bench
+
+Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them, and make up to five substitutions. In the cage there are no cards and changes are unlimited.
+
+With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
+
+After a foul, or when the ball goes behind, play runs on for a moment before the ball is put down. **Show whose goal and half is whose** in Settings turns the tags over the goals and the names on the minimap off. There are four difficulties: Amateur, Normal, Pro and World class. **Opponent keeper** has the same four levels of its own, apart from the rest of their team.
+
+## Sound and music
+
+Goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. The home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, starting with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
+
 ## Under the hood
 
 - `src/sim/` is the whole match as plain JavaScript with no rendering, so it runs headless in Node:
@@ -116,12 +126,11 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
   - `league.js`: fixtures, results, table and scorers for a season
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
+- `src/net/`: playing with a friend. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 - `index.html`: the whole game packed into one file. It is the website, and also runs when you download it and open it, no server or connection needed. Don't edit it: change `game.html` (the page), `style.css` or `src/`, then `npm run single` makes it again (`single.mjs`; the tests fail if it is an old one). While you work, `npm start` and open `/game.html` to play straight from the source files.
-
-**What you see and hear:** goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. **What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly
@@ -138,11 +147,3 @@ node site.mjs ../site   # then commit and push in ../site
 ```
 
 Never merge `main` into this branch or this branch into `main`: `main` has none of these files. The `Tests` workflow runs `npm test` on every push here.
-
-## Cards, VAR, injuries and the bench
-
-Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
-
-With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
-
-After a foul, or when the ball goes behind, play runs on for a moment before the ball is put down. **Show whose goal and half is whose** in Settings turns the tags over the goals and the names on the minimap off. There are four difficulties: Amateur, Normal, Pro and World class. **Opponent keeper** has the same four levels of its own, apart from the rest of their team.

@@ -6,7 +6,7 @@ import { makeRng } from './vec.js';
 import { ROLE, fullStamina } from './player.js';
 
 const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals', 'hurt', 'hurtFor'];
-export const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
+const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
 export const SUBS = 5;
 const AI_SUBS = 3;
 const ROLE_OF = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID' };

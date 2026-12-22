@@ -37,7 +37,7 @@ const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
  * A league read from a file, copied field by field so that nothing else in the
  * file gets into the game. Null if it isn't a complete, sensible season.
  */
-export function readLeague(l) {
+function readLeague(l) {
   if (!l || typeof l !== 'object' || l.v !== 1 || !whole(l.club, 0, CLUBS.length - 1) || !Array.isArray(l.rounds)) return null;
   const { clubs } = LEAGUES[CLUBS[l.club].league], legs = l.legs === 2 ? 2 : 1;
   if (l.rounds.length !== (clubs.length - 1) * legs || !whole(l.round, 0, l.rounds.length) || !whole(l.season, 1, 9999) || !whole(l.titles, 0, 9999) || !whole(l.seed, 0, 1e10)) return null;

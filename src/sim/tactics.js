@@ -52,7 +52,7 @@ export function describe(t, cage = false) {
 }
 
 /** How far a player can be moved by hand; the keeper stays in goal. */
-export const ROOM = { full: { back: -42, front: 6, side: 30 }, cage: { back: -15, front: 1.5, side: 9 } };
+const ROOM = { full: { back: -42, front: 6, side: 30 }, cage: { back: -15, front: 1.5, side: 9 } };
 /** A slot anywhere on the pitch. How far up it is decides what kind of player that is. */
 export function slotAt(x, z, cage = false) {
   const r = cage ? ROOM.cage : ROOM.full, [def, fwd] = cage ? [-8, -1.5] : [-26, -6];

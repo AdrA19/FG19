@@ -26,7 +26,7 @@ function faceToward(p, x, z) { return Math.atan2(z - p.pos.z, x - p.pos.x); }
  * possession side shows for the ball; a direct or counter-attacking one looks
  * for the space behind; without the ball it depends who has to win it back.
  */
-export function ballFocus(m, team, p, ours) {
+function ballFocus(m, team, p, ours) {
   const T = team.tactics;
   let w;
   if (ours) {

@@ -7,7 +7,7 @@ import { Replica } from './guest.js';
 import { VERSION, cleanPlan, cleanSeat, num } from './wire.js';
 import { CLUBS } from '../sim/teams.js';
 
-export const PAUSE = 40; // seconds one match against each other can be paused for, together
+const PAUSE = 40; // seconds one match against each other can be paused for, together
 const GOAL_WAIT = 9.2, HALF_WAIT = 60; // seconds before it goes on without waiting for the other
 const SILENT = 2.5, GONE = 12; // seconds without a word: something is wrong; they are gone
 const clock = () => performance.now() / 1000;
