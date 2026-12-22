@@ -9,9 +9,15 @@ import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
 
 const LINES = [['FWD', 'Forwards'], ['MID', 'Midfielders'], ['DEF', 'Defenders'], ['GK', 'Goalkeeper']];
 
-/** An empty pitch, your goal at the bottom, with a key (people: with You and Energy too, or only 'you'). Returns what to put players on. */
-function pitch(el, people) {
-  el.innerHTML = `<div class="tp"><svg viewBox="0 0 68 88" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1H67V87H1ZM1 44H67M14 1V15H54V1M25 1V6H43V1M14 87V73H54V87M25 87V82H43V87"/><circle cx="34" cy="44" r="9"/></svg></div>
+const GRASS = '<path d="M1 1H67V87H1ZM1 44H67M14 1V15H54V1M25 1V6H43V1M14 87V73H54V87M25 87V82H43V87"/><circle cx="34" cy="44" r="9"/>';
+// The court on the roof, in the shape and colours of the real one, with its fence all round.
+const COURT = `<path class="floor" d="M4 4H64V84H4Z"/><path class="net" d="M29 4V1H39V4ZM29 84V87H39V84Z"/><path class="paint" d="M20 4H48V16H20ZM20 84H48V72H20Z"/><circle class="paint" cx="34" cy="44" r="8"/>
+  <path d="M4 4H64V84H4ZM4 44H64M20 4V16H48V4M20 84V72H48V84"/><circle cx="34" cy="44" r="8"/><circle class="spot" cx="34" cy="44" r=".7"/>
+  <path class="posts" d="${[4, 19, 49, 64].map((x) => `M${x} .8V3.2M${x} 84.8V87.2`).join('')}${[4, 20, 36, 52, 68, 84].map((y) => `M2 ${y - 1.2}V${y + 1.2}M66 ${y - 1.2}V${y + 1.2}`).join('')}"/>`;
+
+/** An empty pitch, or the cage's court, your goal at the bottom, with a key (people: with You and Energy too, or only 'you'). Returns what to put players on. */
+function pitch(el, people, cage) {
+  el.innerHTML = `<div class="tp${cage ? ' court' : ''}"><svg viewBox="0 0 68 88" preserveAspectRatio="none" aria-hidden="true">${cage ? COURT : GRASS}</svg></div>
     <p class="tp-key">${LINES.map(([k, text]) => `<span><i class="${k}"></i>${text}</span>`).join('')}${people ? '<span><i class="you"></i>You</span>' : ''}${people === true ? '<span><i class="energy"></i>Energy</span>' : ''}</p>`;
   new ResizeObserver(() => spread(el.firstChild)).observe(el.firstChild);
   return el.firstChild;
@@ -108,7 +114,7 @@ function showSpot(ghost, spot, cage, p) {
 
 /** Just the shape of a game plan, for the menu: nobody has been picked yet. */
 export function renderShape(el, tactics, club, onMove, face, cage = false) {
-  const board = pitch(el, false), names = squadNames(club.id);
+  const board = pitch(el, false, cage), names = squadNames(club.id);
   slotsOf(tactics, cage).forEach((slot, i) => {
     const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), number = (cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i], squad = SHIRT_NUMBERS.indexOf(number);
     n.className = 'tok';
@@ -137,7 +143,7 @@ export function lineUp(tactics, club, cage) {
 }
 /** Who do you want to be? Click them on the pitch. */
 export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
-  const board = pitch(el, 'you');
+  const board = pitch(el, 'you', cage);
   for (const p of players) {
     const b = document.createElement('button'), at = positionName(p, cage), keeper = at === 'GK';
     b.className = 'tok';
@@ -223,7 +229,7 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = n
     return b;
   };
   function draw() {
-    const board = pitch(pitchEl, true);
+    const board = pitch(pitchEl, true, cage);
     for (const p of team.players) {
       const at = slot(p);
       const b = button(p, `tok ${tier(p, at)}`, small(p, at));
