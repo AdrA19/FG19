@@ -57,7 +57,7 @@ export function aiSubs(m) {
   for (const team of m.teams) {
     const made = SUBS - team.subs;
     if (team.id === m.opts.humanTeam || made >= AI_SUBS || m.clock / m.opts.halfSeconds < 0.15 + made * 0.2) continue;
-    const tired = team.players.filter((p) => p.role !== ROLE.GK && p.fit < 0.88 && team.bench.some((q) => roleOf(q.natural) === p.role))
+    const tired = team.players.filter((p) => p.role !== ROLE.GK && p.fit < 0.94 && team.bench.some((q) => roleOf(q.natural) === p.role))
       .sort((p, q) => p.fit - p.yellow * 0.05 - (q.fit - q.yellow * 0.05))[0];
     if (tired) swapPlayers(m, team.id, tired, team.bench.find((q) => roleOf(q.natural) === tired.role));
   }

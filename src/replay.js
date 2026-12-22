@@ -26,13 +26,15 @@ function writePlayer(p, s, i) {
 }
 
 export class Replay {
-  constructor(match) {
+  /** `clip` is something kept earlier; without one it remembers the match as it goes. */
+  constructor(match, clip = null) {
     this.m = match;
-    const n = match.players.length, make = (Numbers) => ({ t: -1, num: new Numbers(B + n * P), etc: new Array(n * JUMP.length) });
-    this.frames = Array.from({ length: SECONDS * RATE }, () => make(Float32Array));
+    this.players = clip?.players ?? [...match.players];
+    const n = this.players.length, make = (Numbers) => ({ t: -1, num: new Numbers(B + n * P), etc: new Array(n * JUMP.length) });
+    this.frames = clip?.frames ?? Array.from({ length: SECONDS * RATE }, () => make(Float32Array));
     this.live = make(Float64Array); // full precision: the match must get back exactly what it lent
     this.shown = make(Float32Array);
-    this.count = 0; // frames ever written
+    this.count = clip ? clip.frames.length : 0; // frames ever written
     this.on = false;
   }
 
@@ -41,17 +43,27 @@ export class Replay {
     if (this.m.tick % EVERY === 0) this.read(this.frames[this.count++ % this.frames.length]);
   }
 
+  /** A copy of `from`..`to`, with who was on the pitch, to show again later. */
+  keep(from, to) {
+    const frames = [];
+    for (let n = this.oldest; n < this.count; n++) {
+      const f = this.at(n);
+      if (f.t >= from && f.t <= to) frames.push({ t: f.t, num: f.num.slice(), etc: [...f.etc] });
+    }
+    return { frames, players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
+  }
+
   read(f) {
     f.t = this.m.time;
     readBall(this.m.ball, f.num, 0);
-    this.m.players.forEach((p, i) => {
+    this.players.forEach((p, i) => {
       readPlayer(p, f.num, B + i * P);
       JUMP.forEach((k, j) => { f.etc[i * JUMP.length + j] = p[k]; });
     });
   }
   write(f) {
     writeBall(this.m.ball, f.num, 0);
-    this.m.players.forEach((p, i) => {
+    this.players.forEach((p, i) => {
       writePlayer(p, f.num, B + i * P);
       JUMP.forEach((k, j) => { p[k] = f.etc[i * JUMP.length + j]; });
     });

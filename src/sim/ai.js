@@ -145,7 +145,7 @@ function shotTarget(m, team, p) {
   const gk = m.teams[1 - team.id].players[0];
   // Aim for the side further from the keeper.
   const side = gk.pos.z > 0 ? -1 : 1;
-  const z = side * (GOAL_W / 2 - 0.4 - m.rng() * 0.55);
+  const z = side * (GOAL_W / 2 - 0.35 - m.rng() * 0.5);
   const y = 0.25 + m.rng() * 1.7;
   return new V3(gx, y, z);
 }
@@ -157,7 +157,7 @@ function carrierThink(m, team, p, dt) {
   const pressure = nearestOpp(m, p);
   const ai = p.ai;
 
-  ai.decide -= dt;
+  ai.decide -= dt * (pressure.d < 2.5 ? 1.6 : 1); // someone is on them: be quick about it
   if (ai.decide <= 0) {
     ai.decide = m.diff.decide * (0.7 + m.rng() * 0.6);
     // Shooting
@@ -170,9 +170,9 @@ function carrierThink(m, team, p, dt) {
     const T = team.tactics;
     const range = (28 + T.mentality * 2) * SHOOT_SCALE;
     const clear = !m.cage || blockers === 0 || m.rng() < 0.15; // small court: wait for a gap
-    if (angleOk && clear && (distGoal < 14 * SHOOT_SCALE || (distGoal < 21 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.6) || (distGoal < range && blockers === 0 && m.rng() < 0.6) || (distGoal < range + 5 * SHOOT_SCALE && m.rng() < 0.05 + T.mentality * 0.03))) {
+    if (angleOk && clear && (distGoal < 19 * SHOOT_SCALE || (distGoal < 28 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.9) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.85) || (distGoal < range + 5 * SHOOT_SCALE && m.rng() < 0.05 + T.mentality * 0.03))) {
       const target = shotTarget(m, team, p);
-      const power = clamp(0.62 + distGoal / 45 + m.rng() * 0.15, 0.6, 0.94);
+      const power = clamp(0.7 + distGoal / 45 + m.rng() * 0.15, 0.7, 0.96);
       const curl = Math.abs(p.pos.z) > 6 ? -Math.sign(p.pos.z) * dir * (m.rng() * 0.6) : 0;
       if (m.kick(p, { kind: 'shot', power, target, curl })) return;
     }
@@ -229,13 +229,28 @@ function carrierThink(m, team, p, dt) {
     for (const o of m.opponents(team.id)) {
       if ((o.pos.x - p.pos.x) * dir > 0 && o.pos.distXZ(p.pos) < 4) { spaceAhead = false; break; }
     }
-    ai.sprint = spaceAhead && p.breath > 0.3;
+    ai.sprint = spaceAhead && p.breath > 0.15;
   }
   // The ball comes along: just run where we want to go.
   p.input.move.set(ai.target.x, 0, ai.target.z);
   p.input.sprint = ai.sprint;
   p.input.faceYaw = null;
   p.input.closeControl = pressure.d < 2.2 && !ai.sprint;
+}
+
+/**
+ * Go for the ball at someone's feet: hard and often from the front or the side,
+ * less so from behind, and careful once booked. Just out of reach, sometimes a slide.
+ */
+function challenge(m, team, p, owner, dt) {
+  if (p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return;
+  const d = p.pos.distXZ(m.ball.pos), dx = p.pos.x - owner.pos.x, dz = p.pos.z - owner.pos.z;
+  if (d > 2.6) return;
+  const behind = Math.cos(owner.yaw) * dx + Math.sin(owner.yaw) * dz < -0.4 * Math.hypot(dx, dz);
+  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (p.yellow ? 0.15 : 0.7) : 1.4);
+  if (d <= 1.55) { if (m.rng() < keen) m.tackle(p); return; }
+  const facing = Math.cos(p.yaw) * (m.ball.pos.x - p.pos.x) + Math.sin(p.yaw) * (m.ball.pos.z - p.pos.z) > 0.9 * d;
+  if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && m.rng() < keen * 0.12) m.slideTackle(p);
 }
 
 function keeperThink(m, team, gk, dt) {
@@ -259,7 +274,7 @@ function keeperThink(m, team, gk, dt) {
   if (gk.dive > 0) return;
 
   // Our own free kick or throw: back on the line, out of the taker's way.
-  if (m.state === 'restart' && m.restart.team === team.id) {
+  if (m.restart?.team === team.id) {
     const beside = Math.hypot(b.pos.x - gx, b.pos.z) < 5 ? -Math.sign(b.pos.z || 1) * (GOAL_W / 2 - 0.4) : 0;
     moveTo(gk, gx + dir * 0.6, beside, { arrive: 0.7, rest: 0.5, face: faceToward(gk, b.pos.x, b.pos.z) });
     return;
@@ -268,7 +283,7 @@ function keeperThink(m, team, gk, dt) {
   // Incoming shot?
   if (!b.owner && b.vel.x * -dir > 5) {
     const t = (gx - b.pos.x) / b.vel.x;
-    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.15, m.diff.react * ((m.time - m.takenAt < 1.5 ? 1.35 : 1.1) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
+    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, m.diff.react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
       const pr = m.predictBall(Math.max(0, t - 0.05), tmp);
       if (Math.abs(pr.z) < GOAL_W / 2 + 0.6 && pr.y < 3) {
         // Where along our line will it be when it reaches the keeper's x?
@@ -277,7 +292,7 @@ function keeperThink(m, team, gk, dt) {
         const lateral = Math.abs(at.z - gk.pos.z);
         if (lateral > 0.8 && tk < 0.55 && gk.onGround) { // any sooner and the leap is over before the ball comes
           // Dive!
-          const leap = 6.6 + 1.6 * gk.attrs.keeper;
+          const leap = 7 + 1.9 * gk.attrs.keeper;
           gk.diveDir.set((at.x - gk.pos.x) * 0.5, 0, clamp((at.z - gk.pos.z) / Math.max(tk, 0.25), -leap, leap));
           gk.dive = 0.85;
           gk.jumpV = clamp(at.y * 2.2, 0.5, 4.5);
@@ -305,10 +320,10 @@ function keeperThink(m, team, gk, dt) {
     if (go && mine < 3) { moveTo(gk, tmp.x, tmp.z, { sprint: true, arrive: 0.5 }); return; }
   }
   // Close down a striker through on goal, less so with a defender on them.
-  if (b.owner && b.owner.team !== team.id && ballInBox && Math.hypot(b.pos.x - gx, b.pos.z) < 14) {
+  if (b.owner && b.owner.team !== team.id && ballInBox && Math.hypot(b.pos.x - gx, b.pos.z) < 16) {
     const t = team.players.some((p) => p !== gk && p.stun <= 0 && p.pos.distXZ(b.pos) < 1.6) ? 0.4 : 0.6;
     moveTo(gk, gx + (b.pos.x - gx) * t, b.pos.z * t, { sprint: true, arrive: 0.6, face: faceToward(gk, b.pos.x, b.pos.z) });
-    if (gk.pos.distXZ(b.pos) < 1.6 && m.rng() < dt * (2 + 4 * gk.attrs.keeper)) m.tackle(gk);
+    if (gk.pos.distXZ(b.pos) < 1.6 && m.rng() < dt * (3 + 6 * gk.attrs.keeper)) m.tackle(gk);
     return;
   }
   // Positioning: on the line between ball and goal centre.
@@ -370,6 +385,8 @@ export function penaltySpot(m, p, out) {
   return out.set(gx + away * (BOX_DEPTH + (Math.abs(z) < CIRCLE_R ? CIRCLE_R * 0.52 : 1.5)), 0, z);
 }
 
+// How long a computer player takes over it, once the ball is down (seconds).
+const TAKE = { kickoff: 1, throw: 2, corner: 3.2, freekick: 3.2, goalkick: 3, penalty: 3.4 };
 function restartThink(m, team, dt) {
   const r = m.restart;
   const b = m.ball;
@@ -379,8 +396,9 @@ function restartThink(m, team, dt) {
     if (p === r.taker) {
       p.input.move.set(0, 0, 0);
       p.input.faceYaw = null;
-      if (m.stateTime < (r.type === 'kickoff' ? 1.0 : 1.6)) continue;
-      if (r.type === 'goalkick' && !m.cage && m.stateTime < 5 && m.opponents(team.id).some((q) => Math.abs(q.pos.x + dir * HALF_L) < BOX_DEPTH && Math.abs(q.pos.z) < BOX_W / 2)) continue; // wait for the box to empty
+      if (m.state === 'dead') { moveTo(p, r.at.x, r.at.z, { arrive: 1.5, rest: 1 }); continue; } // walks over to where it will be
+      if (m.stateTime < TAKE[r.type]) continue;
+      if (r.type === 'goalkick' && !m.cage && m.stateTime < 6 && m.opponents(team.id).some((q) => Math.abs(q.pos.x + dir * HALF_L) < BOX_DEPTH && Math.abs(q.pos.z) < BOX_W / 2)) continue; // wait for the box to empty
       // Execute
       if (r.type === 'penalty') {
         const t = shotTarget(m, team, p); t.y = 0.3 + m.rng() * 1.2;
@@ -401,6 +419,7 @@ function restartThink(m, team, dt) {
         if (opt) m.kick(p, { kind: r.type === 'throw' ? 'throw' : opt.kind, power: 0.5, target: opt.mate.pos.clone(), receiver: opt.mate });
         else m.kick(p, { kind: 'lob', power: 0.8, target: new V3(b.pos.x + dir * 25, 0, b.pos.z * 0.5) });
       }
+      if (m.restart !== r) return; // taken: it is open play again
       continue;
     }
     if (r.type === 'penalty') { // everyone waits, the keeper on the line
@@ -435,7 +454,7 @@ function restartThink(m, team, dt) {
 
 export function thinkTeam(m, team, dt) {
   const b = m.ball;
-  if (m.state === 'restart') { restartThink(m, team, dt); return; }
+  if (m.state === 'restart' || m.state === 'dead') { restartThink(m, team, dt); return; }
   if (m.state !== 'play') return;
 
   const owner = b.owner;
@@ -469,7 +488,7 @@ export function thinkTeam(m, team, dt) {
       presser = ai[0]?.p; presser2 = ai[1]?.p; cover = ai[2]?.p;
     } else if (owner && presser) {
       // How far up the pitch do we hunt the ball?
-      const pressFrom = [-8, 12, 99][T.press] * K;
+      const pressFrom = [-4, 18, 99][T.press] * K;
       if (ballL > pressFrom && presser.pos.distXZ(owner.pos) > 6) { cover = presser; presser = null; }
     }
     if (!rally && owner && T.press === 2 && presser) { presser2 = cover; cover = ai[2]?.p; }
@@ -506,14 +525,14 @@ export function thinkTeam(m, team, dt) {
       } else interceptPoint(m, p, tmp);
       const d = p.pos.distXZ(tmp);
       moveTo(p, tmp.x, tmp.z, { sprint: d > 2.5, arrive: 0.6, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
-      if (owner && p === presser2 && p.pos.distXZ(owner.pos) < 1.5 && p.tackleCd <= 0 && m.rng() < dt * 1.5) m.tackle(p);
+      if (owner) challenge(m, team, p, owner, dt);
       continue;
     }
     if (p === presser2 && owner) {
       // Second presser cuts off the easiest pass back / inside.
       const tx = owner.pos.x - dir * 4, tz = owner.pos.z * 0.6;
       moveTo(p, tx, tz, { sprint: true, arrive: 1, face: faceToward(p, b.pos.x, b.pos.z) });
-      if (p.pos.distXZ(owner.pos) < 1.5 && p.tackleCd <= 0 && m.rng() < dt * 1.5) m.tackle(p);
+      challenge(m, team, p, owner, dt);
       continue;
     }
     if (p === presser) {
@@ -523,12 +542,9 @@ export function thinkTeam(m, team, dt) {
         const ox = owner.pos.x + owner.vel.x * 0.25, oz = owner.pos.z + owner.vel.z * 0.25;
         const gdx = gx - ox, gdz = -oz; const gl = Math.hypot(gdx, gdz) || 1;
         const d = p.pos.distXZ(owner.pos);
-        const tx = d > 3 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 3 ? oz + (gdz / gl) * 1.2 : oz;
-        moveTo(p, tx, tz, { sprint: d > 2.5, arrive: 0.4, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
-        if (d < 1.5 && p.tackleCd <= 0 && m.rng() < dt * (0.5 + team.tactics.press * 0.5) * 2.5 / m.diff.decide * 0.3) {
-          if (m.rng() < 0.08 && !p.yellow && p.vel.lenXZ() > 5) m.slideTackle(p);
-          else m.tackle(p);
-        }
+        const tx = d > 2.2 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 2.2 ? oz + (gdz / gl) * 1.2 : oz;
+        moveTo(p, tx, tz, { sprint: d > 1.4, arrive: 0.2, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
+        challenge(m, team, p, owner, dt);
       } else {
         interceptPoint(m, p, tmp);
         moveTo(p, tmp.x, tmp.z, { sprint: true, arrive: 0.4 });
@@ -541,6 +557,7 @@ export function thinkTeam(m, team, dt) {
       }
       continue;
     }
+    if (owner && !inPoss && !owner.holding) challenge(m, team, p, owner, dt); // whoever he runs past
     if (p === cover) {
       const gx = -dir * HALF_L;
       const t = 0.25;

@@ -134,7 +134,8 @@ for (const over of [0.8, -0.5]) {
 }
 { // street rules: no cards, no VAR
   const m = start({ arena: 'cage' }); m.foul(m.teams[1].players[2], m.teams[0].players[3], { slide: true, hadBall: true });
-  assert.equal(m.state, 'restart'); assert.ok(!m.drainEvents().some((e) => e.type === 'card'));
+  assert.equal(m.state, 'dead'); assert.ok(!m.drainEvents().some((e) => e.type === 'card'));
+  run(m, 3); assert.ok(['restart', 'play'].includes(m.state), 'the free kick is set up a moment later');
 }
 // The full-time screen: who scored, from whom, and who was booked.
 {

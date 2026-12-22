@@ -36,8 +36,8 @@ export function foul(m, by, on, how = {}) {
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
   const box = m.inOwnBox(by, at);
-  const restart = () => {
-    if (box) { const gx = m.goalX(by.team); m.beginRestart('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m.beginRestart('freekick', on.team, at);
+  const restart = (how = 'award') => { // the video check has been pause enough
+    if (box) { const gx = m.goalX(by.team); m[how]('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m[how]('freekick', on.team, at);
   };
   let card = strict(m) ? deserves(m, by, on, how, box) : null;
   // Already booked: mostly a last warning.
@@ -64,7 +64,7 @@ export function foul(m, by, on, how = {}) {
   if (redCheck) said.push(card === saidCard ? (card === 'red' ? 'Red card confirmed' : 'Yellow card stands') : card === 'red' ? 'Red card' : 'Yellow card, not red');
   review(m, {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
-    finish() { book(m, by, card); restart(); },
+    finish() { book(m, by, card); restart('beginRestart'); },
   });
 }
 

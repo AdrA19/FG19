@@ -426,15 +426,21 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 @media (max-width: 760px) { .sheet-cols { grid-template-columns: minmax(0, 1fr); } .team-sheet { padding: 16px; } .sheet-end { margin: 0 -16px -16px; padding: 10px 16px; bottom: -16px; } }
 
 /* Full time: goals and cards */
+#cut { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+#result-hint { text-align: center; }
 #result-events { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin-bottom: 12px; }
 #result-events ul { list-style: none; margin: 0; padding: 0; }
 /* time, icon, name in fixed columns so they line up; the right-hand team is mirrored */
 #result-events li { display: grid; grid-template-columns: 3.6em 13px minmax(0, 1fr); column-gap: 9px; align-items: baseline; padding: 4px 0; font-size: 15px; line-height: 1.35; }
 #result-events time { text-align: right; color: var(--text-3); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #result-events i { align-self: start; justify-self: center; margin-top: 0.3em; }
+#result-events button { all: unset; cursor: pointer; }
+#result-events button::first-line { text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: 3px; }
+#result-events button:hover { color: var(--orange); }
+#result-events button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 #result-events small { display: block; color: var(--text-3); font-size: 12px; }
 #result-events ul:last-child li { grid-template-columns: minmax(0, 1fr) 13px 3.6em; }
-#result-events ul:last-child span { order: -1; text-align: right; }
+#result-events ul:last-child :is(span, button) { order: -1; text-align: right; }
 #result-events ul:last-child time { order: 1; text-align: left; }
 #result-events .bk { width: 9px; height: 13px; }
 #result-events .goal { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--slate); background: radial-gradient(circle, var(--slate) 0 28%, transparent 32%); }

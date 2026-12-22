@@ -102,6 +102,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
   - `league.js`: fixtures, results, table and scorers for a season
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
+- `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 
 ```bash
@@ -116,4 +117,6 @@ The site is plain static files served from the repository root: **Settings → P
 
 Fouls can bring yellow and red cards (two yellows are a red); the card shows on the player card. VAR looks again at possible penalties, red cards and tight offsides before a goal, and can be turned off in Settings. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). Pick two players, or drop one on another, to swap them and makes up to five substitutions. In the cage there are no cards and changes are unlimited.
 
-With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked.
+With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
+
+After a foul, or when the ball goes behind, play runs on for a moment before the ball is put down. **Show whose goal and half is whose** in Settings turns the tags over the goals and the names on the minimap off. There are four difficulties: Amateur, Normal, Pro and World class.

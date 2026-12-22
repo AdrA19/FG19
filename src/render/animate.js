@@ -97,6 +97,7 @@ const SLIDE = {
   a0o: 0.7, a0w: 0, a0s: -0.75, a0e: 0.2, a1o: 0.95, a1w: 0, a1s: 0.5, a1e: 0.6,
 };
 const HOLD = { a0o: -0.12, a0w: 0, a0s: 0.6, a0e: 1.35, a1o: -0.12, a1w: 0, a1s: 0.6, a1e: 1.35, sz: -0.06, cz: -0.06 };
+const OVER = { a0o: 0.02, a0w: 0, a0s: 2.72, a0e: 0.62, a1o: 0.02, a1w: 0, a1s: 2.72, a1e: 0.62, sz: 0.06, cz: 0.08 }; // a throw-in
 const JUMP = {
   l0a: 0.06, l0h: 0.45, l0k: -0.95, l0f: -0.5, l0t: 0, l1a: -0.06, l1h: 0.05, l1k: -0.75, l1f: -0.6, l1t: 0,
   a0o: 0.75, a0s: 0.6, a0e: 0.9, a1o: 0.75, a1s: 0.6, a1e: 0.9, sz: 0.06, cz: 0.08,
@@ -107,7 +108,7 @@ export class Animator {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { move: 0, fall: 0, slide: 0, dive: 0, down: 0, hold: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
+    this.w = { move: 0, fall: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -141,7 +142,8 @@ export class Animator {
 
     // Keeper's set position, holding the ball, celebrating, jumping.
     mix(out, this.keeperSet(time), this.fade('set', gk && free && !p.holding && v < 3 && near < 45 && p.celebrate <= 0, 8, dt));
-    mix(out, HOLD, this.fade('hold', p.holding, 10, dt));
+    mix(out, HOLD, this.fade('hold', p.holding === true, 10, dt));
+    mix(out, OVER, this.fade('over', p.holding === 'over', 18, dt));
     this.cheer(this.fade('cheer', p.celebrate > 0 && free, 7, dt), time);
     mix(out, JUMP, this.fade('jump', p.pos.y > 0.04 && free, 16, dt));
     this.strike(dt, v, charge);

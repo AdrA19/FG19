@@ -1,13 +1,38 @@
-// All sounds are synthesised with WebAudio: no audio assets to load.
+// Sound: short recordings from sounds/ (see sounds/README.md), played with a
+// little variety, from where they happen on the pitch, over a living crowd.
 import { Music } from './music.js';
 
+// How many versions there are of each: sounds/kick-1.mp3, kick-2.mp3, ...
+export const SOUNDS = {
+  kick: 3, shot: 3, tap: 3, bounce: 2, step: 4, slide: 2, tackle: 2, catch: 2, net: 2, post: 2, fence: 2, whoosh: 1, whistle: 2, drum: 1, clap: 2, click: 1,
+  calm: 1, loud: 1, roar: 2, cheer: 2, chant: 1, applause: 1, ooh: 2, groan: 1, boo: 1,
+};
+// Crowd that goes round without a seam, and how long one round is.
+const BEDS = { calm: 12, loud: 8.5 };
 // The drum and claps of the home end, in eighths: 1 drum, 2 clap.
 const CHANT = [1, 0, 1, 0, 2, 2, 0, 1, 1, 0, 1, 0, 2, 0, 2, 0], CHANT_STEP = 0.27;
+const HERE = { vol: 1, pan: 0 };
+
 export class Audio {
   constructor() {
     this.ctx = null;
     this.excite = 0;
+    this.fans = 0; // 1 in a full stadium, less by the cage, none in practice
     this.chant = { wait: 9, left: 0, step: 0, next: 0 };
+    this.clips = {}; // name: decoded versions
+    this.last = {};
+    this.beds = {}; this.said = {}; this.shouts = [];
+    // Fetched at once, so they are ready by the time there may be sound.
+    this.files = Object.entries(SOUNDS).flatMap(([name, n]) => Array.from({ length: n }, (_, i) => ({ name, i, data: this.fetch(`${name}-${i + 1}`) })));
+  }
+
+  async fetch(file) {
+    const packed = window.fg19sounds?.[file]; // the one-file version carries them inside
+    try {
+      if (packed) return Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)).buffer;
+      const r = await fetch(`sounds/${file}.mp3`);
+      return r.ok ? await r.arrayBuffer() : null;
+    } catch { return null; }
   }
 
   /** Browsers only allow sound after a click or key press: call it from one. */
@@ -19,40 +44,29 @@ export class Audio {
     this.ctx = ctx; this.given = !!given;
     this.master = ctx.createGain();
     this.master.gain.value = 0.6;
-    const limit = ctx.createDynamicsCompressor(); // a goal, the crowd and the net at once must not crackle
-    limit.threshold.value = -10; limit.ratio.value = 8;
-    this.master.connect(limit).connect(ctx.destination);
+    // A goal, the crowd and the net at once must not crackle: above 0.7 it bends
+    // instead of cutting off. (A compressor here would swallow every kick.)
+    const half = ctx.createGain(), limit = ctx.createWaveShaper();
+    half.gain.value = 0.5;
+    limit.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 256 - 2, a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.29 * Math.tanh((a - 0.7) / 0.29)); });
+    this.master.connect(half).connect(limit).connect(ctx.destination);
     this.out = limit;
+    this.crowd = ctx.createGain();
+    this.crowd.connect(this.master);
 
-    // Noise buffer shared by crowd and impacts
-    const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-    this.brown = buf;
-    const wbuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const wd = wbuf.getChannelData(0);
+    const white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), wd = white.getChannelData(0);
     for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
-    this.white = wbuf;
-
-    // A few hundred people clapping
-    const cbuf = (this.claps = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)), cd = cbuf.getChannelData(0);
-    for (let n = 0; n < 420; n++) {
-      const at = Math.floor(Math.random() * (cd.length - 900)), loud = 0.1 + Math.random() * 0.25, fade = 90 + Math.random() * 120;
-      for (let i = 0; i < 900; i++) cd[at + i] += (Math.random() * 2 - 1) * loud * Math.exp(-i / fade);
+    this.music = new Music(ctx, this.master, white);
+    for (const f of this.files) {
+      f.data.then((d) => d && ctx.decodeAudioData(d)).then((buffer) => {
+        if (!buffer) return;
+        // They start with a moment of silence: skip it, or every kick is late.
+        const x = buffer.getChannelData(0);
+        let at = 0;
+        while (at < x.length && Math.abs(x[at]) < 0.03) at++;
+        (this.clips[f.name] ||= [])[f.i] = { buffer, at: Math.max(0, at / buffer.sampleRate - 0.002) };
+      }).catch(() => { /* this one stays silent */ });
     }
-
-    // Crowd bed
-    const src = ctx.createBufferSource();
-    src.buffer = buf; src.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 600; bp.Q.value = 0.6;
-    this.crowdGain = ctx.createGain();
-    this.crowdGain.gain.value = 0;
-    src.connect(bp).connect(this.crowdGain).connect(this.master);
-    src.start();
-    this.music = new Music(ctx, this.master, wbuf);
   }
 
   /** What you hear, as a stream to record. */
@@ -69,110 +83,48 @@ export class Audio {
 
   setVolume(v) { if (this.master) this.master.gain.value = v; }
 
-  kick(strength = 10) {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
+  /**
+   * Play one version of a sound, never the same twice running.
+   * at: { vol, pan } of where it happens; rate: speed and pitch; secs: stop after so long.
+   */
+  play(name, vol = 1, { at = HERE, rate = 1, vary = 0.05, delay = 0, secs = 0, fade = 0.8, which = null, bus = this.master, skip = 0, rise = 0 } = {}) {
+    const list = this.clips[name]?.filter(Boolean);
+    if (!this.on || !list?.length || vol * at.vol < 0.004) return null;
+    let i = which ?? Math.floor(Math.random() * list.length);
+    if (which === null && list.length > 1 && i === this.last[name]) i = (i + 1) % list.length;
+    this.last[name] = i;
+    const { ctx } = this, { buffer, at: lead } = list[Math.min(i, list.length - 1)], t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buffer; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * vary);
+    const loud = vol * at.vol;
+    if (rise) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + rise); } else g.gain.setValueAtTime(loud, t);
+    if (secs) { g.gain.setValueAtTime(loud, t + Math.max(rise, secs - fade)); g.gain.linearRampToValueAtTime(0, t + secs); }
+    let end = s.connect(g);
+    if (at.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = at.pan; end = end.connect(p); }
+    end.connect(bus);
+    s.start(t, lead + skip);
+    if (secs) s.stop(t + secs + 0.02);
+    return s;
+  }
+
+  // ---------------------------------------------------------------- the ball
+  kick(strength = 10, at = HERE, shot = false) {
     const v = Math.min(1, strength / 28);
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(180 + v * 60, t);
-    o.frequency.exponentialRampToValueAtTime(50, t + 0.12);
-    g.gain.setValueAtTime(0.25 + v * 0.6, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    o.connect(g).connect(this.master);
-    o.start(t); o.stop(t + 0.16);
-    this.noiseBurst(0.06, 1800, 0.25 * v + 0.05);
+    if (shot && strength > 17) { this.play('shot', 0.55 + v * 0.55, { at, rate: 0.94 + v * 0.1 }); if (strength > 20) this.play('whoosh', 0.35, { at, rate: 0.8 + v * 0.5 }); } else this.play('kick', 0.22 + v * 0.75, { at, rate: 0.9 + v * 0.2 });
   }
-
-  noiseBurst(dur, freq, vol, type = 'lowpass') {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
-    const s = ctx.createBufferSource();
-    s.buffer = this.white;
-    const f = ctx.createBiquadFilter();
-    f.type = type; f.frequency.value = freq;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol * 4, t); // the filter lets little through
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(this.master);
-    s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
-  }
-
-  post() {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
-    for (const f of [520, 1310, 2150]) {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.frequency.value = f; o.type = 'sine';
-      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.9);
-    }
-    this.react(0.8);
-  }
-
+  tap(at) { this.play('tap', 0.5, { at, vary: 0.09 }); }
+  bounce(strength, at) { this.play('bounce', Math.min(0.8, strength * 0.075), { at, vary: 0.08 }); }
+  glove(at) { this.play('catch', 0.9, { at }); }
+  tackle(at) { this.play('tackle', 0.8, { at }); }
+  slide(at) { this.play('slide', 0.7, { at }); }
+  step(speed) { this.play('step', 0.1 + speed * 0.035, { rate: 0.9 + speed * 0.02, vary: 0.1 }); }
+  post(at) { this.play('post', 0.9, { at, vary: 0.03 }); }
   /** Ball rattling the cage. */
-  fence(strength = 5) { this.noiseBurst(0.22, 2600, Math.min(0.3, 0.04 + strength * 0.012), 'bandpass'); }
+  fence(strength = 5, at = HERE) { this.play('fence', Math.min(0.9, 0.12 + strength * 0.05), { at, vary: 0.1 }); }
+  net(at) { this.play('net', 0.85, { at }); }
+  whistle(long = false) { this.play('whistle', 0.5, { which: long ? 1 : 0, vary: 0.012 }); }
 
-  net() { this.noiseBurst(0.25, 900, 0.18, 'bandpass'); }
-
-  whistle(long = false) {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
-    const blasts = long ? [[0, 0.35], [0.45, 0.35], [0.9, 0.9]] : [[0, 0.32]];
-    for (const [st, dur] of blasts) {
-      const o = ctx.createOscillator(); const lfo = ctx.createOscillator(); const lg = ctx.createGain(); const g = ctx.createGain();
-      o.frequency.value = 2900; lfo.frequency.value = 38; lg.gain.value = 120;
-      lfo.connect(lg).connect(o.frequency);
-      g.gain.setValueAtTime(0, t + st);
-      g.gain.linearRampToValueAtTime(0.12, t + st + 0.02);
-      g.gain.setValueAtTime(0.12, t + st + dur - 0.05);
-      g.gain.linearRampToValueAtTime(0, t + st + dur);
-      o.connect(g).connect(this.master);
-      o.start(t + st); lfo.start(t + st); o.stop(t + st + dur); lfo.stop(t + st + dur);
-    }
-  }
-
-  // Crowd swells: excitement decays over time.
-  react(amount) { this.excite = Math.min(1.5, this.excite + amount); }
-
-  /** Many voices at once, sliding from one pitch to another: "ooh", "yeah", "aww". */
-  voices(from, to, dur, vol, vowel = 600) {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
-    const out = ctx.createGain(), f = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
-    f.type = 'bandpass'; f.frequency.value = vowel; f.Q.value = 1.2;
-    f2.type = 'lowpass'; f2.frequency.value = vowel * 2.5;
-    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + dur * 0.2); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    f.connect(f2).connect(out).connect(this.master);
-    for (let i = 0; i < 12; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain(), k = (i % 3 ? 1 : 1.5) * (0.9 + Math.random() * 0.2), late = Math.random() * 0.12;
-      o.type = 'sawtooth'; g.gain.value = 0.12;
-      o.frequency.setValueAtTime(from * k, t + late); o.frequency.exponentialRampToValueAtTime(to * k, t + dur);
-      o.connect(g).connect(f); o.start(t + late); o.stop(t + dur);
-    }
-  }
-  /** Close! */
-  ooh() { this.voices(300, 190, 1.3, 0.55, 480); this.react(0.7); }
-  /** The home crowd didn't like that. */
-  boo() { this.voices(150, 125, 1.5, 0.45, 380); }
-  applause(dur = 4, vol = 0.7) {
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = this.claps; s.loop = true;
-    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.5;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.4); g.gain.setValueAtTime(vol, t + dur * 0.5); g.gain.linearRampToValueAtTime(0, t + dur);
-    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur);
-  }
-
-  // Close to the grass
-  step(speed) { this.noiseBurst(0.05, 380 + speed * 25, 0.12 + speed * 0.03); }
-  tap() { this.noiseBurst(0.04, 700, 0.3); }
-  slide() { this.noiseBurst(0.55, 1300, 0.16, 'bandpass'); }
-  whoosh(strength) { this.noiseBurst(0.3, 700 + strength * 25, 0.22, 'bandpass'); }
-  tackle() { this.kick(5); this.noiseBurst(0.12, 500, 0.35); }
-  glove() { this.noiseBurst(0.07, 900, 0.5); this.noiseBurst(0.16, 240, 0.5); }
-
+  // --------------------------------------------------------------- the menus
   /** Short run of notes: menus, and the final score. */
   notes(list, gap = 0.12, vol = 0.12, type = 'triangle') {
     const ctx = this.ctx; if (!this.on) return;
@@ -183,61 +135,84 @@ export class Audio {
       o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.01);
     });
   }
-  click() { this.notes([81], 0.04, 0.22); }
+  click() { this.play('click', 0.7, { vary: 0.03 }); }
   result(diff) { this.notes(diff > 0 ? [69, 72, 76, 81] : diff < 0 ? [69, 65, 62, 57] : [69, 72, 69], 0.16, 0.16); }
 
+
+  // --------------------------------------------------------------- the crowd
+  /** Excitement in the stands; it dies down by itself. */
+  react(amount) { this.excite = Math.min(1.5, this.excite + amount); }
+  /** From the stands: only once in a while the same reaction twice. */
+  fromStands(name, vol, opts) {
+    const now = this.ctx?.currentTime ?? 0;
+    if (now - (this.said[name] ?? -9) < 1.2) return;
+    this.said[name] = now;
+    this.shouts.push(this.play(name, vol, { bus: this.crowd, vary: 0.03, ...opts }));
+    if (this.shouts.length > 8) this.shouts.shift();
+  }
+  /** So close! */
+  ooh() { this.fromStands('ooh', 0.75); this.react(0.6); }
+  /** The home crowd didn't like that. */
+  boo() { this.fromStands('boo', 0.6); }
+  cheer(vol = 0.6) { this.fromStands('cheer', vol, { rise: 0.1 }); }
+  applause(secs = 4, vol = 0.6) { this.fromStands('applause', vol, { secs: Math.min(8, secs), rise: 0.3, fade: 1.5 }); }
   goal(mine = true) {
-    if (!mine) { this.voices(230, 130, 2, 0.6, 420); this.react(0.5); return; }
-    this.voices(230, 330, 2.4, 0.4, 850);
-    this.applause(5);
-    this.react(2);
-    const ctx = this.ctx; if (!this.on) return;
-    const t = ctx.currentTime;
-    const s = ctx.createBufferSource(); s.buffer = this.brown; s.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.5;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.4); g.gain.exponentialRampToValueAtTime(0.01, t + 5);
-    s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + 5);
+    if (!mine) { // silence at home, and a few hundred going mad in the corner
+      this.fromStands('groan', 0.7); this.fromStands('roar', 0.2, { rate: 1.08, delay: 0.25 });
+      this.excite = 0.2;
+      return;
+    }
+    this.fromStands('roar', 0.75);
+    this.fromStands('applause', 0.35, { delay: 3, rise: 1.5 });
+    this.react(1.5);
   }
 
   /** Nobody in the stands while you're in the menus or paused. */
-  hush() { this.excite = 0; this.chant.left = 0; if (this.crowdGain) this.crowdGain.gain.value = 0; }
-
-  update(dt, tension) {
-    if (!this.crowdGain) return;
-    this.excite = Math.max(0, this.excite - dt * 0.6);
-    this.crowdGain.gain.value = 0.14 + tension * 0.12 + this.excite * 0.25;
-    if (this.stands) this.sing(dt, tension);
+  hush() {
+    this.excite = 0; this.chant.left = 0; this.said = {};
+    for (const s of this.shouts.splice(0)) try { s?.stop(); } catch { /* it had ended */ }
+    if (this.crowd) { this.crowd.gain.value = 0; for (const n in this.beds) this.beds[n].gain.gain.value = 0; }
   }
 
-  /** Every so often the home end starts drumming and clapping, louder near goal. */
+  update(dt, tension) {
+    if (!this.on) return;
+    for (const name of ['calm', 'loud']) {
+      const clip = this.clips[name]?.[0];
+      if (clip && !this.beds[name]) this.beds[name] = this.bed(clip, BEDS[name]);
+    }
+    this.excite = Math.max(0, this.excite - dt * 0.45);
+    this.crowd.gain.value = 0.4 + 0.6 * this.fans;
+    const calm = this.beds.calm?.gain.gain, loud = this.beds.loud?.gain.gain;
+    if (calm) calm.value = this.fans * (0.3 + tension * 0.12);
+    if (loud) loud.value = this.fans * Math.min(0.6, Math.max(0, tension - 0.35) * 0.3 + this.excite * 0.3);
+    if (this.fans === 1) this.sing(dt, tension);
+  }
+
+  /** A stretch of crowd going round for ever. */
+  bed(clip, round) {
+    const s = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    s.buffer = clip.buffer; s.loop = true;
+    s.loopStart = 0.3; s.loopEnd = 0.3 + round;
+    gain.gain.value = 0;
+    s.connect(gain).connect(this.crowd);
+    s.start(0, 0.3 + Math.random() * round);
+    return { s, gain };
+  }
+
+  /** Every so often the home end gets going: singing, or drum and claps, louder near goal. */
   sing(dt, tension) {
     const c = this.chant;
-    if (!this.on) return;
     if (!c.left) {
       if ((c.wait -= dt) > 0) return;
-      c.left = CHANT.length * (3 + Math.floor(Math.random() * 3)); c.wait = 14 + Math.random() * 16; c.step = 0;
+      c.wait = 16 + Math.random() * 18; c.step = 0;
+      if (Math.random() < 0.45) { this.fromStands('chant', 0.4 + tension * 0.2, { rise: 0.8 }); c.wait += 8; return; }
+      c.left = CHANT.length * (3 + Math.floor(Math.random() * 3));
     }
     const now = this.ctx.currentTime;
     if (c.next < now) c.next = now + 0.05;
     for (; c.left && c.next < now + 0.2; c.next += CHANT_STEP, c.left--) {
-      const hit = CHANT[c.step++ % CHANT.length], vol = 0.22 + tension * 0.18;
-      if (hit === 1) this.drum(c.next, vol * 1.6); else if (hit === 2) this.clap(c.next, vol);
-    }
-  }
-  drum(t, vol) {
-    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.2);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.36);
-  }
-  clap(t, vol) { // not quite together
-    const ctx = this.ctx;
-    for (let i = 0; i < 5; i++) {
-      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), at = t + Math.random() * 0.035;
-      s.buffer = this.white; f.type = 'bandpass'; f.frequency.value = 1100 + Math.random() * 700;
-      g.gain.setValueAtTime(vol * 0.6, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
-      s.connect(f).connect(g).connect(this.master); s.start(at, Math.random() * 0.5); s.stop(at + 0.1);
+      const hit = CHANT[c.step++ % CHANT.length], opts = { delay: c.next - now, bus: this.crowd, vary: 0.02 };
+      if (hit === 1) this.play('drum', 0.4 + tension * 0.25, opts); else if (hit === 2) this.play('clap', 0.35 + tension * 0.25, opts);
     }
   }
 }

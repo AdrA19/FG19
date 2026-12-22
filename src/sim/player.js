@@ -139,7 +139,7 @@ export class Player {
     // Stamina
     const sp = v.lenXZ();
     // Sprinting costs everyone the same. The stamina stat is how much you have and how fast it comes back.
-    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.055;
+    if (this.input.sprint && sp > JOG_SPEED * 0.9) this.stamina -= dt * 0.026;
     else this.stamina += dt * (sp < 2 ? 0.05 : 0.025) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);

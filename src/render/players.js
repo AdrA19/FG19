@@ -334,6 +334,7 @@ export class PlayerView {
     const skinColor = pick(SKINS, 1.3);
     const hairColor = pick(DARK_SKINS.includes(skinColor) ? DARK_HAIR : HAIR, 2.1);
     const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
+    this.skinColor = skinColor;
     const look = { player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
 
     // Skeleton, posed by the animator. `body` leans, falls and dives as a whole.
