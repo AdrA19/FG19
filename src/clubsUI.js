@@ -15,7 +15,7 @@ export function clubsScreen(el, { id, customs, picture, sure }) {
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>
       <div class="row"><label for="cl-short">Short name</label><input id="cl-short" data-edit="short" maxlength="3" autocomplete="off" spellcheck="false" value="${c.short}"></div>
       ${file('logo')}
-      <p class="note">Any picture works; a PNG with a see-through background looks best. A kit from a file keeps the badge that is drawn on it.</p>
+      <p class="note">Any picture works. White around the logo is cut away by itself. A kit from a file keeps the badge that is drawn on it.</p>
       <h3>Kit files</h3>
       <p class="note">Use a Dream League Soccer kit: the square picture, 512 x 512, with every piece laid out flat. The old and the new layout both work. You can also drag a picture onto a row here, or anywhere else on this page for the home kit.</p>
       ${Object.keys(KITS).map(file).join('')}

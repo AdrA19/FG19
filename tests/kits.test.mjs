@@ -2,6 +2,7 @@
 import { readSheet, layoutOf, LAYOUTS } from '../src/render/kitsheet.js';
 import { CLUBS, kits, clash } from '../src/sim/teams.js';
 import { cleanEdit } from '../src/customs.js';
+import { clearAround, filled } from '../src/cutout.js';
 import { Looks, squeeze, unsqueeze } from '../src/net/looks.js';
 
 let ok = true;
@@ -54,6 +55,15 @@ check(kits(a, { ...other, art: 'home file', away: own })[1].art === 'home file',
 const e = cleanEdit(3, { name: '  <img src=x>  My  Club ', short: 'a-bcd', shirt: 'red', trim: '#ABCDEF', pattern: 'constructor', rating: 99 });
 check(JSON.stringify(e) === JSON.stringify({ name: 'img src=x My Club', short: 'ABC', trim: '#abcdef' }), `an edit was not cleaned: ${JSON.stringify(e)}`);
 check(!Object.keys(cleanEdit(3, CLUBS[3])).length, 'an unchanged club counts as changed');
+// A logo with white, or painted grey squares, around it: only what is around goes.
+const badge = (back) => { const d = new Uint8ClampedArray(64 * 64 * 4); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const r = Math.hypot(x - 32, y - 32); d.set(r > 20 ? back(x, y) : r > 12 ? [20, 40, 160, 255] : [255, 255, 255, 255], (y * 64 + x) * 4); } return d; };
+const seen = (d, x, y) => d[(y * 64 + x) * 4 + 3];
+for (const back of [() => [255, 255, 255, 255], (x, y) => ((x >> 3) + (y >> 3)) % 2 ? [255, 255, 255, 255] : [204, 204, 204, 255]]) {
+  const d = badge(back);
+  check(clearAround(d, 64, 64) && !seen(d, 0, 0) && !seen(d, 60, 32) && seen(d, 32, 32) === 255 && seen(d, 32, 16) === 255 && filled(d, 64, 64)[0] === 12, 'the white around a logo stays, or too much goes');
+}
+for (const back of [() => [0, 0, 0, 0], () => [200, 20, 30, 255]]) { const d = badge(back), was = d.join(); check(!clearAround(d, 64, 64) && d.join() === was, 'a logo that is fine was changed'); }
+
 // To a friend: the club arrives as it is here, and nothing but a kit sheet gets through.
 const small = new Uint8ClampedArray(512 * 512 * 4).fill(255);
 for (let i = 0; i < small.length; i += 4) { small[i] = i % 251; small[i + 1] = (i >> 9) % 256; }

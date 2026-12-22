@@ -2,6 +2,7 @@
 // clubs in sim/teams.js, so everything that shows a club shows yours. Kept in
 // this browser: names and colours in localStorage, kits and logos in IndexedDB.
 import { CLUBS } from './sim/teams.js';
+import { clearAround, filled } from './cutout.js';
 import { readSheet, SIZES } from './render/kitsheet.js';
 
 const KEY = 'fg19.clubs.v1';
@@ -70,14 +71,22 @@ function makeLogo(data) {
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), LOGO, LOGO), 0, 0);
   return { canvas, url: canvas.toDataURL(), small: data };
 }
-/** Any picture as a logo: all of it, in the middle of a square. */
+/** Any picture as a logo: without the white around it, in the middle of a square. */
 async function readLogo(file) {
   let img;
   try { img = await createImageBitmap(file); } catch { throw new Error('That file isn’t a picture this browser can open. Use a PNG, JPG or WebP.'); }
+  const scale = Math.min(1, 512 / Math.max(img.width, img.height)), big = document.createElement('canvas');
+  big.width = Math.max(1, Math.round(img.width * scale)); big.height = Math.max(1, Math.round(img.height * scale));
+  const from = big.getContext('2d', { willReadFrequently: true });
+  from.imageSmoothingQuality = 'high';
+  from.drawImage(img, 0, 0, big.width, big.height); img.close();
+  const picture = from.getImageData(0, 0, big.width, big.height);
+  if (clearAround(picture.data, big.width, big.height)) from.putImageData(picture, 0, 0);
+  const [x, y, bw, bh] = filled(picture.data, big.width, big.height), k = LOGO / Math.max(bw, bh), w = bw * k, h = bh * k;
   const c = document.createElement('canvas'); c.width = c.height = LOGO;
-  const g = c.getContext('2d', { willReadFrequently: true }), k = LOGO / Math.max(img.width, img.height), w = img.width * k, h = img.height * k;
+  const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
-  g.drawImage(img, (LOGO - w) / 2, (LOGO - h) / 2, w, h); img.close();
+  g.drawImage(big, x, y, bw, bh, (LOGO - w) / 2, (LOGO - h) / 2, w, h);
   return makeLogo(g.getImageData(0, 0, LOGO, LOGO).data);
 }
 const readFile = (which, file) => (which === 'logo' ? readLogo : readKit)(file);
