@@ -1,6 +1,6 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE } from './player.js';
+import { Player, ROLE, TACKLE_COST } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
@@ -964,6 +964,7 @@ export class Match {
       return false;
     }
     if (o.team === p.team || o.holding) return false;
+    p.stamina = Math.max(0, p.stamina - TACKLE_COST);
     if (d > TACKLE) return false;
     // Approaching from behind is harder and riskier.
     const of = dirFromYaw(o.yaw, tmpA);
@@ -1235,25 +1236,27 @@ export class Match {
   }
 
   // Smart switching: you are always the outfield player closest to the ball.
-  // A teammate on the ball counts as closest, and so does the one a pass is on
-  // its way to once it is nearer to them than to you. The lead has to be clear
-  // for a moment, so control does not flicker between two players side by side.
+  // A teammate who gets the ball is you at once. So is the one a pass is on its
+  // way to, once it is nearer to them than to you. With the ball loose the lead has
+  // to be clear for a moment, so control does not flicker between two side by side.
   autoSwitch() {
     const h = this.human, b = this.ball, o = b.owner;
     if (!h || this.opts.playerLock || !this.opts.autoSwitch || this.state !== 'play') return;
-    if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team && o.role === ROLE.GK)) { this.nearer = null; return; }
+    if (o && o !== h && o.team === h.team && o.role !== ROLE.GK) {
+      // Unless you just picked someone else while they already had it.
+      if (o !== this.pickedOver || this.time - this.pickedAt > 1.5) this.autoTo(o);
+      return;
+    }
+    if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team)) { this.nearer = null; return; }
     const mine = h.pos.distXZ(b.pos);
     let best = null;
-    if (o && o.team === h.team) best = o;
-    else {
-      const to = !o && this.passTarget;
-      let bd = mine - 1;
-      for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
-        if (p === h || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
-        const d = p.pos.distXZ(b.pos);
-        // Straight back to the last one only for a clear reason.
-        if (d < (p === this.leftPlayer && this.time - this.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
-      }
+    const to = !o && this.passTarget;
+    let bd = mine - 1;
+    for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
+      if (p === h || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
+      const d = p.pos.distXZ(b.pos);
+      // Straight back to the last one only for a clear reason.
+      if (d < (p === this.leftPlayer && this.time - this.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
     }
     if (best !== this.nearer) { this.nearer = best; this.nearerFrom = this.time; }
     // A player you picked by hand stays yours for a moment.
@@ -1278,7 +1281,7 @@ export class Match {
     let best = pick || this.bestSwitch(this.switchSeen);
     if (!best) { this.switchSeen = [this.human]; best = this.bestSwitch(this.switchSeen); }
     if (!best) return;
-    this.pickedAt = this.time;
+    this.pickedAt = this.time; this.pickedOver = this.ball.owner;
     this.setHuman(best); this.lastSwitch = this.time;
   }
 

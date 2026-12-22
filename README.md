@@ -21,7 +21,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina) |
+| Shift | Sprint (drains stamina; a tackle takes more, a slide the most) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
@@ -44,7 +44,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 **Every position has its strengths** (pace, shot, pass, dribble, defend and stamina, shown on the player card; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 
-**Player switching** is *Smart* by default: you are always the player closest to the ball. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
+**Player switching** is *Smart* by default: you are always the player closest to the ball, and a teammate who gets it is you at once. Pick someone else with the Switch button and they stay yours for a moment (press again for the next best; in broadcast view, point at a teammate to pick them). Choose *Manual* (only the button) or *One player* in Settings or on the pause screen. With *One player* your team appears on a pitch: click the player you want to be. You can then call for the ball.
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 

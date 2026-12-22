@@ -315,6 +315,12 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
+// A tackle takes more out of you than running flat out for as long, and a slide the most.
+{
+  const cost = (act) => { const { m, h, foe } = setup(); give(m, foe); h.pos.set(foe.pos.x + 1, 0, foe.pos.z); h.stamina = 0.9; h.tackleCd = 0; act(m, h); return 0.9 - h.stamina; };
+  const stand = cost((m, h) => m.tackle(h)), slide = cost((m, h) => m.slideTackle(h));
+  check(stand > 0.026 * 0.9 && slide > 0.026 * 1.4 && slide > stand, `tackles should cost more than sprinting: ${stand} ${slide}`);
+}
 // Smart switching.
 {
   const smart = (place) => {
@@ -350,6 +356,9 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   check(pass.m.human === pass.h, 'should not jump to someone the pass goes by');
   pass.m.ball.reset(13, 0); settle(pass);
   check(pass.m.human === pass.mates[7], 'should take over the receiver as the pass gets near');
+  // A teammate who gets the ball is you on the very next step, however recent the last switch.
+  const quick = smart(() => {}); quick.m.switchToBest(quick.mates[8]); quick.m.ball.owner = quick.mates[7]; quick.m.autoSwitch();
+  check(quick.m.human === quick.mates[7], 'should be the teammate who just got the ball at once');
   // Pressure stays held across the switch.
   beaten.c.lastHuman = beaten.h; beaten.c.press = { slot: 0, near: 0 }; beaten.inp.keys.add('KeyJ');
   beaten.c.update(1 / 60, true);

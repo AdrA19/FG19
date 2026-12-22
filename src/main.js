@@ -793,7 +793,7 @@ function handleEvents() {
       case 'placed': // yours to take: you look the way it goes
         if (e.player === match.human && e.kind !== 'kickoff') { controller.yaw = e.yaw; controller.pitch = -0.08; }
         break;
-      case 'switch': controller.takeOver(); break; // before this frame is drawn
+      case 'switch': controller.takeOver(); if (match.state === 'play') startGlide(); break; // before this frame is drawn
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'card': {
         if (bookingFor > 0 && booked.type === 'injury') waiting.unshift(booked); // the card first
@@ -901,7 +901,25 @@ function cursorSpot() {
   const t = -o.y / d.y;
   return cursorAt.set(clamp(o.x + d.x * t, -HALF_L, HALF_L), 0, clamp(o.z + d.z * t, -HALF_W, HALF_W));
 }
+// From player to player: a quick glide from the old one's eyes to the new one's.
+// You are the new one from the start, only the picture catches up.
+const glide = { t: 1, time: 0.2, k: 1, from: new THREE.Vector3(), x: 0, y: 0, who: null, mark: new THREE.Vector3() };
+let drawnHuman = null; // who you were in the last picture
+function startGlide() {
+  if (calm.matches || !drawnHuman || drawnHuman === match.human) return;
+  glide.from.copy(camera.position); glide.x = camera.rotation.x; glide.y = camera.rotation.y;
+  glide.mark.set(world.meRing.position.x, 0, world.meRing.position.z);
+  glide.who = drawnHuman; glide.t = 0;
+  glide.time = clamp(0.16 + drawnHuman.pos.distXZ(match.human.pos) * 0.004, 0.18, 0.3);
+}
+function stepGlide(dt) {
+  if (match.state !== 'play') glide.t = 1;
+  glide.t = Math.min(1, glide.t + dt / glide.time);
+  glide.k = 1 - (1 - glide.t) ** 3; // away fast, softly in
+  drawnHuman = match.human;
+}
 function updateCamera(dt) {
+  stepGlide(dt);
   const h = match.human;
   const fps = viewMode === 'fps' && h;
   // Zoom answers at once; only the slight widening at a sprint eases in.
@@ -920,6 +938,12 @@ function updateCamera(dt) {
     tmpV.set(h.pos.x + f.x * 0.12 - f.z * sway, y, h.pos.z + f.z * 0.12 + f.x * sway);
     camera.position.copy(tmpV);
     camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : 0);
+    if (glide.t < 1) {
+      const { from, k } = glide, r = camera.rotation, turn = r.y - glide.y;
+      const up = Math.sin(Math.PI * k) * Math.min(1.2, from.distanceTo(tmpV) * 0.05); // a little over their heads
+      camera.position.lerpVectors(from, tmpV, k); camera.position.y += up;
+      r.set(glide.x + (r.x - glide.x) * k, glide.y + (turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2) * k, r.z);
+    }
   } else {
     const b = match.ball.pos;
     // Follows the ball; zooming in (one notch is enough) follows your player.
@@ -1161,7 +1185,8 @@ function syncScene(dt) {
   sceneTime += dt;
   for (const v of views) {
     const isMe = v.p === h;
-    v.setFirstPerson(fps && isMe);
+    // Nobody's head is in the way as the picture leaves one player and reaches the other.
+    v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < 1.5 : isMe));
     const showLabel = !isMe && v.p.team === h?.team && (fps || v.p.hurt === 'injury');
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
@@ -1185,10 +1210,11 @@ function syncScene(dt) {
   world.meRing.visible = !fps && !!h;
   if (h) {
     // Shrinks in on the new player after a switch.
-    world.meRing.position.set(h.pos.x, 0.025, h.pos.z);
+    tmpV.set(h.pos.x, 0, h.pos.z); if (glide.t < 1) tmpV.lerpVectors(glide.mark, tmpV, glide.k); // it slides over to them
+    world.meRing.position.set(tmpV.x, 0.025, tmpV.z);
     world.meRing.scale.setScalar(1 + 3 * Math.max(0, 1 - (match.time - (match.lastSwitch ?? -9)) / 0.15));
   }
-  if (h) world.marker.position.set(h.pos.x, h.pos.y + 2.75 + Math.sin(performance.now() / 200) * 0.08, h.pos.z);
+  if (h) world.marker.position.set(world.meRing.position.x, h.pos.y + 2.75 + Math.sin(performance.now() / 200) * 0.08, world.meRing.position.z);
   // Crosshair landing marker on the goal mouth
   const aiming = fps ? controller.aimValid
     : controller.cursor && controller.context === 'attack';
