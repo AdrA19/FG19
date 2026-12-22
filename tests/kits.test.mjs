@@ -1,5 +1,5 @@
 // Your own clubs: reading a kit sheet, and what two clubs wear when one has kits of its own.
-import { readSheet, PARTS } from '../src/render/kitsheet.js';
+import { readSheet, layoutOf, LAYOUTS } from '../src/render/kitsheet.js';
 import { CLUBS, kits, clash } from '../src/sim/teams.js';
 import { cleanEdit } from '../src/customs.js';
 import { Looks, squeeze, unsqueeze } from '../src/net/looks.js';
@@ -8,12 +8,15 @@ let ok = true;
 const check = (good, what) => { if (!good) { ok = false; console.error('FAIL:', what); } };
 
 // Every part is read from its own piece of the sheet, never from the empty space around.
-const inside = { shirt: [135, 117, 505, 275], sleeves: [80, 3, 240, 125], shorts: [47, 390, 450, 505], socks: [374, 2, 503, 117] };
-for (const [name, [from]] of Object.entries(PARTS)) {
-  const [x0, y0, x1, y1] = inside[name];
+const inside = {
+  lying: { shirt: [135, 117, 505, 275], sleeves: [80, 3, 240, 125], shorts: [47, 390, 450, 505], socks: [374, 2, 503, 117] },
+  standing: { shirt: [163, 0, 350, 379], sleeves: [74, 118, 440, 268], shorts: [1, 383, 511, 509], socks: [355, 272, 503, 377] },
+};
+for (const [layout, boxes] of Object.entries(inside)) for (const [name, [x0, y0, x1, y1]] of Object.entries(boxes)) {
+  const from = LAYOUTS[layout].from[name];
   for (let u = 0.005; u < 1; u += 0.01) for (let v = 0.005; v < 1; v += 0.01) {
     const [x, y] = from(u, v);
-    if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) { check(false, `${name} reads ${x.toFixed(0)}, ${y.toFixed(0)}`); u = v = 1; }
+    if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) { check(false, `${layout} ${name} reads ${x.toFixed(0)}, ${y.toFixed(0)}`); u = v = 1; }
   }
 }
 // A red sheet with a blue front and white shorts, at twice the size.
@@ -23,6 +26,23 @@ paint(0, 0, 512, 280, [200, 20, 20]); paint(322, 110, 512, 280, [20, 40, 200]);
 const sheet = readSheet(data, n), at = (part, w, x, y) => [...sheet.parts[part].slice((y * w + x) * 4, (y * w + x) * 4 + 3)].join();
 check(at('shirt', 1024, 256, 300) === '20,40,200' && at('shirt', 1024, 768, 300) === '200,20,20', 'front and back are mixed up');
 check(sheet.colours.shorts === '#ffffff' && sheet.ink === '#ffffff', 'the wrong plain colours');
+
+// The older layout is told apart by where its pieces are: see-through or white in between.
+for (const empty of [[0, 0, 0, 0], [255, 255, 255, 255]]) {
+  const old = new Uint8ClampedArray(512 * 512 * 4), fill = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) old.set(c, (y * 512 + x) * 4); };
+  fill(0, 0, 512, 512, empty);
+  fill(182, 0, 331, 178, [200, 20, 20, 255]); fill(163, 178, 350, 378, [20, 40, 200, 255]); // back, front
+  for (const [a, b, c, d] of [[74, 118, 174, 268], [340, 118, 440, 268], [10, 272, 158, 377], [355, 272, 503, 377], [1, 383, 226, 509], [288, 383, 511, 509]]) fill(a, b, c, d, [30, 160, 60, 255]);
+  const kit = readSheet(old, 512), px = (x) => [...kit.parts.shirt.slice((300 * 1024 + x) * 4, (300 * 1024 + x) * 4 + 3)].join();
+  check(layoutOf(old, 512) === 'standing' && px(256) === '20,40,200' && px(768) === '200,20,20' && kit.colours.shorts === '#1ea03c', 'the older layout is read wrong');
+}
+{ // Something painted behind the pieces: no empty space to tell by.
+  const full = (f) => { const d = new Uint8ClampedArray(512 * 512 * 4); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) d.set([...f(x, y), 255], (y * 512 + x) * 4); return d; };
+  const stripes = (k) => (Math.floor(k / 9) % 2 ? [200, 30, 60] : [230, 230, 235]);
+  check(layoutOf(full((x, y) => stripes(Math.abs(x - 255.5) + y)), 512) === 'standing', 'a full sheet in the older layout is not known');
+  check(layoutOf(full((x, y) => stripes(Math.abs(y - 193.5) + x)), 512) === 'lying', 'a full sheet in the newer layout is not known');
+}
+check(layoutOf(data, n) === 'lying', 'the newer layout is taken for the older');
 
 // An away kit of your own is worn when the shirts clash, and only then.
 const [a, b] = [CLUBS[0], CLUBS.find((c) => c.id && clash(CLUBS[0], c))], other = CLUBS.find((c) => c.id && !clash(CLUBS[0], c));
@@ -37,20 +57,21 @@ check(!Object.keys(cleanEdit(3, CLUBS[3])).length, 'an unchanged club counts as 
 // To a friend: the club arrives as it is here, and nothing but a kit sheet gets through.
 const small = new Uint8ClampedArray(512 * 512 * 4).fill(255);
 for (let i = 0; i < small.length; i += 4) { small[i] = i % 251; small[i + 1] = (i >> 9) % 256; }
+const logo = new Uint8ClampedArray(128 * 128 * 4).map((_, i) => (i * 7) % 256); // see-through in places
 const lent = [], theirs = new Looks(null, { lend: (id, edit, kits) => lent.push([id, edit, { ...kits }]) }, () => {});
 const line = { sendFile: async (d) => theirs.heard(typeof d === 'string' ? JSON.parse(d) : d) };
-const ours = new Looks(line, { mine: () => ({ edit: { name: 'Mine' }, kits: { home: small, gk: small } }) }, () => {});
+const ours = new Looks(line, { mine: () => ({ edit: { name: 'Mine' }, kits: { logo, home: small, gk: small } }) }, () => {});
 const settled = async (n) => { for (let i = 0; i < 200 && lent.length < n; i++) await new Promise((r) => { setTimeout(r, 10); }); };
 ours.offer([5]); ours.offer([5]);
-await settled(3);
+await settled(4);
 const [id, edit, got] = lent.at(-1);
-check(lent.length === 3 && id === 5 && edit.name === 'Mine' && ['home', 'gk'].every((k) => got[k]?.length === small.length && got[k].every((v, i) => v === small[i])), 'the kits did not arrive as they were');
-check(await unsqueeze(await squeeze(small).then((b) => b.slice(0, 900))) === null, 'half a kit was accepted');
+check(lent.length === 4 && id === 5 && edit.name === 'Mine' && ['home', 'gk'].every((k) => got[k]?.length === small.length && got[k].every((v, i) => v === small[i])) && got.logo?.every((v, i) => v === logo[i]), 'the kits did not arrive as they were');
+check(await unsqueeze(await squeeze(small).then((b) => b.slice(0, 900)), 'home') === null, 'half a kit was accepted');
 const bomb = new Uint8Array(await new Response(new Blob([new Uint8Array(3e6)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-check(await unsqueeze(bomb) === null, 'too big a kit was accepted');
+check(await unsqueeze(bomb, 'home') === null && await unsqueeze(bomb, 'logo') === null, 'too big a kit was accepted');
 for (const bad of [{ club: 999 }, { club: '__proto__' }, null, { club: 1, kits: [['home', 9e9]] }, { club: 1, kits: [['constructor', 10]] }]) theirs.heard(bad);
 theirs.heard(new ArrayBuffer(50));
-check(lent.length === 3, 'nonsense was taken for a club');
+check(lent.length === 4, 'nonsense was taken for a club');
 
 if (!ok) process.exit(1);
 console.log('kits ok');

@@ -592,6 +592,25 @@ function initClubs() {
       if (performance.now() - sureAt < 5000) { sureAt = -1e9; customs.reset(); } else { sureAt = performance.now(); drawClubs(); }
     }
   });
+  // Pictures dropped on the page: onto a row for that, anywhere else for the home kit.
+  const lit = (row) => { for (const r of el.querySelectorAll('.onto')) if (r !== row) r.classList.remove('onto'); row?.classList.add('onto'); };
+  const rowAt = (t) => (el.contains(t) ? t.closest('[data-onto]') || el.querySelector('[data-onto=home]') : null);
+  addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    const row = rowAt(e.target);
+    if (!row && e.target.closest?.('input[type=file]')) return;
+    e.preventDefault(); // or the browser would open the picture in place of the game
+    e.dataTransfer.dropEffect = row ? 'copy' : 'none';
+    lit(row);
+  });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) lit(null); });
+  addEventListener('drop', (e) => {
+    if (!e.dataTransfer.types.includes('Files') || e.target.closest?.('input[type=file]')) return;
+    e.preventDefault();
+    const row = rowAt(e.target), [file] = e.dataTransfer.files;
+    lit(null);
+    if (row && file) customs.addKit(clubAt, row.dataset.onto, file);
+  });
   customs.load();
 }
 const pick = { club: 0, legs: 1 };

@@ -1,13 +1,15 @@
-// Your own names, colours and kits for the clubs. They are written over the
+// Your own names, colours, logos and kits for the clubs. They are written over the
 // clubs in sim/teams.js, so everything that shows a club shows yours. Kept in
-// this browser: names and colours in localStorage, kit files in IndexedDB.
+// this browser: names and colours in localStorage, kits and logos in IndexedDB.
 import { CLUBS } from './sim/teams.js';
-import { readSheet } from './render/kitsheet.js';
+import { readSheet, SIZES } from './render/kitsheet.js';
 
 const KEY = 'fg19.clubs.v1';
 export const PATTERNS = { plain: 'Plain', stripes: 'Stripes', hoops: 'Hoops', half: 'Half', sash: 'Sash' };
 export const COLOURS = { shirt: 'Shirt', trim: 'Second colour', shorts: 'Shorts', socks: 'Socks', gk: 'Goalkeeper' };
 export const KITS = { home: 'Home kit', away: 'Away kit', gk: 'Goalkeeper kit' };
+export const FILES = { logo: 'Logo', ...KITS };
+export const LOGO = 128; // pixels, square
 const original = CLUBS.map(({ name, short, pattern, shirt, trim, shorts, socks, gk }) => ({ name, short, pattern, shirt, trim, shorts, socks, gk }));
 
 const open = () => new Promise((ok, no) => {
@@ -38,7 +40,7 @@ export function cleanEdit(id, e) {
 /** A kit sheet's pixels as a kit, ready to wear. */
 function sewKit(data, n) {
   const sheet = readSheet(data, n);
-  for (const [name, w, h] of [['shirt', 1024, 512], ['sleeves', 512, 128], ['shorts', 512, 256], ['socks', 256, 256]]) {
+  for (const [name, [w, h]] of Object.entries(SIZES)) {
     const to = document.createElement('canvas'); to.width = w; to.height = h;
     to.getContext('2d').putImageData(new ImageData(sheet.parts[name], w, h), 0, 0);
     sheet.parts[name] = to;
@@ -62,6 +64,24 @@ async function readKit(file) {
   return kit;
 }
 
+/** A logo from its pixels, for the menus and the shirts. */
+function makeLogo(data) {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = LOGO;
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), LOGO, LOGO), 0, 0);
+  return { canvas, url: canvas.toDataURL(), small: data };
+}
+/** Any picture as a logo: all of it, in the middle of a square. */
+async function readLogo(file) {
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error('That file isn’t a picture this browser can open. Use a PNG, JPG or WebP.'); }
+  const c = document.createElement('canvas'); c.width = c.height = LOGO;
+  const g = c.getContext('2d', { willReadFrequently: true }), k = LOGO / Math.max(img.width, img.height), w = img.width * k, h = img.height * k;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (LOGO - w) / 2, (LOGO - h) / 2, w, h); img.close();
+  return makeLogo(g.getImageData(0, 0, LOGO, LOGO).data);
+}
+const readFile = (which, file) => (which === 'logo' ? readLogo : readKit)(file);
+
 export class Customs {
   /** changed: called when a club looks or is called different. */
   constructor(changed) {
@@ -76,21 +96,21 @@ export class Customs {
     try { all = await store('readonly', (s) => s.getAll()); } catch { return; }
     for (const { id, file } of all) {
       if (this.kits.has(id) || !CLUBS[id.split('.')[0]]) continue;
-      try { this.kits.set(id, await readKit(file)); } catch { continue; }
+      try { this.kits.set(id, await readFile(id.split('.')[1], file)); } catch { continue; }
       this.apply(id.split('.')[0]);
     }
     if (all.length) this.changed();
   }
 
   has(id, which) { return this.kits.has(`${id}.${which}`); }
-  isEdited(id) { return Object.keys(this.edits[id] || {}).length > 0 || Object.keys(KITS).some((k) => this.has(id, k)); }
+  isEdited(id) { return Object.keys(this.edits[id] || {}).length > 0 || Object.keys(FILES).some((k) => this.has(id, k)); }
   get some() { return CLUBS.some((c) => this.isEdited(c.id)); }
 
   /** A club as you have it: what a friend needs to see it the same way. */
-  mine(id) { return { edit: this.edits[id] || {}, kits: Object.fromEntries(Object.keys(KITS).filter((k) => this.has(id, k)).map((k) => [k, this.kits.get(`${id}.${k}`).small])) }; }
-  /** A friend's version of a club, for as long as you play them. kits: 512 x 512 pixels by name. Nothing of it is kept. */
+  mine(id) { return { edit: this.edits[id] || {}, kits: Object.fromEntries(Object.keys(FILES).filter((k) => this.has(id, k)).map((k) => [k, this.kits.get(`${id}.${k}`).small])) }; }
+  /** A friend's version of a club, for as long as you play them. kits: pixels by name, 512 x 512 or a logo's. Nothing of it is kept. */
   lend(id, edit, kits) {
-    this.lent.set(id, { edit: cleanEdit(id, edit), kits: Object.fromEntries(Object.entries(kits).map(([k, data]) => [k, sewKit(data, 512)])) });
+    this.lent.set(id, { edit: cleanEdit(id, edit), kits: Object.fromEntries(Object.entries(kits).map(([k, data]) => [k, k === 'logo' ? makeLogo(data) : sewKit(data, 512)])) });
     this.apply(id);
   }
   /** Which clubs look your way, whatever a friend has lent you: own(id). */
@@ -100,7 +120,7 @@ export class Customs {
   /** Dress the club in what it has now. */
   apply(id) {
     const c = CLUBS[id], theirs = this.own(Number(id)) ? null : this.lent.get(Number(id)), kit = (k) => (theirs ? theirs.kits[k] : this.kits.get(`${id}.${k}`)), home = kit('home'), away = kit('away'), gk = kit('gk');
-    Object.assign(c, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, look: ++this.looks });
+    Object.assign(c, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
     if (gk) c.gk = gk.colours.shirt;
   }
 
@@ -115,9 +135,9 @@ export class Customs {
 
   async addKit(id, which, file) {
     const key = `${id}.${which}`;
-    try { this.kits.set(key, await readKit(file)); } catch (e) { this.note = e.message; this.changed(); return; }
+    try { this.kits.set(key, await readFile(which, file)); } catch (e) { this.note = e.message; this.changed(); return; }
     this.note = '';
-    try { await store('readwrite', (s) => s.put({ id: key, file })); } catch { this.note = 'This browser couldn’t keep the kit, so it will be gone when you close the game.'; }
+    try { await store('readwrite', (s) => s.put({ id: key, file })); } catch { this.note = 'This browser couldn’t keep the file, so it will be gone when you close the game.'; }
     this.apply(id);
     this.changed();
   }

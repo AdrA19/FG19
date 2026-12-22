@@ -1,30 +1,27 @@
-// Your clubs as your friend sees them: names, colours and kits go over before
-// the match. Kits travel as plain pixels, squeezed, never as picture files, so
-// all that can come out at the other end is a kit sheet of the right size.
+// Your clubs as your friend sees them: names, colours, logos and kits go over
+// before the match. Pictures travel as plain pixels, squeezed, never as picture files, so
+// all that can come out at the other end is a kit sheet or a logo of the right size.
 import { CLUBS } from '../sim/teams.js';
-import { KITS } from '../customs.js';
+import { FILES, LOGO } from '../customs.js';
 
-const SIDE = 512, RAW = SIDE * SIDE * 3;
-const CHUNK = 16000, MOST = 1.2e6; // bytes: of one message; of one squeezed kit
-const NAMES = Object.keys(KITS);
+/** How many bytes of pixels. */
+const sizeOf = (name) => (name === 'logo' ? LOGO * LOGO : 512 * 512) * 4;
+const CHUNK = 16000, MOST = 1.6e6; // bytes: of one message; of one squeezed kit
+const NAMES = Object.keys(FILES);
 
 const through = (bytes, by) => new Blob([bytes]).stream().pipeThrough(by);
-/** 512 x 512 pixels, four bytes each, squeezed. */
-export async function squeeze(rgba) {
-  const rgb = new Uint8Array(RAW);
-  for (let i = 0, o = 0; o < RAW; i += 4) { rgb[o++] = rgba[i]; rgb[o++] = rgba[i + 1]; rgb[o++] = rgba[i + 2]; }
-  return new Uint8Array(await new Response(through(rgb, new CompressionStream('deflate'))).arrayBuffer());
-}
-/** The pixels again, or null if they aren't exactly a kit sheet. */
-export async function unsqueeze(bytes) {
-  const out = new Uint8ClampedArray(SIDE * SIDE * 4).fill(255), from = through(bytes, new DecompressionStream('deflate')).getReader();
+/** The pixels of a kit or logo, squeezed. */
+export async function squeeze(pixels) { return new Uint8Array(await new Response(through(pixels, new CompressionStream('deflate'))).arrayBuffer()); }
+/** The pixels again, or null if they aren't exactly as many as a `name` has. */
+export async function unsqueeze(bytes, name) {
+  const out = new Uint8ClampedArray(sizeOf(name)), from = through(bytes, new DecompressionStream('deflate')).getReader();
   let n = 0;
   try {
     for (;;) {
       const { done, value } = await from.read();
-      if (done) return n === RAW ? out : null;
-      if (n + value.length > RAW) { from.cancel(); return null; } // more than there can be
-      for (const v of value) { out[Math.floor(n / 3) * 4 + (n % 3)] = v; n++; }
+      if (done) return n === out.length ? out : null;
+      if (n + value.length > out.length) { from.cancel().catch(() => {}); return null; } // more than there can be
+      out.set(value, n); n += value.length;
     }
   } catch { return null; }
 }
@@ -66,7 +63,7 @@ export class Looks {
     if (c.at < c.bytes.length) return;
     const [name] = c.kits.shift(), whole = c.bytes;
     c.bytes = c.kits.length ? new Uint8Array(c.kits[0][1]) : null; c.at = 0;
-    unsqueeze(whole).then((pixels) => {
+    unsqueeze(whole, name).then((pixels) => {
       if (!pixels || this.over || (this.latest?.[c.club] ?? 0) > c.no) return;
       (this.latest ||= {})[c.club] = c.no;
       c.ready[name] = pixels;

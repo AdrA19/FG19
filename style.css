@@ -586,6 +586,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 #clubs-body h3 { margin: 18px 0 8px; }
 #cl-short { width: 90px; text-transform: uppercase; }
 #clubs-body input[type=color] { width: 64px; height: 34px; padding: 2px; border: 1px solid var(--light-gray); border-radius: 6px; background: var(--white); cursor: pointer; }
+.row.onto { outline: 2px dashed var(--orange); outline-offset: 4px; border-radius: 6px; }
 .club-look { position: sticky; top: 68px; } .club-look img { display: block; width: 100%; min-height: 200px; border-radius: 10px; background: #5d5d58; } .club-look .note { margin-top: 8px !important; }
 .club-note { color: var(--slate) !important; } .club-note:empty { display: none; }
 .club-resets { display: flex; gap: 10px; margin-top: 18px; } .club-resets button:disabled { opacity: 0.45; cursor: default; }

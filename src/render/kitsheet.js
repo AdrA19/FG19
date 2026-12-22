@@ -1,6 +1,7 @@
-// Kits from a file: the flat 512 x 512 kit sheet of Dream League Soccer. Its
-// pieces always lie in the same places, so each one is read from there and
-// laid out the way our own shirts, sleeves, shorts and socks are (body.js).
+// Kits from a file: the flat 512 x 512 kit sheet of Dream League Soccer, in
+// either of its two layouts. The pieces always lie in the same places, so each
+// one is read from there and laid out the way our own shirts, sleeves, shorts
+// and socks are (body.js).
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** The value at x in a list of [x, value], straight lines in between. */
@@ -9,36 +10,78 @@ function along(list, x) {
   for (let i = 1; i < list.length; i++) if (x <= list[i][0]) { const [a, p] = list[i - 1], [b, q] = list[i]; return p + ((q - p) * (x - a)) / (b - a); }
   return list[list.length - 1][1];
 }
-// How far the cloth reaches from the middle of each piece, so nothing is read from the empty sheet around it.
+const side = (table, i, at) => along(table.map((r) => [r[0], r[i]]), at);
+/** Two limbs share a picture, the left one first: which, and how far round from the outside (-0.5 to 0.5). */
+const limb = (u) => { const left = u < 0.5, k = left ? u * 2 : u * 2 - 1; return [left, left ? k - 0.5 : k < 0.5 ? k : k - 1]; };
+
+// Where on the sheet each point (u round, v down) of a part comes from, for both
+// ways the game has laid them out. The tables say how far the cloth reaches, so
+// that nothing is read from the empty sheet around it.
 const FRONT = [[345, 41], [378, 67], [500, 70]], BACK = [[140, 65], [225, 64], [262, 41]];
 const SLEEVE = [[97, 20, 97], [110, 8, 104], [120, 6, 112], [150, 14, 110]];
 const LEG = [[395, -78, 72], [420, -80, 74], [445, -86, 92], [470, -78, 90], [492, -64, 78]];
-const side = (table, i, x) => along(table.map((r) => [r[0], r[i]]), x);
+const lying = { // the shirt on its side, the front to the right
+  shirt(u, v) {
+    if (u < 0.5) { // the neck is to the left
+      const off = (0.25 - u) * 276, x = Math.abs(off) < 20 ? Math.max(350, 305 + 196 * v) : 305 + 196 * v, reach = along(FRONT, x);
+      return [x, 194 + clamp(off, -reach, reach)];
+    }
+    const off = (u - 0.75) * 276, x = Math.abs(off) < 20 ? Math.min(304, 330 - 190 * v) : 330 - 190 * v, reach = along(BACK, x);
+    return [x, 193 + clamp(off, -reach, reach)];
+  },
+  sleeves(u, v) { // the outside of the arm is in the middle of its piece
+    const [left, round] = limb(u), x = 98 + 54 * v;
+    return [left ? x : 319 - x, clamp(62 + (left ? -round : round) * 104, side(SLEEVE, 1, x), side(SLEEVE, 2, x))];
+  },
+  shorts(u, v) { // each leg is cut open on the inside, and the seam down the outside is in the middle
+    const [left, round] = limb(u), y = 396 + 96 * v, [a, b] = [side(LEG, 1, y), side(LEG, 2, y)];
+    return left ? [140 + clamp(round * 178, a, b), y] : [354 + clamp(round * 178, -b, -a), y];
+  },
+  socks: (u, v) => [380 + 108 * v, 10 + ((((85 + (0.25 - u) * 96) % 96) + 96) % 96)],
+};
+const FRONT2 = [[180, 62], [200, 64], [220, 70], [232, 78], [242, 91], [378, 91]], BACK2 = [[2, 72], [112, 72], [124, 60], [178, 60]];
+const SLEEVE2 = [[350, 168, 220], [360, 157, 231], [372, 146, 245], [385, 121, 264], [438, 121, 265]];
+const LEG2 = [[388, -78, 77], [410, -82, 80], [440, -98, 95], [456, -105, 108], [507, -105, 108]];
+const standing = { // the older one: the shirt upright in the middle, its back above it, upside down
+  shirt(u, v) {
+    if (u < 0.5) { const y = 165 + 211 * v, reach = along(FRONT2, y); return [256 + clamp((u - 0.25) * 368, -reach, reach), y]; }
+    const y = 178 - 175 * v, reach = along(BACK2, y);
+    return [256 - clamp((u - 0.75) * 292, -reach, reach), y];
+  },
+  sleeves(u, v) {
+    const [left, round] = limb(u), x = 351 + 86 * v;
+    return [left ? x : 514 - x, clamp(194 + (left ? -round : round) * 146, side(SLEEVE2, 1, x), side(SLEEVE2, 2, x))];
+  },
+  shorts(u, v) {
+    const [left, round] = limb(u), y = 389 + 117 * v, [a, b] = [side(LEG2, 1, y), side(LEG2, 2, y)];
+    return left ? [398 + clamp(round * 214, a, b), y] : [113 + clamp(round * 214, -b, -a), y];
+  },
+  socks: (u, v) => [360 + 122 * v, 276 + ((((69 + (0.25 - u) * 97) % 97) + 97) % 97)],
+};
+export const LAYOUTS = { lying: { from: lying, collar: [341, 193], cuff: [25, 40] }, standing: { from: standing, collar: [340, 20], cuff: [432, 190] } };
+export const SIZES = { shirt: [1024, 512], sleeves: [512, 128], shorts: [512, 256], socks: [256, 256] };
 
-// Where on the sheet each point (u round, v down) of a part comes from.
-const shirt = (u, v) => {
-  if (u < 0.5) { // the front lies with the neck to the left
-    const off = (0.25 - u) * 276, x = Math.abs(off) < 20 ? Math.max(350, 305 + 196 * v) : 305 + 196 * v, reach = along(FRONT, x);
-    return [x, 194 + clamp(off, -reach, reach)];
-  }
-  const off = (u - 0.75) * 276, x = Math.abs(off) < 20 ? Math.min(304, 330 - 190 * v) : 330 - 190 * v, reach = along(BACK, x);
-  return [x, 193 + clamp(off, -reach, reach)];
-};
-const sleeves = (u, v) => { // both side by side, the outside of the arm in the middle of its piece
-  const left = u < 0.5, k = left ? u * 2 : u * 2 - 1, round = left ? k - 0.5 : k < 0.5 ? k : k - 1, x = 98 + 54 * v;
-  return [left ? x : 319 - x, clamp(62 + (left ? -round : round) * 104, side(SLEEVE, 1, x), side(SLEEVE, 2, x))];
-};
-const shorts = (u, v) => { // each leg is cut open on the inside, and the seam down the outside is in the middle
-  const left = u < 0.5, k = left ? u * 2 : u * 2 - 1, y = 396 + 96 * v;
-  const round = left ? k - 0.5 : k < 0.5 ? k : k - 1; // 0 on the outside
-  const off = clamp(round * 178, side(LEG, 1, y), side(LEG, 2, y));
-  return left ? [140 + off, y] : [354 + clamp(round * 178, -side(LEG, 2, y), -side(LEG, 1, y)), y];
-};
-const socks = (u, v) => [380 + 108 * v, 10 + ((((85 + (0.25 - u) * 96) % 96) + 96) % 96)];
-export const PARTS = { shirt: [shirt, 1024, 512], sleeves: [sleeves, 512, 128], shorts: [shorts, 512, 256], socks: [socks, 256, 256] };
+// Spots with cloth in one layout and nothing in the other.
+const LYING = [[60, 190], [60, 155], [40, 205], [470, 150], [490, 200], [180, 320]], STANDING = [[280, 330], [100, 135], [480, 300], [475, 335], [8, 470], [500, 490]];
+/** Which way this sheet is laid out. */
+export function layoutOf(data, n) {
+  const at = ([x, y]) => (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4, spots = [...LYING, ...STANDING].map(at);
+  const clear = spots.some((i) => data[i + 3] < 128); // around the pieces it is see-through, or else white
+  const cloth = (list) => list.map(at).filter((i) => (clear ? data[i + 3] >= 128 : Math.min(data[i], data[i + 1], data[i + 2]) < 235)).length;
+  const lies = cloth(LYING), stands = cloth(STANDING);
+  if (!lies && stands > 3) return 'standing';
+  if (!stands && lies > 3) return 'lying';
+  // No empty space to go by, as when something is painted behind the pieces.
+  // The older layout is the same left and right, the newer one above and below.
+  const unlike = (a, b) => { const i = at(a), j = at(b); return Math.min(120, Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) + Math.abs(data[i + 2] - data[j + 2])); };
+  let across = 0, down = 0, n1 = 0, n2 = 0;
+  for (let x = 76; x < 255; x += 4) for (let y = 120; y < 376; y += 4) { across += unlike([x, y], [511 - x, y]); n1++; }
+  for (let x = 140; x < 500; x += 4) for (let y = 120; y < 193; y += 4) { down += unlike([x, y], [x, 387 - y]); n2++; }
+  return across / n1 < Math.min(45, down / n2) ? 'standing' : 'lying';
+}
 
 /** One part as pixels. `data`: the sheet, n x n, four bytes a pixel. */
-export function cutOut(data, n, [from, w, h]) {
+function cutOut(data, n, from, [w, h]) {
   const out = new Uint8ClampedArray(w * h * 4), k = n / 512;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -76,15 +119,15 @@ export function mainColours(data) {
  * in for it on cards, in the crowd and in the simplest graphics.
  */
 export function readSheet(data, n) {
-  const parts = Object.fromEntries(Object.entries(PARTS).map(([name, p]) => [name, cutOut(data, n, p)]));
-  const dot = (x, y) => { const at = (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4; return hex([data[at], data[at + 1], data[at + 2]]); };
+  const layout = LAYOUTS[layoutOf(data, n)], parts = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, cutOut(data, n, layout.from[name], size)]));
+  const dot = ([x, y]) => { const at = (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4; return hex([data[at], data[at + 1], data[at + 2]]); };
   const [main, other] = mainColours(parts.shirt), one = (p) => hex(mainColours(parts[p])[0][0]);
   const light = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11;
   // The number goes on the back in black or white, whichever stands out.
   const back = [0, 0, 0]; let count = 0;
   for (let y = 100; y < 330; y += 5) for (let x = 660; x < 880; x += 5) { for (let c = 0; c < 3; c++) back[c] += parts.shirt[(y * 1024 + x) * 4 + c]; count++; }
   return {
-    parts, collar: dot(341, 193), cuff: dot(25, 40), ink: light(back.map((v) => v / count)) > 140 ? '#17181b' : '#ffffff',
+    parts, collar: dot(layout.collar), cuff: dot(layout.cuff), ink: light(back.map((v) => v / count)) > 140 ? '#17181b' : '#ffffff',
     colours: { shirt: hex(main[0]), trim: other ? hex(other[0]) : light(main[0]) > 130 ? '#17181b' : '#ffffff', pattern: other && other[1] > 0.25 ? 'stripes' : 'plain', shorts: one('shorts'), socks: one('socks') },
   };
 }

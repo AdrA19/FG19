@@ -66,14 +66,18 @@ function design(id) {
 }
 
 let clips = 0;
-/** The crest as an SVG. */
+/** The crest as an SVG; a logo of your own (customs.js) in place of it. */
 export function crest(id) {
+  const { logo } = CLUBS[id];
+  if (logo) return `<svg class="crest" viewBox="0 0 64 72" aria-hidden="true"><image href="${logo.url}" y="4" width="64" height="64"/></svg>`;
   const d = design(id), clip = `crest${++clips}`; // a clip shared with a hidden screen would not draw
   return `<svg class="crest" viewBox="0 0 64 72" aria-hidden="true"><clipPath id="${clip}"><path d="${d.shield}"/></clipPath><path d="${d.shield}" fill="${d.field}" stroke="#191919" stroke-width="7" stroke-linejoin="round"/><g clip-path="url(#${clip})"><rect width="64" height="26" fill="${d.ink}"/><path d="M32 26H64V72H32Z" opacity="0.12"/></g><path d="${d.shield}" fill="none" stroke="${d.ink}" stroke-width="3.5" stroke-linejoin="round"/><path d="${d.emblem}" transform="translate(32 44)" fill="${d.ink}" fill-rule="evenodd"/><text x="32" y="21.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="${d.field}">${d.short}</text></svg>`;
 }
 
 /** The same on a canvas, centred on x, y. */
 export function drawCrest(g, id, x, y, w, h) {
+  const { logo } = CLUBS[id];
+  if (logo) { g.drawImage(logo.canvas, x - w / 2, y - h * 4 / 9, w, h * 8 / 9); return; }
   const d = design(id), shield = new Path2D(d.shield);
   g.save();
   g.translate(x - w / 2, y - h / 2); g.scale(w / 64, h / 72);
