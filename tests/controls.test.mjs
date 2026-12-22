@@ -69,6 +69,7 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   let wins = 0, kicked = false;
   for (let seed = 1; seed <= 10; seed++) {
     const s = setup(seed);
+    s.h.attrs.defend = 0.85; // a defender
     s.foe.pos.set(12, 0, 6);
     give(s.m, s.foe, -0.5);
     s.tick();
@@ -110,7 +111,7 @@ for (const other of ['KeyK', 'Space', 'KeyX', 'ShiftLeft', 'KeyE', 'KeyS']) {
   const spread = (pressing) => {
     let sum = 0, n = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const m = new Match({ humanTeam: 0, seed, stickyBall: true, autoSwitch: false });
+      const m = new Match({ humanTeam: 0, seed, autoSwitch: false });
       m.state = 'play'; m.restart = null;
       const foe = m.teams[1].players[6];
       give(m, foe);

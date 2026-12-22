@@ -1,5 +1,4 @@
 import { makeRng } from './vec.js';
-import { ROLE } from './player.js';
 
 // Fictional clubs. `rating` (80 is average) shifts how good their players are;
 // `plan` is how they line up when the computer runs them.

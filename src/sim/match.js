@@ -35,7 +35,6 @@ export class Match {
     this.opts = Object.assign({ halfSeconds: 240, difficulty: 'pro', humanTeam: 0, playerLock: false, position: 'ST', seed: 7, clubs: null, autoSwitch: false,
       arena: 'full', // 'full' (11-a-side) | 'cage' (5-a-side, walls)
       practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
-      stickyBall: false, // true: the ball stays at the dribbler's feet
     }, opts);
     setArena(this.opts.arena);
     this.cage = this.opts.arena === 'cage';
@@ -402,49 +401,25 @@ export class Match {
       return;
     }
     if (o && (o.stun > 0 || o.slide > 0 || o.dive > 0 || o.pos.distXZ(b.pos) > 3.2)) b.owner = null;
-    if (this.opts.stickyBall && b.owner) { this.carryBall(b.owner, dt); return; }
-
-    // A dribbled ball checks up instead of running away: beyond a comfortable
-    // distance it quickly loses whatever pace it has on the dribbler.
-    if (b.owner && b.pos.y < BALL_R + 0.05) {
-      const p = b.owner;
-      const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-      const reach = p.input.closeControl ? 0.7 : p.input.sprint && p.vel.lenXZ() > 6 ? 1.35 : 0.9;
-      const away = ((b.vel.x - p.vel.x) * dx + (b.vel.z - p.vel.z) * dz) / d;
-      // Cutting or stopping drags it back with the sole.
-      const mv = p.input.move, turning = mv.x * dx + mv.z * dz < 0.6 * d * mv.lenXZ() || mv.lenXZ() < 0.15;
-      const drag = turning ? 2.5 : 0;
-      if (d > reach && away > -drag) {
-        const cut = (away + drag) * Math.min(1, (turning ? 26 : 9) * dt) / d;
-        b.vel.x -= dx * cut; b.vel.z -= dz * cut;
-      }
-    }
+    if (b.owner) { this.carryBall(b.owner, dt); return; }
 
     // Who can get a foot to the ball this tick? Closest foot wins.
     let best = null, bestD = 1e9;
     for (const p of this.players) {
-      p.touchCd = Math.max(0, (p.touchCd || 0) - dt);
       if (p.noTouch > 0 || p.stun > 0 || p.slide > 0 || p.dive > 0) continue;
       const foot = this.footDist(p);
       const keeperHands = p.role === ROLE.GK && this.inOwnBox(p);
-      if (keeperHands && !b.owner && b.vel.len() > 13) continue; // a hard shot has to be saved, see keeperSaves
+      if (keeperHands && b.vel.len() > 13) continue; // a hard shot has to be saved, see keeperSaves
       const reachY = (keeperHands ? 2.4 : 1.3) + p.pos.y;
       if (foot < 0.78 && b.pos.y < reachY) {
         const score = foot + (this.rng() - 0.5) * 0.25;
         if (score < bestD) { bestD = score; best = p; }
       }
     }
-    if (!best) return;
-    if (best === b.owner) {
-      // Dribbler: touch again when ready, or when about to run over the ball.
-      const ahead = (b.pos.x - best.pos.x) * Math.cos(best.yaw) + (b.pos.z - best.pos.z) * Math.sin(best.yaw);
-      if (best.touchCd <= 0 || ahead < 0.32) this.dribbleTouch(best);
-      return;
-    }
-    this.receive(best);
+    if (best) this.receive(best);
   }
 
-  // Normal ball control: the ball stays just in front of the dribbler's feet
+  // The ball stays just in front of the dribbler's feet
   // until it is kicked or tackled away.
   carryBall(p, dt) {
     const b = this.ball;
@@ -472,55 +447,16 @@ export class Match {
     return Math.hypot(b.pos.x - (p.pos.x + f.x * 0.3), b.pos.z - (p.pos.z + f.z * 0.3));
   }
 
-  // Where does this player want the ball to go on the next touch?
-  touchDirection(p, out) {
-    const i = p.input;
-    if (i.touchDir && i.touchDir.lenXZ() > 0.1) return out.copy(i.touchDir).normalizeXZ();
-    if (i.move.lenXZ() > 0.15) return out.copy(i.move).normalizeXZ();
-    return null; // no direction: stop the ball (trap)
-  }
-
-  dribbleTouch(p) {
-    const b = this.ball;
-    const dir = this.touchDirection(p, tmpA);
-    const sp = p.vel.lenXZ();
-    const close = p.input.closeControl;
-    const sprint = p.input.sprint && sp > 6;
-    const ctrl = p.attrs.dribble;
-    if (!dir) {
-      // Sole the ball: kill its pace and keep it at the feet.
-      b.vel.set(p.vel.x * 0.9, 0, p.vel.z * 0.9);
-      p.touchCd = 0.25;
-    } else {
-      // How far to push it ahead of the player.
-      const push = close ? 0.6 : sprint ? 2.2 + (1 - ctrl) * 0.7 : 1.3 + (1 - ctrl) * 0.4;
-      const along = Math.max(0, p.vel.x * dir.x + p.vel.z * dir.z);
-      const err = (1 - ctrl) * (close ? 0.05 : sprint ? 0.16 : 0.09) * (this.rng() - 0.5) * 2;
-      const ang = Math.atan2(dir.z, dir.x) + err;
-      const v = along + push;
-      b.vel.set(Math.cos(ang) * v, 0, Math.sin(ang) * v);
-      p.touchCd = close ? 0.16 : sprint ? 0.55 : 0.32;
-    }
-    if (b.pos.y < BALL_R + 0.05) b.pos.y = BALL_R;
-    b.spin.set(0, 0, 0);
-    this.touch(p);
-    if (p.kickAnim <= 0) p.kickKind = 'touch';
-    p.kickAnim = Math.max(p.kickAnim, 0.35);
-    p.kickSide = -p.kickSide || 1;
-    this.emit('dribble', { player: p });
-  }
-
   inOwnBox(p, pos = p.pos) {
     const gx = this.goalX(p.team);
     return Math.abs(pos.x - gx) < BOX_DEPTH && Math.abs(pos.z) < BOX_W / 2;
   }
 
-  // First touch: trap or take it in your stride. Quality depends on the
-  // pace of the ball and the player's control.
+  // First touch: under control at once, unless it comes too fast for the
+  // player's control.
   receive(p) {
     const b = this.ball;
     if (this.checkOffside(p)) return;
-    const prevOwner = b.owner;
     this.touch(p);
     // Goalkeeper catching inside his box.
     if (p.role === ROLE.GK && this.inOwnBox(p) && !(this.lastKick.player && this.lastKick.player.team === p.team && this.lastKick.kind === 'pass' && this.time - this.lastKick.time < 3)) {
@@ -541,18 +477,10 @@ export class Match {
       return;
     }
     if (this.passTarget === p) this.passTarget = null;
-    // Some of the ball's pace survives the touch; worse control, more survives.
-    const keep = clamp(0.32 - control * 0.25 + (this.rng() - 0.5) * 0.12, 0.03, 0.4);
-    const rvx = b.vel.x - p.vel.x, rvz = b.vel.z - p.vel.z;
-    const wasHigh = b.pos.y > 0.5;
     b.owner = p;
+    if (b.pos.y > 0.5) b.vel.y = 0.8; // off the chest or thigh
     p.touchCd = 0;
-    this.dribbleTouch(p);
-    // Leftover pace from a hard or awkward ball (chest/thigh touches are worse).
-    const k = keep * (wasHigh ? 1.6 : 1);
-    b.vel.x += rvx * k; b.vel.z += rvz * k;
-    if (wasHigh) { b.vel.y = 0.8; p.touchCd = 0.35; }
-    if (prevOwner && prevOwner.team !== p.team) this.emit('tackle', { player: p, steal: true });
+    this.carryBall(p, 0);
     this.emit('touch', { player: p, strength: rel });
   }
 
@@ -787,7 +715,9 @@ export class Match {
     const of = dirFromYaw(o.yaw, tmpA);
     tmpB.copy(p.pos).sub(o.pos); tmpB.y = 0; tmpB.normalize();
     const fromBehind = of.dot(tmpB) < -0.4;
-    const chance = clamp(0.5 + 0.55 * (p.attrs.defend - o.attrs.dribble) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, 0.12, 0.9);
+    // Your own tackles get a helping hand.
+    const help = p.isHuman ? 0.3 : 0;
+    const chance = clamp(0.5 + help + 0.55 * (p.attrs.defend - o.attrs.dribble) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
     if (this.rng() < chance) {
       if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.emit('tackle', { player: p }); }
       else this.looseBall(p, 0.7);

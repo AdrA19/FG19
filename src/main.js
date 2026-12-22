@@ -152,7 +152,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function startDemo() {
   const f = league && fixture(league);
   const clubs = f ? [CLUBS[f.home], CLUBS[f.away]] : pickedClubs();
-  demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, stickyBall: true, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
+  demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
   for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
@@ -186,7 +186,7 @@ function startMatch(forLeague = false) {
   clearViews(); demo = null;
   setVenue();
   match = new Match({
-    arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null, stickyBall: true,
+    arena: arenaFor(), practice: mode === 'practice' ? settings.practiceVs : null,
     halfSeconds: Number(settings.half), difficulty: settings.difficulty, humanTeam: 0,
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],

@@ -1,5 +1,4 @@
-// Dribbling is touch-based: the ball rolls free between touches, sprinting
-// pushes it further, and stopping traps it.
+// The ball stays at the dribbler's feet, whatever they do.
 import { Match } from '../src/sim/match.js';
 
 function run({ sprint = false, close = false, seconds = 3 }) {
@@ -27,9 +26,7 @@ console.log({ jog, sprint, close });
 let ok = true;
 const fail = (msg) => { console.error(msg); ok = false; };
 if (!jog.owner || !sprint.owner || !close.owner) fail('lost the ball while dribbling in open space');
-if (jog.max - jog.min < 0.4) fail('ball looks glued: gap barely changes');
-if (sprint.max > 2) fail('touches push the ball too far away');
-if (!(sprint.max > jog.max + 0.2)) fail('sprinting should push the ball further ahead');
+if (sprint.max > 1.1 || jog.min < 0.2) fail('the ball should stay just in front of the feet');
 if (!(close.max < jog.max)) fail('close control should keep it tighter');
 if (jog.touches < 5) fail('too few touches');
 
@@ -50,7 +47,7 @@ for (const sprinting of [false, true]) {
     far = Math.max(far, m.ball.pos.distXZ(h.pos));
   }
   console.log('furthest after turn and stop', far.toFixed(2));
-  if (far > 3 || m.ball.owner !== h) fail('ball ran away on a turn or stop');
+  if (far > 1.1 || m.ball.owner !== h) fail('ball ran away on a turn or stop');
 }
 
 // Players grip the turf: short stops and tight turns, no gliding.

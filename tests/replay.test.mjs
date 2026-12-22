@@ -6,7 +6,7 @@ let ok = true;
 const check = (cond, msg) => { if (!cond) { console.error('FAIL', msg); ok = false; } };
 const DT = 1 / 120;
 const run = (withReplays) => {
-  const m = new Match({ humanTeam: null, seed: 4, halfSeconds: 200, stickyBall: true });
+  const m = new Match({ humanTeam: null, seed: 4, halfSeconds: 200 });
   m.players.forEach((p, i) => { p.animPhase = i; }); // otherwise random
   const r = new Replay(m), seen = new Map();
   let shown = 0;
