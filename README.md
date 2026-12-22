@@ -107,7 +107,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.
 - `FG19.html`: the whole game packed into one file. Download it and open it, no server or connection needed. `npm run single` makes it again after a change (`single.mjs`; the tests fail if it is an old one).
 
-**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; they are kept in your browser and never sent anywhere.
+**What you hear:** the home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, and start with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 
 ```bash
 npm test   # runs full AI-vs-AI matches and the tactics checks headlessly

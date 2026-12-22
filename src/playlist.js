@@ -1,5 +1,6 @@
 // Your own songs: MP3, M4A or MP4 files you add, kept in this browser
 // (IndexedDB) and played one after the other in place of the game's music.
+const ORDER = 'fg19.songs.order'; // the ids, in the order you put them in
 const KINDS = /\.(mp3|m4a|mp4)$/i;
 
 const open = () => new Promise((ok, no) => {
@@ -17,6 +18,14 @@ async function store(mode, run) {
   } finally { db.close(); }
 }
 
+/** As you arranged them; any the order doesn't know come last, oldest first. */
+function inOrder(songs) {
+  let order = [];
+  try { order = JSON.parse(localStorage.getItem(ORDER)) || []; } catch { /* none kept */ }
+  const place = (s) => { const i = order.indexOf(s.id); return i < 0 ? order.length : i; };
+  return songs.sort((a, b) => place(a) - place(b) || a.id - b.id);
+}
+
 export class Playlist {
   /** changed: called when the list, or the song that is on, is another. */
   constructor(changed) {
@@ -25,7 +34,7 @@ export class Playlist {
     this.el = document.createElement('audio');
     this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
     this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
-    this.ready = store('readonly', (s) => s.getAll()).then((all) => { this.songs = [...all.sort((a, b) => a.id - b.id), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
+    this.ready = store('readonly', (s) => s.getAll()).then((all) => { this.songs = [...inOrder(all), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
   }
 
   /** Something in it can be played. */
@@ -45,10 +54,19 @@ export class Playlist {
   }
 
   remove(song) {
+    const i = this.songs.indexOf(song);
     this.songs = this.songs.filter((s) => s !== song);
-    if (song === this.now) this.next();
+    if (song === this.now) this.next(i - 1);
     this.changed();
     store('readwrite', (s) => s.delete(song.id)).catch(() => { /* it was never kept */ });
+  }
+
+  /** Give a song another place in the list. */
+  move(song, to) {
+    this.songs = this.songs.filter((s) => s !== song);
+    this.songs.splice(to, 0, song);
+    try { localStorage.setItem(ORDER, JSON.stringify(this.songs.map((s) => s.id))); } catch { /* only until you close the game */ }
+    this.changed();
   }
 
   /** Put a song on. Without one: silence. */
@@ -62,11 +80,11 @@ export class Playlist {
     } else { this.el.pause(); this.el.removeAttribute('src'); }
     this.changed();
   }
-  next() {
+  /** The one after the song that is on, or after place `from`. */
+  next(from = this.songs.indexOf(this.now)) {
     const can = this.songs.filter((s) => !s.bad);
     if (this.shuffle && can.length > 1) { const others = can.filter((s) => s !== this.now); this.play(others[Math.floor(Math.random() * others.length)]); return; }
-    const after = this.now ? can.find((s) => s.id > this.now.id) : null;
-    this.play(after || can[0] || null);
+    this.play(this.songs.slice(from + 1).find((s) => !s.bad) || can[0] || null);
   }
   run() { this.el.play().catch(() => { /* another song was put on, or it can't be played: 'error' tells */ }); }
 
@@ -87,17 +105,43 @@ export class Playlist {
   sleep(on) { if (on) this.el.pause(); else if (this.level && this.now) this.run(); }
 }
 
+/** Drag a row by its handle, or use the arrow keys on it. The other rows step aside; it stays, so the pointer isn't lost. */
+function movable(el, list, li, grip, song) {
+  const place = () => [...el.children].indexOf(li);
+  grip.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); li.classList.add('moving'); });
+  grip.addEventListener('pointermove', (e) => {
+    if (!li.classList.contains('moving')) return;
+    const middle = (row) => { const r = row.getBoundingClientRect(); return r.top + r.height / 2; };
+    for (let row; (row = li.previousElementSibling) && e.clientY < middle(row);) li.after(row);
+    for (let row; (row = li.nextElementSibling) && e.clientY > middle(row);) li.before(row);
+    li.scrollIntoView({ block: 'nearest' });
+  });
+  for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, () => { if (li.classList.contains('moving')) { li.classList.remove('moving'); list.move(song, place()); } });
+  grip.addEventListener('keydown', (e) => {
+    const to = place() + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] || 0);
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (to < 0 || to >= el.children.length) return;
+    list.move(song, to);
+    el.children[to].querySelector('.grip').focus();
+  });
+}
+
 /** The list in the settings: click a song to put it on. */
 export function drawPlaylist(el, list) {
+  if (el.querySelector('.moving')) return; // drawn once it is let go
   el.replaceChildren(...list.songs.map((song) => {
-    const li = document.createElement('li'), play = document.createElement('button'), off = document.createElement('button');
+    const li = document.createElement('li'), play = document.createElement('button'), off = document.createElement('button'), grip = document.createElement('button');
+    grip.className = 'grip'; grip.title = 'Drag to change the order'; grip.setAttribute('aria-label', `Move ${song.name}: drag, or press up or down`);
+    movable(el, list, li, grip, song);
+    play.className = 'name';
     play.textContent = song.bad ? `${song.name} (this browser can’t play it)` : song.name;
     play.disabled = !!song.bad;
     if (song === list.now) play.setAttribute('aria-current', 'true');
     play.addEventListener('click', () => list.play(song));
     off.textContent = 'Remove'; off.setAttribute('aria-label', `Remove ${song.name}`);
     off.addEventListener('click', () => list.remove(song));
-    li.append(play, off);
+    li.append(grip, play, off);
     return li;
   }));
 }

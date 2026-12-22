@@ -48,6 +48,8 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   settings.effects = was(loadSettings().effects ?? 1);
   delete settings.volume;
 }
+settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
+if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
@@ -304,7 +306,7 @@ function startMatch(forLeague = false, plan = false, lesson = null) {
   match = new Match({
     arena: arenaFor(), golden: cupGame, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: !!f || settings.var === 'on', injuries: !!f || settings.injuries === 'on', // always in the league
-    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });

@@ -193,7 +193,7 @@ body.pixel:not(.touch) .act[data-action=press] { font-size: 9px; }
 .row:has([data-v=smart].on) + .switch-note [data-is=smart], .row:has([data-v=manual].on) + .switch-note [data-is=manual],
 .row:has([data-v=off].on) + .switch-note [data-is=off] { display: inline; }
 /* Rows that only apply to some modes */
-body:not([data-mode=practice]) [data-show=practice], body:not([data-mode=match]) [data-show=match], body[data-mode=practice] [data-show="match cage"],
+body:not([data-mode=practice]) [data-show=practice], body:not([data-mode=match]) [data-show=match], body:not([data-mode=cage]) [data-show=cage],
 body:not([data-playing=practice]) .practice-only, body:not([data-playing=practice]) #t-ball,
 .for-cage [data-tactic=Formation], .for-cage [data-tactic="Crosses from wide"], body[data-playing=cage] #tactics [data-tactic=Formation], body[data-playing=cage] #tactics [data-tactic="Crosses from wide"], #pause .menu-only,
 body[data-playing=practice] .match-only { display: none !important; }
@@ -518,10 +518,12 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 #songs li { display: flex; align-items: center; }
 #songs li + li { border-top: 1px solid var(--light-gray); }
 #songs button { padding: 9px 12px; font: 15px var(--font); color: var(--slate); text-align: left; background: none; border: 0; cursor: pointer; }
-#songs button:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#songs .name { padding-left: 4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #songs button:last-child { font-size: 13px; color: var(--text-3); }
 #songs button:hover:not(:disabled) { text-decoration: underline; }
 #songs button:disabled { color: var(--text-3); cursor: default; }
+#songs .grip { flex: none; align-self: stretch; width: 34px; padding: 0; cursor: grab; touch-action: none; padding: 10px 11px; background: radial-gradient(circle, var(--muted) 1.4px, transparent 1.7px) center / 6px 6px content-box; }
+#songs .moving { background: color-mix(in srgb, var(--orange) 20%, var(--ivory)); } #songs .moving .grip { cursor: grabbing; }
 #songs [aria-current] { font-weight: 700; color: var(--orange); }
 .playlist-buttons { display: flex; gap: 8px; }
 .playlist-buttons button.secondary { width: auto; margin: 0; padding: 8px 16px; font-size: 15px; }
