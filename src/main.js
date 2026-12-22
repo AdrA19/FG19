@@ -18,7 +18,8 @@ import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
-import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen } from './clips.js';
+import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen, allClips, fileName } from './clips.js';
+import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
 import { newCup, nextCup, isCup, myTie, playCupRound } from './sim/cup.js';
@@ -1114,6 +1115,7 @@ function filmReplay(download) {
   const [a, b] = board();
   const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, name: `fg19-${a.club.short}-${a.score}-${b.score}-${b.club.short}`.toLowerCase(), at: Date.now() };
   try { filming = { film: new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }), clip, download }; } catch { say('This browser can’t record video'); return; }
+  allowed(); // asks, if it has to, while this is still your click
   replay.time = replay.from;
   camState.cut = true;
   say('Saving this replay');
@@ -1327,7 +1329,7 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
-  $('curl-ind').textContent = [controller.locked && 'ball locked', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
+  $('curl-ind').textContent = curl < 0 ? '⟲ curve left' : curl > 0 ? 'curve right ⟳' : controller.follows ? 'locked on the ball' : '';
   $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
@@ -1564,16 +1566,15 @@ if (window.fg19copy && location.protocol !== 'file:') {
 /** A button on the home page that saves this very page as a file. */
 async function offerDownload() {
   const btn = $('get'), text = btn.textContent;
+  if (/^(localhost|127\.|\[::1\])/.test(location.hostname) || matchMedia('(display-mode: standalone)').matches) return; // it is on your computer already
   const downloads = await window.claude?.use?.('downloads').catch(() => null); // in an artifact only Claude can save files
   if (!downloads && window !== top) return;
   btn.hidden = false;
   btn.addEventListener('click', async () => {
-    const data = new Blob([window.fg19copy()], { type: 'text/html' });
-    if (downloads) {
-      try { await downloads.save({ filename: 'FG19.html', data }); btn.textContent = text; } catch { btn.textContent = 'Download was cancelled. Try again'; }
-      return;
-    }
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: 'FG19.html' });
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    btn.textContent = 'Packing…';
+    try {
+      const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: fileName(c), blob: c.blob })));
+      await saveFile(data, 'FG 19.zip'); btn.textContent = text;
+    } catch { btn.textContent = 'Download was cancelled. Try again'; }
   });
 }

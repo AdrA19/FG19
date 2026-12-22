@@ -13,7 +13,7 @@ const keep = parts.filter((p) => !/^## (Play|Under the hood|Deploying)/.test(p))
 const play = `## Play
 
 - **Online:** https://adra19.github.io/FG19/
-- **Offline:** press *Download the game* on the home page, or take \`index.html\` from here, and open it. The whole game is in that one file.
+- **Offline:** press *Download the game* on the home page, unpack it and open \`FG19.html\`, or take \`index.html\` from here. The whole game is in that one file.
 
 `;
 const credits = `## Credits

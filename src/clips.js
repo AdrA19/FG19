@@ -1,6 +1,8 @@
 // Saved replays: films the game's own picture while a replay runs, keeps the
 // clips in the browser (IndexedDB) and hands them out as video files. MP4 where
 // the browser can make it (Chrome, Edge, Safari), WebM otherwise (Firefox).
+import { allowed, canPickFolder, pickFolder, putInFolder, theFolder } from './folder.js';
+
 const TYPES = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4;codecs="avc1.42E01F,mp4a.40.2"', 'video/mp4', 'video/webm;codecs="vp9,opus"', 'video/webm'];
 export const videoType = () => (typeof MediaRecorder === 'undefined' ? null : TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || null);
 const ext = (type) => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
@@ -62,9 +64,10 @@ async function store(mode, run) {
 const kept = [];
 /** clip: { title, about, name, at, blob }. True if it will still be there next time. */
 export async function saveClip(clip) {
+  if (await allowed()) await putInFolder(fileName(clip), clip.blob).catch(() => {}); // the folder may be gone: it is kept here all the same
   try { await store('readwrite', (s) => s.add(clip)); return true; } catch { kept.push({ ...clip, id: `t${kept.length}${clip.at}` }); return false; }
 }
-async function allClips() {
+export async function allClips() {
   let saved = [];
   try { saved = await store('readonly', (s) => s.getAll()); } catch { /* not allowed here */ }
   return [...saved, ...kept].sort((a, b) => b.at - a.at);
@@ -74,7 +77,12 @@ async function dropClip(id) {
   if (i >= 0) kept.splice(i, 1); else await store('readwrite', (s) => s.delete(id));
 }
 
-export const downloadClip = ({ blob, name }) => saveFile(blob, `${name}.${ext(blob.type)}`);
+/** Each clip has a name of its own: the match, then when it was saved. */
+export function fileName({ blob, name, at }) {
+  const d = new Date(at), two = (n) => String(n).padStart(2, '0');
+  return `${name}-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext(blob.type)}`;
+}
+export const downloadClip = (clip) => saveFile(clip.blob, fileName(clip));
 /** Hand over a file. Rejects if that was cancelled. */
 export async function saveFile(blob, filename) {
   const own = await window.claude?.use?.('downloads'); // inside an artifact, links can't save files
@@ -85,6 +93,22 @@ export async function saveFile(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+/** Where recordings go: a folder of your choice, with all you have so far. */
+async function folderRow(clips, el) {
+  const row = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button'), dir = await theFolder();
+  row.className = 'clips-folder'; p.className = 'note'; b.className = 'secondary';
+  p.setAttribute('role', 'status');
+  p.textContent = dir ? `Every recording also goes into your folder “${dir.name}”.` : 'Pick your “FG 19” folder (or any other) and every recording goes into it too.';
+  b.textContent = dir ? 'Change folder' : 'Choose a folder';
+  b.addEventListener('click', async () => {
+    try { await pickFolder(); } catch { return; }
+    try { for (const c of clips) await putInFolder(fileName(c), c.blob); } catch { p.textContent = 'Couldn’t write to that folder. Try another one.'; return; }
+    clipsScreen(el);
+  });
+  row.append(p, b);
+  return row;
+}
+
 let urls = [];
 /** The Replays screen. */
 export async function clipsScreen(el) {
@@ -92,6 +116,7 @@ export async function clipsScreen(el) {
   for (const u of urls) URL.revokeObjectURL(u);
   urls = [];
   el.replaceChildren();
+  if (canPickFolder()) el.append(await folderRow(clips, el));
   if (!clips.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and it will be here.'; el.append(p); return; }
   for (const c of clips) {
     const box = document.createElement('article'), url = URL.createObjectURL(c.blob);
