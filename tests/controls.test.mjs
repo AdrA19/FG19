@@ -315,7 +315,7 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   s.inp.press('KeyC'); s.tick();
   check(s.m.human === s.h, 'late press after a kick switched player');
 }
-// Tab keeps your eyes on the ball until you press it again or get the ball.
+// Tab keeps your eyes on the ball until you press it again; with the ball at your feet you look where you like.
 {
   const s = setup(), tab = () => { s.inp.pressed.add('Tab'); s.tick(); };
   const off = () => { const e = s.c.eye(), d = s.c.lookDir(), b = s.m.ball.pos, x = b.x - e.x, y = b.y - e.y, q = b.z - e.z; return Math.acos(Math.min(1, (x * d.x + y * d.y + q * d.z) / Math.hypot(x, y, q))); };
@@ -324,8 +324,8 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   tab(); s.tick(40); check(off() < 0.08, `locked: eyes on the ball (${off().toFixed(2)})`);
   s.inp.mouse.dx = 300; s.tick(5); s.inp.mouse.dx = 0; check(off() < 0.08, 'the mouse does not pull you off it');
   give(s.m, s.h); s.inp.mouse.dx = 100; const yaw = s.c.yaw; s.tick(3); s.inp.mouse.dx = 0; check(Math.abs(s.c.yaw - yaw) > 0.3, 'your ball: look freely');
-  check(!s.c.locked, 'your ball: the lock is off');
-  s.m.ball.owner = null; roll(15, -9); tab(); s.tick(20); check(off() < 0.08, 'and on again when you ask for it');
+  check(s.c.locked, 'your ball: still locked');
+  s.m.ball.owner = null; roll(15, -9); s.tick(20); check(off() < 0.08, 'and back on the ball once it has gone');
   tab(); roll(-15, 9); s.m.ball.vel.set(0, 0, 0); const was = s.c.yaw; s.tick(20); check(Math.abs(s.c.yaw - was) < 0.01, 'pressed again: unlocked');
 }
 // Auto play: the computer plays you, until you touch the controls and again a moment after.

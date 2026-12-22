@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import {
-  HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
-  CIRCLE_R, PEN_SPOT, BALL_R,
-  ARENA,
+  HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BALL_R, ARENA,
 } from '../sim/constants.js';
 import { buildCage } from './cage.js';
 import { buildGround } from './ground.js';
+import { drawLines } from './lines.js';
 
 // Full pitch only (evaluated at load, when the full arena is active): x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
 const EXT_X = HALF_L + 10;
@@ -40,37 +39,6 @@ function paintPitch(c, mow) {
     img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n * 0.6;
   }
   g.putImageData(img, 0, 0);
-
-  g.strokeStyle = 'rgba(255,255,255,0.92)';
-  g.lineWidth = 0.12 * PPM;
-  const rect = (x0, z0, x1, z1) => g.strokeRect(X(x0), Z(z0), (x1 - x0) * PPM, (z1 - z0) * PPM);
-  rect(-HALF_L, -HALF_W, HALF_L, HALF_W);
-  g.beginPath(); g.moveTo(X(0), Z(-HALF_W)); g.lineTo(X(0), Z(HALF_W)); g.stroke();
-  g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * PPM, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = 'white';
-  const dot = (x, z, r = 0.2) => { g.beginPath(); g.arc(X(x), Z(z), r * PPM, 0, Math.PI * 2); g.fill(); };
-  dot(0, 0, 0.25);
-  for (const s of [-1, 1]) {
-    const gx = s * HALF_L;
-    if (s < 0) { rect(gx, -BOX_W / 2, gx + BOX_DEPTH, BOX_W / 2); rect(gx, -SIX_W / 2, gx + SIX_DEPTH, SIX_W / 2); }
-    else { rect(gx - BOX_DEPTH, -BOX_W / 2, gx, BOX_W / 2); rect(gx - SIX_DEPTH, -SIX_W / 2, gx, SIX_W / 2); }
-    const px = gx - s * PEN_SPOT;
-    dot(px, 0);
-    // Penalty arc (outside the box only)
-    const a = Math.acos((BOX_DEPTH - PEN_SPOT) / CIRCLE_R);
-    g.beginPath();
-    if (s < 0) g.arc(X(px), Z(0), CIRCLE_R * PPM, -a, a);
-    else g.arc(X(px), Z(0), CIRCLE_R * PPM, Math.PI - a, Math.PI + a);
-    g.stroke();
-    // Corner arcs
-    for (const t of [-1, 1]) {
-      g.beginPath();
-      const cx = X(gx), cz = Z(t * HALF_W);
-      const start = s < 0 ? (t < 0 ? 0 : -Math.PI / 2) : (t < 0 ? Math.PI / 2 : Math.PI);
-      g.arc(cx, cz, 1 * PPM, start, start + Math.PI / 2);
-      g.stroke();
-    }
-  }
 }
 
 function glowTexture() {
@@ -151,6 +119,7 @@ function buildStadium(scene, renderer, clubs) {
         float gd = texture2D(grassDetail, vMapUv * vec2(${(EXT_X * 2 / 1.5).toFixed(1)}, ${(EXT_Z * 2 / 1.5).toFixed(1)})).r;
         float gd2 = texture2D(grassDetail, vMapUv * vec2(${(EXT_X * 2 / 7).toFixed(1)}, ${(EXT_Z * 2 / 7).toFixed(1)})).r;
         diffuseColor.rgb *= 0.55 + 0.9 * gd * (0.75 + 0.5 * gd2);`);
+    drawLines(shader, EXT_X * 2, EXT_Z * 2, { half: 0.06, colour: [1, 1, 1], full: true }); // under the blades of grass
   };
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(EXT_X * 2, EXT_Z * 2), pitchMat);
   pitch.rotation.x = -Math.PI / 2;

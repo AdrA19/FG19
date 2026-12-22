@@ -125,8 +125,8 @@ export class HumanController {
     if (this.press) this.press.near = 0; // still held: the new player presses
   }
 
-  /** Locked on to the ball: not while you line up a kick, then you need to look where it should go. */
-  ballToWatch() { return !this.charge && !this.buffered; }
+  /** Locked on to the ball: not while it is yours or you line up a kick, then you need to look where it should go. */
+  ballToWatch(h) { return !this.hasBall(h) && !this.charge && !this.buffered; }
   /** You have it: at your feet, up in the air off them, or a set piece to take. */
   hasBall(h) {
     const m = this.m;
@@ -171,8 +171,7 @@ export class HumanController {
 
     if (fps && inp.hit('Tab')) this.locked = !this.locked;
     if (inp.hit('KeyG')) { this.auto = !this.auto; this.idle = HANDS_OFF; }
-    if (this.hasBall(h)) this.locked = false; // it is yours now: off, until you ask for it again
-    this.follows = fps && this.locked && this.ballToWatch();
+    this.follows = fps && this.locked && this.ballToWatch(h);
     if (this.follows) this.watchBall(h, dt);
     else if (fps) {
       const s = this.settings.sensitivity * 0.0022 / (this.zoom || 1); // finer when zoomed in

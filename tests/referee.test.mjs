@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
 import { HALF_L, BOX_DEPTH } from '../src/sim/constants.js';
-import { VAR_TIME } from '../src/sim/referee.js';
+import { VAR_TIME, AFTER } from '../src/sim/referee.js';
 import { injure } from '../src/sim/injuries.js';
 import { sendOff } from '../src/sim/squad.js';
 
@@ -71,7 +71,7 @@ for (let i = 0; i < 11; i++) for (const playerLock of [false, true]) {
   assert.equal(a.m.state, 'var');
   let seen = run(a.m, VAR_TIME + 0.1);
   assert.equal(seen.find((e) => e.type === 'verdict').text, 'Penalty given');
-  assert.equal(a.m.restart.type, 'penalty');
+  assert.equal(a.m.restart.type, 'penalty'); assert.equal(a.m.state, 'dead', 'the same wait as without VAR');
   const b = make();
   dice(b.m, 0.9, 0.9); b.m.foul(b.by, b.on, { slide: true });
   seen = run(b.m, VAR_TIME + 0.1);
@@ -116,7 +116,9 @@ for (const over of [0.8, -0.5]) {
   assert.equal(m.tight.off, over > 0.3);
   m.ball.lastTouch = fwd; m.scoreGoal(0);
   assert.equal(m.teams[0].score, 1); assert.equal(fwd.goals, 1);
-  const seen = run(m, 1.7 + VAR_TIME + 0.1);
+  const seen = run(m, 1.7 + VAR_TIME + AFTER - 0.2);
+  assert.ok(seen.some((e) => e.type === 'verdict')); assert.notEqual(m.state, 'restart', 'a moment to take it in, as at any set piece');
+  seen.push(...run(m, 0.3));
   assert.ok(seen.some((e) => e.type === 'var' && e.line === 20));
   assert.equal(m.teams[0].score, over > 0.3 ? 0 : 1);
   assert.equal(m.goals.length, over > 0.3 ? 0 : 1); assert.equal(fwd.goals, over > 0.3 ? 0 : 1);

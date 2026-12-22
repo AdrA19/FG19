@@ -10,6 +10,7 @@ import { injure } from './injuries.js';
 
 const FEWEST = 7; // nobody else is sent off below this
 export const VAR_TIME = 4.5; // seconds, unless the pictures are watched first
+export const AFTER = 2.2; // from the verdict to the kick-off, as long as for a set piece (which has its own wait)
 
 export const strict = (m) => !m.cage && !m.opts.practice;
 const hasVar = (m) => strict(m) && m.opts.var;
@@ -42,8 +43,8 @@ export function foul(m, by, on, how = {}) {
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
   const box = m.inOwnBox(by, at);
-  const restart = (how = 'award') => { // the video check has been pause enough
-    if (box) { const gx = m.goalX(by.team); m[how]('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m[how]('freekick', on.team, at);
+  const restart = () => {
+    if (box) { const gx = m.goalX(by.team); m.award('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m.award('freekick', on.team, at);
   };
   // Going into the goalkeeper is a yellow card, always.
   const keeper = on.role === 'GK';
@@ -73,7 +74,7 @@ export function foul(m, by, on, how = {}) {
   if (redCheck) said.push(card === 'red' ? 'Red card' : !card ? 'No card: just a foul' : boxCheck ? 'Yellow card' : 'Yellow card, not red');
   review(m, {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
-    finish() { book(m, by, card); restart('beginRestart'); },
+    finish() { book(m, by, card); restart(); },
   });
 }
 
@@ -93,8 +94,10 @@ function review(m, v) {
 }
 export function endReview(m) {
   const v = m.review;
-  m.review = null;
+  if (v.said) { m.review = null; v.finish(); return; }
   m.emit('verdict', { text: v.verdict, changed: v.changed });
+  if (v.wait) { v.said = true; m.stateTime = VAR_TIME - v.wait; return; }
+  m.review = null;
   v.finish();
 }
 
@@ -124,14 +127,14 @@ export function goalReview(m, teamId, scorer) {
   if (!hasVar(m)) return null;
   const recent = (t, s) => t && t.team === teamId && m.time - t.time <= s;
   const look = (text, t, wrong, verdict) => () => review(m, {
-    text, time: t.time, player: t.player, line: t.line, changed: wrong, verdict,
+    text, time: t.time, player: t.player, line: t.line, changed: wrong, verdict, wait: wrong ? 0 : AFTER,
     finish() {
       if (!wrong) { m.setupKickoff(m.kickoffTeam); return; }
       m.teams[teamId].score--; m.goals.pop();
       if (scorer) scorer.goals--;
       for (const p of m.players) p.celebrate = 0;
       m.emit('disallowed', { team: teamId });
-      m.beginRestart('freekick', 1 - teamId, new V3(t.at.x, 0, clamp(t.at.z, -HALF_W + 1, HALF_W - 1)));
+      m.award('freekick', 1 - teamId, new V3(t.at.x, 0, clamp(t.at.z, -HALF_W + 1, HALF_W - 1)));
     },
   });
   if (recent(tight, 15)) return look('Possible offside', tight, tight.off, tight.off ? 'No goal: offside' : 'Goal stands: onside');

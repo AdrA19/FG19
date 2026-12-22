@@ -403,13 +403,15 @@ export class PlayerView {
     };
     // `upper` and `hair` are hidden in first person.
     if (blocks) {
-      const trim = isGK ? '#191919' : club.trim;
+      const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = blocks === 'round' && art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
-        shirt: shirtColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
+        shirt: shirtColor, sleeve: shirtColor, pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: pick(BOOTS, 3.7),
-      }, blocks === 'round');
-      this.lower = skinnedMesh(geo.lower, blockMaterial);
-      this.upper = skinnedMesh(geo.upper, blockMaterial);
+      }, blocks === 'round', prints);
+      const print = (map) => new THREE.MeshLambertMaterial({ map, vertexColors: true });
+      const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
+      this.lower = skinnedMesh(geo.lower, cloth);
+      this.upper = skinnedMesh(geo.upper, cloth);
       this.hair = new THREE.Group();
     } else {
       const slots = kit(look);

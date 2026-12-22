@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
-import { HALF_L, HALF_W, GOAL_W, GOAL_H, BOX_DEPTH, BOX_W, CIRCLE_R, PEN_SPOT, CAGE_H } from '../sim/constants.js';
+import { drawLines } from './lines.js';
+import { HALF_L, HALF_W, GOAL_W, GOAL_H, BOX_DEPTH, BOX_W, CIRCLE_R, CAGE_H } from '../sim/constants.js';
 
 // The cage: a small court fenced in with mesh, on a roof high above the city.
 const PPM = 40;
@@ -29,15 +30,6 @@ function courtTexture() {
     const x = Math.random() * c.width, y = Math.random() * c.height, a = Math.random() * 6.3, l = 20 + Math.random() * 60;
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.5) * l * 1.6, y + Math.sin(a + 0.5) * l * 1.6); g.stroke();
   }
-  g.strokeStyle = '#f4f1e8'; g.fillStyle = '#f4f1e8'; g.lineWidth = 0.08 * PPM;
-  g.strokeRect(X(-HALF_L), Z(-HALF_W), HALF_L * 2 * PPM, HALF_W * 2 * PPM);
-  g.beginPath(); g.moveTo(X(0), Z(-HALF_W)); g.lineTo(X(0), Z(HALF_W)); g.stroke();
-  g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * PPM, 0, Math.PI * 2); g.stroke();
-  for (const s of [-1, 1]) {
-    g.strokeRect(X(s < 0 ? -HALF_L : HALF_L - BOX_DEPTH), Z(-BOX_W / 2), BOX_DEPTH * PPM, BOX_W * PPM);
-    g.beginPath(); g.arc(X(s * (HALF_L - PEN_SPOT)), Z(0), 0.12 * PPM, 0, Math.PI * 2); g.fill();
-  }
-  g.beginPath(); g.arc(X(0), Z(0), 0.14 * PPM, 0, Math.PI * 2); g.fill();
   return tex(c);
 }
 
@@ -115,7 +107,9 @@ export function buildCage(scene, glowTex) {
   };
 
   // Court, and the roof around it: with a hole where the court is, so the two never fight
-  const court = add(new THREE.PlaneGeometry((HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2), std({ map: courtTexture(), roughness: 0.8 }), 0, 0, 0);
+  const floor = std({ map: courtTexture(), roughness: 0.8 });
+  floor.onBeforeCompile = (shader) => drawLines(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, { half: 0.04, colour: [0.9, 0.88, 0.81], full: false });
+  const court = add(new THREE.PlaneGeometry((HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2), floor, 0, 0, 0);
   court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
   const square = (Shape, x, z) => new Shape([[-x, -z], [x, -z], [x, z], [-x, z]].map(([u, v]) => new THREE.Vector2(u, v)));
   const outline = square(THREE.Shape, ROOF.x, ROOF.z);

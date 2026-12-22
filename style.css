@@ -88,7 +88,7 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #ball-dist { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-family: var(--font); font-size: 11px; font-weight: 700; color: var(--light); text-shadow: 0 1px 3px rgba(25,25,25,0.9); }
 
 #player-card { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
-#pc-num { font-family: var(--font); font-size: 24px; font-weight: 700; width: 40px; text-align: center; color: var(--orange); }
+#pc-num { font-family: var(--font); font-size: 24px; font-weight: 700; width: 40px; text-align: center; color: var(--slate); }
 .pc-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 5px; }
 #pc-name { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .stats { display: flex; justify-content: space-between; gap: 10px; font-size: 9px; letter-spacing: 0.04em; color: var(--text-3); text-align: center; }

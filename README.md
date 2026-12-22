@@ -17,14 +17,14 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina; so do tackles, a slide the most. Strikers and wingers tire least from sprinting and most from tackles, and tackles take little in the cage) |
+| Shift | Sprint (drains stamina; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
 | G | Auto play: the computer plays for you. Move or kick and you take over until you let go for a moment |
-| Tab | First person: lock your view on to the ball, press again to unlock. It also unlocks by itself when you get the ball |
+| Tab | First person: lock your view on to the ball, press again to unlock. It stays on when you get the ball: with it at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it, M downloads it as a video, V changes the angle and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
@@ -85,7 +85,7 @@ Press **Save** while a replay runs and the clip is kept in this browser, on the 
 In Settings and on the pause screen:
 
 - **High**: glowing lights and sharp shadows. **Medium**: faster, without the glow.
-- **Low (circles)**: simple round people, a round crowd and plain colours, for slower computers.
+- **Low (circles)**: simple round people, a round crowd and plain colours, for slower computers. Kits from a file still show on the players.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
 - **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
 
@@ -113,7 +113,7 @@ The AI opponent changes its own plan when it's losing or protecting a lead late 
 
 ## Cards, VAR, injuries and the bench
 
-Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them, and make up to five substitutions. In the cage there are no cards and changes are unlimited.
+Fouls can bring yellow and red cards (two yellows are a red), far more often when someone gets hurt; the card shows on the player card. VAR looks again at possible penalties, red cards, tight offsides, and offsides or fouls on the way to a goal, and play waits as long after a check as before any set piece. An arrow always points to the ball, also when it is out of view. A bad challenge or tired legs can hurt someone: a knock slows them for a while, while an injury halves their stats until you change them and costs them the next league match. A red card costs two. VAR and injuries can be turned off on the Play screen (or while paused) for normal matches; the league always has both. The Tactics panel opens before every match, at half time and with **T**: it shows your team on a pitch, each in their position. Drag a player anywhere to change where they play (it stays for your next matches; **Reset positions** or a formation button undoes it). The Game plan screen has your 11v11 team and your cage five. Pick two players, or drop one on another, to swap them, and make up to five substitutions. In the cage there are no cards and changes are unlimited.
 
 With a mouse, passes, lobs and shots go exactly where you point, and the line shows the ball's real path. At full time you see who scored, who set it up and who was booked; click a name to watch it again.
 

@@ -14,8 +14,8 @@ export function strideRate(v) {
 
 // Energy it takes: a second of sprinting, a tackle on the feet, a slide. It is
 // a defender's job to tackle, and hardest for the front three, who are made to sprint.
-const COST = { sprint: 0.026, tackle: 0.03, slide: 0.09 };
-const EFFORT = { sprint: { GK: 1, DEF: 0.9, MID: 0.95, FWD: 0.8 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.1 } };
+const COST = { sprint: 0.022, tackle: 0.03, slide: 0.09 };
+const EFFORT = { sprint: { GK: 1, DEF: 1, MID: 0.9, FWD: 0.8 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.1 } };
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
