@@ -110,6 +110,25 @@ for (const opts of [{}, { arena: 'cage' }, { playerLock: true, position: 'CB' },
   check(read(false) === read(true), 'a kick preview changed the prediction');
 }
 
+// A keeper with the ball in hand has a box to themselves: the other team is walked out and kept out, their own isn't.
+for (const arena of ['full', 'cage']) {
+  const m = new Match({ arena, humanTeam: 0, seed: 3 }), gk = m.teams[1].players[0], [h, mate] = [m.human, m.teams[1].players[1]], gx = m.goalX(1), out = -Math.sign(gx);
+  m.state = 'play'; m.restart = null;
+  gk.pos.set(gx + out * 2, 0, 0); m.ball.reset(gk.pos.x, 0); m.ball.owner = gk; gk.holding = true; gk.ai.hold = 0;
+  h.pos.set(gk.pos.x + out * 1.5, 0, 0.5); mate.pos.set(gk.pos.x + out * 2, 0, -1);
+  const size = m.roomSize; let mateIn = 0;
+  for (let i = 0; i < 220; i++) {
+    gk.ai.hold = 0; h.input.move.set(-out, 0, 0); h.input.sprint = true;
+    m.update(1 / 120);
+    if (i === 5) mateIn = Math.hypot(mate.pos.x - gk.pos.x, mate.pos.z - gk.pos.z);
+  }
+  check(m.keeperWithBall === gk, `${arena}: the keeper should still have it`);
+  check((h.pos.x - gk.pos.x) * out > size - 0.2 || Math.abs(h.pos.z - gk.pos.z) > size - 0.2, `${arena}: an opponent got into the keeper's box`);
+  check(mateIn < size, `${arena}: a teammate was pushed out of it`);
+  m.ball.owner = null; gk.holding = false;
+  check(!m.keeperWithBall, `${arena}: no ball, no box`);
+}
+
 setArena('full');
 if (!ok) process.exit(1);
 console.log('modes ok');

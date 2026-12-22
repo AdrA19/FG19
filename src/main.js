@@ -226,7 +226,7 @@ function startDemo() {
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine, roomLine]) o.visible = false;
   world.setClubs?.(clubs);
   makeViews();
   camState.pos.copy(demoCamera());
@@ -1167,6 +1167,30 @@ function drawPath(path) {
 // The offside line in a VAR replay.
 const varLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: '#D97757', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
 varLine.rotation.x = -Math.PI / 2;
+// The box around a keeper with the ball in hand, which the other team has to stay out of.
+const roomLine = new THREE.Group();
+{
+  const look = (opacity) => new THREE.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const add = (w, h, x, z, opacity) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), look(opacity)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0, z); roomLine.add(m); return m; };
+  add(2, 2, 0, 0, 0.16);
+  for (const s of [-1, 1]) {
+    add(0.045, 2, s, 0, 0.95); add(2, 0.045, 0, s, 0.95);
+    // A low wall, so that it shows at eye level too.
+    add(2, 0.7, 0, s, 0.28).rotation.set(0, 0, 0); add(2, 0.7, s, 0, 0.28).rotation.set(0, Math.PI / 2, 0);
+  }
+  for (const m of roomLine.children) if (m.rotation.x === 0) m.position.y = 0.35;
+}
+function showRoom() {
+  const gk = match.keeperWithBall;
+  roomLine.visible = !!gk;
+  if (!gk) return;
+  if (roomLine.parent !== scene) scene.add(roomLine);
+  for (const m of roomLine.children) m.material.color.set(match.cage ? '#141413' : '#D97757'); // the cage floor is orange itself
+  // Cut off at the goal line.
+  const size = match.roomSize, gx = match.goalX(gk.team), out = -Math.sign(gx), back = Math.min(size, Math.abs(gk.pos.x - gx));
+  roomLine.scale.set((size + back) / 2, 1, size);
+  roomLine.position.set(gk.pos.x + out * (size - back) / 2, 0.035, gk.pos.z);
+}
 function showLine(x) {
   varLine.visible = replay.on && x !== null && x !== undefined;
   if (!varLine.visible) return;
@@ -1333,7 +1357,7 @@ function replayFrame(dt) {
     }
     drawBall(match.ball, 1, step);
   });
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine, roomLine]) o.visible = false;
   feetCamOn = false;
   showLine(replay.line);
 }
@@ -1362,6 +1386,7 @@ function drawBall(b, big, dt) {
   world.sun.position.set(world.sun.target.position.x - 30, 60, world.sun.target.position.z + 25);
 }
 function syncScene(dt) {
+  showRoom();
   const h = match.human;
   const fps = viewMode === 'fps';
   sceneTime += dt;

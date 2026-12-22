@@ -591,6 +591,7 @@ export class Match {
       // keepers must stay in their box with the ball
       const gx = this.goalX(o.team);
       if (Math.abs(o.pos.x - gx) > BOX_DEPTH - 0.5) o.pos.x = gx + Math.sign(-gx) * (BOX_DEPTH - 0.5);
+      if (dt) this.giveRoom(o, dt);
       return;
     }
     if (o && (o.stun > 0 || o.slide > 0 || o.dive > 0 || o.pos.distXZ(b.pos) > 3.2)) b.owner = null;
@@ -1414,6 +1415,25 @@ export class Match {
   jump(p) { p.jump(); }
 
   // Change a team's game plan (pre-match or on the fly).
+  /** Half the side of the box nobody from the other team may enter while a keeper has the ball in hand. */
+  get roomSize() { return this.cage ? 3.5 : 8; }
+  /** The keeper with the ball in hand, if there is one. */
+  get keeperWithBall() { const o = this.ball.owner; return o?.role === ROLE.GK && o.holding === true ? o : null; }
+  /** The others can't get into the box around a keeper with the ball, and whoever was in it already is walked out. */
+  giveRoom(gk, dt) {
+    if (gk.role !== ROLE.GK || gk.holding !== true) return;
+    const size = this.roomSize, out = -Math.sign(this.goalX(gk.team)); // out: up the pitch
+    const deep = (at) => [size - (at.x - gk.pos.x) * out, size - Math.abs(at.z - gk.pos.z)]; // how far in: from the front, from the nearest side
+    for (const q of this.opponents(gk.team)) {
+      const now = deep(q.pos);
+      if (Math.min(...now) <= 0) continue;
+      const was = deep(q.from), i = now[0] < now[1] ? 0 : 1, to = Math.max(0, Math.min(now[i], was[i] - 7 * dt)), by = now[i] - to;
+      if (i === 0) { q.pos.x += out * by; if (q.vel.x * out < 0) q.vel.x = 0; } else {
+        const side = Math.sign(q.pos.z - gk.pos.z) || 1;
+        q.pos.z = clamp(q.pos.z + side * by, -RUN_Z, RUN_Z); if (q.vel.z * side < 0) q.vel.z = 0;
+      }
+    }
+  }
   setTactics(teamId, patch) {
     const t = this.teams[teamId];
     const before = t.tactics.formation;
