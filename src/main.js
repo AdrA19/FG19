@@ -155,7 +155,7 @@ function startDemo() {
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, stickyBall: true, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, dots]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   makeViews();
   camState.pos.copy(demoCamera());
 }
@@ -561,30 +561,39 @@ function updateCamera(dt) {
   }
 }
 
-// Dots along the path of the kick you are charging.
-const DOTS = 26;
-const dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, toneMapped: false }), DOTS);
-dots.frustumCulled = false;
-const dotM = new THREE.Matrix4();
-for (let i = 0; i < DOTS; i++) dots.setColorAt(i, new THREE.Color(i === DOTS - 1 ? '#D97757' : '#ffffff'));
+// A bright line along the path of the kick you are charging, ending in a ball.
+// Drawn over everything, so nothing hides it.
+const PATH_N = 40;
+const pathLine = new THREE.Group();
+const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+const pathEnd = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+ribbon.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_N * 6), 3));
+ribbon.geometry.setIndex(Array.from({ length: PATH_N - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
+ribbon.frustumCulled = pathEnd.frustumCulled = false;
+ribbon.renderOrder = 11; pathEnd.renderOrder = 12;
+pathLine.add(ribbon, pathEnd);
 function drawPath(path) {
-  dots.visible = path.length > 1;
-  if (!dots.visible) return;
-  if (dots.parent !== scene) scene.add(dots);
-  // Spaced along the way, closer together near you in first person; the last
-  // one, in orange, is where it ends.
-  const len = [0];
-  for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z));
-  for (let n = 0, i = 1; n < DOTS; n++) {
-    const at = len.at(-1) * ((n + 1) / DOTS) ** (viewMode === 'fps' ? 2 : 1);
-    while (i < path.length - 1 && len[i] < at) i++;
-    const a = path[i - 1], b = path[i], k = clamp((at - len[i - 1]) / (len[i] - len[i - 1] || 1), 0, 1);
-    tmpV.set(a.x + (b.x - a.x) * k, Math.max(0.08, a.y + (b.y - a.y) * k), a.z + (b.z - a.z) * k);
-    // About the same size on screen near and far.
-    const size = clamp(camera.position.distanceTo(tmpV) * (viewMode === 'fps' ? 0.007 : 0.0028) / zoom[viewMode], 0.02, 0.2) * (n === DOTS - 1 ? 1.8 : 1);
-    dots.setMatrixAt(n, dotM.makeScale(size, size, size).setPosition(tmpV));
+  pathLine.visible = path.length > 1;
+  if (!pathLine.visible) return;
+  if (pathLine.parent !== scene) scene.add(pathLine);
+  const at = (i, out) => {
+    const f = Math.max(0, Math.min(1, i / (PATH_N - 1))) * (path.length - 1), n = Math.min(path.length - 2, Math.floor(f)), k = f - n;
+    const a = path[n], b = path[n + 1];
+    return out.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+  };
+  const pos = ribbon.geometry.attributes.position;
+  // The same thickness on screen near and far, always facing the camera.
+  const width = (p) => (camera.position.distanceTo(p) * Math.tan((camera.fov * Math.PI) / 360) * 2) / innerHeight;
+  for (let i = 0; i < PATH_N; i++) {
+    at(i + 1, tmpV2).sub(at(i - 1, tmpV));
+    at(i, tmpV);
+    tmpV2.cross(tmpV3.copy(camera.position).sub(tmpV)).normalize().multiplyScalar(width(tmpV) * 3);
+    pos.setXYZ(2 * i, tmpV.x + tmpV2.x, tmpV.y + tmpV2.y, tmpV.z + tmpV2.z);
+    pos.setXYZ(2 * i + 1, tmpV.x - tmpV2.x, tmpV.y - tmpV2.y, tmpV.z - tmpV2.z);
   }
-  dots.instanceMatrix.needsUpdate = true;
+  pos.needsUpdate = true;
+  pathEnd.position.copy(tmpV);
+  pathEnd.scale.setScalar(width(tmpV) * 8);
 }
 
 // ---------------------------------------------------------------- replay
@@ -666,7 +675,7 @@ function replayFrame(dt) {
     }
     drawBall(match.ball, 1, step);
   });
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, dots]) o.visible = false;
+  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   feetCamOn = false;
 }
 

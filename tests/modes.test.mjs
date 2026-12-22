@@ -54,7 +54,7 @@ for (const arena of ['full', 'cage']) for (const practice of ['keeper', 'defende
     check(m.state === 'play' && m.ball.pos.distXZ(h.pos) < 1.5, 'ball should come back after going out');
   }
   m.scoreGoal(0);
-  for (let i = 0; i < 120 * 2; i++) m.update(DT);
+  for (let i = 0; i < 120 * 2 && m.state !== 'play'; i++) m.update(DT); // look at once: a defender may win it back
   check(m.state === 'play' && m.teams[0].score === 1 && m.lastOwnerTeam === 0, 'practice should carry on after a goal');
 }
 

@@ -39,7 +39,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
-While you hold a kick, a dotted line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
+While you hold a kick, an orange line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
 
 **Every position has its strengths** (pace, shot, pass, dribble, defend, shown on the player card): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
 

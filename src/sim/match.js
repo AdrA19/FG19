@@ -811,9 +811,11 @@ export class Match {
       if (p.slide <= 0) continue;
       const f = dirFromYaw(p.yaw, tmpA);
       const fx = p.pos.x + f.x * 0.7, fz = p.pos.z + f.z * 0.7;
-      if (!p.ai.slideTouched && b.pos.y < 0.6 && Math.hypot(b.pos.x - fx, b.pos.z - fz) < 0.95 && !(b.owner && b.owner.holding)) {
+      if (!p.ai.slideTouched && b.pos.y < 0.6 && Math.hypot(b.pos.x - fx, b.pos.z - fz) < 0.6 + 0.5 * p.attrs.defend && !(b.owner && b.owner.holding)) {
         p.ai.slideTouched = true;
         const o = b.owner;
+        // Good defenders reach further and time it better; a good dribbler can skip past.
+        if (o && o.team !== p.team && this.rng() > clamp(0.8 + 0.6 * (p.attrs.defend - o.attrs.dribble), 0.35, 0.95)) continue;
         b.owner = null;
         b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
         this.touch(p);
