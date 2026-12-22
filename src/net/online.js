@@ -20,7 +20,8 @@ const cleanRules = (r) => ({
 });
 
 /**
- * ui: { me() -> { name, record, club, plan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why) }
+ * ui: { me() -> { name, record, club, plan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why), share(clubs), file(data) }.
+ * share: the clubs that look the way you have them, for the friend to see; file: how the friend's look.
  * phase: 'making', 'waiting' (for the friend), 'joining', 'lobby', 'match'.
  */
 export class Online {
@@ -28,9 +29,10 @@ export class Online {
     Object.assign(this, { ui, host: false, phase: 'joining', code: '', rules: null, friend: null, game: 0, match: null, side: null, heard: 0, trouble: false });
     this.link = new Link({
       code: (code) => { this.code = code; this.phase = 'waiting'; ui.changed(); },
-      open: () => { this.heard = clock(); this.phase = 'lobby'; this.link.send({ t: 'hello', v: VERSION, ...ui.me() }); if (this.host) this.tellRules(); ui.changed(); },
+      open: () => { this.heard = clock(); this.phase = 'lobby'; this.link.send({ t: 'hello', v: VERSION, ...ui.me() }); if (this.host) this.tellRules(); this.share(); ui.changed(); },
       message: (m) => this.message(m),
       fast: (d) => { this.heard = clock(); if (this.host) this.side?.steer(d, clock()); else if (this.match) this.match.snapshot(d); },
+      file: (d) => { this.heard = clock(); ui.file?.(d); },
       close: (why) => this.end(why),
     });
     this.beats = setInterval(() => this.beat(), 250);
@@ -40,10 +42,12 @@ export class Online {
   join(code) { this.code = cleanCode(code); this.link.join(this.code); }
 
   // ----------------------------------------------------------------- before it
-  setRules(rules) { this.rules = cleanRules(rules); this.tellRules(); this.ui.changed(); }
+  setRules(rules) { this.rules = cleanRules(rules); this.tellRules(); this.share(); this.ui.changed(); }
   tellRules() { this.link.send({ t: 'rules', rules: this.rules }); }
   /** Your club, plan or way of switching is another one now. */
-  tellMe() { if (this.phase === 'lobby') this.link.send({ t: 'me', ...this.ui.me() }); }
+  tellMe() { if (this.phase === 'lobby') { this.link.send({ t: 'me', ...this.ui.me() }); this.share(); } }
+  /** Your own club looks the way you have it, for both of you; playing together, both clubs look the host's way. */
+  share() { if (this.phase === 'lobby') this.ui.share?.(this.host && !this.versus ? [this.ui.me().club, this.rules.away] : [this.ui.me().club]); }
   /** What to call the other one. */
   get name() { return this.friend?.name || 'Your friend'; }
   get versus() { return !this.rules?.together; }

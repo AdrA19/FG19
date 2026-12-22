@@ -34,6 +34,7 @@ import { statRow } from './cards.js';
 import { Portraits } from './render/portraits.js';
 import { Customs } from './customs.js';
 import { clubsScreen } from './clubsUI.js';
+import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
 import { defaultTactics, positionName, playerAt, describe, MENTALITY } from './sim/tactics.js';
 
@@ -64,7 +65,7 @@ if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
 // Clubs with your own names and kits.
-const customs = new Customs(() => { nameClubs(); if ($('menu').dataset.screen === 'clubs') drawClubs(); if (!running) startDemo(); });
+const customs = new Customs(() => { nameClubs(); if ($('menu').dataset.screen === 'clubs') drawClubs(); if (!running) startDemo(); net?.share(); });
 
 // A season in each league, saved after every match; `league` is the one on show.
 const LEAGUES_KEY = 'fg19.leagues.v1';
@@ -322,7 +323,8 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   const [me, them] = at ? [CLUBS[us], CLUBS[at.home === us ? at.away : at.home]] : duel ? (guest ? [CLUBS[duel.away], CLUBS[duel.home]] : [CLUBS[duel.home], CLUBS[duel.away]]) : pickedClubs();
   const mode = f ? 'league' : duel ? (duel.arena === 'cage' ? 'cage' : 'match') : tie ? 'cage' : lesson ? 'practice' : settings.mode;
   boardFlip = at ? at.away === us : duel ? guest : !lesson && playAway();
-  const clubs = boardFlip ? kits(them, me).reverse() : kits(me, them);
+  dress = () => (boardFlip ? kits(them, me).reverse() : kits(me, them));
+  const clubs = dress();
   clearViews(); demo = null;
   setVenue();
   const opts = {
@@ -345,7 +347,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
-  board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); });
+  nameBoard();
   $('lesson').classList.toggle('hidden', !tutorial);
   for (const p of match.teams[0].players) faceOf(match.teams[0].club)(p); // ready before you switch to them
   $('menu').classList.add('hidden');
@@ -363,6 +365,16 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   if (plan) { beforeKickoff = true; toggleTactics(true); return; }
   audio.whistle();
   if (viewMode === 'fps') input.lock();
+}
+
+let dress = null; // what both sides of this match wear
+function nameBoard() { board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); }); }
+/** A friend's kit came in when the match was on already. */
+function changeKits() {
+  dress().forEach((club, i) => { match.teams[i].club = club; });
+  world.setClubs?.(board().map((t) => t.club));
+  clearViews(); makeViews(); nameBoard();
+  if (tacticsOpen) redrawSheet();
 }
 
 /** Lessons on the practice pitch; see tutorial.js. */
@@ -665,11 +677,14 @@ function drawWaiting() {
   button('again', on && net.again[net.me], on ? (net.again[1 - net.me] ? `Play again: ${net.name === 'Your friend' ? 'your friend' : net.name} wants to` : 'Play again') : duel ? 'Back to Online' : '');
   $('net-trouble').classList.toggle('hidden', !(on && net.trouble));
 }
+let looks = null; // how your clubs look, on the way to your friend, and theirs to you
 function openNet() {
   leaveNet(); netNote = ''; wasHeld = false;
   net = new Online({
+    share: (clubs) => { whoseLooks(); looks.offer(clubs); },
+    file: (data) => looks.heard(data),
     me: mine,
-    start: (rules, plans) => { wasHeld = false; startMatch(false, true, null, { rules, plans }); return match; },
+    start: (rules, plans) => { wasHeld = false; whoseLooks(); startMatch(false, true, null, { rules, plans }); return match; },
     kickOff: () => { kickOff(); goOn(); },
     held: () => {
       const on = !!net.held;
@@ -682,16 +697,23 @@ function openNet() {
     left: (why) => {
       const playing = !!duel && running, { host, name } = net;
       net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing with a friend needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name);
-      if (!playing) { drawOnline(); return; }
+      if (!playing) { returnLooks(); drawOnline(); return; }
       if (match.state === 'fulltime') { drawWaiting(); return; }
       if (!host) { show('online'); return; }
       match.dropFriend(); drawWaiting();
       toast(`${name} is gone. The computer plays for them`, 3);
     },
   });
+  looks = new Looks(net.link, customs, (club) => { if (duel && running) { if (match.teams.some((t) => t.club.id === club)) changeKits(); } else { nameClubs(); drawOnline(); } });
 }
+/** Your club looks your way and the friend's theirs. Together, both look the way they do for the one whose game it is. */
+function whoseLooks() {
+  const { host, versus } = net, mine = settings.profile.club;
+  customs.settle((id) => host && (!versus || id === mine));
+}
+function returnLooks() { if (looks) looks.over = true; looks = null; if (customs.giveBack()) nameClubs(); }
 addEventListener('pagehide', () => leaveNet()); // tell them, rather than let them wait
-function leaveNet() { const n = net; net = null; n?.leave(); }
+function leaveNet() { const n = net; net = null; n?.leave(); returnLooks(); }
 function initOnline() {
   const el = $('online-body');
   const join = () => { netCode = ($('on-code').value || '').toUpperCase(); if (!netCode.trim()) { $('on-code').focus(); return; } openNet(); net.join(netCode); drawOnline(); };
@@ -955,7 +977,7 @@ function handleEvents() {
         audio.goal(hosts(e.team));
         const club = match.teams[e.team].club;
         goalAt = { time: match.time, scorer: e.scorer };
-        toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
+        toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, goal: true, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
         toast(goalShout(match, e), 3);
         $('hint').textContent = e.scorer ? `${club.name} — ${e.scorer.name} (${e.scorer.number})` : `Own goal${e.by ? ` by ${e.by.name} (${match.teams[1 - e.team].club.short})` : ''}: it counts for ${club.name}`;
         hintHold = 3;
@@ -1246,7 +1268,7 @@ function watchClip(of) {
   });
   for (const v of old) if (!views.includes(v)) dropView(v);
   replay = new Replay(match, clip);
-  beginReplay({ from: clip.time - 4.5, to: clip.time + 0.9, slowAt: clip.time - 0.9, focus: clip.focus || clip.players[0], about: clip.about, when: of.when });
+  beginReplay({ from: clip.time - 4.5, to: clip.time + 0.9, slowAt: clip.time - 0.9, focus: clip.focus || clip.players[0], goal: clip.goal, about: clip.about, when: of.when });
   $('result').classList.toggle('hidden', replay.on);
 }
 function beginReplay(opts) {
@@ -1263,7 +1285,8 @@ function beginReplay(opts) {
   // Stay on one side of the pitch, the far one from the action, and behind the goal it heads for.
   replay.show(() => { replay.side = match.ball.pos.z > 0 ? -1 : 1; });
   // If it was you, their eyes are yours: exactly what you saw, every look and turn.
-  replay.mine = [opts.slowAt, replay.end].some((t) => replay.frameAt(t).eye?.p === replay.focus);
+  // A goal for your side too, whoever got the last touch: after a set piece you have often moved on to someone else by then.
+  replay.mine = replay.sawAs(opts.goal && (!opts.focus || opts.focus.team === match.human?.team) ? null : replay.focus);
   const last = replay.frameAt(replay.end).num;
   replay.goal = Math.sign(last[0]) || 1;
   replay.follow = replay.line = null;
@@ -1291,7 +1314,7 @@ function varReplay() {
 }
 function goalReplay() {
   const { time, scorer } = goalAt;
-  beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
+  beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
   goalAt = null;
 }
 let filming = null; // { film, clip, download } while a replay is being saved

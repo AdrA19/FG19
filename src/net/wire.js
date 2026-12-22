@@ -3,7 +3,7 @@
 import { Player } from '../sim/player.js';
 import { FORMATIONS, MENTALITY, BUILDUP } from '../sim/tactics.js';
 
-export const VERSION = 1; // two different ones don't play together
+export const VERSION = 2; // two different ones don't play together
 const KINDS = ['shot', 'pass', 'lob', 'clear', 'touch', 'tackle', 'header', 'volley', 'throw'];
 const HOLDING = [false, true, 'over'];
 // Per player: number, multiplier (as whole numbers they fit in two bytes each).

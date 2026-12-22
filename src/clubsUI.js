@@ -8,7 +8,7 @@ export function clubsScreen(el, { id, customs, picture, sure }) {
   const c = CLUBS[id], own = customs.has(id, 'home');
   const colour = (k) => `<div class="row"><label for="cl-${k}">${COLOURS[k]}</label><input type="color" id="cl-${k}" data-edit="${k}" value="${c[k]}"></div>`;
   el.innerHTML = `<h2>Clubs</h2>
-    <p class="note">Give any club your own name, colours and kits. They show everywhere in the game and stay in this browser. A friend you play online sees the club as it came.</p>
+    <p class="note">Give any club your own name, colours and kits. They show everywhere in the game and stay in this browser. A friend you play online sees your club your way too.</p>
     <div class="sheet-cols"><div class="club-look">${picture}<p class="note">Front, back${customs.has(id, 'away') ? ', away' : ''} and goalkeeper.</p></div><div>
       <div class="row"><label for="cl-club">Club</label><span class="pick"><i>${crest(id)}</i><select id="cl-club">${LEAGUE_ORDER.map((i) => `<optgroup label="${LEAGUES[i].name}">${LEAGUES[i].clubs.map((k) => `<option value="${k}"${k === id ? ' selected' : ''}>${CLUBS[k].name}${customs.isEdited(k) ? ' (changed)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></span></div>
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>

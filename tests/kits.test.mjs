@@ -2,6 +2,7 @@
 import { readSheet, PARTS } from '../src/render/kitsheet.js';
 import { CLUBS, kits, clash } from '../src/sim/teams.js';
 import { cleanEdit } from '../src/customs.js';
+import { Looks, squeeze, unsqueeze } from '../src/net/looks.js';
 
 let ok = true;
 const check = (good, what) => { if (!good) { ok = false; console.error('FAIL:', what); } };
@@ -33,5 +34,23 @@ check(kits(a, { ...other, art: 'home file', away: own })[1].art === 'home file',
 const e = cleanEdit(3, { name: '  <img src=x>  My  Club ', short: 'a-bcd', shirt: 'red', trim: '#ABCDEF', pattern: 'constructor', rating: 99 });
 check(JSON.stringify(e) === JSON.stringify({ name: 'img src=x My Club', short: 'ABC', trim: '#abcdef' }), `an edit was not cleaned: ${JSON.stringify(e)}`);
 check(!Object.keys(cleanEdit(3, CLUBS[3])).length, 'an unchanged club counts as changed');
+// To a friend: the club arrives as it is here, and nothing but a kit sheet gets through.
+const small = new Uint8ClampedArray(512 * 512 * 4).fill(255);
+for (let i = 0; i < small.length; i += 4) { small[i] = i % 251; small[i + 1] = (i >> 9) % 256; }
+const lent = [], theirs = new Looks(null, { lend: (id, edit, kits) => lent.push([id, edit, { ...kits }]) }, () => {});
+const line = { sendFile: async (d) => theirs.heard(typeof d === 'string' ? JSON.parse(d) : d) };
+const ours = new Looks(line, { mine: () => ({ edit: { name: 'Mine' }, kits: { home: small, gk: small } }) }, () => {});
+const settled = async (n) => { for (let i = 0; i < 200 && lent.length < n; i++) await new Promise((r) => { setTimeout(r, 10); }); };
+ours.offer([5]); ours.offer([5]);
+await settled(3);
+const [id, edit, got] = lent.at(-1);
+check(lent.length === 3 && id === 5 && edit.name === 'Mine' && ['home', 'gk'].every((k) => got[k]?.length === small.length && got[k].every((v, i) => v === small[i])), 'the kits did not arrive as they were');
+check(await unsqueeze(await squeeze(small).then((b) => b.slice(0, 900))) === null, 'half a kit was accepted');
+const bomb = new Uint8Array(await new Response(new Blob([new Uint8Array(3e6)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+check(await unsqueeze(bomb) === null, 'too big a kit was accepted');
+for (const bad of [{ club: 999 }, { club: '__proto__' }, null, { club: 1, kits: [['home', 9e9]] }, { club: 1, kits: [['constructor', 10]] }]) theirs.heard(bad);
+theirs.heard(new ArrayBuffer(50));
+check(lent.length === 3, 'nonsense was taken for a club');
+
 if (!ok) process.exit(1);
 console.log('kits ok');

@@ -95,6 +95,12 @@ export class Replay {
     return true;
   }
 
+  /** Is some of it through your eyes: as `player`, or (null) as anyone? */
+  sawAs(player) {
+    for (let n = this.oldest; n < this.count; n++) { const f = this.at(n); if (f.t >= this.from && f.t <= this.end && f.eye && (!player || f.eye.p === player)) return true; }
+    return false;
+  }
+
   /** Move on by `dt` seconds of real time; false once it is over. */
   advance(dt) {
     this.speed = this.time >= this.slowAt ? 0.4 : 1;

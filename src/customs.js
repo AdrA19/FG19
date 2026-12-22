@@ -35,15 +35,9 @@ export function cleanEdit(id, e) {
   return out;
 }
 
-/** A picture file as a kit, ready to wear. Throws a message for the player if it can't be one. */
-async function readKit(file) {
-  let img;
-  try { img = await createImageBitmap(file); } catch { throw new Error('That file isn’t a picture this browser can open. Use a PNG.'); }
-  if (Math.abs(img.width / img.height - 1) > 0.02 || img.width < 256) throw new Error('That isn’t a kit sheet. It has to be square, 512 x 512, with the shirt, sleeves, shorts and socks laid out flat.');
-  const n = Math.min(1024, img.width), c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0, n, n); img.close();
-  const sheet = readSheet(g.getImageData(0, 0, n, n).data, n);
+/** A kit sheet's pixels as a kit, ready to wear. */
+function sewKit(data, n) {
+  const sheet = readSheet(data, n);
   for (const [name, w, h] of [['shirt', 1024, 512], ['sleeves', 512, 128], ['shorts', 512, 256], ['socks', 256, 256]]) {
     const to = document.createElement('canvas'); to.width = w; to.height = h;
     to.getContext('2d').putImageData(new ImageData(sheet.parts[name], w, h), 0, 0);
@@ -51,11 +45,27 @@ async function readKit(file) {
   }
   return sheet;
 }
+/** A picture file as a kit. Throws a message for the player if it can't be one. */
+async function readKit(file) {
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error('That file isn’t a picture this browser can open. Use a PNG.'); }
+  if (Math.abs(img.width / img.height - 1) > 0.02 || img.width < 256) throw new Error('That isn’t a kit sheet. It has to be square, 512 x 512, with the shirt, sleeves, shorts and socks laid out flat.');
+  const pixels = (n) => {
+    const c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, n, n);
+    return g.getImageData(0, 0, n, n).data;
+  };
+  const n = Math.min(1024, img.width), kit = sewKit(pixels(n), n);
+  kit.small = pixels(512); // for a friend
+  img.close();
+  return kit;
+}
 
 export class Customs {
   /** changed: called when a club looks or is called different. */
   constructor(changed) {
-    this.changed = changed; this.edits = {}; this.kits = new Map(); this.note = ''; this.looks = 0; // kits: 'club.home' and so on
+    this.changed = changed; this.edits = {}; this.kits = new Map(); this.note = ''; this.looks = 0; this.lent = new Map(); this.own = () => true; // kits: 'club.home' and so on
     try { for (const [id, e] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) if (CLUBS[id]) this.edits[id] = cleanEdit(id, e); } catch { /* none kept */ }
     for (const id of Object.keys(this.edits)) this.apply(id);
   }
@@ -76,10 +86,21 @@ export class Customs {
   isEdited(id) { return Object.keys(this.edits[id] || {}).length > 0 || Object.keys(KITS).some((k) => this.has(id, k)); }
   get some() { return CLUBS.some((c) => this.isEdited(c.id)); }
 
+  /** A club as you have it: what a friend needs to see it the same way. */
+  mine(id) { return { edit: this.edits[id] || {}, kits: Object.fromEntries(Object.keys(KITS).filter((k) => this.has(id, k)).map((k) => [k, this.kits.get(`${id}.${k}`).small])) }; }
+  /** A friend's version of a club, for as long as you play them. kits: 512 x 512 pixels by name. Nothing of it is kept. */
+  lend(id, edit, kits) {
+    this.lent.set(id, { edit: cleanEdit(id, edit), kits: Object.fromEntries(Object.entries(kits).map(([k, data]) => [k, sewKit(data, 512)])) });
+    this.apply(id);
+  }
+  /** Which clubs look your way, whatever a friend has lent you: own(id). */
+  settle(own) { this.own = own; for (const id of this.lent.keys()) this.apply(id); }
+  giveBack() { const ids = [...this.lent.keys()]; this.lent.clear(); this.own = () => true; for (const id of ids) this.apply(id); return ids.length > 0; }
+
   /** Dress the club in what it has now. */
   apply(id) {
-    const c = CLUBS[id], kit = (k) => this.kits.get(`${id}.${k}`), home = kit('home'), away = kit('away'), gk = kit('gk');
-    Object.assign(c, original[id], this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, look: ++this.looks });
+    const c = CLUBS[id], theirs = this.own(Number(id)) ? null : this.lent.get(Number(id)), kit = (k) => (theirs ? theirs.kits[k] : this.kits.get(`${id}.${k}`)), home = kit('home'), away = kit('away'), gk = kit('gk');
+    Object.assign(c, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, look: ++this.looks });
     if (gk) c.gk = gk.colours.shirt;
   }
 

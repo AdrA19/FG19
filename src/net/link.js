@@ -15,7 +15,7 @@ export const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').
 const parse = (text) => JSON.parse(text, (k, v) => (k === '__proto__' ? undefined : typeof v === 'string' ? v.replace(/[<>"&`]/g, '').slice(0, 200) : v));
 
 /**
- * on: { code(code), open(), message(object), fast(ArrayBuffer | object), close(why) }.
+ * on: { code(code), open(), message(object), fast(ArrayBuffer | object), file(ArrayBuffer | object), close(why) }.
  * why: 'service' (can't reach the server), 'code' (nobody there), 'full',
  * 'blocked' (the two can't reach each other), 'left'.
  */
@@ -64,10 +64,12 @@ export class Link {
       if (pc !== this.pc || pc.connectionState !== 'failed') return;
       if (this.up) this.fail('left'); else if (this.hosting) this.again(); else this.fail('blocked');
     };
-    // One for what must arrive, in order; one for what is old news a moment later.
+    // One for what must arrive, in order; one for what is old news a moment later; one for big things, so that nothing waits for them.
     this.sure = pc.createDataChannel('sure', { negotiated: true, id: 0 });
     this.quick = pc.createDataChannel('quick', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
-    this.quick.binaryType = 'arraybuffer';
+    this.files = pc.createDataChannel('files', { negotiated: true, id: 2 });
+    this.quick.binaryType = this.files.binaryType = 'arraybuffer';
+    this.files.onmessage = ({ data }) => { if (typeof data !== 'string') { this.on.file?.(data); return; } let m; try { m = parse(data); } catch { return; } this.on.file?.(m); };
     for (const c of [this.sure, this.quick]) c.onopen = () => {
       if (this.up || pc !== this.pc || this.sure.readyState !== 'open' || this.quick.readyState !== 'open') return;
       this.up = true;
@@ -112,6 +114,14 @@ export class Link {
 
   send(m) { if (this.sure?.readyState === 'open') this.sure.send(JSON.stringify(m)); }
   sendFast(data) { if (this.quick?.readyState === 'open' && this.quick.bufferedAmount < 30000) this.quick.send(data instanceof ArrayBuffer ? data : JSON.stringify(data)); }
+
+  /** A piece of something big; it is done when there is room for the next. */
+  async sendFile(data) {
+    const c = this.files;
+    for (let i = 0; i < 1500 && !this.done && (c?.readyState === 'connecting' || c?.bufferedAmount > 200000); i++) await new Promise((ok) => { setTimeout(ok, 20); });
+    if (c?.readyState !== 'open') throw new Error('gone');
+    c.send(data);
+  }
 
   fail(why) { if (this.done) return; this.close(); this.on.close(why); }
   close() {
