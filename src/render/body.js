@@ -108,9 +108,9 @@ const HEAD = [
   [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0655, 0.009], [-0.072, 0.077, 0.06, 0.0145], [-0.086, 0.067, 0.0495, 0.0225], [-0.098, 0.057, 0.0385, 0.03], [-0.107, 0.048, 0.03, 0.035],
 ];
 export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
-/** The edge of the jaw, x metres in front of the ears: level under the chin, then straight up to the corner below the ear. */
-const CHIN = 0.07, CORNER = -0.014;
-const jaw = (x) => (x > CORNER ? -0.106 + 0.046 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.6 : Math.min(-0.03, -0.06 + (CORNER - x) * 1.1));
+/** The edge of the jaw, x metres in front of the ears: rising from the chin to the corner below the ear, then up behind it. */
+const CHIN = 0.076, CORNER = -0.012;
+const jaw = (x) => (x > CORNER ? -0.106 + 0.049 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.05 : Math.min(-0.03, -0.057 + (CORNER - x) * 1.5));
 const PROFILE = rowsOf(HEAD, 12);
 /** Not everyone has the same head: wider or narrower at the jaw and the cheeks, a longer or stronger chin, a broader nose. */
 export const HEADS = [
@@ -159,7 +159,7 @@ export const paintAcross = (t) => { const a = Math.abs(t); return 0.5 + Math.sig
 export const faceAngle = (z, y) => { const k = Math.min(1, Math.abs(z) / headAt(y)[1]); return Math.sign(z) * Math.asin(k ** (1 / BOXY)); };
 
 function head(shape = HEADS[0]) {
-  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) + (shape.cheek || 0) * hill(y + 0.013, 0.03)), v];
+  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) + (shape.cheek || 0) * hill(y + 0.013, 0.03) * step(-0.01, 0.035, x)), v];
   const ys = [], low = -0.024, down = 26, under = [0.03, 0.1, 0.28, 0.6, 1];
   for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
   for (let y = 0.048; y > low; y -= 0.0033) ys.push(y);
@@ -175,11 +175,11 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
     if (r < upper) return fit([...skull(ys[r], t, shape), v(ys[r])]);
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
-    const nx = 0.002 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.4 * step(0.3, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
+    const nx = -0.003 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.4 * step(0.3, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
     p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
     if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down];
-    return fit([p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.012 * i * i, p[2] + (nz - p[2]) * i, v(y)]);
+    return fit([p[0] + (nx - p[0]) * i, y - 0.0022 * Math.sin(Math.min(1, i * 3) * Math.PI / 2) + 0.016 * i * i, p[2] + (nz - p[2]) * i, v(y)]);
   });
 }
 function ear(side) {
@@ -191,7 +191,7 @@ function ear(side) {
 }
 
 /** Where the hair starts at angle `a` round the head: lower in the middle, back at the temples. Behind the ears it comes down between `nape` (how far round to the back). */
-export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.3, 0.75] }, a) {
+export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.18, 0.5] }, a) {
   const f = Math.sin(a); // 1 front, 0 sides, -1 back
   const line = f > 0 ? side + (front - 0.009 - side) * Math.min(1, f * 1.7) ** 1.5 : side + (back - side) * step(nape[0], nape[1], -f);
   return line + 0.008 * Math.exp(-(((f - 0.78) / 0.12) ** 2)) + (Math.sin(a * 31) + Math.sin(a * 47 + 1)) * 0.0011;
@@ -352,7 +352,7 @@ const PARTS = {
   sockTop: loft([[-0.05, 0.056, 0.0515, -0.002], [-0.056, 0.0605, 0.056, -0.003], [-0.09, 0.0625, 0.0565, -0.006], [-0.096, 0.058, 0.052, -0.006]], 18, 2),
   boot: boot(),
   sole: sole(),
-  neck: loft([[0.11, 0.048, 0.046, 0.0], [0.05, 0.049, 0.049, -0.002], [-0.01, 0.054, 0.058, -0.005], [-0.045, 0.058, 0.075, -0.009], [-0.075, 0.062, 0.1, -0.012]], 20, 3, [[0.038, 0.02, 0.028, 0.03, 0.005], [0.05, 0.035, 0, 0.012, 0.003]]),
+  neck: loft([[0.11, 0.042, 0.046, -0.006], [0.05, 0.044, 0.049, -0.007], [-0.01, 0.051, 0.058, -0.008], [-0.045, 0.058, 0.075, -0.009], [-0.075, 0.062, 0.1, -0.012]], 20, 3, [[0.032, 0.015, 0.028, 0.03, 0.004], [0.038, 0.025, 0, 0.012, 0.003]]),
 };
 export const BUN = new THREE.SphereGeometry(0.042, 12, 10);
 
