@@ -319,6 +319,7 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
 {
   const cost = (act) => { const { m, h, foe } = setup(); give(m, foe); h.pos.set(foe.pos.x + 1, 0, foe.pos.z); h.stamina = 0.9; h.tackleCd = 0; act(m, h); return 0.9 - h.stamina; };
   const stand = cost((m, h) => m.tackle(h)), slide = cost((m, h) => m.slideTackle(h));
+  check(Math.abs(cost((m, h) => { m.cage = true; m.tackle(h); }) * 3 - stand) < 1e-9 && Math.abs(cost((m, h) => { m.cage = true; m.slideTackle(h); }) * 3 - slide) < 1e-9, 'tackles should cost a third in the cage');
   const by = (role) => cost((m, h) => { h.role = role; m.tackle(h); });
   check(by('FWD') > by('MID') && by('MID') > by('DEF'), 'a tackle should take the most out of a striker');
   check(stand > 0.026 * 0.9 && slide > 0.026 * 1.4 && slide > stand, `tackles should cost more than sprinting: ${stand} ${slide}`);

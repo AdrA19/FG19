@@ -769,11 +769,10 @@ function handleEvents() {
       case 'goal': {
         audio.goal(hosts(e.team));
         const club = match.teams[e.team].club;
-        const who = e.scorer ? `${e.scorer.name} (${e.scorer.number})` : 'Own goal';
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
         toast(goalShout(match, e), 3);
-        $('hint').textContent = `${club.name} — ${who}`;
+        $('hint').textContent = e.scorer ? `${club.name} — ${e.scorer.name} (${e.scorer.number})` : `Own goal${e.by ? ` by ${e.by.name} (${match.teams[1 - e.team].club.short})` : ''}: it counts for ${club.name}`;
         hintHold = 3;
         break;
       }

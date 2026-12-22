@@ -38,6 +38,7 @@ const tmpB = new V3();
 const tmpC = new V3(), tmpD = new V3();
 const LEGS = [0.12, 0.13], CHEST = [0.14, 0.15], HEAD = [0, 0.13]; // half the width beyond the thickness, and that
 const LEG = 0.085, LIMBS = [0, 1].map(() => [new V3(), new V3(), new V3()]); // a keeper's legs, see Player.legs
+const CAGE_TACKLE = 1 / 3; // there is a tackle every few steps in there: each takes that much of the energy
 const TACKLE = 1.35; // how far a leg gets to the ball
 /** The point of the line a..b nearest to `p`, into `out`; returns how far along it is, 0..1. */
 function nearest(p, a, b, out) {
@@ -964,7 +965,7 @@ export class Match {
       return false;
     }
     if (o.team === p.team || o.holding) return false;
-    p.spend('tackle');
+    p.spend('tackle', this.cage ? CAGE_TACKLE : 1);
     if (d > TACKLE) return false;
     // Approaching from behind is harder and riskier.
     const of = dirFromYaw(o.yaw, tmpA);
@@ -986,6 +987,7 @@ export class Match {
 
   slideTackle(p) {
     if (!p.startSlide()) return false;
+    p.spend('slide', this.cage ? CAGE_TACKLE : 1);
     p.ai.slideTouched = false;
     p.ai.slideFouled = false;
     return true;
@@ -1190,15 +1192,18 @@ export class Match {
     t.score++;
     this.state = 'goal';
     this.stateTime = 0;
-    const scorer = this.ball.lastTouch && this.ball.lastTouch.team === teamId ? this.ball.lastTouch : null;
+    const last = this.ball.lastTouch, k = this.lastKick;
+    // In off the keeper or a defender: still the goal of whoever took the shot.
+    const shot = ['shot', 'header'].includes(k.kind) && k.player.team === teamId && this.time - k.time < 4 ? k.player : null;
+    const scorer = last?.team === teamId ? last : shot;
     this.countOnTarget(teamId);
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
     const f = this.fedBy, assist = scorer && f && f.player !== scorer && f.player.team === teamId && this.time - f.time < 10 ? f.name : null;
-    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, when: this.minuteText, name: this.ball.lastTouch?.name ?? null, assist });
+    this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, when: this.minuteText, name: (scorer || last)?.name ?? null, assist });
     if (scorer) scorer.goals++;
     this.goalCheck = goalReview(this, teamId, scorer);
-    this.emit('goal', { team: teamId, scorer, own: !scorer });
+    this.emit('goal', { team: teamId, scorer, own: !scorer, by: scorer || last });
   }
 
   // ----------------------------------------------------------- human helpers

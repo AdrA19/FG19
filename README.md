@@ -21,7 +21,7 @@ Plain static files, no build step, so it runs straight from **GitHub Pages**.
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina; so do tackles, a slide the most. Strikers tire more from both than midfielders and defenders) |
+| Shift | Sprint (drains stamina; so do tackles, a slide the most. Strikers tire more from both than midfielders and defenders, and tackles take little in the cage) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |

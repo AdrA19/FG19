@@ -243,7 +243,7 @@ export class Player {
     const f = this.facing;
     const sp = Math.max(this.vel.lenXZ(), 5) + 2.5;
     this.vel.set(f.x * sp, 0, f.z * sp);
-    this.slide = 0.75; this.spend('slide');
+    this.slide = 0.75;
     this.tackleCd = 1.4;
     return true;
   }

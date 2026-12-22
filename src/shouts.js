@@ -11,8 +11,9 @@ function pick(list) {
 
 /** A goal, just now: `team` scored, by `scorer` (null: an own goal). */
 export function goalShout(match, { team, scorer }) {
-  if (!scorer) return 'OWN GOAL!';
-  const short = match.teams[team].club.short, us = match.teams[team].score, them = match.teams[1 - team].score;
+  const short = match.teams[team].club.short;
+  if (!scorer) return `OWN GOAL! ${short} SCORE`;
+  const us = match.teams[team].score, them = match.teams[1 - team].score;
   const k = match.lastKick, own = k.player === scorer ? k : null, { y, z } = match.ball.pos;
   if (scorer.goals === 3) return 'HAT-TRICK!';
   if (team !== 0) return us === them ? `${short} LEVEL IT` : pick([`${short} SCORE`, `GOAL FOR ${short}`, 'OH NO!']);
