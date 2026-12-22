@@ -105,12 +105,12 @@ const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))
 const HEAD = [
   [0.13, 0.004, 0.004, -0.014], [0.1235, 0.045, 0.036, -0.014], [0.108, 0.074, 0.059, -0.014], [0.085, 0.093, 0.0725, -0.012],
   [0.055, 0.1025, 0.0785, -0.01], [0.02, 0.104, 0.0785, -0.008], [-0.01, 0.099, 0.0765, -0.004], [-0.03, 0.093, 0.0705, 0.001],
-  [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0655, 0.009], [-0.072, 0.077, 0.06, 0.0145], [-0.086, 0.067, 0.0495, 0.0225], [-0.098, 0.057, 0.0385, 0.03], [-0.107, 0.048, 0.03, 0.035],
+  [-0.048, 0.087, 0.0685, 0.006], [-0.06, 0.083, 0.0645, 0.008], [-0.072, 0.077, 0.0575, 0.0115], [-0.086, 0.067, 0.046, 0.0175], [-0.098, 0.057, 0.0345, 0.0225], [-0.107, 0.048, 0.027, 0.0245],
 ];
 export const HEAD_TOP = 0.13, HEAD_BOTTOM = -0.107;
 /** The edge of the jaw, x metres in front of the ears: rising from the chin to the corner below the ear, then nearly level to the back of the neck. */
-const CHIN = 0.076, CORNER = -0.012;
-const jaw = (x) => (x > CORNER ? -0.106 + 0.049 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 1.05 : Math.min(-0.051, -0.057 + (CORNER - x) * 0.5));
+const CHIN = 0.072, CORNER = -0.012;
+const jaw = (x) => (x > CORNER ? -0.102 + 0.053 * Math.min(1, Math.max(0, (CHIN - x) / (CHIN - CORNER))) ** 0.76 : Math.min(-0.045, -0.049 + (CORNER - x) * 0.5));
 const PROFILE = rowsOf(HEAD, 12);
 /** Not everyone has the same head: wider or narrower at the jaw and the cheeks, a longer or stronger chin, a broader nose. */
 export const HEADS = [
@@ -141,7 +141,7 @@ function relief(y, z, shape) {
   const wide = (6.5 + 4 * down ** 3) * (1 + (shape.nose || 0));
   return ridge * hill(s, wide) + at(-24, 11.5, 5.5, 5, 4.5) // nose, nostrils
     + at(10, 32, 11, 17, -5.5) + at(8, 31.5, 7, 11, 3.2) + at(27, 24, 7, 22, 2.6) // sockets, eyes, brow
-    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 6.5, 19, -2.6) + at(-90, 0, 14, 20, 3.8 + shape.chin * 0.45) // mouth, lips, the dip under them, a round chin
+    + at(-46, 0, 15, 24, 2.4) + at(-48, 5, 3.6, 13, 2.2) + at(-57.5, 0, 4.2, 13, 3) + at(-69, 0, 6.5, 19, -2.6) + at(-87, 0, 11, 16, 7.6 + shape.chin * 0.35) // mouth, lips, the dip under them, a round chin
     + at(-15, 50, 16, 19, 2.4) + at(-40, 44, 18, 18, 0.8); // cheekbones, and full cheeks below them
 }
 /** Point on the face at height y and angle t from straight ahead. */
