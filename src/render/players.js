@@ -6,9 +6,9 @@ import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 
-const SKINS = ['#e3ad87', '#cf9670', '#a86f4c', '#825439', '#d9a07a', '#6b442f', '#bb805a'];
+const SKINS = ['#bb805a', '#6b442f'];
 const HAIR = ['#1b130d', '#3b2414', '#5f4024', '#b98f4f', '#111111', '#6d3518', '#2a2a2a'];
-const DARK_SKINS = ['#a86f4c', '#825439', '#6b442f'], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
+const DARK_SKIN = SKINS[1], DARK_HAIR = ['#1b130d', '#111111', '#2a1a12'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -302,7 +302,7 @@ function kit({ player, club, isGK, seed, pick, shirtColor, shortsColor, socksCol
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.9, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.62);
-  const face = std({ map: faceTexture(skinColor, hairColor, DARK_SKINS.includes(skinColor) ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
+  const face = std({ map: faceTexture(skinColor, hairColor, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
   const hair = mat(hairColor, 0.78, { map: strandTexture(), vertexColors: false });
   const shirt = std({ map: shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
@@ -338,7 +338,7 @@ export class PlayerView {
     const shortsColor = isGK ? club.gk : club.shorts; // keepers are one colour from head to toe
     const socksColor = isGK ? club.gk : club.socks;
     const skinColor = pick(SKINS, 1.3);
-    const hairColor = pick(DARK_SKINS.includes(skinColor) ? DARK_HAIR : HAIR, 2.1);
+    const hairColor = pick(skinColor === DARK_SKIN ? DARK_HAIR : HAIR, 2.1);
     const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
     this.skinColor = skinColor;
     const look = { player, club, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };

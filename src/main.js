@@ -1375,7 +1375,7 @@ function syncScene(dt) {
   }
   // A throw-in through your own eyes: your hands on the ball.
   const mine = fps && h?.holding === 'over';
-  hands.update(world.ballMesh, blocky() === 'blocks', camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#cf9670', dt);
+  hands.update(world.ballMesh, blocky() === 'blocks', camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#bb805a', dt);
   world.ballMesh.visible = !mine;
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
