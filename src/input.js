@@ -12,7 +12,7 @@ export class Input {
     this.stick = { x: 0, y: 0, sprint: false }; // y up = forward
 
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+      if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
@@ -44,6 +44,7 @@ export class Input {
 
   releaseAll() {
     this.keys.clear(); this.mouse.buttons.clear();
+    this.dropped = true; // nobody let go of these on purpose: the controller must not kick
     this.stick.x = this.stick.y = 0; this.stick.sprint = false;
   }
 

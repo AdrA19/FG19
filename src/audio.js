@@ -118,6 +118,9 @@ export class Audio {
     s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + 5);
   }
 
+  /** Nobody in the stands while you're in the menus or paused. */
+  hush() { this.excite = 0; if (this.crowdGain) this.crowdGain.gain.value = 0; }
+
   update(dt, tension) {
     if (!this.crowdGain) return;
     this.excite = Math.max(0, this.excite - dt * 0.6);

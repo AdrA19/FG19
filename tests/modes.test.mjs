@@ -1,5 +1,6 @@
 // Cage football and practice mode.
 import { Match } from '../src/sim/match.js';
+import { V3 } from '../src/sim/vec.js';
 import { HALF_L, HALF_W, GOAL_W, CAGE_H, setArena } from '../src/sim/constants.js';
 
 let ok = true;
@@ -73,6 +74,41 @@ for (const opts of [{}, { arena: 'cage' }, { playerLock: true, position: 'CB' },
   m.setHuman(before); m.state = 'play'; m.restart = null; m.scoreGoal(0);
   for (let i = 0; i < 120 * 3.5; i++) m.update(DT);
   check(m.human === before, 'the other team’s kick-off should not switch you');
+}
+
+// Rules and numbers.
+{
+  const m = new Match({ humanTeam: null, seed: 1 });
+  const ahead = (type) => { // a forward far beyond the defence as the ball is played
+    m.beginRestart(type, 0, new V3(10, 0, HALF_W - 0.2)); m.stateTime = 1;
+    const fwd = m.teams[0].players.find((p) => p !== m.restart.taker && p.role === 'FWD');
+    for (const q of m.teams[1].players) if (q.role !== 'GK') q.pos.x = 5;
+    fwd.pos.set(30, 0, 10);
+    m.kick(m.restart.taker, { kind: type === 'throw' ? 'throw' : 'pass', power: 0.5, target: fwd.pos.clone(), receiver: fwd });
+    return m.offsideFlags.has(fwd);
+  };
+  check(!ahead('throw') && !ahead('corner'), 'no offside from a throw-in or corner');
+  check(ahead('freekick'), 'offside from a free kick');
+
+  // One shot, saved and then in: one on target.
+  m.state = 'play'; m.restart = null;
+  const s = m.teams[0].players[9], before = { ...m.stats[0] };
+  s.stun = s.noTouch = 0; m.ball.reset(s.pos.x + 0.4, s.pos.z); m.ball.owner = s;
+  check(m.kick(s, { kind: 'shot', power: 0.5, target: new V3(HALF_L, 1, 0) }), 'shot should be taken');
+  m.countOnTarget(0); m.countOnTarget(0); m.scoreGoal(0);
+  check(m.stats[0].shots === before.shots + 1 && m.stats[0].onTarget === before.onTarget + 1, 'a shot counts on target once');
+}
+
+// Lining up a curled pass must not change how the others read the ball.
+{
+  const read = (preview) => {
+    const m = new Match({ humanTeam: 0, seed: 1 }); m.state = 'play'; m.restart = null;
+    m.human.pos.set(0, 0, 0); m.ball.reset(0.5, 0);
+    if (preview) m.previewKick(m.human, { kind: 'pass', power: 0.5, target: new V3(20, 0, 0), curl: 1 }, []);
+    m.ball.vel.set(15, 0, 0); m.ball.spin.y = -20; m.tick = 99;
+    return m.predictBall(2, new V3()).z;
+  };
+  check(read(false) === read(true), 'a kick preview changed the prediction');
 }
 
 setArena('full');

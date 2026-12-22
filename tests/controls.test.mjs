@@ -134,6 +134,17 @@ for (const move of ['miss', 'slide']) {
   check(s.h.input.sprint && s.h.vel.lenXZ() > 6.5, `no sprint after ${move}: ${s.h.vel.lenXZ().toFixed(1)} m/s`);
 }
 
+// Pausing (or leaving the window) while charging does not kick the ball.
+{
+  const s = setup();
+  give(s.m, s.h); s.tick();
+  s.inp.press('KeyJ'); s.tick(10);
+  check(s.c.charge, 'should be charging');
+  s.inp.keys.clear(); s.inp.dropped = true; // what Input.releaseAll does
+  s.tick(5);
+  check(!s.c.charge && !s.c.buffered && s.m.ball.owner === s.h, 'pausing while charging kicked the ball');
+}
+
 // Holding the first button as they win the ball becomes Pressure, not a shot.
 {
   const s = setup();

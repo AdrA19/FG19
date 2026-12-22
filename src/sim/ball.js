@@ -37,8 +37,8 @@ export class Ball {
     this.pos = new V3(0, BALL_R, 0);
     this.prev = new V3(0, BALL_R, 0);
     this.vel = new V3();
-    this.spin = new V3();
-    this.grip = GRASS_GRIP; // how much sidespin bends it along the grass; set by each kick // angular velocity, rad/s (world axes)
+    this.spin = new V3(); // angular velocity, rad/s (world axes)
+    this.grip = GRASS_GRIP; // how much sidespin bends it along the grass; set by each kick
     this.owner = null; // player currently dribbling
     this.lastTouch = null; // last player to touch
     this.events = []; // 'bounce' | 'post' | 'net' | 'board' | 'cage', consumed by audio/match

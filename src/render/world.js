@@ -72,9 +72,7 @@ function pitchTexture(renderer) {
 }
 
 // Seated fans: rows of heads and shoulders in mixed colours over seats.
-function crowdTexture(homeColor, awayColor) {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
+function paintCrowd(c, homeColor, awayColor) {
   const g = c.getContext('2d');
   g.fillStyle = '#15181f'; g.fillRect(0, 0, 1024, 512);
   const cols = [homeColor, homeColor, homeColor, awayColor, '#e6e6e6', '#2a2a2a', '#3d5a80', '#8d99ae', '#f2c230', '#7a4f2b'];
@@ -93,6 +91,11 @@ function crowdTexture(homeColor, awayColor) {
       if (Math.random() < 0.15) { g.fillStyle = cols[Math.floor(Math.random() * 3)]; g.fillRect(jx - 2, jy - 3, 3, 6); } // scarf / raised arm
     }
   }
+}
+function crowdTexture(homeColor, awayColor) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  paintCrowd(c, homeColor, awayColor);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -230,6 +233,7 @@ function buildStadium(scene, renderer, clubs) {
   // Stands
   const crowd = crowdTexture(clubs ? clubs[0].shirt : '#1f5fd6', clubs ? clubs[1].shirt : '#d62b2b');
   const crowdMats = [];
+  let dressed = clubs && clubs[0].shirt + clubs[1].shirt;
   const standMat = new THREE.MeshStandardMaterial({ map: crowd, roughness: 1 });
   const concrete = new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 1 });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#20242c', roughness: 0.8, side: THREE.DoubleSide });
@@ -310,6 +314,14 @@ function buildStadium(scene, renderer, clubs) {
 
   return {
     crowdMats,
+    /** Dress the crowd in the colours of the two clubs playing. */
+    setClubs([home, away]) {
+      const key = home.shirt + away.shirt;
+      if (key === dressed) return;
+      dressed = key;
+      paintCrowd(crowd.image, home.shirt, away.shirt);
+      for (const mtl of crowdMats) mtl.map.needsUpdate = true;
+    },
     setDay(day) {
       for (const mt of boardMats) mt.emissiveIntensity = day ? 0.05 : 0.35;
       for (const g of glows) g.visible = !day;
@@ -504,5 +516,5 @@ export function buildWorld(renderer, clubs = null) {
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: venue.crowdMats || [], setDay, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: venue.crowdMats || [], setClubs: venue.setClubs, setDay, skyTime: skyMat.uniforms.time };
 }

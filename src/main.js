@@ -156,6 +156,7 @@ function startDemo() {
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
   for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  world.setClubs?.(clubs);
   makeViews();
   camState.pos.copy(demoCamera());
 }
@@ -192,6 +193,7 @@ function startMatch(forLeague = false) {
     tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
   });
   running = true;
+  world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
   replay = new Replay(match); goalAt = null;
@@ -217,11 +219,11 @@ const board = () => (boardFlip ? [match.teams[1], match.teams[0]] : match.teams)
 const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.score} - ${b.score} ${b.club.short}`; };
 
 function setPaused(on) {
-  if (!running) return;
+  if (!running || (on && match.state === 'fulltime')) return;
   paused = on;
   input.releaseAll();
   $('pause').classList.toggle('hidden', !on);
-  if (on) { input.unlock(); $('pause-settings').append($('settings-form')); syncSettings(); }
+  if (on) { audio.hush(); input.unlock(); $('pause-settings').append($('settings-form')); syncSettings(); }
   else if (viewMode === 'fps') input.lock();
 }
 
@@ -236,12 +238,13 @@ function applySwitching() {
   document.body.classList.toggle('pro', settings.switching === 'off');
 }
 function toggleTactics(on) {
-  if (!running) return;
+  if (!running || (on && match.state === 'fulltime')) return;
   tacticsOpen = on;
   input.releaseAll();
   $('tactics').classList.toggle('hidden', !on);
   if (on) {
     paused = true;
+    audio.hush();
     input.unlock();
     $('tactics-score').textContent = `${scoreLine()} · ${match.minute}'`;
     renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, (patch) => {
@@ -257,6 +260,7 @@ function toggleTactics(on) {
 
 addEventListener('keydown', (e) => {
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
+  if (e.repeat) return; // a key held down is one press
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
   if (replay.on) { // the match is standing still: only these keys mean anything
@@ -295,7 +299,9 @@ canvas.addEventListener('click', () => { if (running && !paused && viewMode === 
 /** Leave the match (if any) and open a screen of the menu. */
 function show(screen) {
   const fresh = running || !demo;
-  running = paused = false;
+  running = paused = tacticsOpen = false;
+  $('tactics').classList.add('hidden');
+  audio.hush();
   if (replay) replay.on = false;
   document.body.classList.remove('replaying');
   leagueGame = false;

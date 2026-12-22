@@ -50,10 +50,10 @@ export class HumanController {
   slotHit(i) { const s = SLOTS[i]; return this.input.btnHit(s.btn) || s.keys.some((k) => this.input.hit(k)); }
   slotDown(i) { const s = SLOTS[i]; return this.input.btn(s.btn) || s.keys.some((k) => this.input.down(k)); }
 
-  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
   /** What the three buttons do right now. */
   get actions() { return this.context === 'support' && this.m.opts.playerLock ? SOLO_SUPPORT : ACTIONS[this.context]; }
 
+  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
   readContext(h) {
     const m = this.m, b = m.ball, o = b.owner;
     if (m.state === 'restart' && m.restart) {
@@ -128,6 +128,8 @@ export class HumanController {
     const m = this.m;
     const inp = this.input;
     const h = m.human;
+    // Paused, or the window lost focus: that is not letting go of a kick.
+    if (inp.dropped) { inp.dropped = false; this.charge = this.press = this.held = null; }
     if (!h) return;
 
     this.takeOver();

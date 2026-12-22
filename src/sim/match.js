@@ -62,6 +62,7 @@ export class Match {
       club: this.opts.clubs ? this.opts.clubs[id] : null,
       attackDir: id === 0 ? 1 : -1,
       score: 0,
+      plan: this.opts.tactics?.[id] || null, // what an AI side goes back to when level
       players: [],
       tactics: Object.assign(defaultTactics(), this.opts.tactics ? this.opts.tactics[id] : null),
       wonAt: -10,
@@ -109,7 +110,7 @@ export class Match {
       this.pathTick = this.tick;
       if (!this.path) { this.path = []; for (let i = 0; i <= 30; i++) this.path.push(new V3()); }
       const sim = this.pathBall || (this.pathBall = new Ball());
-      sim.pos.copy(this.ball.pos); sim.prev.copy(this.ball.pos); sim.vel.copy(this.ball.vel); sim.spin.copy(this.ball.spin);
+      sim.pos.copy(this.ball.pos); sim.prev.copy(this.ball.pos); sim.vel.copy(this.ball.vel); sim.spin.copy(this.ball.spin); sim.grip = this.ball.grip;
       this.path[0].copy(sim.pos);
       for (let i = 1; i <= 30; i++) { sim.step(0.05); sim.step(0.05); this.path[i].copy(sim.pos); }
       sim.events.length = 0;
@@ -385,10 +386,7 @@ export class Match {
 
   // ----------------------------------------------------------- ball control
 
-  // Touch-based ball control. Nobody is glued to the ball: a dribbler knocks
-  // it ahead with discrete touches and it rolls freely in between, so it can
-  // be overrun, mistimed, or nicked by anyone who gets a foot to it first.
-  // `ball.owner` only records who is dribbling (for the AI and the HUD).
+  // `ball.owner` has it at their feet (or in hand); otherwise the closest foot gets it.
   controlBall(dt) {
     const b = this.ball;
     const o = b.owner;
@@ -695,8 +693,9 @@ export class Match {
     p.kickKind = header ? 'header' : kind;
     p.kickSide = this.rng() < 0.75 ? 1 : -1;
     this.touch(p);
-    this.snapshotOffside(p);
-    this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed };
+    if (isRestart && ['throw', 'corner', 'goalkick'].includes(this.restart.type)) this.offsideFlags.clear(); // never offside from these
+    else this.snapshotOffside(p);
+    this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot' };
     this.passTarget = spec.receiver || null;
     if (kind === 'shot') {
       this.stats[p.team].shots++;
@@ -829,7 +828,7 @@ export class Match {
             b.spin.set(0, 0, 0);
             this.emit('save', { player: gk, caught: false });
           }
-          if (this.lastKick.kind === 'shot' && this.lastKick.player && this.lastKick.player.team !== gk.team) this.stats[1 - gk.team].onTarget++;
+          this.countOnTarget(1 - gk.team);
         }
       }
     }
@@ -894,13 +893,21 @@ export class Match {
     }
   }
 
+  /** The last kick was a shot by this team and went in or had to be saved: counts once. */
+  countOnTarget(teamId) {
+    const k = this.lastKick;
+    if (!k.shot || k.player.team !== teamId) return;
+    k.shot = false;
+    this.stats[teamId].onTarget++;
+  }
+
   scoreGoal(teamId) {
     const t = this.teams[teamId];
     t.score++;
     this.state = 'goal';
     this.stateTime = 0;
     const scorer = this.ball.lastTouch && this.ball.lastTouch.team === teamId ? this.ball.lastTouch : null;
-    if (this.lastKick.kind === 'shot' && this.lastKick.player && this.lastKick.player.team === teamId) this.stats[teamId].onTarget++;
+    this.countOnTarget(teamId);
     for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
     this.goals.push({ team: teamId, index: scorer ? scorer.index : null, minute: this.minute });
