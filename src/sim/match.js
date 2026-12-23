@@ -1,7 +1,7 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE, TRIP_TIME, DIVE_TIME, fullStamina } from './player.js';
-import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
+import { cageSquad, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
@@ -22,7 +22,6 @@ const DIFFICULTY = {
 };
 
 const FLICK = 4.5; // m/s upwards: about waist high, a second in the air
-export const CAGE_NUMBERS = [1, 4, 8, 7, 9];
 // Who takes part in practice (squad indices), by arena. Yours, then theirs.
 const PRACTICE_SQUADS = {
   full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
@@ -46,6 +45,7 @@ const tmpB = new V3();
 const tmpC = new V3(), tmpD = new V3();
 const LEGS = [0.12, 0.13], CHEST = [0.14, 0.15], HEAD = [0, 0.13]; // half the width beyond the thickness, and that
 const LEG = 0.085, LIMBS = [0, 1].map(() => [new V3(), new V3(), new V3()]); // a keeper's legs, see Player.legs
+const CAGE_TIRE = 1.4, CAGE_PANT = 2.4; // short sprints and no throw-ins to get your breath back
 const CAGE_TACKLE = 1 / 3; // there is a tackle every few steps in there: each takes that much of the energy
 const TACKLE = 1.35; // how far a leg gets to the ball
 /** The point of the line a..b nearest to `p`, into `out`; returns how far along it is, 0..1. */
@@ -118,20 +118,20 @@ export class Match {
       const names = known < 0 ? null : squadNames(known), numbers = squadNumbers(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
+      const cage = this.cage && cageSquad(stars);
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
-        if (picked && !picked.includes(i)) return;
+        if (picked && !picked.includes(i) && !(cage && stars.includes(cage.five[i]))) return;
         const attrs = makeAttrs(positionName({ role: slot.role, home: slot }, this.cage), this.rng, quality);
         if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
-        const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
-        const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
-        const at = SHIRT_NUMBERS.indexOf(number);
+        const at = cage ? cage.five[i] : i, name = names ? names[at] : makeName(this.rng);
         const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
-        if (!this.opts.practice) p.tire = 0.8 / (2 * this.opts.halfSeconds);
+        if (!this.opts.practice) p.tire = (this.cage ? CAGE_TIRE : 0.8) / (2 * this.opts.halfSeconds);
+        if (this.cage && !this.opts.practice) p.pant = CAGE_PANT;
         team.players.push(p);
         this.players.push(p);
       });
-      if (!picked) team.bench = makeBench(this, team, quality, names, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
+      if (!picked) team.bench = makeBench(this, team, quality, names, cage?.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);

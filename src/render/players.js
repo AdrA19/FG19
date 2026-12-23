@@ -488,8 +488,8 @@ export class PlayerView {
       const slots = kit(look);
       this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
       const head = person.face;
-      this.upper = skinnedMesh(upperWith(head), UPPER_SLOTS.map((n) => slots[n]));
-      this.far = [farUpper(head), farLower(), style.far];
+      this.upper = skinnedMesh(upperWith(head, !!style.bald), UPPER_SLOTS.map((n) => slots[n]));
+      this.far = [farUpper(head, !!style.bald), farLower(), style.far];
       this.hair = style.geo ? new THREE.Mesh(style.geo, slots.hair) : new THREE.Group();
       this.hair.receiveShadow = true;
     }

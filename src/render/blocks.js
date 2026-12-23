@@ -392,8 +392,11 @@ const ROUND_HAIR = [
   [...oneCap, ...tufts(() => bean(0.085, 0.3, 0.085), around(0.115, 0.0, 122, 150, 180))],
 ];
 const ROUND = [roundUpper, skinned(roundLower, LOWER_SLOTS), ROUND_HAIR, []];
+/** With no hair on top the head is lower, or the forehead would be huge: the chin stays where it is. */
+const bare = ([slot, geo, bone, w, [x, y, z]]) => { const g = geo.clone().scale(1, 0.83, 1); geo.computeBoundingBox(); return [slot, g, bone, w, [x, y + geo.boundingBox.min.y * 0.17, z]]; };
+const isSkull = ([slot, , bone, , at]) => slot === 'skin' && bone === 'head' && at[0] === 0;
 /** Head, chest and arms with that hair, made the first time somebody has it. */
-const upperOf = (kind, hair) => (kind[3][hair] ||= skinned([...kind[0], ...kind[2][hair]], UPPER_SLOTS));
+const upperOf = (kind, hair) => (kind[3][hair] ||= skinned([...(kind[2][hair].length ? kind[0] : kind[0].map((p) => (isSkull(p) ? bare(p) : p))), ...kind[2][hair]], UPPER_SLOTS));
 /** One shape for the shadow of everybody in these. */
 export const blockCaster = (round) => (casters[round] ||= caster([upperOf(round ? ROUND : BLOCKS, 0), (round ? ROUND : BLOCKS)[1]], 0.05));
 const casters = {};

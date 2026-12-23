@@ -44,6 +44,7 @@ export class Player {
     this.fit = 1; // legs left: drains over the match and caps stamina
     this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
+    this.pant = 1; // how hard sprinting is: more in the cage
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
     this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, curl: 0.75, dribble: 0.75, control: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
 
@@ -175,8 +176,8 @@ export class Player {
     // Stamina
     const sp = v.lenXZ();
     // What it costs goes by position. The stamina stat is how much you have and how fast it comes back: slower on the run, and slower the longer the match.
-    if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.spend('sprint', dt);
-    else this.stamina += dt * (sp < 2 || this.winded ? 0.055 : 0.016 * this.fit) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
+    if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.spend('sprint', dt * this.pant);
+    else this.stamina += dt * (this.winded ? 0.055 : (sp < 2 ? 0.055 : 0.016 * this.fit) / this.pant) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
 

@@ -1,7 +1,7 @@
 // The bench: substitutions, swapping positions and covering for a sent-off
 // player. The people change, the slots stay: a Player object is a place on the
 // pitch, and who fills it is the handful of fields below.
-import { CAGE_BENCH, BENCH, SQUAD_NUMBERS, makeAttrs, makeName, squadNumbers } from './teams.js';
+import { BENCH, SQUAD_NUMBERS, makeAttrs, makeName, squadNumbers } from './teams.js';
 import { makeRng } from './vec.js';
 import { ROLE, fullStamina } from './player.js';
 
@@ -12,11 +12,11 @@ const AI_SUBS = 3;
 const ROLE_OF = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID' };
 const roleOf = (pos) => ROLE_OF[pos] || 'FWD';
 
-export function makeBench(m, team, quality, names, keeper) {
+export function makeBench(m, team, quality, names, list, keeper) {
   const rng = makeRng(m.opts.seed * 31 + team.id + 5); // its own dice: the match plays the same with or without a bench
   for (let i = 0; i < 8; i++) rng();
   const numbers = squadNumbers(team.club?.id ?? -1);
-  return (m.cage ? CAGE_BENCH : BENCH).map(([pos, number]) => {
+  return (list || BENCH).map(([pos, number]) => {
     const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
     if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
     return { name: names ? names[squad] : makeName(rng), number: numbers[squad], squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, goals: 0, hurt: null, hurtFor: 0 };

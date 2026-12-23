@@ -1,5 +1,5 @@
 // Cage football and practice mode.
-import { CLUBS } from '../src/sim/teams.js';
+import { CLUBS, SQUAD_NUMBERS } from '../src/sim/teams.js';
 import { beatTheBest, cleanStars, notYet } from '../src/sim/stars.js';
 import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
@@ -158,5 +158,16 @@ for (const arena of ['full', 'cage']) {
 }
 
 setArena('full');
+// Your 99 players come along into the cage, in a place that suits them.
+{
+  const five = (stars) => new Match({ humanTeam: 0, seed: 1, arena: 'cage', stars, clubs: [CLUBS[1], CLUBS[2]] }).teams[0], say = (what) => { console.error(what); process.exit(1); };
+  const all = Array.from({ length: SQUAD_NUMBERS.length }, (_, i) => i);
+  for (const s of all) { const p = five([s]).players.find((q) => q.squad === s); if (!p || p.attrs.shot !== 0.99) say(`your 99 player ${s} is not in the cage`); if ((p.role === 'GK') !== (s === 0 || s === 11)) say(`99 player ${s} plays as ${p.role}`); }
+  for (const s of all) if (!new Match({ humanTeam: 0, seed: 1, arena: 'cage', practice: 'keeper', stars: [s], clubs: [CLUBS[1], CLUBS[2]] }).teams[0].players.some((q) => q.squad === s)) say(`your 99 player ${s} is not in cage practice`);
+  const many = five(all), on = [...many.players, ...many.bench].map((p) => p.squad);
+  if (many.players.length !== 5 || new Set(on).size !== on.length || on.length !== all.length) say(`a cage full of 99 players: ${on}`);
+  if (five([]).players.map((p) => p.squad).join() !== '0,2,5,8,9') say('the usual five changed');
+  console.log('99 players in the cage ok');
+}
 if (!ok) process.exit(1);
 console.log('modes ok');

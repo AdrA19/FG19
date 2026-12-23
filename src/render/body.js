@@ -158,8 +158,16 @@ export const paintAcross = (t) => { const a = Math.abs(t); return 0.5 + Math.sig
 /** The angle at which the head is z metres wide, at height y. */
 export const faceAngle = (z, y) => { const k = Math.min(1, Math.abs(z) / headAt(y)[1]); return Math.sign(z) * Math.asin(k ** (1 / BOXY)); };
 
-function head(shape = HEADS[0]) {
-  const fit = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) * step(-0.04, 0.02, x) + (shape.cheek || 0) * hill(y + 0.013, 0.03) * step(-0.01, 0.035, x)), v];
+/** Hair needs a high skull under it. With nothing on top the forehead would be huge: lower, and less of it at the back. */
+function bare([x, y, z, v]) {
+  const d = Math.max(0, y - 0.024);
+  const k = 0.14 * step(-0.005, 0.135, y); // and round on top
+  return [x * (1 - k - (x < 0 ? 0.08 * step(-0.05, 0.03, y) : 0)), y - (0.3 * d * d) / (d + 0.018), z * (1 - k), v];
+}
+
+function head(shape = HEADS[0], bald = false) {
+  const normal = ([x, y, z, v]) => [x, y + Math.min(0, y + 0.045) * shape.long, z * (1 + shape.jaw * step(-0.02, -0.065, y) * step(-0.04, 0.02, x) + (shape.cheek || 0) * hill(y + 0.013, 0.03) * step(-0.01, 0.035, x)), v];
+  const fit = bald ? (p) => bare(normal(p)) : normal;
   const ys = [], low = -0.024, down = 26, under = [0.03, 0.1, 0.28, 0.6, 1];
   for (let i = 0; i < 12; i++) ys.push(0.13 - 0.082 * (i / 12) ** 1.8);
   for (let y = 0.048; y > low; y -= 0.0033) ys.push(y);
@@ -670,11 +678,12 @@ export const UPPER_SLOTS = ['shirt', 'sleeve', 'cuff', 'trim', 'arm', 'hand', 's
 export const LOWER_SLOTS = ['shorts', 'pelvis', 'skin', 'socks', 'sockTop', 'boots', 'sole'];
 const uppers = [];
 /** The upper body with one of the HEADS on it. */
-export const upperWith = (i) => (uppers[i] ||= skinned([...upper, ['face', head(HEADS[i]), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
+/** Everything from the waist up with face `i`; on a bald head there is less skull. */
+export const upperWith = (i, bald = false) => (uppers[i + (bald ? HEADS.length : 0)] ||= skinned([...upper, ['face', head(HEADS[i], bald), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
 export const LOWER = skinned(lower, LOWER_SLOTS);
 // From further away: a tenth of it, and without the smallest parts.
 const smallest = (slots) => ['cuff', 'strap', 'sockTop', 'sole'].map((s) => slots.indexOf(s)).filter((i) => i >= 0), farUppers = [];
-export const farUpper = (i) => (farUppers[i] ||= simpler(upperWith(i), 0.02, smallest(UPPER_SLOTS)));
+export const farUpper = (i, bald = false) => (farUppers[i + (bald ? HEADS.length : 0)] ||= simpler(upperWith(i, bald), 0.02, smallest(UPPER_SLOTS)));
 let farLowerGeo, bodyCaster;
 export const farLower = () => (farLowerGeo ||= simpler(LOWER, 0.024, smallest(LOWER_SLOTS)));
 export const casterGeo = () => (bodyCaster ||= caster([upperWith(0), LOWER], 0.045));

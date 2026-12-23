@@ -756,10 +756,10 @@ let planCage = settings.mode === 'cage'; // which team the Game plan screen show
 function drawPlan() {
   const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
   const club = CLUBS[settings.home] || CLUBS[0];
-  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage), benchOf(club), planCage));
+  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, starsOf(club.id)), benchOf(club), planCage));
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
-  renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage);
+  renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage, starsOf(club.id));
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 /** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
@@ -1119,7 +1119,7 @@ function drawPositions() {
   if (settings.switching !== 'off') return;
   const cage = running ? match.cage : arenaFor() === 'cage';
   const club = running ? match.teams[0].club : CLUBS[settings.home] || CLUBS[0];
-  const players = running ? match.teams[0].players : lineUp(planFor(cage), club, cage);
+  const players = running ? match.teams[0].players : lineUp(planFor(cage), club, cage, starsOf(club.id));
   const mine = playerAt(players, settings.position, cage, settings.spot);
   if (mine) drawStats($('position-stats'), mine.attrs || (starsOf(club.id).includes(mine.squad) ? starAttrs() : null) || typicalAttrs(positionName(mine, cage), club));
   renderChoice($('positions'), players, {

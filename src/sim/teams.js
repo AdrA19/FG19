@@ -113,6 +113,27 @@ export const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
 export const BENCH = [['GK', 12], ['CB', 13], ['LB', 14], ['CDM', 15], ['CM', 16], ['RW', 17], ['ST', 18]];
 export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
 export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
+/** Where everyone in the squad plays, in the same order. */
+const NATURAL = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW', ...BENCH.map(([pos]) => pos)];
+const sort = (squad) => (NATURAL[squad] === 'GK' ? 'GK' : /B$/.test(NATURAL[squad]) ? 'DEF' : /M$/.test(NATURAL[squad]) ? 'MID' : 'FWD');
+/**
+ * The five for the cage and their bench, as places in the squad. Your 99
+ * players always come along: in their own place, or in another one that is
+ * free of 99 players, and whoever makes way for them sits on the bench.
+ */
+export function cageSquad(stars = []) {
+  const five = [1, 4, 8, 7, 9].map((n) => SHIRT_NUMBERS.indexOf(n)), slots = five.map(sort), bench = CAGE_BENCH.map(([, n]) => SQUAD_NUMBERS.indexOf(n));
+  const left = stars.filter((s) => !five.includes(s));
+  for (const own of [true, false]) for (const s of [...left]) {
+    const i = five.findIndex((q, at) => !stars.includes(q) && (own || slots[at] === 'GK' || sort(s) === 'GK' ? slots[at] === sort(s) : true));
+    if (i < 0) continue;
+    left.splice(left.indexOf(s), 1);
+    if (bench.includes(s)) bench.splice(bench.indexOf(s), 1);
+    bench.push(five[i]); five[i] = s;
+  }
+  for (const s of left) if (!bench.includes(s)) bench.push(s);
+  return { five, bench: bench.map((s) => [NATURAL[s], SQUAD_NUMBERS[s]]) };
+}
 
 // Names by league: British, Spanish, or both. [initials, surnames]
 const BRITISH = ['ABCDEFGHIJKLMNORSTW', ['Abbott', 'Ainsworth', 'Ashdown', 'Barlow', 'Bexley', 'Birtles', 'Braithwaite', 'Calloway', 'Cartwright', 'Chadwick', 'Copeland', 'Crompton', 'Dalton', 'Draycott', 'Dunmore', 'Eastwood', 'Ellery', 'Farnham', 'Fenwick', 'Garside', 'Gilchrist', 'Greenhalgh', 'Hadley', 'Hargreave', 'Haworth', 'Hollis', 'Ingham', 'Jessop', 'Kershaw', 'Kirkby', 'Langley', 'Lennox', 'Lockwood', 'Macrae', 'Marlow', 'Merrick', 'Nesbitt', 'Norcott', 'Oakes', 'Ormerod', 'Penhale', 'Pickering', 'Prescott', 'Quigley', 'Radley', 'Rowntree', 'Selby', 'Sheldon', 'Standish', 'Thorne', 'Tranter', 'Tully', 'Upton', 'Wainwright', 'Wetherby', 'Whitlock', 'Winslow', 'Wyndham', 'Yardley']];
