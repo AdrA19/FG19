@@ -32,6 +32,15 @@ export class Link {
     this.signal(`${this.to}-${random(8)}`, () => this.call(), () => this.fail('service'));
   }
 
+  /** A place where strangers meet: the first one there waits, whoever finds it taken goes in. `hosting` says which you are. */
+  meet(place) {
+    this.brief = this.hosting = true;
+    this.signal(place, () => this.on.code(place), () => {
+      this.hosting = false; this.to = place; this.talk = `dc_${random(10)}`;
+      this.signal(`${place}-${random(8)}`, () => this.call().catch(() => this.fail('blocked')), () => this.fail('service'));
+    });
+  }
+
   /** Say hello to the server under a name. */
   signal(id, ready, taken) {
     let ws;
@@ -47,8 +56,9 @@ export class Link {
       if (m.type === 'OPEN') { clearTimeout(this.timer); ready(); }
       else if (m.type === 'ID-TAKEN') { this.ws = null; ws.close(); taken(); }
       else if (m.type === 'ERROR') this.fail('service');
-      else if (m.type === 'EXPIRE') { if (!this.hosting) this.fail('code'); }
-      else if (m.type === 'LEAVE') { if (m.src === this.to && !this.up && this.hosting) this.again(); }
+      else if (m.type === 'EXPIRE' && !this.hosting) this.fail('code');
+      // Gone before you got through. (Once connected they are done with the server, which looks the same.)
+      else if (m.type === 'EXPIRE' || m.type === 'LEAVE') { if (m.src === this.to && this.pc && !this.up && this.pc.connectionState !== 'connected') { if (this.hosting) this.again(); else this.fail('code'); } }
       else this.heard(m).catch(() => { if (!this.hosting) this.fail('blocked'); else this.again(); });
     };
   }
@@ -68,6 +78,7 @@ export class Link {
     this.sure = pc.createDataChannel('sure', { negotiated: true, id: 0 });
     this.quick = pc.createDataChannel('quick', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.files = pc.createDataChannel('files', { negotiated: true, id: 2 });
+    const early = []; // said before both lines were open
     this.quick.binaryType = this.files.binaryType = 'arraybuffer';
     this.files.onmessage = ({ data }) => { if (typeof data !== 'string') { this.on.file?.(data); return; } let m; try { m = parse(data); } catch { return; } this.on.file?.(m); };
     for (const c of [this.sure, this.quick]) c.onopen = () => {
@@ -76,9 +87,10 @@ export class Link {
       clearTimeout(this.timer); clearInterval(this.beat);
       this.ws?.close(); this.ws = null;
       this.on.open();
+      for (const m of early.splice(0)) this.on.message(m);
     };
     this.sure.onclose = () => { if (this.up && pc === this.pc) this.fail('left'); };
-    this.sure.onmessage = ({ data }) => { let m; try { m = parse(data); } catch { return; } if (m && typeof m === 'object') this.on.message(m); };
+    this.sure.onmessage = ({ data }) => { let m; try { m = parse(data); } catch { return; } if (!m || typeof m !== 'object' || pc !== this.pc) return; if (this.up) this.on.message(m); else early.push(m); };
     this.quick.onmessage = ({ data }) => { if (typeof data !== 'string') { this.on.fast(data); return; } let m; try { m = parse(data); } catch { return; } this.on.fast(m); };
     return pc;
   }
@@ -87,22 +99,25 @@ export class Link {
 
   async call() {
     const pc = this.peer();
-    this.timer = setTimeout(() => this.fail('blocked'), 25000);
+    this.timer = setTimeout(() => this.fail(this.brief ? 'code' : 'blocked'), this.brief ? 6000 : 25000); // a stranger answers at once, or isn't there
     await pc.setLocalDescription(await pc.createOffer());
     this.pass('OFFER', { sdp: { type: 'offer', sdp: pc.localDescription.sdp }, label: this.talk, reliable: true, serialization: 'raw', browser: 'chrome' });
   }
   async heard({ type, src, payload }) {
+    if (!payload) return;
     if (type === 'OFFER' && this.hosting) {
       if (this.pc) { this.pass('CANDIDATE', { candidate: { candidate: 'full', sdpMid: '0' } }, src, String(payload.connectionId)); return; } // someone is coming in already
       this.to = src; this.talk = String(payload.connectionId);
       const pc = this.peer();
-      this.timer = setTimeout(() => { if (!this.up) this.again(); }, 25000);
+      this.timer = setTimeout(() => { if (!this.up) this.again(); }, this.brief ? 15000 : 25000);
       await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp.sdp });
       await this.candidates();
+      if (pc !== this.pc) return; // gone again
       await pc.setLocalDescription(await pc.createAnswer());
+      if (pc !== this.pc) return;
       this.pass('ANSWER', { sdp: { type: 'answer', sdp: pc.localDescription.sdp }, browser: 'chrome' });
     } else if (src !== this.to || !this.pc) return;
-    else if (type === 'ANSWER') { await this.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp.sdp }); await this.candidates(); }
+    else if (type === 'ANSWER') { if (this.brief && !this.up) { clearTimeout(this.timer); this.timer = setTimeout(() => this.fail('blocked'), 15000); } await this.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp.sdp }); await this.candidates(); }
     else if (type === 'CANDIDATE' && payload.candidate?.candidate === 'full') this.fail('full');
     else if (type === 'CANDIDATE') { this.waiting.push(payload.candidate); await this.candidates(); }
   }
@@ -127,6 +142,7 @@ export class Link {
   close() {
     this.done = true;
     clearTimeout(this.timer); clearInterval(this.beat);
+    if (this.pc && !this.up) this.pass('LEAVE', {}); // so that they don't wait for you
     const { ws, pc } = this;
     this.ws = this.pc = null;
     ws?.close();

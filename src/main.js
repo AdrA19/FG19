@@ -23,16 +23,17 @@ import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, file
 import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm, takersFrom } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp, benchOf } from './squadUI.js';
-import { newCup, nextCup, isCup, myTie, playCupRound, champion } from './sim/cup.js';
+import { newCup, nextCup, isCup, myTie, playCupRound, champion, cupPlace } from './sim/cup.js';
 import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, forSale, answer, release, renew, upgrade, find, valueOf, CAREER_LEAGUES } from './sim/career.js';
-import { careerScreen, careerView } from './careerUI.js';
+import { careerScreen, careerTile, careerView } from './careerUI.js';
+import { COMPETITIONS, LEAGUE_KEYS, addMedal, allMedals, medalLine } from './medals.js';
 import { crest } from './crest.js';
 import { Online } from './net/online.js';
-import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
+import { onlineScreen, passed, pauseLine, WHY } from './onlineUI.js';
 import { statRow, bigCard } from './cards.js';
 import { cleanStars, notYet, starAttrs, starsFor } from './sim/stars.js';
 import { Portraits } from './render/portraits.js';
@@ -140,6 +141,19 @@ openCup(settings.cup === 'cage' ? 'cage' : 'full');
   for (const key of Object.values(CUP_KEYS)) try { const c = JSON.parse(localStorage.getItem(key)); if (isCup(c) && c.round > 0) before.push(c.club); } catch { /* none */ }
   for (const id of before) if (!starsOf(id).length) { settings.stars[id] = [Math.floor(Math.random() * SQUAD_NUMBERS.length)]; saveSettings(); }
 }
+// What you won before there were medals.
+if (!settings.profile.medals) {
+  const { profile } = settings, had = profile.medals = {}, give = (key, place, n = 1) => { for (let i = 0; i < Math.min(n, 999); i++) addMedal(had, key, place); };
+  for (const l of Object.values(seasons)) give(LEAGUE_KEYS[CLUBS[l.club].league], 1, l.titles);
+  for (const c of Object.values(careers)) for (const { place } of c.past) give(LEAGUE_KEYS[CLUBS[c.l.club].league], place);
+  for (const [kind, key] of Object.entries(CUP_KEYS)) try { const c = JSON.parse(localStorage.getItem(key)); if (isCup(c)) give(kind, 1, c.wins); } catch { /* none */ }
+  saveSettings();
+}
+let medal = null; // { key, place }: just won, for the full-time screen
+/** The competition `key` is over and you came in at `place`. */
+function giveMedal(key, place) { if (COMPETITIONS[key] && addMedal(settings.profile.medals, key, place)) { medal = { key, place }; saveSettings(); } }
+const seasonMedal = (l) => { if (finished(l)) giveMedal(LEAGUE_KEYS[CLUBS[l.club].league], position(l)); };
+const cupMedal = () => giveMedal(cup.kind, cupPlace(cup));
 function saveCup() { try { localStorage.setItem(CUP_KEYS[cupKind], JSON.stringify(cup)); } catch { /* not saved */ } }
 
 // ------------------------------------------------------------------ renderer
@@ -432,7 +446,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
     Object.assign(opts, { position: settings.position, arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
   }
-  prize = null;
+  prize = medal = null;
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
   running = true; syncCage();
   world.setClubs?.(board().map((t) => t.club));
@@ -668,7 +682,7 @@ canvas.addEventListener('click', () => { if (input.catching()) input.lock(); });
 /** Leave the match (if any) and open a screen of the menu. */
 function show(screen) {
   const fresh = running || !demo;
-  if (duel) leaveNet();
+  if (duel || (net?.matched && screen !== 'online')) leaveNet(); // nobody is looked for behind your back
   running = paused = tacticsOpen = beforeKickoff = false;
   $('tactics').classList.add('hidden');
   audio.hush();
@@ -696,6 +710,7 @@ function show(screen) {
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
 function drawHome() {
+  $('home-career').innerHTML = careerTile(career, careerFace);
   $('home-learn').hidden = !!(league || settings.learned?.length); // for who is new here
   const on = career && !career.sacked ? career.l : league; // your career comes first
   [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), on);
@@ -793,11 +808,13 @@ function drawPlan() {
   renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage, starsOf(club.id));
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick, openLeagues());
+/** Someone in a career, in the shirt of their club; without a club, in yours. */
+const careerFace = (p, club) => faceOf(CLUBS[club ?? career.l.club])({ squad: p.id, number: p.k || 9, natural: p.p, name: p.n });
 function drawCareer() {
   const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
   Object.assign(careerSeen, { formations: Object.keys(FORMATIONS), formation: settings.tactics.formation });
-  careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces());
-  if (at) document.querySelector(`#career-body tr[data-id="${at}"]`)?.focus({ preventScroll: true });
+  careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
+  if (at) document.querySelector(`#career-body .pcard[data-id="${at}"]`)?.focus({ preventScroll: true });
 }
 /** Everything you can press on the Career screen. */
 function careerAct(act, id, el) {
@@ -806,7 +823,7 @@ function careerAct(act, id, el) {
   switch (act) {
     case 'start': career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
     case 'play': prepareMatch('career'); return;
-    case 'skip': playCareer(career, myPlaces()); break;
+    case 'skip': playCareer(career, myPlaces()); seasonMedal(career.l); break;
     case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
     case 'reset':
       if (!career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Really give up? This career will be deleted. Press again to confirm'; return; }
@@ -861,8 +878,7 @@ function initCareer() {
     drawCareer();
   });
   el.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.target.id === 'ca-fee' && e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-act=bid]').click(); } else if (e.target.matches('tr[data-act]')) { e.preventDefault(); e.target.click(); }
+    if (e.target.id === 'ca-fee' && e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-act=bid]').click(); }
   });
   const say = (text) => { note.textContent = text; }, ask = (found) => { waiting = found; load.textContent = found ? 'Replace my careers' : 'Load from file'; };
   const take = (found) => {
@@ -918,7 +934,7 @@ function initLeagueFiles() {
 let sheetAt = ''; // the state of play when the team sheet was opened
 let netNote = '', netCode = '', wasHeld = false;
 const friendIs = () => match.friend?.human || match.them;
-const mine = () => ({ name: settings.profile.name, record: settings.profile.record, club: settings.profile.club, plan: settings.tactics, cagePlan: settings.cageTactics, seat: mySeat() });
+const mine = () => ({ name: settings.profile.name, record: settings.profile.record, medals: allMedals(settings.profile.medals), club: settings.profile.club, plan: settings.tactics, cagePlan: settings.cageTactics, seat: mySeat() });
 /** Your favourite club, and whom you'd play together. */
 const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
@@ -954,12 +970,13 @@ function goOn() {
 }
 /** What you are waiting for, in the pause menu, on the team sheet and at full time. */
 function drawWaiting() {
-  const on = live(), sheet = on && (beforeKickoff || (tacticsOpen && sheetAt === 'halftime')), line = !on ? '' : sheet ? (net.ready[1 - net.me] ? `${net.name} is ready.` : 'The match starts when you are both ready.') : pauseLine(net);
+  const on = live(), sheet = on && (beforeKickoff || (tacticsOpen && sheetAt === 'halftime')), soon = on && net.matched && beforeKickoff, club = on && match.teams[0].club;
+  const line = !on ? '' : soon ? `${club.id === settings.profile.club ? '' : `You both picked the same club, so you play as ${club.name}. `}${net.ready[1 - net.me] ? `${net.name} is ready. ` : ''}The match starts in ${net.startsIn} s, or when you are both ready.` : sheet ? (net.ready[1 - net.me] ? `${net.name} is ready.` : 'The match starts when you are both ready.') : pauseLine(net);
   for (const id of ['pause-net', 'tactics-net']) $(id).textContent = line;
-  const button = (id, waiting, text) => { const b = $(id); b.disabled = waiting; if (waiting) b.textContent = `Waiting for ${net.name === 'Your friend' ? 'your friend' : net.name}…`; else if (text) b.textContent = text; };
+  const button = (id, waiting, text) => { const b = $(id); b.disabled = waiting; if (waiting) b.textContent = `Waiting for ${net.them}…`; else if (text) b.textContent = text; };
   button('resume', on && !!net.held?.ok[net.me], 'Resume');
   button('tactics-close', !!sheet && net.ready[net.me], beforeKickoff ? 'Kick off' : tacticsOpen && sheetAt === 'halftime' ? 'Start the second half' : 'Back to the match');
-  button('again', on && net.again[net.me], on ? (net.again[1 - net.me] ? `Play again: ${net.name === 'Your friend' ? 'your friend' : net.name} wants to` : 'Play again') : duel ? 'Back to Online' : '');
+  button('again', on && net.again[net.me], on ? (net.again[1 - net.me] ? `Play again: ${net.them} wants to` : 'Play again') : duel ? 'Back to Online' : '');
   $('net-trouble').classList.toggle('hidden', !(on && net.trouble));
 }
 let looks = null; // how your clubs look, on the way to your friend, and theirs to you
@@ -969,7 +986,8 @@ function openNet() {
     share: (clubs) => { whoseLooks(); looks.offer(clubs); },
     file: (data) => looks.heard(data),
     me: mine,
-    start: (rules, plans) => { wasHeld = false; whoseLooks(); startMatch(false, true, null, { rules, plans }); return match; },
+    tick: () => { const el = $('on-time'); if (el) el.textContent = passed(net.looking); },
+    start: (rules, plans) => { wasHeld = false; if (!net.matched) whoseLooks(); startMatch(false, true, null, { rules, plans }); return match; },
     kickOff: () => { kickOff(); goOn(); },
     held: () => {
       const on = !!net.held;
@@ -981,7 +999,7 @@ function openNet() {
     redraw: () => { if (tacticsOpen) redrawSheet(); },
     left: (why) => {
       const playing = !!duel && running, { host, name } = net;
-      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing with a friend needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name);
+      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing online needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name);
       if (!playing) { returnLooks(); drawOnline(); return; }
       if (match.state === 'fulltime') { drawWaiting(); return; }
       if (!host) { show('online'); return; }
@@ -997,7 +1015,7 @@ function whoseLooks() {
   customs.settle((id) => host && (!versus || id === mine));
 }
 function returnLooks() { if (looks) looks.over = true; looks = null; if (customs.giveBack()) nameClubs(); }
-addEventListener('pagehide', () => leaveNet()); // tell them, rather than let them wait
+addEventListener('pagehide', () => { leaveNet(); drawOnline(); }); // tell them, rather than let them wait
 function leaveNet() { const n = net; net = null; n?.leave(); returnLooks(); }
 function initOnline() {
   const el = $('online-body');
@@ -1012,6 +1030,7 @@ function initOnline() {
       saveSettings(); if (net?.host) net.setRules(rulesNow());
     }
     if (action === 'make') { openNet(); net.make(rulesNow()); }
+    if (action === 'find') { openNet(); net.find(settings.online.arena); }
     if (action === 'join') { join(); return; }
     if (action === 'copy') { navigator.clipboard?.writeText(net.code).then(() => { b.textContent = 'Copied'; }, () => {}); return; }
     if (action === 'leave') { leaveNet(); netNote = ''; }
@@ -1045,7 +1064,7 @@ function initCup() {
     if (action === 'play') { prepareMatch('cup'); return; }
     if (action === 'choose') { cupPick.club = cup.club; cupPick.league = CLUBS[cup.club].league; }
     if (action === 'start') cup = cup ? nextCup({ ...cup, club: cupPick.club }, newSeed()) : newCup({ kind: cupKind, club: cupPick.club, seed: newSeed() });
-    if (action === 'skip') playCupRound(cup);
+    if (action === 'skip') { playCupRound(cup); cupMedal(); }
     if (action === 'exit') {
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really exit? Press again'; return; }
       cup.left = true; // the cups you have won still count
@@ -1059,6 +1078,7 @@ function initCup() {
 function recordCup() {
   const [a, b] = match.teams;
   playCupRound(cup, { for: a.score, against: b.score, golden: match.golden });
+  cupMedal();
   saveCup();
 }
 const newSeed = () => (Math.random() * 1e9) | 0;
@@ -1076,7 +1096,7 @@ function initLeague() {
     if (legs) pick.legs = Number(legs);
     if (action === 'play') { prepareMatch(true); return; }
     if (action === 'start') { league = newLeague({ club: pick.club, legs: pick.legs, seed: newSeed() }); saveLeague(); }
-    if (action === 'skip') { playRound(league); saveLeague(); }
+    if (action === 'skip') { playRound(league); seasonMedal(league); saveLeague(); }
     if (action === 'next') startNextSeason();
     if (action === 'reset') {
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really start again? This table and its results will be deleted. Press again to confirm'; return; }
@@ -1116,6 +1136,7 @@ function recordCareer() {
     for: us.score, against: match.teams[1].score, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
     played: ids(there), hurt: ids(all.filter((p) => p.hurt === 'injury')), red: ids(us.off.filter((p) => p.red === true)),
   });
+  seasonMedal(career.l);
   saveCareer();
 }
 function recordLeague() {
@@ -1127,6 +1148,7 @@ function recordLeague() {
     for: match.teams[0].score, against: match.teams[1].score,
     scorers: match.goals.filter((g) => g.index !== null).map((g) => ({ club: g.team ? them : me, index: g.index })),
   });
+  seasonMedal(league);
   saveLeague();
 }
 /** In the cage, or with it picked in the menu: some settings don't apply. */
@@ -1429,7 +1451,7 @@ function showResult() {
   $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}${line(e)}</li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
-  $('result-prize').innerHTML = !prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`;
+  $('result-prize').innerHTML = (medal ? medalLine(medal) : '') + (!prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`);
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   const season = careerGame ? career.l : league;
   $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : careerGame && career.sacked ? 'The board has sacked you.' : finished(season)

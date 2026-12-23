@@ -71,6 +71,15 @@ export function unpack(v, find) {
 
 const num = (v, a, b, or = 0) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : or);
 export { num };
+/** What a stranger sends: numbers that are numbers, short words, lists with an end. */
+export function tame(v, deep = 0) {
+  if (typeof v === 'number') return num(v, -1e6, 1e6);
+  if (typeof v === 'string') return v.replace(/\p{C}/gu, '').slice(0, 40);
+  if (typeof v !== 'object' || !v) return v;
+  if (deep > 9) return null;
+  if (Array.isArray(v)) return v.slice(0, 200).map((x) => tame(x, deep + 1));
+  return Object.fromEntries(Object.entries(v).slice(0, 60).map(([k, x]) => [k, tame(x, deep + 1)]));
+}
 /** Only what really is a game plan. */
 export function cleanPlan(t) {
   const out = {};

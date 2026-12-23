@@ -64,14 +64,17 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **FG League** (casual): pick one of its 8 clubs and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season. *Save to file* on the League page writes your seasons to a JSON file, and *Load from file* brings them back, in any browser.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced court on a city rooftop. The ball never goes out: play it off the walls. Street rules: no offside, free kicks, penalties, VAR or injuries.
-- **FG Cup**: 16 clubs from all the leagues, drawn at random, knock each other out over 11v11 matches with league rules, VAR and injuries. If it is level at full time, the next goal wins. Cards and injuries don't carry over. Saved after every match, next to the Rooftop Cup.
-- **Rooftop Cup**: 16 clubs from all the leagues, drawn at random, knock each other out in the cage. Same rules as Cage 5v5; if it is level at full time, the next goal wins. Saved after every match.
+- **FG Cup**: 16 clubs from all the leagues, drawn at random, knock each other out over 11v11 matches with league rules, VAR and injuries. If it is level at full time, the next goal wins. Cards and injuries don't carry over. The losers of the semi-finals play for third place. Saved after every match, next to the Rooftop Cup.
+- **Rooftop Cup**: 16 clubs from all the leagues, drawn at random, knock each other out in the cage. Same rules as Cage 5v5; if it is level at full time, the next goal wins. It has a match for third place too. Saved after every match.
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
 ## Online
 
-Play with one friend, each on your own device: open **Online**, press *Get a code* and give them the five letters; they type them in and press *Join*. Play **against each other** (each has a team, with computer teammates) or **together** in one team against the computer, on the full pitch or in the cage.
+**Find an opponent** pairs you with someone else who is looking for a game, 11v11 or in the cage, one against one, and starts by itself. They get your player name, club and game plan, not your custom kits or names.
 
+Or play with one friend, each on your own device: open **Online**, press *Get a code* and give them the five letters; they type them in and press *Join*. Play **against each other** (each has a team, with computer teammates) or **together** in one team against the computer, on the full pitch or in the cage.
+
+- **Medals**: finish first, second or third in the Premier Division, the Liga Primera, the FG League or either cup and you get a gold, silver or bronze medal on your profile (`src/medals.js`).
 - **Your profile** on that page has your name, favourite club and position (whom you start as), and your results against friends. Your friend sees your name and results. It is kept in your browser.
 - **Your own kits** go with you: each of you plays in the name, logo, colours and kits you gave your club on the *Clubs* page, and both of you see them. Playing together, both clubs look the way they do for whoever made the game.
 - Both press *Kick off*, and *Start the second half* at half time (after a minute it starts by itself).
@@ -142,7 +145,7 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
   - `league.js`: fixtures, results, table and scorers for a season
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
-- `src/net/`: playing with a friend. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
+- `src/net/`: playing online. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.

@@ -8,18 +8,21 @@ import { strideRate } from '../sim/player.js';
 import { V3, angleDiff } from '../sim/vec.js';
 import { G } from '../sim/constants.js';
 import { squadNames } from '../sim/teams.js';
-import { readSnapshot, other, unpack, cleanPlan } from './wire.js';
+import { readSnapshot, other, unpack, cleanPlan, num } from './wire.js';
 
 const FROZEN = ['goal', 'var', 'halftime', 'fulltime'];
+const STATES = ['kickoff', 'play', 'dead', 'restart', ...FROZEN];
+// Events that are about a player, or a team.
+const BY = new Set(['kick', 'spill', 'ankles', 'tackle', 'shot', 'miss', 'save']), OF = new Set(['goal', 'restart', 'card', 'injury', 'squad', 'disallowed']);
 const TIMERS = ['slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate'];
 const FAR = 2.5; // metres: put back in place, not smoothed over
 const clock = () => performance.now() / 1000;
 
 export class Replica extends Match {
-  /** flip: you are the host's opponent, and see the pitch from the other side: your team is always team 0. */
-  constructor(opts, link, { flip, game }) {
+  /** flip: you are the host's opponent, and see the pitch from the other side: your team is always team 0. stranger: you don't know the host. */
+  constructor(opts, link, { flip, game, stranger = false }) {
     super({ ...opts, humanTeam: 0 });
-    Object.assign(this, { link, flip, game, seq: 0, past: [], kicked: -9, trip: 0, lead: 0, snapAt: -1, quiet: -1, ghost: new Ball(), shift: new V3(), ballShift: new V3() });
+    Object.assign(this, { link, flip, game, stranger, seq: 0, past: [], kicked: -9, trip: 0, lead: 0, snapAt: -1, quiet: -1, ghost: new Ball(), shift: new V3(), ballShift: new V3() });
     this.byId = new Map(this.players.map((p) => [p.id, p]));
     for (const p of this.players) { p.shift = new V3(); p.toYaw = p.yaw; }
     this.names = this.teams.map((t) => squadNames(t.club.id));
@@ -31,6 +34,9 @@ export class Replica extends Match {
   find(n) { return this.byId.get(other(n, this.flip)) || null; }
   side(team) { return team === null || team === undefined ? team : this.flip ? 1 - team : team; }
 
+  /** Players can be renamed. A stranger's names for them don't show here: yours do. */
+  known(name) { return !this.stranger || !name || this.names.some((list) => list.includes(name)) ? name : 'A player'; }
+
   /** True if the squads or the plan are not what they were. */
   tick_(msg) {
     if (msg.g !== this.game) return false;
@@ -39,6 +45,10 @@ export class Replica extends Match {
     for (const e of msg.events || []) {
       const v = unpack(e, (n) => this.find(n));
       for (const k of ['team']) if (k in v) v[k] = this.side(v[k]);
+      if ((BY.has(v.type) && !v.player) || (v.type === 'ankles' && !v.by) || (OF.has(v.type) && v.team !== 0 && v.team !== 1)) continue; // nobody who is here
+      if (this.stranger && v.name) { const t = this.teams[v.team]; v.name = [...(t?.players || []), ...(t?.bench || []), ...(t?.off || [])].find((p) => p.number === v.number)?.name || this.known(v.name); }
+      if (v.type === 'squad') { v.on = this.known(v.on); v.off = this.known(v.off); }
+      if (v.type === 'var') v.text = String(v.text ?? '');
       if (this.flip && Number.isFinite(v.line)) v.line = -v.line;
       if (this.flip && Number.isFinite(v.yaw)) v.yaw += Math.PI;
       if (v.type === 'squad') { v.changed = []; delete v.gone; if (!v.on) continue; } // who is who has been seen to
@@ -56,7 +66,7 @@ export class Replica extends Match {
   squads(list) {
     for (const team of this.teams) {
       const from = list[this.side(team.id)], names = this.names[team.id];
-      const person = (q) => ({ name: names[q.squad] || '', number: q.number, squad: q.squad, natural: q.natural, attrs: { ...q.attrs }, fit: q.fit, yellow: q.yellow, goals: q.goals, hurt: q.hurt, ...(q.red && { red: q.red }) });
+      const person = (q) => ({ name: names[q.squad] || '', number: q.number, squad: q.squad, natural: q.natural, attrs: Object.fromEntries(Object.entries(q.attrs).map(([k, v]) => [k, v === null ? v : num(v, 0, 2)])), fit: num(q.fit, 0, 1, 1), yellow: q.yellow, goals: q.goals, hurt: q.hurt, ...(q.red && { red: q.red }) });
       Object.assign(team.tactics, cleanPlan(from.tactics));
       team.subs = from.subs;
       team.bench = from.bench.map(person); team.off = from.off.map(person);
@@ -79,11 +89,11 @@ export class Replica extends Match {
 
   setMeta(m, since) {
     if (m.state !== this.state || !!m.restart !== !!this.restart) this.stateTime = since;
-    this.state = m.state; this.half = m.half; this.added = m.added; this.golden = m.golden;
+    this.state = STATES.includes(m.state) ? m.state : 'play'; this.half = m.half; this.added = m.added; this.golden = m.golden;
     for (const t of this.teams) { t.score = m.scores[this.side(t.id)]; t.attackDir = m.dirs[this.side(t.id)] * (this.flip ? -1 : 1); }
     const r = m.restart, s = this.flip ? -1 : 1, taker = r && this.find(r.taker);
     this.restart = taker ? { type: r.type, team: this.side(r.team), at: new V3(r.at[0] * s, 0, r.at[1] * s), taker } : null;
-    if (r && !taker) this.state = 'play';
+    if ((r || this.state === 'restart') && !taker) this.state = 'play';
     this.passTarget = this.find(m.target); this.lastOwnerTeam = this.side(m.last);
     this.ball.lastTouch = this.find(m.touch);
     this.lastKick = { ...m.kick, player: this.find(m.kick.player), shot: m.kick.kind === 'shot' };
@@ -91,7 +101,7 @@ export class Replica extends Match {
     // The same goal stays the same object: its pictures are kept by it.
     for (const k of ['goals', 'cards']) {
       const key = (e) => JSON.stringify([e.team, e.name, e.when, e.color, e.index]);
-      this[k] = m[k].map((e) => { const now = { ...e, team: this.side(e.team) }; return this[k].find((o) => key(o) === key(now)) || now; });
+      this[k] = m[k].map((e) => { const team = this.side(e.team), now = { ...e, team, name: (this.stranger && this.names[team]?.[e.index]) || this.known(e.name), ...(e.assist && { assist: this.known(e.assist) }) }; return this[k].find((o) => key(o) === key(now)) || now; });
     }
     const you = this.find(m.you);
     if (you !== this.human) { this.past = []; this.shift.set(0, 0, 0); this.setHuman(you); }

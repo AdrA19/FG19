@@ -1,5 +1,6 @@
 // Draws the league: the card on the homepage and the League screen.
 import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
+import { medalIcon } from './medals.js';
 import { crest } from './crest.js';
 import { fixture, finished, table, topScorers, position, missing } from './sim/league.js';
 
@@ -73,7 +74,7 @@ export function leagueScreen(el, l, pick, open) {
       <button class="primary" data-do="play">Play round ${l.round + 1}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button>`;
   } else {
     main = `<h3>${pos === 1 ? `${me.name} are champions!` : `${CLUBS[table(l)[0].club].name} won the league`}</h3><div class="versus" style="grid-template-columns:1fr">${side(pos === 1 ? l.club : table(l)[0].club, 'Champions')}</div>
-      <p class="note">You finished ${ordinal(pos)}. ${l.titles ? `Titles so far: ${l.titles}.` : 'No title yet.'}</p>${legs(pick.legs)}
+      ${pos <= 3 ? `<div class="medal-won">${medalIcon(pos)}<b>You finished ${ordinal(pos)}</b></div>` : ''}<p class="note">You finished ${ordinal(pos)}. ${l.titles ? `Titles so far: ${l.titles}.` : 'No title yet.'}</p>${legs(pick.legs)}
       <button class="primary" data-do="next">Start season ${l.season + 1}</button>`;
   }
   const form = table(l).find((r) => r.club === l.club).form.slice(-5);

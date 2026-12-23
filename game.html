@@ -123,18 +123,20 @@
       </div>
       <aside id="home-league"></aside>
       <div class="home-modes">
-      <button class="career-tile" data-mode="career"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></button>
-      <h2>Casual</h2>
-      <div class="modes">
-        <button data-mode="league"><b>FG League</b><span>8 clubs, a quick season</span></button>
-        <button data-mode="cup" data-cup="full"><b>FG Cup</b><span>16 clubs, 11v11 knockout</span></button>
-        <button data-mode="cup" data-cup="cage"><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
-        <button data-mode="online"><b>Online</b><span>With or against a friend</span></button>
-        <button data-mode="match"><b>Match</b><span>11v11 on the full pitch</span></button>
-        <button data-mode="cage"><b>Cage</b><span>5v5 on a rooftop, off the walls</span></button>
-        <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
-        <button data-learn><b>Tutorial</b><span>Learn it all, step by step</span></button>
-      </div>
+        <button id="home-career" class="career-tile" data-mode="career"></button>
+        <div class="casual">
+          <h2>Casual</h2>
+          <div class="modes">
+          <button data-mode="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5H21V19H3ZM12 5V19M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9"/></svg><b>Match</b><span>11v11 on the full pitch</span></button>
+          <button data-mode="cage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4H20V20H4ZM4 12L12 4L20 12L12 20Z"/></svg><b>Cage</b><span>5v5 on a rooftop</span></button>
+          <button data-mode="league"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H20M9 5V19"/></svg><b>FG League</b><span>8 clubs, a quick season</span></button>
+          <button data-mode="online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M3 12H21M12 3C8 8 8 16 12 21M12 3C16 8 16 16 12 21"/></svg><b>Online</b><span>Against a friend or anyone</span></button>
+          <button data-mode="cup" data-cup="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>FG Cup</b><span>16 clubs, 11v11 knockout</span></button>
+          <button data-mode="cup" data-cup="cage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
+          <button data-mode="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8"/></svg><b>Practice</b><span>No clock, endless balls</span></button>
+          <button data-learn><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5V19C6 18 9 18 12 20C15 18 18 18 21 19V5C18 4 15 4 12 6ZM12 6V20"/></svg><b>Tutorial</b><span>Learn it step by step</span></button>
+          </div>
+        </div>
       </div>
     </section>
 
