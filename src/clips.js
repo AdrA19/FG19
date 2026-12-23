@@ -12,8 +12,8 @@ export const VIEWS = { 'view-side': 'Side view', 'view-goal': 'Behind the goal',
 
 /** One clip being made: call frame() after every picture, then stop(). */
 export class Film {
-  constructor({ source, sound, caption, sharp }) {
-    this.source = source; this.caption = caption;
+  constructor({ source, sound, caption, sharp, font }) {
+    this.source = source; this.caption = caption; this.font = font;
     const k = 1280 / Math.max(source.width, source.height), even = (v) => Math.round((v * k) / 2) * 2;
     const c = (this.canvas = document.createElement('canvas'));
     c.width = even(source.width); c.height = even(source.height);
@@ -31,7 +31,8 @@ export class Film {
 
   /** Paused: that goes into the film as nothing at all. */
   hold() { if (this.rec.state === 'recording') this.rec.pause(); }
-  frame() {
+  /** word: a comment that is on the screen. */
+  frame(word = '') {
     this.begun = true;
     if (this.rec.state === 'paused') this.rec.resume();
     const { g, canvas: c } = this;
@@ -41,6 +42,14 @@ export class Film {
     g.fillStyle = 'rgba(25,25,25,0.75)'; g.fillRect(22, y, w, 40);
     g.fillStyle = '#D97757'; g.fillRect(22, y, 5, 40);
     g.fillStyle = '#FAF9F5'; g.fillText(this.caption, 40, y + 21);
+    if (!word) return;
+    let size = 50;
+    const font = () => { g.font = `700 ${size}px ${this.font || 'Arial, sans-serif'}`; return g.measureText(word).width; };
+    if (font() > c.width - 100) size *= (c.width - 100) / font();
+    const wide = font() + 56, tall = size * 1.55, left = (c.width - wide) / 2, top = c.height * 0.2;
+    g.fillStyle = 'rgba(25,25,25,0.82)'; g.fillRect(left, top, wide, tall);
+    g.fillStyle = '#D97757'; g.fillRect(left, top + tall, wide, 4);
+    g.fillStyle = '#FAF9F5'; g.textAlign = 'center'; g.fillText(word, c.width / 2, top + tall / 2 + 2);
   }
 
   /** The finished video, or null if the browser could not make it. */

@@ -1082,6 +1082,8 @@ function toast(text, dur = 1.6) {
   el.textContent = text; el.classList.add('show');
   toastTimer = dur; toastNext = null;
 }
+/** A comment on what just happened: in the replay of it you read it again. */
+function comment(text, dur) { toast(text, dur); replay?.said(text, dur); }
 /** How something at `pos` sounds from where you are: quieter further off, and to the left or right. */
 function heard(pos) {
   tmpV.set(pos.x, 1, pos.z);
@@ -1103,23 +1105,23 @@ function handleEvents() {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind !== 'throw'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
       case 'spill': audio.kick(3, heard(e.player.pos)); break;
-      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); toast(e.player === match.human ? 'They broke your ankles!' : 'ANKLES BROKEN!', 1.4); break;
+      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); comment(e.player === match.human ? 'They broke your ankles!' : 'ANKLES BROKEN!', 1.4); break;
       case 'catch': audio.glove(heard(match.ball.pos)); break;
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4)), heard(match.ball.pos)); break;
       case 'tackle': audio.tackle(heard(e.player.pos)); audio.react(0.2); break;
       case 'whistle': audio.whistle(e.long); foulAt = match.time; break;
-      case 'shot': audio.react(0.5); if (match.lastKick.volley) toast('VOLLEY!', 0.9); break;
+      case 'shot': audio.react(0.5); if (match.lastKick.volley) comment('VOLLEY!', 0.9); break;
       case 'miss':
-        toast(missShout(e), 1.3); missAt = match.time;
+        comment(missShout(e), 1.3); missAt = match.time;
         if (!hosts(e.player.team)) audio.cheer(0.35); else if (e.by < 1.5) audio.ooh(); else audio.groan();
         break;
-      case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); toast(saveShout(e.caught, match.lastKick.speed), 1); break;
+      case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); comment(saveShout(e.caught, match.lastKick.speed), 1); break;
       case 'goal': {
         audio.goal(hosts(e.team));
         const club = match.teams[e.team].club;
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, goal: true, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
-        toast(goalShout(match, e), 3);
+        comment(goalShout(match, e), 3);
         $('hint').textContent = e.scorer ? `${club.name} — ${e.scorer.name} (${e.scorer.number})` : `Own goal${e.by ? ` by ${e.by.name} (${match.teams[1 - e.team].club.short})` : ''}: it counts for ${club.name}`;
         hintHold = 3;
         break;
@@ -1183,7 +1185,7 @@ function handleEvents() {
     }
   }
   for (const be of match.ball.events) {
-    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); toast('WOODWORK!', 1.2); }
+    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); comment('WOODWORK!', 1.2); }
     else if (be.type === 'net') audio.net(heard(match.ball.pos));
     else if (be.type === 'cage') audio.fence(be.strength, heard(match.ball.pos));
     else if (be.type === 'bounce' && be.strength > 2) audio.bounce(be.strength, heard(match.ball.pos));
@@ -1473,7 +1475,7 @@ function startFilm() {
   const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, at: Date.now() };
   const films = [];
   try {
-    while (films.length < ANGLES.length) films.push(new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }));
+    while (films.length < ANGLES.length) films.push(new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode(), font: getComputedStyle($('replay-word')).fontFamily }));
     filming = { films, clip, turn: 0 };
   } catch { for (const f of films) f.stop(); /* filmReplay tells */ }
 }
@@ -1505,6 +1507,7 @@ async function finishFilm() {
 }
 function endReplay() {
   replay.on = false;
+  $('replay-word').classList.remove('show');
   if (filming) finishFilm();
   showFilming();
   input.releaseAll();
@@ -1552,6 +1555,8 @@ function replayFrame(dt) {
     audio.update(dt, 0.2);
     if (settings.memes === 'on') for (const clip of replay.due) audio.meme(clip);
   }
+  const said = $('replay-word'), { word } = replay;
+  said.classList.toggle('show', !!word); if (word) said.textContent = word;
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
   for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
@@ -1572,7 +1577,7 @@ function replayFrame(dt) {
     if (f && !paused) {
       f.pace = (f.pace ?? 1 / 60) * 0.9 + dt * 0.1; f.turn++;
       const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 3 : f.pace > 0.019 ? 2 : 1;
-      for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) { look(i); picture(); f.films[i].frame(); }
+      for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) { look(i); picture(); f.films[i].frame(replay.word); }
     }
     look(angle);
   });
@@ -1968,7 +1973,7 @@ function frame(now) {
   for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
   portraits.work(running && !paused ? 1 : 3);
   picture();
-  if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(); }
+  if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word); }
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

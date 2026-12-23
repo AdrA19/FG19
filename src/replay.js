@@ -47,8 +47,19 @@ export class Replay {
     this.shown = make(Float32Array);
     this.count = clip ? clip.frames.length : 0; // frames ever written
     this.sounds = clip?.sounds ?? []; // { t, clip } to be heard again
+    this.words = clip?.words ?? []; // { t, text, secs } that stood on the screen
     this.on = false;
   }
+
+  /** This is on the screen now, for so long. */
+  said(text, secs) {
+    if (this.kept) return;
+    const { time } = this.m;
+    this.words = this.words.filter((w) => w.t > time - SECONDS);
+    this.words.push({ t: time, text, secs });
+  }
+  /** What stood on the screen at this moment of the replay, or ''. */
+  get word() { return this.words.findLast((w) => w.t <= this.time && this.time < w.t + w.secs)?.text ?? ''; }
 
   /** This sound is playing now. */
   heard(clip) {
@@ -70,7 +81,7 @@ export class Replay {
       const f = this.at(n);
       if (f.t >= from && f.t <= to) frames.push({ t: f.t, eye: f.eye, num: f.num.slice(), etc: [...f.etc] });
     }
-    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
+    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), words: this.words.filter((w) => w.t >= from && w.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
   }
 
   read(f) {

@@ -102,8 +102,9 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 #stamina-fill { height: 100%; background: var(--green); width: 100%; }
 
 #minimap { position: absolute; right: 16px; bottom: 16px; background: rgba(120, 140, 93, 0.85); border: 2px solid var(--light); border-radius: 8px; box-shadow: var(--card-shadow); }
-#toast { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); font-size: 50px; font-weight: 700; color: var(--slate); background: var(--glass); border-bottom: 4px solid var(--orange); padding: 6px 28px 10px; border-radius: 8px; box-shadow: var(--card-shadow); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
-#toast.show { opacity: 1; }
+#toast, #replay-word { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); font-size: 50px; font-weight: 700; color: var(--slate); background: var(--glass); border-bottom: 4px solid var(--orange); padding: 6px 28px 10px; border-radius: 8px; box-shadow: var(--card-shadow); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+#toast.show, .replaying #replay-word.show { opacity: 1; }
+#replay-word { pointer-events: none; }
 #hint { position: absolute; bottom: 194px; left: 50%; transform: translateX(-50%); font-size: 15px; color: var(--text-2); padding: 5px 14px; white-space: nowrap; }
 #hint:empty { display: none; }
 /* Replays: the match HUD steps aside. */
@@ -170,7 +171,7 @@ body.pixel:not(.touch) .act[data-action=press] { font-size: 9px; }
 .touch #player-card { top: 54px; left: 12px; bottom: auto; padding: 4px 8px; }
 .touch #pc-num { font-size: 18px; width: 28px; }
 .touch #hint { bottom: 122px; font-size: 13px; }
-.touch #toast { font-size: 34px; }
+.touch :is(#toast, #replay-word) { font-size: 34px; }
 .touch #feetcam-frame { top: 104px; bottom: auto; left: 12px; width: 180px; height: 102px; }
 .touch #actions { right: 18px; bottom: 18px; width: 178px; height: 168px; display: block; }
 .touch .act { position: absolute; font-size: 14px; margin: 0; width: 76px; height: 76px; }
@@ -343,7 +344,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 /* Cards, VAR and the bench */
 .bk { flex: none; display: inline-block; width: 11px; height: 15px; border-radius: 2px; background: #f2c230; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); }
 .bk.red, #booking.red .bk { background: #c8322b; }
-@media (max-height: 480px) { #toast { top: 58px; font-size: 26px; padding: 4px 18px; } #hint { bottom: 150px; font-size: 13px; padding: 3px 10px; } #booking { padding: 5px 12px 5px 10px; } #booking b { font-size: 15px; } #booking .bk { width: 21px; height: 30px; } #booking.hurt .bk { width: 28px; height: 28px; } }
+@media (max-height: 480px) { #toast, #replay-word { top: 58px; font-size: 26px; padding: 4px 18px; } #hint { bottom: 150px; font-size: 13px; padding: 3px 10px; } #booking { padding: 5px 12px 5px 10px; } #booking b { font-size: 15px; } #booking .bk { width: 21px; height: 30px; } #booking.hurt .bk { width: 28px; height: 28px; } }
 body:not(.own-match) .own-rules { display: none; } /* league, cage and practice have rules of their own */
 /* Injured: a red cross */
 .hurt:not(#booking) { flex: none; display: inline-block; width: 15px; height: 15px; border-radius: 3px; background: linear-gradient(#c8322b 0 0) center / 9px 3px no-repeat, linear-gradient(#c8322b 0 0) center / 3px 9px no-repeat, #fff; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); vertical-align: -2px; }
