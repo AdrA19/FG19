@@ -14,9 +14,9 @@ export function strideRate(v) {
 
 // Energy it takes: a second of sprinting, a tackle on the feet, a slide. It is
 // a defender's job to tackle, and hardest for the front three, who are made to sprint.
-const COST = { sprint: 0.022, tackle: 0.03, slide: 0.09 };
+const COST = { sprint: 0.026, tackle: 0.03, slide: 0.09 };
 const EFFORT = { sprint: { GK: 1, DEF: 1, MID: 0.9, FWD: 0.8 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.1 } };
-/** Out of energy: how full the bar has to be before they sprint again with Shift still down. Up to there it also refills faster. */
+/** Out of energy: how much of what their legs have left has to be back before they sprint again with Shift still down. Up to there it also refills faster. */
 const REST = 0.4;
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
@@ -121,7 +121,7 @@ export class Player {
     if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
 
     // Out of energy they jog until a good part of it is back, then run on by themselves: Shift can stay down.
-    if (this.breath <= 0.05) this.winded = true; else if (this.breath > REST || !this.input.sprint) this.winded = false;
+    if (this.breath <= 0.05) this.winded = true; else if (this.breath > REST * this.fit || !this.input.sprint) this.winded = false;
 
     const v = this.vel;
     if (this.slide > 0) {
@@ -174,9 +174,9 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // What it costs goes by position. The stamina stat is how much you have and how fast it comes back.
+    // What it costs goes by position. The stamina stat is how much you have and how fast it comes back: slower on the run, and slower the longer the match.
     if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.spend('sprint', dt);
-    else this.stamina += dt * (sp < 2 || this.breath < REST ? 0.05 : 0.025) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
+    else this.stamina += dt * (sp < 2 || this.winded ? 0.055 : 0.016 * this.fit) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
 

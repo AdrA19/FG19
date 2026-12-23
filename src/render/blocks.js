@@ -340,13 +340,14 @@ const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 
 const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots', 'pelvis'];
 const tufts = (make, list) => list.map(([x, y, z]) => ['hair', make(), 'head', all('head'), [x, y, z]]);
 const flatTop = [['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]], ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]]];
-/** Crop, textured, bun, dreads, bald: the order of HAIR in body.js. */
+/** Crop, textured, bun, dreads, bald, flowing: the order of HAIR in body.js. */
 const BLOCK_HAIR = [
   flatTop,
   [...flatTop, ...tufts(() => box(0.1, 0.07, 0.1), [[0.09, 0.2, -0.08], [0.06, 0.21, 0.07], [-0.06, 0.2, -0.02], [-0.09, 0.2, 0.1], [-0.02, 0.21, -0.11]])],
   [...flatTop, ...tufts(() => box(0.12, 0.12, 0.12), [[-0.17, 0.17, 0]])],
   [...flatTop, ...tufts(() => box(0.055, 0.2, 0.055), [-0.1, -0.02, 0.06].flatMap((x) => [[x, 0.07, -0.15], [x, 0.07, 0.15]])), ...tufts(() => box(0.055, 0.26, 0.055), [-0.1, 0, 0.1].map((z) => [-0.17, 0.02, z])), ...tufts(() => box(0.06, 0.05, 0.06), [[0.13, 0.17, -0.08], [0.13, 0.17, 0.02], [0.08, 0.2, 0.09]])],
   [],
+  [...flatTop, ...tufts(() => box(0.08, 0.36, 0.3), [[-0.15, -0.02, 0]]), ...tufts(() => box(0.12, 0.28, 0.05), [[-0.08, 0, -0.145], [-0.08, 0, 0.145]])],
 ];
 const BLOCKS = [upper, skinned(lower, LOWER_SLOTS), BLOCK_HAIR, []];
 
@@ -388,6 +389,7 @@ const ROUND_HAIR = [
   [...oneCap, ...tufts(() => oval(0.12, 0.12, 0.12), [[-0.15, 0.12, 0]])],
   [...oneCap, ...tufts(() => bean(0.048, 0.2, 0.048), around(0.147, 0.0, 95, 118, 141, 164)), ...tufts(() => bean(0.045, 0.12, 0.045), around(0.14, 0.065, 48, 72)), ...tufts(() => oval(0.075, 0.06, 0.075), [[0, 0.155, 0], ...around(0.085, 0.14, 0, 60, 120, 180)])],
   [],
+  [...oneCap, ...tufts(() => bean(0.085, 0.3, 0.085), around(0.115, 0.0, 122, 150, 180))],
 ];
 const ROUND = [roundUpper, skinned(roundLower, LOWER_SLOTS), ROUND_HAIR, []];
 /** Head, chest and arms with that hair, made the first time somebody has it. */

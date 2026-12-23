@@ -115,13 +115,18 @@ const JUMP = {
   l0a: 0.06, l0h: 0.45, l0k: -0.95, l0f: -0.5, l0t: 0, l1a: -0.06, l1h: 0.05, l1k: -0.75, l1f: -0.6, l1t: 0,
   a0o: 0.75, a0s: 0.6, a0e: 0.9, a1o: 0.75, a1s: 0.6, a1e: 0.9, sz: 0.06, cz: 0.08,
 };
+// Worn out: bent over, hands on the knees.
+const PUFFED = {
+  bx: -0.17, by: -0.08, pz: -0.45, sz: -0.45, cz: -0.35, sx: 0, cx: 0, l0h: 0.87, l0k: -0.68, l0f: 0.26, l1h: 0.87, l1k: -0.68, l1f: 0.26,
+  a0o: 0.04, a0w: 0, a0s: 0.86, a0e: 0.06, a1o: 0.04, a1w: 0, a1s: 0.86, a1e: 0.06,
+};
 
 export class Animator {
   constructor(player) {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
+    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -153,6 +158,7 @@ export class Animator {
     this.fade('ready', free && near < 16 && p.celebrate <= 0, 5, dt);
     this.stand(time);
     this.run(v, dt);
+    mix(out, PUFFED, this.fade('puffed', free && !gk && v < 0.7 && near > 5 && p.breath < p.fit * (this.w.puffed > 0.5 ? 0.45 : 0.35) && p.celebrate <= 0, 4, dt));
 
     // Keeper's set position, holding the ball, celebrating, jumping.
     mix(out, this.keeperSet(time), this.fade('set', gk && free && !p.holding && v < 3 && near < 45 && p.celebrate <= 0, 8, dt));

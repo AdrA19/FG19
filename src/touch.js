@@ -1,9 +1,17 @@
-// Touch screens: floating move stick on the left, drag to look on the right.
+// Touch screens: floating move stick on the left, drag to look on the right. A
+// drag that starts on an action button looks too, so you can aim while you hold a kick.
 // The action buttons also work with a mouse when the pointer isn't locked.
 const RADIUS = 56; // px from the stick's centre to full jogging speed
 const LOOK_GAIN = 2.2;
+const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not allowed here */ } };
 
-export function initTouch(input, { pause, tactics, newBall, replay, look }) {
+/** The whole screen, sideways, where the browser allows it (iPhones don't). Only works from a tap. */
+export function wholeScreen() {
+  if (!document.fullscreenEnabled || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+}
+
+export function initTouch(input, { pause, tactics, newBall, replay, view: turn, look }) {
   const $ = (id) => document.getElementById(id);
   const view = input.el, stickEl = $('stick'), knob = $('stick-knob');
   let move = null, drag = null; // { id, x, y }
@@ -25,7 +33,7 @@ export function initTouch(input, { pause, tactics, newBall, replay, look }) {
     const dead = l < 8;
     input.stick.x = dead ? 0 : (dx * k) / RADIUS;
     input.stick.y = dead ? 0 : (-dy * k) / RADIUS;
-    input.stick.sprint = l > RADIUS * 1.25;
+    input.stick.sprint = l > RADIUS * 1.25; input.stick.close = !dead && l < RADIUS * 0.55; // a gentle push: close control
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
     stickEl.classList.toggle('sprint', input.stick.sprint);
   };
@@ -40,7 +48,12 @@ export function initTouch(input, { pause, tactics, newBall, replay, look }) {
     } else if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   view.addEventListener('pointermove', (e) => {
-    if (move && e.pointerId === move.id) setStick(e.clientX - move.x, e.clientY - move.y);
+    if (move && e.pointerId === move.id) {
+      // The stick comes along when your thumb wanders off, so turning back is always quick.
+      const dx = e.clientX - move.x, dy = e.clientY - move.y, far = Math.hypot(dx, dy) - RADIUS * 1.5;
+      if (far > 0) { const k = far / (far + RADIUS * 1.5); move.x += dx * k; move.y += dy * k; stickEl.style.left = `${move.x}px`; stickEl.style.top = `${move.y}px`; }
+      setStick(e.clientX - move.x, e.clientY - move.y);
+    }
     else if (drag && e.pointerId === drag.id) {
       if (look()) {
         input.mouse.dx += (e.clientX - drag.x) * LOOK_GAIN;
@@ -61,17 +74,32 @@ export function initTouch(input, { pause, tactics, newBall, replay, look }) {
 
   for (const el of document.querySelectorAll('.act')) {
     const code = `Act${el.dataset.slot}`;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); input.virtual(code, true); });
-    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => input.virtual(code, false));
+    let at = null;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); input.virtual(code, true); if (e.pointerType === 'touch') { at = { x: e.clientX, y: e.clientY }; buzz(8); } });
+    el.addEventListener('pointermove', (e) => {
+      if (!at || !look()) return;
+      input.mouse.dx += (e.clientX - at.x) * LOOK_GAIN; input.mouse.dy += (e.clientY - at.y) * LOOK_GAIN;
+      at = { x: e.clientX, y: e.clientY };
+    });
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { at = null; input.virtual(code, false); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   const flick = $('t-flick');
-  flick.addEventListener('pointerdown', (e) => { e.preventDefault(); flick.setPointerCapture(e.pointerId); input.virtual('Space', true); });
+  flick.addEventListener('pointerdown', (e) => { e.preventDefault(); flick.setPointerCapture(e.pointerId); input.virtual('Space', true); buzz(8); });
+  for (const b of $('t-curve').children) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const c = Number(b.dataset.curl); input.curl = input.curl === c ? 0 : c; buzz(8); });
   for (const t of ['pointerup', 'pointercancel']) flick.addEventListener(t, () => input.virtual('Space', false));
-  $('t-lock').addEventListener('click', () => { input.virtual('Tab', true); input.virtual('Tab', false); });
-  $('t-auto').addEventListener('click', () => { input.virtual('KeyG', true); input.virtual('KeyG', false); });
-  $('t-pause').addEventListener('click', pause);
-  $('t-ball').addEventListener('click', newBall);
-  $('t-tactics').addEventListener('click', tactics);
-  $('t-replay').addEventListener('click', replay);
+  // A click only comes from the first finger on the screen, and the left thumb is nearly always there.
+  const tap = (id, fn) => {
+    const el = $(id); let at = -1e9;
+    el.addEventListener('pointerup', (e) => { const r = el.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; at = performance.now(); fn(); });
+    el.addEventListener('touchend', (e) => e.preventDefault(), { passive: false }); // no click afterwards, on whatever is there by then
+    el.addEventListener('click', () => { if (performance.now() - at > 600) fn(); }); // keyboards and screen readers
+  };
+  tap('t-lock', () => { input.virtual('Tab', true); input.virtual('Tab', false); });
+  tap('t-auto', () => { input.virtual('KeyG', true); input.virtual('KeyG', false); });
+  tap('t-pause', pause);
+  tap('t-ball', newBall);
+  tap('t-tactics', tactics);
+  tap('t-replay', replay);
+  tap('t-view', turn);
 }

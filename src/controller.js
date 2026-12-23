@@ -138,6 +138,9 @@ export class HumanController {
     this.pitch += (clamp(Math.atan2(b.y - e.y, Math.max(d, 0.5)), -1.1, 1.1) - this.pitch) * k;
   }
 
+  /** -1 left, 1 right: which way a kick would bend. */
+  get curl() { const inp = this.input; return clamp((inp.down('KeyE') ? 1 : 0) - (inp.down('KeyQ') ? 1 : 0) + inp.curl, -1, 1); }
+
   /** Is anything pressed that plays the game? */
   playing(fps) {
     const inp = this.input, keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', ...(fps ? [] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])];
@@ -214,7 +217,7 @@ export class HumanController {
       this.yaw = h.yaw;
     }
     h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight') || stick.sprint;
-    h.input.closeControl = inp.down('KeyX');
+    h.input.closeControl = inp.down('KeyX') || (inp.touch && !!stick.close);
 
     if (this.held !== null && !this.slotDown(this.held)) this.held = null;
     h.input.pressing = this.held !== null;
@@ -228,7 +231,7 @@ export class HumanController {
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.
-    const curl = (inp.down('KeyE') ? 1 : 0) - (inp.down('KeyQ') ? 1 : 0);
+    const curl = this.curl;
     for (let slot = 0; slot < 3; slot++) {
       if (!this.slotHit(slot)) continue;
       const action = this.actions[slot];
@@ -257,7 +260,7 @@ export class HumanController {
       if (!this.slotDown(this.charge.slot)) {
         this.buffered = { action: this.charge.action, power: this.power, curl, until: m.time + BUFFER_TIME };
         this.onMove?.('release', this.charge.action);
-        this.charge = null;
+        this.charge = null; inp.curl = 0;
       }
     }
 

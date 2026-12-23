@@ -21,5 +21,5 @@ export function injure(m, p, risk) {
 
 /** Pulled up at a sprint: only when the legs are going. Asked every few seconds. */
 export function strains(m) {
-  for (const p of m.players) if (p.role !== ROLE.GK && p.vel.lenXZ() > 6.5) injure(m, p, (1 - p.fit) * 0.0025);
+  for (const p of m.players) if (p.role !== ROLE.GK && p.vel.lenXZ() > 6.5) injure(m, p, (1 - p.fit) * 0.001);
 }

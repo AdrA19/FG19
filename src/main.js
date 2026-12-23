@@ -13,7 +13,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Shade } from './render/shade.js';
 import { PlayerView, UNSEEN, lookOf } from './render/players.js';
 import { Input } from './input.js';
-import { initTouch } from './touch.js';
+import { initTouch, wholeScreen } from './touch.js';
 import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
@@ -52,7 +52,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -226,6 +226,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+matchMedia('(orientation: portrait) and (max-width: 600px)').addEventListener('change', (e) => { if (e.matches && input.touch && !paused && !live()) setPaused(true); }); // turned upright
 applyQuality();
 // Light mode plays by day, dark mode at night. Auto follows the device.
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
@@ -324,7 +325,7 @@ const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
-const showTalk = () => document.body.classList.toggle('no-talk', settings.commentary === 'off');
+const showTalk = () => { document.body.classList.toggle('no-talk', settings.commentary === 'off'); document.body.dataset.buttons = settings.touchSize; };
 const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
@@ -356,7 +357,7 @@ function footSounds() {
   if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) audio.step(viewMode === 'fps' ? sp : 0);
   lastStep = n;
 }
-initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), look: () => viewMode === 'fps' });
+initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), view: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
 let match = null, controller = null, views = [], viewMode = settings.view;
@@ -374,6 +375,7 @@ function prepareMatch(forLeague = false) {
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders'. */
 function startMatch(forLeague = false, plan = false, lesson = null, friendly = null) {
+  if (input.touch) wholeScreen();
   if (!friendly) leaveNet();
   duel = friendly?.rules || null;
   if (!lesson) { tutorial = null; marker.to(null); }
@@ -1015,6 +1017,7 @@ function initMenu() {
         if (key === 'autoPlay' && running && !tutorial) controller.auto = settings.autoPlay === 'on';
         if (key === 'memes') showMemes();
         if (key === 'commentary') showTalk();
+        if (key === 'touchSize') showTalk();
         if (key === 'theme') applyTheme();
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
@@ -1755,6 +1758,12 @@ function updateActions(h) {
   if (!h) return;
   const up = match.flick?.p === h, flick = up || match.ball.owner === h ? 'Flick' : 'Jump';
   if ($('t-flick').textContent !== flick) $('t-flick').textContent = flick;
+  if (input.touch) {
+    const bend = !controller.auto && (!tutorial || tutorial.finished || tutorial.lesson.name === 'Curve it') && (controller.context === 'attack' || !!controller.charge);
+    $('t-curve').classList.toggle('hidden', !bend);
+    if (!bend) input.curl = 0;
+    for (const b of $('t-curve').children) b.setAttribute('aria-pressed', String(Number(b.dataset.curl) === input.curl));
+  }
   for (const el of actionBtns) {
     const slot = Number(el.dataset.slot);
     const c = controller.charge?.slot === slot ? controller.charge : null;
@@ -1800,7 +1809,7 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('hot', pw > 0.85 && controller.charge?.action === 'shot');
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   $('powerfill').style.width = `${pw * 100}%`;
-  const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
+  const { curl } = controller;
   $('curl-ind').textContent = [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
   $('auto-on').classList.toggle('hidden', !controller.auto);
   $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
@@ -2046,6 +2055,7 @@ function frame(now) {
   portraits.work(running && !paused ? 1 : 3);
   picture();
   if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word); }
+  if (tutorial && input.touch) feetCamOn = false; // the lesson is there
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

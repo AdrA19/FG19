@@ -17,7 +17,7 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them (it is played ahead of them if they are running). Aim just past a post or over the bar and it still goes in under it |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina; run out and you jog until the bar is 40% back, then sprint on by yourself if you still hold it; the see-through end of the bar is tired legs and stays empty; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |
+| Shift | Sprint (drains stamina; legs get heavier as the match goes on, most of all in the second half; run out and you jog until the bar is 40% back, then sprint on by yourself if you still hold it; the see-through end of the bar is tired legs and stays empty; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
@@ -54,7 +54,7 @@ While you hold a kick, an orange line shows where the ball will go (struck clean
 
 Kicks are hold-and-release: longer = harder. A button keeps the meaning it had when you pressed it.
 
-**On a phone or tablet** (landscape): left thumb moves, pushing to the edge sprints; drag on the right half to look; the same three buttons are at the bottom right.
+**On a phone or tablet** (landscape): the left thumb moves; past the ring you sprint, and only a little way out keeps the ball closer. Drag on the right to look, or drag from a kick button while you hold it, to aim. The bent arrows curve your next kick. The icons at the top are ball lock, Auto play, camera, replay, tactics and pause. *Settings > Button size* makes the buttons smaller or larger. Android goes full screen by itself.
 
 ## Modes
 

@@ -7,7 +7,7 @@ import { RUN_X, RUN_Z } from './sim/constants.js';
 const k = (s) => `<kbd>${s}</kbd>`;
 /** How a control is named: the key, or what to touch. */
 const names = (touch) => (touch
-  ? { move: 'Push the left stick', look: 'Drag on the right side of the screen', sprint: 'Push the stick right to its edge', hard: k('Hard'), low: k('Low'), lofted: k('Lofted'), press: k('Pressure'), slide: k('Slide'), swap: k('Switch'), call: k('Call'), plan: k('Tactics'), lock: k('Lock on'), auto: k('Auto'), replay: k('Replay'), ball: k('New ball'), jump: k('Jump'), flick: k('Flick') }
+  ? { move: 'Push the left stick', look: 'Drag on the right side of the screen', sprint: 'Push the stick past its ring', hard: k('Hard'), low: k('Low'), lofted: k('Lofted'), press: k('Pressure'), slide: k('Slide'), swap: k('Switch'), call: k('Call'), plan: k('Tactics'), lock: k('Lock on'), auto: k('Auto'), replay: k('Replay'), ball: k('New ball'), jump: k('Jump'), flick: k('Flick') }
   : { move: `Use ${k('W')} ${k('A')} ${k('S')} ${k('D')}`, look: 'Move the mouse', sprint: `Hold ${k('Shift')} while you run`, hard: k('Left click'), low: k('Right click'), lofted: k('C'), press: k('Left click'), slide: k('Right click'), swap: k('C'), call: k('Right click'), plan: k('T'), lock: k('Tab'), auto: k('G'), replay: k('R'), ball: k('B'), jump: k('Space'), flick: k('Space') });
 
 /**
@@ -45,16 +45,16 @@ function chapters({ touch, solo, fps }) {
     ]],
     ['On the ball', [
       { name: 'Dribble', text: `The ball stays at your feet. Take it for a run. Spin around too sharply and you lose it, unless your control is good. ${n.ball} gives you a new ball.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me ? t.moved : 0) / 12; } },
-      !touch && { name: 'Close control', text: `Hold ${k('X')} while you run: the ball stays even closer and is harder to take.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me && t.me.input.closeControl ? t.moved : 0) / 6; } },
+      { name: 'Close control', text: `${touch ? 'Push the stick only a little way out' : `Hold ${k('X')} while you run`}: the ball stays even closer and is harder to take.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me && t.me.input.closeControl ? t.moved : 0) / 6; } },
       { on: 'defenders', name: 'Break ankles', text: `Sprint at the defender, and about two steps from them turn hard to the side${fps ? ': your run follows where you look' : ''}. Do it well and they fall over, and it says “ANKLES BROKEN!”. Only opponents in front of you can fall. Three sharp cuts will do too.`, tip: 'Get some speed first, then turn at least a quarter of the way round, about two steps from them. Best of all, right after they lunge for the ball and miss.', start: (t) => t.face(8),
         do: (t) => { lost(t, 0, 1.5, () => t.face(8)); if (saw('ankles', (e) => e.by.team === 0)(t)) return 1; if (t.me.cutAt > (t.cut ?? t.since)) { t.cut = t.me.cutAt; t.sum++; } return t.sum / 3; } },
     ]],
     ['Kicking', [
       { name: 'Low pass', text: `Aim at a teammate, hold ${n.low} and let go. Point at them and it goes to them, or ahead of them if they are running. Point at empty grass and it goes exactly there. The orange line shows the way. Hold longer for a harder pass.`, act: 1, ...withBall, do: keep(kicked('pass')) },
       { name: 'Lofted ball', text: `${n.lofted} lifts it over people. Hold it for more distance: it comes down where the line ends.`, act: 2, ...withBall, do: keep(kicked('lob')) },
-      { name: 'Shoot', text: `Aim at the goal, hold ${n.hard} and let go. Longer is harder and higher. If you point just beside or over the goal, the shot still goes in the frame.`, act: 0, ...atGoal, do: keep(kicked('shot')) },
+      { name: 'Shoot', text: `Aim at the goal, hold ${n.hard} and let go.${touch && fps ? ' Drag your thumb while you hold it to aim.' : ''} Longer is harder and higher. If you point just beside or over the goal, the shot still goes in the frame.`, act: 0, ...atGoal, do: keep(kicked('shot')) },
       { name: 'Change your mind', text: `Hold ${n.hard}, and before you let go press ${n.low} or ${n.lofted}. The kick is called off.`, act: 0, ...withBall, do: keep((t) => (t.called ? 1 : 0)) },
-      !touch && { name: 'Curve it', text: `Hold ${k('Q')} or ${k('E')} while you kick to bend the ball left or right. The better the curl stat, the more it bends.`, ...atGoal, do: keep((t) => (t.curled > 0 ? kicked('shot', 'pass', 'lob')(t) : 0)) },
+      { name: 'Curve it', text: `${touch ? 'Tap one of the bent arrows, then kick, to bend the ball that way.' : `Hold ${k('Q')} or ${k('E')} while you kick to bend the ball left or right.`} The better the curl stat, the more it bends.`, ...atGoal, do: keep((t) => (t.curled > 0 ? kicked('shot', 'pass', 'lob')(t) : 0)) },
       { name: 'Volley', text: `${n.flick} lifts the ball off your foot. Before it lands, hold ${n.hard} and let go to volley it.`, tip: `Press ${n.hard} right after the flick, and let go while the ball is still in the air.`, ...atGoal, do: keep(saw('kick', (e) => e.volley && e.player.team === 0)) },
       { name: 'First-time kick', text: `A ball is coming to you. Press ${n.hard} before it arrives and you hit it at once, without stopping it.`, tip: 'Press when the ball is about two steps away.', act: 0, start: (t) => t.serve(14, 3),
         do: (t) => { if ((t.lost += t.dt) > 3.5) t.serve(14, 3); return t.own < 0.15 ? kicked('shot', 'pass', 'lob')(t) : 0; } },
@@ -171,7 +171,7 @@ export class Tutorial {
     this.speed = Math.hypot(h.vel.x, h.vel.z);
     this.jumped = same && last.ground && !h.onGround;
     this.called = same && last.charge !== null && !c.charge && [0, 1, 2].some((i) => i !== last.charge && c.slotHit(i));
-    this.curled = this.input.down('KeyQ') || this.input.down('KeyE') ? 0.8 : this.curled - dt;
+    this.curled = this.input.down('KeyQ') || this.input.down('KeyE') || this.input.curl ? 0.8 : this.curled - dt;
     this.swapped = last && last.actions.some((a, i) => a === 'switch' && c.slotHit(i));
     this.last = { h, x: h.pos.x, z: h.pos.z, yaw: c.yaw, ground: h.onGround, charge: c.charge ? c.charge.slot : null, actions: [...c.actions] };
     if (this.match.ball.owner === h) this.own += dt;

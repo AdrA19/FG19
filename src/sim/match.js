@@ -127,7 +127,7 @@ export class Match {
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
         const at = SHIRT_NUMBERS.indexOf(number);
         const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
-        if (!this.opts.practice) p.tire = 0.3 / (2 * this.opts.halfSeconds);
+        if (!this.opts.practice) p.tire = 0.8 / (2 * this.opts.halfSeconds);
         team.players.push(p);
         this.players.push(p);
       });

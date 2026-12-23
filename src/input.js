@@ -9,7 +9,8 @@ export class Input {
     this.cursor = null; // { x, y } in client pixels, once the mouse has moved
     this.locked = false;
     this.touch = false; // playing with fingers: no pointer lock, on-screen stick
-    this.stick = { x: 0, y: 0, sprint: false }; // y up = forward
+    this.stick = { x: 0, y: 0, sprint: false, close: false }; // y up = forward
+    this.curl = 0; // -1 or 1: the next kick bends, picked on the screen
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
@@ -60,7 +61,7 @@ export class Input {
   releaseAll() {
     this.keys.clear(); this.mouse.buttons.clear();
     this.dropped = true; // nobody let go of these on purpose: the controller must not kick
-    this.stick.x = this.stick.y = 0; this.stick.sprint = false;
+    this.stick.x = this.stick.y = 0; this.stick.sprint = this.stick.close = false; this.curl = 0;
   }
 
   /** quiet: only a try. For a moment after Esc browsers say no, which doesn't mean they never will. */

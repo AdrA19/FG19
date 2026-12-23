@@ -30,7 +30,7 @@ async function store(mode, run) {
 }
 
 /** What can be changed about a player: which skin, face and hair (see PEOPLE in render/players.js), and colours. */
-const PICKS = { skin: 3, face: 5, hair: 5 }, PAINT = ['hairColour', 'eyes', 'boots'];
+const PICKS = { skin: 3, face: 5, hair: 6 }, PAINT = ['hairColour', 'eyes', 'boots'];
 export function cleanPlayers(list) {
   const out = {};
   for (const [i, p] of Object.entries(list && typeof list === 'object' ? list : {})) {

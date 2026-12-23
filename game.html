@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>FG 19 — First-Person Football</title>
   <meta name="claude:search" content="FG 19, a 3D football (soccer) game played in the browser. Play first person or broadcast view in an 11v11 match, a 5v5 street cage or practice, or take one of 48 clubs through a league season with a table and top scorers. Has tactics, day and night themes, keyboard and mouse or touch controls. Can be downloaded as a single file to play offline.">
   <link rel="icon" href="icons/192.png">
@@ -69,7 +69,8 @@
     </div>
     <div id="touch-ui">
       <div id="stick"><div id="stick-knob"></div></div>
-      <div id="touch-top"><button id="t-lock" class="fps-only" aria-pressed="false">Lock on</button><button id="t-auto" aria-pressed="false">Auto</button><button id="t-ball">New ball</button><button id="t-replay">Replay</button><button id="t-tactics">Tactics</button><button id="t-pause">Pause</button></div>
+      <div id="touch-top"><button id="t-lock" class="fps-only" aria-pressed="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Lock</button><button id="t-auto" aria-pressed="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Auto</button><button id="t-ball" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Ball</button><button id="t-view" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg>View</button><button id="t-replay" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 3v5h5"/></svg>Replay</button><button id="t-tactics" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l4 4M10 5L6 9M14 15l4 4M18 15l-4 4M8 13c0 4 2 5 4 5M16 11c0-4-2-5-4-5"/></svg>Tactics</button><button id="t-pause" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pause</button></div>
+      <div id="t-curve" class="hidden"><button data-curl="-1" aria-pressed="false" aria-label="Curve left" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M18 21C19 12 14 7 5 7M9 3L5 7l4 4"/></svg></button><button data-curl="1" aria-pressed="false" aria-label="Curve right" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M6 21C5 12 10 7 19 7M15 3l4 4-4 4"/></svg></button></div>
     </div>
     <div id="controls-panel">
       <h3>Controls <small>H to hide</small></h3>
@@ -222,6 +223,8 @@
         <div class="row"><label>Auto play</label>
           <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <p class="note">The computer plays for you. Move or kick and it switches off, so you play yourself. <b>G</b> turns it on and off during a match.</p>
+        <div class="row touch-only"><label>Button size</label>
+          <div class="seg" data-opt="touchSize"><button data-v="small">Small</button><button data-v="normal">Normal</button><button data-v="large">Large</button></div></div>
         <div class="row"><label>Commentators</label>
           <div class="seg" data-opt="commentary"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <p class="note">Two fans comment on the match at the side of the screen, one for each club.</p>
@@ -275,6 +278,22 @@
     <section class="sheet" data-for="controls">
         <h2>Controls</h2>
         <div class="file-buttons"><button class="secondary" data-learn>Play the tutorial</button><button class="secondary" data-look-round>Tour of the menus</button></div>
+        <div class="touch-only">
+          <table class="controls">
+            <tr><td>Left thumb</td><td>Put it anywhere on the left to move. Past the ring you sprint. Only a little way out keeps the ball closer</td></tr>
+            <tr><td>Right thumb</td><td>First person: drag on the right to look around. You can also drag from a kick button while you hold it, to aim</td></tr>
+          </table>
+          <table class="controls">
+            <tr><th></th><th>With the ball</th><th>Teammate has it</th><th>Defending</th></tr>
+            <tr><td>Big button</td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold), tackle (tap)</td></tr>
+            <tr><td>Beside it</td><td>Low pass</td><td>Switch player (One player: call for the ball)</td><td>Slide tackle</td></tr>
+            <tr><td>Above it</td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
+            <tr><td>Small button</td><td>Flick the ball up for a volley</td><td>Jump and head the ball</td><td>Jump and head the ball</td></tr>
+            <tr><td>Bent arrows</td><td>Tap one: your next kick curves that way</td><td></td><td></td></tr>
+          </table>
+          <p class="note">Hold a kick for more power, then let go to strike. Another button calls it off. The buttons at the top: keep looking at the ball, Auto play, the camera, a replay, tactics and pause.</p>
+        </div>
+        <div class="keys-only">
         <table class="controls">
           <tr><td>W A S D</td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
@@ -301,8 +320,8 @@
           <tr><td>B</td><td>New ball (practice)</td></tr>
           <tr><td>H</td><td>Show or hide the controls panel</td></tr>
           <tr><td>Esc / P</td><td>Pause</td></tr>
-          <tr><td>Touch screen</td><td>Left thumb moves (push to the edge to sprint), drag on the right to look, three action buttons</td></tr>
         </table>
+        </div>
     </section>
   </div>
 
