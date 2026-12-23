@@ -12,11 +12,14 @@ export const MOMENTS = {
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
 const BUILT_IN = {
-  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], chargelow: ['charge', 'Gun reload'], releaselow: ['release', 'Pump shotgun'], chargeloft: ['charge', 'Gun reload'], releaseloft: ['release', 'Pump shotgun'],
-  miss: ['miss', 'Bark and fart'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
-  conceded: ['conceded', 'Bruh'], owngoal: ['owngoal', 'SpongeBob fail'], theirmiss: ['theirmiss', 'Ha-ha!'], save: ['save', 'Nope'], saved: ['miss', 'Bark and fart'], post: ['post', 'Metal pipe'], foul: ['foul', 'Oof'], penalty: ['penalty', 'Dun dun dun'], yellow: ['yellow', 'Windows error'], red: ['red', 'Vine boom'], injury: ['injury', 'Minecraft hurt'], var: ['var', 'Emergency meeting'], disallowed: ['disallowed', 'Wrong buzzer'], halftime: ['halftime', 'Air horn'], win: ['win', 'Mission passed'], draw: ['draw', 'Crickets'], loss: ['loss', 'Wasted'],
+  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], chargelow: ['charge', 'Gun reload'], releaselow: ['releaselow', 'AR shot'], chargeloft: ['charge', 'Gun reload'], releaseloft: ['releaseloft', 'Heavy sniper'],
+  tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'],
+  goal: ['goal', 'Faaah'], conceded: ['conceded', 'Undertaker’s bell'], owngoal: ['owngoal', 'Long brain fart'], miss: ['miss', 'Bark and fart'], theirmiss: ['theirmiss', 'Bark and fart 2'],
+  save: ['theirmiss', 'Bark and fart 2'], saved: ['miss', 'Bark and fart'], post: ['post', 'Metal pipe'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
+  foul: ['foul', 'Money'], penalty: ['foul', 'Money'], yellow: ['yellow', 'Vine boom 2'], red: ['red', 'Vine boom'], injury: ['injury', 'Anime ahh'], var: ['var', 'Oh hell nah man'], disallowed: ['disallowed', 'Yes yes yes, no no no'],
+  halftime: ['halftime', 'Huss huss phonk'], win: ['halftime', 'Huss huss phonk'], draw: ['draw', 'Gop gop gop'], loss: ['loss', 'Chicken on a tree'],
 };
-const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
+const LONGEST = 20, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
 export function momentOf(e, score = [0, 0]) {
