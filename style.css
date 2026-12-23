@@ -45,8 +45,6 @@ body[data-view=broadcast] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%
 /* Its letters are wider. */
 .pixel #menu nav button { font-size: 14px; padding: 0 11px; }
 .pixel #menu nav .brand { font-size: 19px; }
-.pixel .hero h1 { letter-spacing: -0.08em; font-size: clamp(64px, 12vw, 168px); }
-.pixel .hero p { font-size: clamp(15px, 1.5vw, 19px); }
 .pixel .cta button { font-size: 16px !important; }
 .pixel .modes b { font-size: 20px; }
 .pixel .modes span, .pixel #home-league p, .pixel table.league, .pixel .lg-list { font-size: 13px; }
@@ -252,8 +250,8 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 
 .home { flex: 1 0 auto; grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 360px); gap: 24px; padding: clamp(20px, 4vh, 48px) max(4vw, 16px); background: linear-gradient(90deg, var(--ivory) 0, color-mix(in srgb, var(--ivory) 82%, transparent) 30%, transparent 62%); }
 .hero { align-self: center; }
-.hero h1 { margin: 0 0 0 -0.04em; font-size: clamp(72px, 15vw, 208px); line-height: 0.86; font-weight: 700; letter-spacing: -0.045em; color: var(--slate); }
-.hero p { margin: 22px 0 0; font-size: clamp(18px, 2vw, 25px); color: var(--slate); }
+.hero h1 { margin: 0; line-height: 0; }
+.hero h1 svg { width: clamp(150px, 21vw, 300px); height: auto; border-radius: 22%; box-shadow: 0 16px 48px rgba(25, 25, 25, 0.28); }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .cta button.primary, .cta button.secondary { width: auto; margin: 0; padding: 14px 26px; font-size: 19px; }
 #home-league { align-self: center; background: var(--ivory); border-radius: 12px; box-shadow: 0 16px 48px rgba(25, 25, 25, 0.28); padding: 20px; }
@@ -334,8 +332,8 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 }
 @media (max-height: 520px) and (min-width: 600px) {
   .home { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); padding-block: 12px; gap: 12px; }
-  .hero h1 { font-size: 76px; }
-  .hero p, .cta { margin-top: 10px; }
+  .hero h1 svg { width: 104px; }
+  .cta { margin-top: 10px; }
   .modes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .modes button { min-height: 60px; padding: 8px 14px; border-top: 0; border-left: 1px solid var(--light-gray) !important; }
   #home-league { padding: 12px 16px; }
