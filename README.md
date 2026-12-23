@@ -74,7 +74,7 @@ Play with one friend, each on your own device: open **Online**, press *Get a cod
 
 ## Saved replays
 
-Press **Save** (F) while a replay runs and it goes to the *Replays* page when it ends: Replay 1, Replay 2 and so on, kept in this browser. Each one is a folder: open it to watch the side view, the one behind the goal and the player's eyes, and download all of them as one ZIP or each one by itself (`FG-19 replay 1 view-side`, `view-goal`, `view-eye`). The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder on your computer there, and every replay goes straight into it, in a folder of its own.
+The big comments (“VOLLEY!”, “ANKLES BROKEN!”) show again in replays and are in the saved videos. Press **Save** (F) while a replay runs and it goes to the *Replays* page when it ends: Replay 1, Replay 2 and so on, kept in this browser. Each one is a folder: open it to watch the side view, the one behind the goal and the player's eyes, and download all of them as one ZIP or each one by itself (`FG-19 replay 1 view-side`, `view-goal`, `view-eye`). The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder on your computer there, and every replay goes straight into it, in a folder of its own.
 
 *Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far, each in its own folder.
 
