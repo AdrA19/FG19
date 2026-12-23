@@ -88,17 +88,17 @@ function goalFor(c) {
 }
 export const goalText = (place) => ({ 17: 'Stay out of the bottom three', 12: 'Finish 12th or higher', 9: 'Finish ninth or higher', 8: 'Finish in the top eight', 6: 'Finish in the top half', 4: 'Finish in the top four', 3: 'Finish in the top three and go up', 1: 'Win the league' })[place] || `Finish ${place} or higher`;
 
-/** A club's first squad. ours: the same weak one in every career. */
+/** A club's first squad. ours: just as weak in every career, whoever they are. */
 function firstSquad(c, id, ours) {
-  const rng = dice(c), level = levelOf(id), known = ours ? null : known18(id);
+  const rng = dice(c), level = levelOf(id), known = known18(id);
   return PLACES.map((p, i) => {
     const r = ours ? YOURS[i] : clamp(Math.round(level + (FIRST(i) ? 2 : -4) + (rng() + rng() - 1) * 5), 50, BASE_MAX);
-    return { ...person(c, rng, { p, r, a: ours ? YOUR_AGES[i] : 18 + Math.floor(rng() * 16) }), k: NUMBERS[i], ...known?.(p) };
+    return { ...person(c, rng, { p, r, a: ours ? YOUR_AGES[i] : 18 + Math.floor(rng() * 16) }), k: NUMBERS[i], ...known(p) };
   });
 }
 /** Hands out a club's own people by position, { n, q: how they look }, until there are none left. */
 function known18(id) {
-  const left = (peopleOf(id) || []).map((who, i) => ({ ...who, at: NATURAL[i] }));
+  const left = (peopleOf(id) || []).map((who, i) => ({ ...who, name: CLUBS[id].players?.[i]?.name || who.name, at: NATURAL[i] }));
   return (p) => {
     let i = left.findIndex((q) => q.at === p);
     if (i < 0) i = left.findLastIndex((q) => (q.at === 'GK') === (p === 'GK') && lineOf(q.at) === lineOf(p) && (p === 'CAM' || p === 'LW')); // from the bench: the striker is still to come
@@ -106,6 +106,26 @@ function known18(id) {
     const [{ name, look }] = left.splice(i, 1);
     return { n: name, q: look };
   };
+}
+/**
+ * A career from when everybody had a made-up name: the players who were there at
+ * the start get theirs, wherever they play now. Their ids say who they are: they
+ * were handed out club by club, in the order of PLACES.
+ */
+function nameAll(c, clubs) {
+  const all = new Map([...Object.values(c.squads).flat(), ...c.free].map((p) => [p.id, p])), was = new Map();
+  clubs.forEach((club, k) => {
+    const known = known18(club);
+    PLACES.forEach((place, i) => {
+      const who = known(place), p = all.get(100 + k * PLACES.length + i);
+      if (!who || !p || p.n === who.n) return;
+      was.set(p.n, was.has(p.n) ? null : who.n); // two of the same name: leave the old news alone
+      Object.assign(p, who);
+    });
+  });
+  const now = (text) => { for (const [old, name] of was) if (name) text = text.replaceAll(old, name); return text; };
+  for (const n of c.news) n.t = now(n.t);
+  for (const d of c.deals) d.n = was.get(d.n) || d.n;
 }
 /** Let everybody look like themselves: for the career on show. */
 export function showFaces(c) {
@@ -184,7 +204,7 @@ function newCups(c, rng, top) {
 function tell(c, text) { c.news.unshift({ s: c.l.season, r: c.l.round, t: text }); c.news.length = Math.min(c.news.length, 30); }
 
 export function newCareer({ club, legs = 2, seed = 1 }) {
-  const c = { v: 1, seed, rolls: 0, n: 1, ids: 100, l: newLeague({ club, legs, seed }), squads: {}, free: [], found: [], scout: null, money: START_MONEY, rep: START_REP, board: 60, goal: 17, sacked: false, cup: null, euro: null, press: null, won: [], takers: {},
+  const c = { v: 1, named: true, seed, rolls: 0, n: 1, ids: 100, l: newLeague({ club, legs, seed }), squads: {}, free: [], found: [], scout: null, money: START_MONEY, rep: START_REP, board: 60, goal: 17, sacked: false, cup: null, euro: null, press: null, won: [], takers: {},
     auto: true, eleven: [], bench: [], offers: [], talks: {}, no: {}, news: [], deals: [], past: [], last: null, focus: 'all', ground: 1, training: 1, youth: 1 };
   const at = CLUBS[club].league;
   for (const id of [...LEAGUES[at].clubs, ...LEAGUES[at + 2].clubs]) c.squads[id] = firstSquad(c, id, id === club);
@@ -710,7 +730,7 @@ export function readCareer(d) {
   const all = [...Object.values(squads).flat(), ...free, ...found], ids = (list) => (Array.isArray(list) ? list.filter(Number.isInteger).slice(0, 11) : []);
   if (new Set(all.map((p) => p.id)).size !== all.length) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
-  const c = { v: 1, seed: int(d.seed, 0, 1e10), n: int(d.n, 1, 1e7, l.season * 100 + l.round), rolls: int(d.rolls, 0, 1e7), ids: Math.max(int(d.ids, 100, 1e9), ...all.map((p) => p.id + 1)), l, squads, free, found, scout: d.scout ? { line: ['GK', 'DEF', 'MID', 'FWD'].includes(d.scout.line) ? d.scout.line : 'all', left: int(d.scout.left, 1, 9) } : null, cup: readCup(d.cup, 'cup'), euro: readCup(d.euro, 'euro'),
+  const c = { v: 1, named: true, seed: int(d.seed, 0, 1e10), n: int(d.n, 1, 1e7, l.season * 100 + l.round), rolls: int(d.rolls, 0, 1e7), ids: Math.max(int(d.ids, 100, 1e9), ...all.map((p) => p.id + 1)), l, squads, free, found, scout: d.scout ? { line: ['GK', 'DEF', 'MID', 'FWD'].includes(d.scout.line) ? d.scout.line : 'all', left: int(d.scout.left, 1, 9) } : null, cup: readCup(d.cup, 'cup'), euro: readCup(d.euro, 'euro'),
     press: Number.isInteger(d.press?.i) && PRESS[d.press.i] ? { i: d.press.i, id: Number.isInteger(d.press.id) ? d.press.id : null } : null, won: [],
     takers: Object.fromEntries(Object.entries(d.takers || {}).filter(([k, v]) => ['penalty', 'freekick', 'corner'].includes(k) && Number.isInteger(v))),
     money: num(d.money, -1e4, 1e5, 0), rep: num(d.rep, 62, 99), board: num(d.board, 0, 100, 60), goal: int(d.goal, 1, 20, 17), sacked: d.sacked === true, auto: d.auto !== false, eleven: ids(d.eleven), bench: ids(d.bench),
@@ -721,6 +741,7 @@ export function readCareer(d) {
     deals: list(d.deals).slice(0, 40).filter((m) => m && POSITIONS.includes(m.p) && [m.from, m.to].every((id) => id === null || Object.hasOwn(squads, id))).map((m) => ({ s: int(m.s, 1, 9999), r: int(m.r, 0, 99), n: plain(m.n, 24), p: m.p, v: int(m.v, 0, 99), from: m.from, to: m.to, fee: num(m.fee, 0, 1e4), clause: m.clause === true })),
     past: list(d.past).slice(-200).map((s) => ({ s: int(s?.s, 1, 9999), place: int(s?.place, 1, 20), div: s?.div === 2 ? 2 : 1, boot: plain(s?.boot, 40), star: plain(s?.star, 30), ours: [s?.ours?.[0] === true, s?.ours?.[1] === true] })), last: d.last ? { income: num(d.last.income, 0, 1e4), wages: num(d.last.wages, 0, 1e4) } : null,
     focus: ['all', 'GK', 'DEF', 'MID', 'FWD', 'fitness'].includes(d.focus) ? d.focus : 'all', ground: int(d.ground, 1, 5), training: int(d.training, 1, 5), youth: int(d.youth, 1, 5) };
+  if (d.named !== true) nameAll(c, LEAGUES[at].clubs);
   // From before there was a second division, or cups.
   const lacking = every.filter((id) => !squads[id]);
   for (const id of lacking) squads[id] = firstSquad(c, id, false);
