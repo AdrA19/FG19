@@ -27,7 +27,10 @@ export class Film {
     this.rec.start(500);
   }
 
+  /** Paused: that goes into the film as nothing at all. */
+  hold() { if (this.rec.state === 'recording') this.rec.pause(); }
   frame() {
+    if (this.rec.state === 'paused') this.rec.resume();
     const { g, canvas: c } = this;
     g.drawImage(this.source, 0, 0, c.width, c.height);
     g.font = '700 24px Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';

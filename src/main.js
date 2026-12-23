@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall } from './sim/teams.js';
+import { mainColour, CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -33,6 +33,7 @@ import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
 import { statRow } from './cards.js';
 import { Portraits } from './render/portraits.js';
 import { Customs } from './customs.js';
+import { Chants, hear } from './chants.js';
 import { clubsScreen } from './clubsUI.js';
 import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
@@ -65,6 +66,7 @@ if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
 // Clubs with your own names and kits.
+const chants = new Chants(() => { if ($('menu').dataset.screen === 'clubs') drawClubs(); });
 const customs = new Customs(() => { nameClubs(); if ($('menu').dataset.screen === 'clubs') drawClubs(); if (!running) startDemo(); net?.share(); });
 
 // A season in each league, saved after every match; `league` is the one on show.
@@ -349,6 +351,8 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   viewMode = settings.view;
   nameBoard();
   $('lesson').classList.toggle('hidden', !tutorial);
+  $('pause-lessons').classList.toggle('hidden', !tutorial);
+  for (const b of document.querySelectorAll('#actions .learn')) b.classList.remove('learn');
   for (const p of match.teams[0].players) faceOf(match.teams[0].club)(p); // ready before you switch to them
   $('menu').classList.add('hidden');
   $('result').classList.add('hidden');
@@ -360,6 +364,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   audio.start(); applySettings();
   // The home end sings the way they do in its league.
   audio.terraces = [['english', 'spanish'], ['english'], ['spanish']][board()[0].club.league];
+  audio.homeChants(match.opts.practice || match.cage ? [] : chants.of(board()[0].club.id).map((c) => hear(c.file).catch(() => null)));
   audio.fans = match.opts.practice ? 0 : match.cage ? 0.3 : 1;
   camState.cut = true;
   if (plan) { beforeKickoff = true; toggleTactics(true); return; }
@@ -368,7 +373,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
 }
 
 let dress = null; // what both sides of this match wear
-function nameBoard() { board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', t.club.shirt); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); }); }
+function nameBoard() { board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', mainColour(t.club)); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); }); }
 /** A friend's kit came in when the match was on already. */
 function changeKits() {
   dress().forEach((club, i) => { match.teams[i].club = club; });
@@ -379,13 +384,36 @@ function changeKits() {
 
 /** Lessons on the practice pitch; see tutorial.js. */
 function startTutorial() {
+  lessonsOpen = false;
   tutorial = new Tutorial({
+    learned: settings.learned ||= [], save: saveSettings, menu: () => openLessons(true),
     input, controllerOf: () => controller, matchOf: () => match, el: $('lesson'),
     touch: input.touch, solo: settings.switching === 'off', fps: settings.view === 'fps',
     stage: (kind) => startMatch(false, false, kind), tick: () => audio.notes([76, 81], 0.1, 0.12),
   });
   startMatch(false, false, 'keeper');
-  tutorial.next();
+  // Carry on where you left off; a list to choose from if you have been here before.
+  const fresh = tutorial.list.findIndex((l) => !settings.learned.includes(l.name));
+  tutorial.go(Math.max(0, fresh));
+  if (settings.learned.length) openLessons(true);
+}
+let lessonsOpen = false;
+/** The list of lessons: the game waits and you have your mouse back. */
+function openLessons(on) {
+  if (!tutorial || replay.on) return;
+  lessonsOpen = paused = on;
+  input.releaseAll();
+  $('lessons').classList.toggle('hidden', !on);
+  $('pause').classList.add('hidden');
+  if (!on) { if (viewMode === 'fps') input.lock(true); return; }
+  audio.hush(); input.unlock();
+  const [title, line, html] = tutorial.sheet();
+  $('lessons').querySelector('h2').textContent = title;
+  $('lessons').querySelector('.sub').textContent = line;
+  $('lessons-list').innerHTML = html;
+  $('ls-go').textContent = tutorial.finished ? 'Keep practising' : `Carry on: ${tutorial.lesson.name}`;
+  $('lessons').querySelector('.panel').scrollTop = 0;
+  $(tutorial.finished ? 'ls-play' : 'ls-go').focus({ preventScroll: true });
 }
 
 /** Teams in scoreboard order: home side first. */
@@ -492,6 +520,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && !paused && !tacticsOpen && !beforeKickoff && !replay.on && match.state !== 'fulltime') e.preventDefault(); // playing, it locks on to the ball; in menus it still moves between buttons
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
+  if (lessonsOpen) { if (['Escape', 'KeyM'].includes(e.code)) openLessons(false); return; }
   if (beforeKickoff) { if (e.code === 'Escape' && !live()) show(origin()); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
@@ -511,6 +540,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyP') setPaused(!paused);
   if (e.code === 'KeyB' && !paused) match.newBall();
   if (e.code === 'KeyN' && !paused) tutorial?.skip();
+  if (e.code === 'KeyM' && !paused) openLessons(true);
   if (e.code === 'KeyH') $('controls-panel').classList.toggle('hidden');
   if (e.code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
@@ -527,6 +557,7 @@ canvas.addEventListener('wheel', (e) => {
   const step = clamp(e.deltaY * [1, 33, 400][e.deltaMode], -240, 240);
   zoom[viewMode] = clamp(zoom[viewMode] * Math.exp(-step * 0.0025), 0.75, 4);
   camState.cut = true;
+  tutorial?.event({ type: 'zoom' });
   settings.zoom = zoom; saveSettings();
 }, { passive: false });
 canvas.addEventListener('click', () => { if (input.catching()) input.lock(); });
@@ -544,10 +575,10 @@ function show(screen) {
   varLine.visible = false;
   $('var').classList.remove('show');
   document.body.classList.remove('replaying');
-  leagueGame = cupGame = false; tutorial = duel = null;
+  leagueGame = cupGame = lessonsOpen = false; tutorial = duel = null;
   syncCage();
   input.unlock();
-  for (const id of ['hud', 'pause', 'result']) $(id).classList.add('hidden');
+  for (const id of ['hud', 'pause', 'result', 'lessons']) $(id).classList.add('hidden');
   $('menu').classList.remove('hidden');
   $('menu').dataset.screen = screen;
   $('menu').scrollTop = 0;
@@ -557,7 +588,8 @@ function show(screen) {
   if (screen === 'cup') drawCup();
   if (screen === 'online') drawOnline();
   if (screen === 'plan') drawPlan();
-  if (screen === 'clubs') { customs.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; drawClubs(); }
+  chants.stop();
+  if (screen === 'clubs') { customs.note = chants.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; drawClubs(); }
   if (screen === 'clips') clipsScreen($('clips'));
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
@@ -565,7 +597,7 @@ function show(screen) {
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
-  clubsScreen($('clubs-body'), { id: clubAt, customs, picture: portraits.wardrobe(CLUBS[clubAt], blocky()), sure: performance.now() - sureAt < 5000 });
+  clubsScreen($('clubs-body'), { id: clubAt, customs, chants, picture: portraits.wardrobe(CLUBS[clubAt], blocky()), sure: performance.now() - sureAt < 5000 });
   if (at?.startsWith('cl-')) $(at)?.focus();
 }
 /** The clubs' names, crests and all where you pick one. */
@@ -578,18 +610,23 @@ function initClubs() {
   let which = 'home';
   el.addEventListener('change', (e) => {
     const { edit } = e.target.dataset;
-    if (e.target.id === 'cl-club') { clubAt = Number(e.target.value); customs.note = ''; drawClubs(); }
+    if (e.target.id === 'cl-club') { clubAt = Number(e.target.value); customs.note = chants.note = ''; chants.stop(); drawClubs(); }
+    else if (e.target.id === 'cl-chants') chants.add(clubAt, [...e.target.files]);
     else if (e.target.id === 'cl-file') { if (e.target.files[0]) customs.addKit(clubAt, which, e.target.files[0]); }
     else if (edit) customs.edit(clubAt, { [edit]: e.target.value });
   });
   el.addEventListener('click', (e) => {
-    const { kit, drop, pattern, reset } = e.target.dataset;
+    const { kit, drop, pattern, reset, listen, unsing, same } = e.target.dataset;
+    if (e.target.id === 'cl-sing') $('cl-chants').click();
+    if (listen) chants.listen(Number(listen), Math.min(1, settings.effects));
+    if (unsing) chants.remove(chants.all.filter((c) => c.id === Number(unsing)));
     if (kit) { which = kit; $('cl-file').click(); }
     if (drop) customs.removeKit(clubAt, drop);
     if (pattern) customs.edit(clubAt, { pattern });
-    if (reset === 'one') customs.reset([clubAt]);
+    if (same) customs.edit(clubAt, { [same]: null });
+    if (reset === 'one') { chants.remove(chants.of(clubAt)); customs.reset([clubAt]); }
     if (reset === 'all') {
-      if (performance.now() - sureAt < 5000) { sureAt = -1e9; customs.reset(); } else { sureAt = performance.now(); drawClubs(); }
+      if (performance.now() - sureAt < 5000) { sureAt = -1e9; chants.remove(chants.all); customs.reset(); } else { sureAt = performance.now(); drawClubs(); }
     }
   });
   // Pictures dropped on the page: onto a row for that, anywhere else for the home kit.
@@ -607,8 +644,9 @@ function initClubs() {
   addEventListener('drop', (e) => {
     if (!e.dataTransfer.types.includes('Files') || e.target.closest?.('input[type=file]')) return;
     e.preventDefault();
-    const row = rowAt(e.target), [file] = e.dataTransfer.files;
+    const row = rowAt(e.target), [file] = e.dataTransfer.files, sung = [...e.dataTransfer.files].filter((f) => /^audio\/|^video\/mp4/.test(f.type));
     lit(null);
+    if (row && (sung.length || row.dataset.onto === 'chants')) { chants.add(clubAt, sung.length ? sung : [...e.dataTransfer.files]); return; }
     if (row && file) customs.addKit(clubAt, row.dataset.onto, file);
   });
   customs.load();
@@ -819,7 +857,12 @@ function initLeague() {
   for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => show(b.dataset.go));
   for (const b of document.querySelectorAll('[data-learn]')) b.addEventListener('click', startTutorial);
   $('lesson').querySelector('.ls-skip').addEventListener('click', () => tutorial?.skip());
-  $('lesson').querySelector('.ls-play').addEventListener('click', () => show('play'));
+  $('lesson').querySelector('.ls-menu').addEventListener('click', () => openLessons(true));
+  $('pause-lessons').addEventListener('click', () => openLessons(true));
+  $('ls-go').addEventListener('click', () => openLessons(false));
+  $('ls-play').addEventListener('click', () => show('play'));
+  $('ls-home').addEventListener('click', () => show('home'));
+  $('lessons-list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { openLessons(false); tutorial.go(Number(b.dataset.at)); } });
   for (const b of document.querySelectorAll('.modes [data-mode]')) {
     b.addEventListener('click', () => {
       if (['league', 'cup', 'online'].includes(b.dataset.mode)) show(b.dataset.mode);
@@ -938,7 +981,7 @@ function drawPositions() {
   const club = running ? match.teams[0].club : CLUBS[settings.home] || CLUBS[0];
   const players = running ? match.teams[0].players : lineUp(settings.tactics, club, cage);
   const mine = playerAt(players, settings.position, cage, settings.spot);
-  if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage)));
+  if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage), club));
   renderChoice($('positions'), players, {
     mine, cage, club, face: faceOf(club),
     onPick: (p, at) => {
@@ -1293,6 +1336,7 @@ function watchClip(of) {
 function beginReplay(opts) {
   keepClips(true);
   if (replay.on || !replay.start(opts)) return;
+  if (!opts.goal) tutorial?.event({ type: 'replay' });
   replay.during = match.state;
   replay.when = opts.when;
   replay.about = opts.about || 'Replay';
@@ -1312,6 +1356,7 @@ function beginReplay(opts) {
   $('replay-angle').firstChild.textContent = ANGLES[angle];
   document.body.classList.add('replaying');
   camState.cut = true;
+  startFilm(); showFilming();
 }
 /** The last few seconds, whenever you like. */
 function watchReplay() {
@@ -1336,34 +1381,42 @@ function goalReplay() {
   beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
   goalAt = null;
 }
-let filming = null; // { film, clip, download } while a replay is being saved
-/** Run the replay again from its start and keep it, as a file too if you like. */
-function filmReplay(download) {
-  if (!replay.on || filming) { if (filming) filming.download ||= download; return; }
-  const say = (text) => { $('replay').firstChild.textContent = text; };
-  if (live() && match.state !== 'fulltime') { say('Save it from the score sheet at full time'); return; }
-  if (!videoType()) { say('This browser can’t record video'); return; }
+let filming = null; // { film, clip, save, download }: every replay is filmed as it runs, so keeping it never starts it again
+const canFilm = () => !!videoType() && (!live() || match.state === 'fulltime'); // a match with a friend doesn't wait
+function startFilm() {
+  if (!canFilm()) return;
   const [a, b] = board();
   const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, name: `fg19-${a.club.short}-${a.score}-${b.score}-${b.club.short}`.toLowerCase(), at: Date.now() };
-  try { filming = { film: new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }), clip, download }; } catch { say('This browser can’t record video'); return; }
-  allowed(); // asks, if it has to, while this is still your click
-  replay.time = replay.from;
-  camState.cut = true;
-  say('Saving this replay');
+  try { filming = { film: new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }), clip }; } catch { /* filmReplay tells */ }
+}
+/** Keep the replay that is running, as a file too if you like. It just plays on; again to change your mind. */
+function filmReplay(download) {
+  if (!replay.on) return;
+  const title = $('replay').firstChild, what = download ? 'download' : 'save';
+  if (!filming) { title.textContent = canFilm() || !videoType() ? 'This browser can’t record video' : 'Save it from the score sheet at full time'; return; }
+  filming[what] = !filming[what];
+  if (filming[what]) allowed(); // asks, if it has to, while this is still your click
+  showFilming();
+}
+function showFilming() {
+  const { save, download } = filming || {};
+  $('replay-save').setAttribute('aria-pressed', String(!!save)); $('replay-video').setAttribute('aria-pressed', String(!!download));
+  $('replay').firstChild.textContent = save || download ? `${save && download ? 'Saving and downloading' : save ? 'Saving' : 'Downloading'} when it ends` : 'Replay';
 }
 async function finishFilm() {
-  const { film, clip } = filming, f = filming;
+  const { film, clip, save, download } = filming;
   filming = null;
   clip.blob = await film.stop();
+  if (!save && !download) return;
   if (!clip.blob) { toast('Couldn’t save the replay', 2); return; }
   const stays = await saveClip(clip);
-  toast(f.download ? 'Replay downloaded' : stays ? 'Replay saved' : 'Saved until you close the page', 1.6);
-  if (f.download) downloadClip(clip).catch(() => toast('Download it from the Replays page', 2.5));
+  toast(download ? (save ? 'Replay saved and downloaded' : 'Replay downloaded') : stays ? 'Replay saved' : 'Saved until you close the page', 1.6);
+  if (download) downloadClip(clip).catch(() => toast('Download it from the Replays page', 2.5));
 }
 function endReplay() {
   replay.on = false;
   if (filming) finishFilm();
-  $('replay').firstChild.textContent = 'Replay';
+  showFilming();
   input.releaseAll();
   document.body.classList.remove('replaying');
   toastTimer = Math.min(toastTimer, 0.01);
@@ -1808,7 +1861,7 @@ function frame(now) {
   for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
   portraits.work(running && !paused ? 1 : 3);
   if (settings.graphics === 'high' || pixelMode()) composer.render(); else renderer.render(scene, camera);
-  if (filming && replay.on && !paused) filming.film.frame();
+  if (filming && replay.on) { if (paused) filming.film.hold(); else filming.film.frame(); }
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

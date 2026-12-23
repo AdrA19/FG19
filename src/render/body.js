@@ -270,6 +270,44 @@ function locks(style) {
   g.setIndex(idx);
   return g;
 }
+/** Dreads: ropes that grow out of the top of the head, fall down over the sides and rest on the head. */
+function dreads(style) {
+  const { count, length, thick } = style.dreads, STEPS = 14, ROUND = 7;
+  const pos = [], idx = [], uv = [];
+  let seed = 11;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = () => random() * 2 - 1;
+  const v = new THREE.Vector3(), d = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const h = 1 - (2 * (i + 0.5)) / count, a = i * 2.39996 + any() * 0.1, r = Math.sqrt(1 - h * h);
+    const p = scalp(v.set(Math.sin(a) * r, h, Math.cos(a) * r));
+    if (p.y < hairline({ ...style, ...style.cut }, Math.atan2(p.x + 0.01, p.z)) + 0.004) continue;
+    // Off the forehead they go back and to the side; everywhere else straight out from the middle.
+    const front = step(-0.02, 0.05, p.x), fat = thick * (0.85 + random() * 0.3), step1 = (length * (0.8 + random() * 0.35 + 0.5 * front)) / STEPS, u = random() * 0.8, first = pos.length / 3, knot = random() * 9;
+    d.set(p.x * (1 - front) - 0.06 * front, 0.03 + 0.05 * front, p.z + p.z * 0.4 * front).normalize();
+    d.x += any() * 0.25; d.z += any() * 0.25;
+    for (let s = 0; s <= STEPS; s++) {
+      const t = s / STEPS, w = fat * (1 + 0.13 * Math.sin(s * 2.3 + knot)) * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (t - 0.8) / 0.2) ** 2));
+      a1.set(d.z, 0, -d.x); if (a1.lengthSq() < 1e-4) a1.set(1, 0, 0); a1.normalize(); a2.crossVectors(d, a1).normalize();
+      for (let k = 0; k <= ROUND; k++) {
+        const b = (k / ROUND) * Math.PI * 2, c = Math.cos(b) * w, e = Math.sin(b) * w;
+        pos.push(p.x + a1.x * c + a2.x * e, p.y + a1.y * c + a2.y * e, p.z + a1.z * c + a2.z * e);
+        uv.push(u + (k / ROUND) * 0.12, 0.3 + t * 0.6);
+        if (s && k) { const o = first + s * (ROUND + 1) + k; idx.push(o - ROUND - 2, o - 1, o, o - ROUND - 2, o, o - ROUND - 1); }
+      }
+      if (front > 0.3 && p.x > -0.03) d.x -= 0.5; else d.y -= 0.55; // swept back over the top; then they are heavy
+      d.normalize();
+      a1.copy(p); p.addScaledVector(d, step1);
+      // Out of the head again, and along it.
+      v.copy(p).sub(MID); const far = v.length(), skin = scalp(v.normalize()).sub(MID).length() + fat * 0.9;
+      if (far < skin) { p.copy(MID).addScaledVector(v, skin); d.copy(p).sub(a1).normalize(); p.copy(a1).addScaledVector(d, step1); }
+      if (p.x > 0.04 && p.y < 0.075) p.x = 0.04; // not over the face
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', pos, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 /** A small bun at the back of the head, wound from the same strands. */
 function bun() {
   const g = new THREE.TorusGeometry(0.0165, 0.0135, 10, 26), at = g.attributes.uv;
@@ -284,8 +322,9 @@ export const HAIR = [
   { thick: 0.005, sides: 0.002, cut: FADE, locks: { count: 1500, length: 0.031, width: 0.0032, rise: 0.0045, tip: 0.003, messy: 0.5, steps: 3, comb: (p, d) => d.set(1, -0.1, p.z * 3) } }, // crop, combed forward
   { thick: 0.006, sides: 0.002, front: 0.079, cut: { ...FADE, front: 0.079 }, locks: { count: 1300, length: 0.037, width: 0.0038, rise: 0.007, steps: 4, tip: 0.012, messy: 0.65, comb: (p, d) => d.set(0.5, 0.2, 0.8) } }, // textured top, faded sides
   { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 800, length: 0.06, width: 0.005, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
+  { thick: 0.005, sides: 0.003, cut: { front: 0.077, side: 0.034, back: 0.0 }, dreads: { count: 190, length: 0.1, thick: 0.0078 } }, // short dreads over faded sides
   { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, buzz: true }, // buzz cut: only painted on
-].map((style) => ({ ...style, geo: style.buzz ? null : merge([shell(style), ...(style.locks ? [locks(style)] : []), ...(style.bun ? bun() : [])]) }));
+].map((style) => ({ ...style, geo: style.buzz ? null : merge([shell(style), ...(style.locks ? [locks(style)] : []), ...(style.dreads ? [dreads(style)] : []), ...(style.bun ? bun() : [])]) }));
 
 // ---------------------------------------------------------------- hands
 /**

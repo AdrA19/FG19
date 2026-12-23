@@ -1,29 +1,42 @@
 // The Clubs page: rename a club, change its colours, or give it a logo and kits from files.
-import { CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
+import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
 import { crest } from './crest.js';
-import { COLOURS, FILES, KITS, PATTERNS } from './customs.js';
+import { LONGEST } from './chants.js';
+import { COLOURS, FILES, KITS, PATTERNS, TEAM } from './customs.js';
 
 /** picture: what the club wears now, as HTML. sure: the next click resets every club. */
-export function clubsScreen(el, { id, customs, picture, sure }) {
+export function clubsScreen(el, { id, customs, chants, picture, sure }) {
+  const songs = chants.of(id), changed = (k) => customs.isEdited(k) || chants.of(k).length > 0;
   const c = CLUBS[id], own = customs.has(id, 'home');
   const colour = (k) => `<div class="row"><label for="cl-${k}">${COLOURS[k]}</label><input type="color" id="cl-${k}" data-edit="${k}" value="${c[k]}"></div>`;
   const file = (k) => `<div class="row" data-onto="${k}"><label>${FILES[k]}</label><span class="file-buttons">${customs.has(id, k) ? `<button class="secondary" data-drop="${k}">Remove</button>` : ''}<button class="secondary" data-kit="${k}">${customs.has(id, k) ? 'Change' : 'Choose a file'}</button></span></div>`;
   el.innerHTML = `<h2>Clubs</h2>
     <p class="note">Give any club your own name, logo, colours and kits. They show everywhere in the game and stay in this browser. A friend you play online sees your club your way too.</p>
     <div class="sheet-cols"><div class="club-look">${picture}<p class="note">Front, back${customs.has(id, 'away') ? ', away' : ''} and goalkeeper.</p></div><div>
-      <div class="row"><label for="cl-club">Club</label><span class="pick"><i>${crest(id)}</i><select id="cl-club">${LEAGUE_ORDER.map((i) => `<optgroup label="${LEAGUES[i].name}">${LEAGUES[i].clubs.map((k) => `<option value="${k}"${k === id ? ' selected' : ''}>${CLUBS[k].name}${customs.isEdited(k) ? ' (changed)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></span></div>
+      <div class="row"><label for="cl-club">Club</label><span class="pick"><i>${crest(id)}</i><select id="cl-club">${LEAGUE_ORDER.map((i) => `<optgroup label="${LEAGUES[i].name}">${LEAGUES[i].clubs.map((k) => `<option value="${k}"${k === id ? ' selected' : ''}>${CLUBS[k].name}${changed(k) ? ' (changed)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></span></div>
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>
       <div class="row"><label for="cl-short">Short name</label><input id="cl-short" data-edit="short" maxlength="3" autocomplete="off" spellcheck="false" value="${c.short}"></div>
+      <h3>Team colours</h3>
+      ${[['main', mainColour], ['accent', secondColour]].map(([k, now]) => `<div class="row"><label for="cl-${k}">${TEAM[k]}</label><span class="file-buttons">${c[k] ? `<button class="secondary" data-same="${k}">Same as the kit</button>` : ''}<input type="color" id="cl-${k}" data-edit="${k}" value="${now(c)}"></span></div>`).join('')}
+      <p class="note">For the badge, the scoreboard, the stadium, the fans and the outline of the numbers above your players. The kit keeps its own colours, further down.</p>
+      <h3>Logo</h3>
       ${file('logo')}
       <p class="note">Any picture works. White around the logo is cut away by itself. It also replaces the badge on your kit files.</p>
       <h3>Kit files</h3>
       <p class="note">Use a Dream League Soccer kit: the square picture, 512 x 512, with every piece laid out flat. The old and the new layout both work. You can also drag a picture onto a row here, or anywhere else on this page for the home kit.</p>
       ${Object.keys(KITS).map(file).join('')}
+      <h3>Chants</h3>
+      <p class="note">Sound files (MP3, M4A, MP4, WAV) the fans sing when this club plays at home in the stadium, in place of the game’s chants. The first ${LONGEST} seconds of each are used. A friend online hears the game’s.</p>
+      <ul id="cl-songs">${songs.map((c) => `<li><span>${c.name.replace(/[<>&"]/g, ' ')}</span><button class="secondary" data-listen="${c.id}">${chants.on === c.id ? 'Stop' : 'Listen'}</button><button class="secondary" data-unsing="${c.id}">Remove</button></li>`).join('')}</ul>
+      <div class="row" data-onto="chants"><label>${songs.length ? `${songs.length} chant${songs.length > 1 ? 's' : ''}` : 'The game’s chants'}</label><span class="file-buttons"><button class="secondary" id="cl-sing">Add chants</button></span></div>
+      <input type="file" id="cl-chants" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.wav" multiple hidden>
+      <p class="note club-note" role="status"></p>
       <input type="file" id="cl-file" accept="image/png,image/jpeg,image/webp" hidden>
       <p class="note club-note" role="status">${customs.note}</p>
-      <h3>Colours</h3>
+      <h3>Kit colours</h3>
       ${own ? '<p class="note">These come from the home kit file. Remove it to pick them yourself.</p>' : `<div class="row"><label>Pattern</label><div class="seg">${Object.entries(PATTERNS).map(([k, t]) => `<button data-pattern="${k}"${c.pattern === k ? ' class="on"' : ''} aria-pressed="${c.pattern === k}">${t}</button>`).join('')}</div></div>${['shirt', 'trim', 'shorts', 'socks'].map(colour).join('')}`}
       ${customs.has(id, 'gk') ? '' : colour('gk')}
-      <div class="club-resets"><button class="secondary" data-reset="one"${customs.isEdited(id) ? '' : ' disabled'}>Reset ${c.name}</button><button class="secondary" data-reset="all"${customs.some ? '' : ' disabled'}>${sure ? 'Sure? Reset all clubs' : 'Reset all clubs'}</button></div>
+      <div class="club-resets"><button class="secondary" data-reset="one"${changed(id) ? '' : ' disabled'}>Reset ${c.name}</button><button class="secondary" data-reset="all"${customs.some || chants.all.length ? '' : ' disabled'}>${sure ? 'Sure? Reset all clubs' : 'Reset all clubs'}</button></div>
     </div></div>`;
+  el.querySelector('.club-note').textContent = chants.note; // it names files
 }

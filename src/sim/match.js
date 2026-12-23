@@ -4,7 +4,7 @@ import { Player, ROLE, TRIP_TIME } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
-  HALF_L, HALF_W, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
+  HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
 import { thinkTeam, penaltySpot, distToSegment } from './ai.js';
@@ -299,7 +299,7 @@ export class Match {
 
   beginRestart(type, teamId, at, taker = null) {
     const awarded = this.state === 'dead';
-    if (this.opts.practice) { this.newBall(); return; }
+    if (this.opts.practice && !this.drilling) { this.newBall(); return; }
     this.state = 'restart';
     this.stateTime = 0;
     this.passTarget = null;
@@ -335,6 +335,15 @@ export class Match {
         p.yaw = Math.atan2(at.z - p.pos.z, at.x - p.pos.x);
       }
     }
+  }
+
+  /** Practice: a set piece for you, `x` metres from their goal line and `z` from the middle. */
+  drill(type, x, z) {
+    const { team } = this.human, gx = this.attackGoalX(team), dir = Math.sign(gx);
+    const at = type === 'penalty' ? new V3(gx - dir * PEN_SPOT, 0, 0) : type === 'corner' ? new V3(gx - dir * 0.4, 0, HALF_W - 0.4) : new V3(gx - dir * x, 0, Math.min(z, HALF_W));
+    this.drilling = true;
+    this.beginRestart(type, team, at, this.human);
+    this.drilling = false;
   }
 
   takerReady() { return this.restart && this.stateTime > 0.4; }
@@ -475,7 +484,7 @@ export class Match {
       const wasSliding = p.slide > 0;
       p.from.copy(p.pos);
       p.step(dt, this.ball.owner === p);
-      if (wasSliding && p.slide <= 0) p.stun = !p.isHuman ? 0.45 : p.input.sprint ? 0 : p.input.pressing ? 0.12 : 0.45;
+      if (wasSliding && p.slide <= 0) p.stun = !p.isHuman ? 0.45 * p.getUp : p.input.sprint ? 0 : (p.input.pressing ? 0.12 : 0.45) * p.getUp;
     }
     // Player–player collisions
     const ps = this.players;
@@ -1047,7 +1056,7 @@ export class Match {
       this.stats[p.team].shots++;
       this.emit('shot', { player: p, speed });
     } else if (spec.receiver) this.stats[p.team].passes++;
-    this.emit('kick', { player: p, strength: speed, kind, volley: k.volley });
+    this.emit('kick', { player: p, strength: speed, kind, volley: k.volley, header });
 
     if (isRestart) {
       this.fedBy = null;
@@ -1091,7 +1100,7 @@ export class Match {
       if (fromBehind) this.missed = { team: p.team, time: this.time, player: o, at: o.pos.clone(), foul: this.rng() < 0.4 }; // did nobody see that?
       return true;
     }
-    p.stun = p.isHuman && p.input.sprint ? 0 : 0.45; // holding Sprint you run straight on
+    p.stun = p.isHuman && p.input.sprint ? 0 : 0.45 * p.getUp; // holding Sprint you run straight on
     if (fromBehind && !this.cage && this.rng() < 0.22) this.foul(p, o, { hadBall: true });
     return false;
   }
@@ -1119,7 +1128,7 @@ export class Match {
         b.owner = null;
         b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
-        if (o && o.team !== p.team) { o.stun = 0.7; o.noTouch = 0.6; }
+        if (o && o.team !== p.team) { o.stun = 0.7 * o.getUp; o.noTouch = 0.6; }
         this.emit('tackle', { player: p, slide: true });
         // Got the ball, but hurt them doing it: that is a foul too.
         const hurt = o && o.team !== p.team && injure(this, o, 0.02);
@@ -1129,7 +1138,7 @@ export class Match {
       for (const q of this.opponents(p.team)) {
         if (off(q.pos) < 0.42 && q.stun <= 0) {
           p.ai.slideFouled = true;
-          q.stun = 1.1;
+          q.stun = 1.1 * q.getUp;
           this.foul(p, q, { slide: true, hadBall: b.owner === q });
           return;
         }

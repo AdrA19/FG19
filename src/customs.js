@@ -8,6 +8,7 @@ import { readSheet, SIZES } from './render/kitsheet.js';
 const KEY = 'fg19.clubs.v1';
 export const PATTERNS = { plain: 'Plain', stripes: 'Stripes', hoops: 'Hoops', half: 'Half', sash: 'Sash' };
 export const COLOURS = { shirt: 'Shirt', trim: 'Second colour', shorts: 'Shorts', socks: 'Socks', gk: 'Goalkeeper' };
+export const TEAM = { main: 'Main colour', accent: 'Second colour' };
 export const KITS = { home: 'Home kit', away: 'Away kit', gk: 'Goalkeeper kit' };
 export const FILES = { logo: 'Logo', ...KITS };
 export const LOGO = 128; // pixels, square
@@ -35,6 +36,7 @@ export function cleanEdit(id, e) {
   put('short', String(e?.short ?? '').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3));
   if (Object.hasOwn(PATTERNS, e?.pattern)) put('pattern', e.pattern);
   for (const k of Object.keys(COLOURS)) if (/^#[0-9a-f]{6}$/i.test(e?.[k])) put(k, e[k].toLowerCase());
+  for (const k of Object.keys(TEAM)) if (/^#[0-9a-f]{6}$/i.test(e?.[k])) out[k] = e[k].toLowerCase();
   return out;
 }
 
@@ -134,7 +136,7 @@ export class Customs {
   /** Dress the club in what it has now. */
   apply(id) {
     const c = CLUBS[id], theirs = this.own(Number(id)) ? null : this.lent.get(Number(id)), kit = (k) => (theirs ? theirs.kits[k] : this.kits.get(`${id}.${k}`)), home = kit('home'), away = kit('away'), gk = kit('gk');
-    Object.assign(c, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
+    Object.assign(c, { main: null, accent: null }, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
     if (gk) c.gk = gk.colours.shirt;
   }
 
@@ -164,12 +166,13 @@ export class Customs {
 
   /** Back to how the clubs came: one of them, or all. */
   async reset(ids = CLUBS.map((c) => c.id)) {
+    const one = ids.length === 1 && ids[0];
     ids = ids.filter((id) => this.isEdited(id));
     for (const id of ids) delete this.edits[id];
     this.save();
     await this.removeKits([...this.kits.keys()].filter((k) => ids.includes(Number(k.split('.')[0]))));
     for (const id of ids) this.apply(id);
-    this.note = ids.length === 1 ? `${CLUBS[ids[0]].name} is back to how it was.` : 'All clubs are back to how they were.';
+    this.note = one !== false ? `${CLUBS[one].name} is back to how it was.` : 'All clubs are back to how they were.';
     this.changed();
   }
 }

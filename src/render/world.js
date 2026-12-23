@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mainColour, secondColour } from '../sim/teams.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BALL_R, ARENA,
 } from '../sim/constants.js';
@@ -143,7 +144,7 @@ function buildStadium(scene, renderer, clubs) {
   }
 
   const glow = glowTexture();
-  const key = ([home, away]) => `${home.id} ${home.shirt} ${away.shirt}`;
+  const key = ([home, away]) => [home.id, ...[home, away].flatMap((c) => [mainColour(c), secondColour(c)])].join();
   let dressed = key(clubs), isDay = false;
   let ground = buildGround(...clubs, glow);
   scene.add(ground.group);

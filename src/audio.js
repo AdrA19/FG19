@@ -224,15 +224,22 @@ export class Audio {
     if (!v) { s.stop(this.ctx.currentTime + 0.4); this.street = null; }
   }
 
+  /** Your own chants for the club at home: decoded sounds, or none. */
+  async homeChants(sounds) {
+    this.clips.own = null; this.homeOf = sounds;
+    const ready = (await Promise.all(sounds)).filter(Boolean);
+    if (this.homeOf === sounds) this.clips.own = ready; // unless another match has started since
+  }
+
   /** Every so often the home end gets going: a song, or drum and claps, louder near goal. */
   sing(dt, tension) {
     const c = this.chant;
     if (!c.left) {
       if ((c.wait -= dt) > 0) return;
       c.wait = 9 + Math.random() * 14; c.step = 0;
-      const style = this.terraces[Math.floor(Math.random() * this.terraces.length)];
-      if (Math.random() < 0.72) {
-        const s = this.fromStands(Math.random() < 0.88 ? style : 'chant', 0.45 + tension * 0.2, { rise: 0.6, vary: 0.012 });
+      const style = this.terraces[Math.floor(Math.random() * this.terraces.length)], own = this.clips.own?.length;
+      if (own || Math.random() < 0.72) {
+        const s = this.fromStands(own ? 'own' : Math.random() < 0.88 ? style : 'chant', 0.45 + tension * 0.2, { rise: 0.6, vary: 0.012 });
         c.wait += s?.buffer.duration ?? 0;
         return;
       }

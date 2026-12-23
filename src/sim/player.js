@@ -89,6 +89,8 @@ export class Player {
   get breath() { return this.stamina / this.maxStamina; }
 
   get facing() { return dirFromYaw(this.yaw); }
+  /** How long they need to be back up after a tackle, theirs or yours: a good defender (95) two thirds of the usual time, a poor one (65) a bit longer. */
+  get getUp() { return clamp(2.12 - 1.52 * this.attrs.defend, 0.6, 1.4); }
   get onGround() { return this.pos.y <= 0.0001; }
 
   maxSpeed(hasBall) {

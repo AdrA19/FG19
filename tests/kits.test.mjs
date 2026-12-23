@@ -66,6 +66,7 @@ check(kits(a, { ...other, art: 'home file', away: own })[1].art === 'home file',
 const e = cleanEdit(3, { name: '  <img src=x>  My  Club ', short: 'a-bcd', shirt: 'red', trim: '#ABCDEF', pattern: 'constructor', rating: 99 });
 check(JSON.stringify(e) === JSON.stringify({ name: 'img src=x My Club', short: 'ABC', trim: '#abcdef' }), `an edit was not cleaned: ${JSON.stringify(e)}`);
 check(!Object.keys(cleanEdit(3, CLUBS[3])).length, 'an unchanged club counts as changed');
+check(JSON.stringify(cleanEdit(3, { main: '#ABCDEF', accent: 'blue' })) === '{"main":"#abcdef"}', 'team colours were not cleaned');
 // A logo with white, or painted grey squares, around it: only what is around goes.
 const badge = (back) => { const d = new Uint8ClampedArray(64 * 64 * 4); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const r = Math.hypot(x - 32, y - 32); d.set(r > 20 ? back(x, y) : r > 12 ? [20, 40, 160, 255] : [255, 255, 255, 255], (y * 64 + x) * 4); } return d; };
 const seen = (d, x, y) => d[(y * 64 + x) * 4 + 3];

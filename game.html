@@ -32,7 +32,7 @@
       <span class="team" id="sb-away">AWAY</span><i id="sc-away"></i>
       <span class="clock" id="sb-clock">0'</span>
     </div>
-    <div id="lesson" class="hidden"><small></small><b></b><p></p><u><s></s></u><div><button class="ls-skip" tabindex="-1"></button><button class="ls-play" tabindex="-1">Play a match</button></div></div>
+    <div id="lesson" class="hidden"><small></small><b></b><p></p><i></i><u><s></s></u><div><button class="ls-skip" tabindex="-1"></button><button class="ls-menu" tabindex="-1"></button></div></div>
     <div id="goal-mine" class="goal-tag">Your goal</div>
     <div id="goal-theirs" class="goal-tag">Score here</div>
     <div id="crosshair">
@@ -288,8 +288,22 @@
       <h2>Paused</h2>
       <p id="pause-net" class="net-line"></p>
       <button id="resume" class="primary">Resume</button>
+      <button id="pause-lessons" class="secondary hidden">All lessons</button>
       <button id="quit" class="secondary">Quit to home</button>
       <div id="pause-settings"></div>
+    </div>
+  </div>
+
+  <div id="lessons" class="overlay hidden">
+    <div class="panel">
+      <h2></h2>
+      <p class="sub"></p>
+      <div id="lessons-list"></div>
+      <div class="lessons-end">
+        <button id="ls-go" class="primary"></button>
+        <button id="ls-play" class="secondary">Play a match</button>
+        <button id="ls-home" class="secondary">Exit to home</button>
+      </div>
     </div>
   </div>
 

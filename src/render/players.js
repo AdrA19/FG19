@@ -5,11 +5,14 @@ import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD
 import { blockBody, blockMaterial } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
+import { mainColour } from '../sim/teams.js';
+import { positionName } from '../sim/tactics.js';
+import { ARENA } from '../sim/constants.js';
 
-const SKINS = ['#bb805a', '#89583d'];
-const SKIN_MIX = [SKINS[0], SKINS[0], SKINS[0], SKINS[0], SKINS[1]]; // about four in five have the lighter one
+const LIGHT = '#e6b592', TAN = '#bb805a', BROWN = '#89583d';
+const SKIN_MIX = [...Array(14).fill(LIGHT), ...Array(5).fill(TAN), BROWN]; // 70%, 25% and 5% of the players
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
-const DARK_SKIN = SKINS[1], DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
+const DARK_SKIN = BROWN, DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -311,20 +314,22 @@ function faceTexture(skin, hair, eye, style, seed) {
   return colorTexture(c);
 }
 
-function labelTexture(n, color, highlight, hurt = false) {
+/** Number and position over a player's head, outlined in their team's colour, and a red cross on white if they are injured. */
+const LABEL = { w: 192, h: 56 };
+function labelTexture(text, colour, highlight, hurt) {
   const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
+  c.width = LABEL.w; c.height = LABEL.h;
   const g = c.getContext('2d');
-  g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2);
-  g.fillStyle = color; g.fill();
-  g.lineWidth = 5; g.strokeStyle = highlight ? '#D97757' : 'rgba(250,249,245,0.95)'; g.lineWidth = highlight ? 8 : 5; g.stroke();
-  g.fillStyle = '#fff';
-  g.font = 'bold 28px Arial, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (hurt) { // injured: a red cross on a white square instead of the number
-    g.fillStyle = '#fff'; g.fillRect(8, 8, 48, 48); g.strokeStyle = 'rgba(25,25,25,0.6)'; g.lineWidth = 2; g.strokeRect(8, 8, 48, 48);
-    g.fillStyle = '#d3222a'; g.fillRect(26, 14, 12, 36); g.fillRect(14, 26, 36, 12);
-  } else g.fillText(String(n), 32, 34);
+  g.font = 'bold 38px Arial, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const wide = g.measureText(text).width, x = (LABEL.w - wide - (hurt ? 46 : 0)) / 2;
+  const [r, gr, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)), pale = r * 0.3 + gr * 0.59 + b * 0.11 > 165;
+  g.lineWidth = 11; g.strokeStyle = colour; g.strokeText(text, x, 30);
+  g.fillStyle = pale ? (highlight ? '#B8431C' : '#191919') : highlight ? '#FFD2A8' : '#fff'; g.fillText(text, x, 30);
+  if (hurt) {
+    g.translate(x + wide + 12, 11);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 34, 34);
+    g.fillStyle = '#d3222a'; g.fillRect(12.5, 4, 9, 26); g.fillRect(4, 12.5, 26, 9);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -448,14 +453,12 @@ export class PlayerView {
     this.animator = new Animator(player);
     this.last = null;
 
-    // Floating number label
-    this.labelColor = shirtColor;
-    this.labelMat = new THREE.SpriteMaterial({ map: labelTexture(player.number, shirtColor, false), depthTest: false, transparent: true });
+    this.colour = mainColour(club);
+    this.labelMat = new THREE.SpriteMaterial({ depthTest: false, transparent: true });
     this.label = new THREE.Sprite(this.labelMat);
     this.label.position.y = 2.25;
     this.label.renderOrder = 5;
     root.add(this.label);
-    this.labelHighlighted = false;
 
     scene.add(root);
   }
@@ -474,11 +477,11 @@ export class PlayerView {
   }
 
   setHighlight(on) {
-    const hurt = this.p.hurt === 'injury';
-    if (on === this.labelHighlighted && hurt === this.labelHurt) return;
-    this.labelHighlighted = on; this.labelHurt = hurt;
-    this.labelMat.map.dispose();
-    this.labelMat.map = labelTexture(this.p.number, this.labelColor, on, hurt);
+    const hurt = this.p.hurt === 'injury', text = `${this.p.number} ${positionName(this.p, ARENA === 'cage')}`, now = `${text}${on}${hurt}`;
+    if (now === this.labelled) return;
+    this.labelled = now; this.lit = on; // who the pass would go to stands out
+    this.labelMat.map?.dispose();
+    this.labelMat.map = labelTexture(text, this.colour, on, hurt);
     this.labelMat.needsUpdate = true;
   }
 
@@ -550,8 +553,8 @@ export class PlayerView {
     this.label.visible = showLabel;
     if (showLabel && cam) {
       const d = cam.position.distanceTo(r.position);
-      const s = Math.min(1.6, Math.max(0.35, d * 0.022));
-      this.label.scale.set(s, s, 1);
+      const s = Math.min(2, Math.max(0.35, d * 0.027)), size = s * (this.lit ? 1.35 : 1.1);
+      this.label.scale.set(size * LABEL.w / LABEL.h, size, 1);
       this.label.position.y = 2.1 + s * 0.3;
     }
   }

@@ -3,7 +3,7 @@ import { makeRng } from './vec.js';
 // Made-up clubs, in three leagues. One line each:
 //   name, short, pattern, shirt, shorts, socks, keeper, trim, rating,
 //   formation, build-up, press, ground, stands (tiers), roof, bowl, mowing
-// `rating` (80 is average) shifts how good their players are, the next three
+// `rating` (80 is average) is how good their players are, the next three
 // are how they line up when the computer runs them, and the rest is their
 // ground (see render/ground.js): roof 'all' | 'sides' | 'main'.
 const LEAGUE_CLUBS = [
@@ -84,6 +84,9 @@ export const clash = (a, b) => seen(a).some((x) => seen(b).some((y) => near(x, y
 const CHANGE = [['#f4f4f4', '#17181b'], ['#17181b', '#f4f4f4'], ['#ffd21f', '#17181b'], ['#7fc4f0', '#152348'], ['#e2572b', '#17181b']];
 const KEEPERS = ['#2dd36f', '#ff7a1a', '#f5c518', '#9b5cff', '#ff5fa2', '#00c2c7'];
 
+/** A club's own colours, for all but its kit: the ones you picked, else those of the shirt it wears. */
+export const mainColour = (club) => club.main || club.shirt, secondColour = (club) => club.accent || club.trim;
+
 /**
  * What two clubs wear against each other: the visitors change if the shirts are
  * too alike, into their own away kit if you gave them one (customs.js) and it will do.
@@ -131,22 +134,21 @@ export function squadNames(clubIndex) {
   return [...names.values()];
 }
 
-// What each position is good at, for a typical player at a club rated 80. The
-// best position at something has 99; the rest follow in order.
+// The most each position has in everything: what a player at the best clubs has.
+// At other clubs it is less, going by their rating.
 const KEYS = ['pace', 'shot', 'pass', 'curl', 'dribble', 'control', 'defend', 'stamina'];
-const wide = { back: [90, 89, 95, 93, 92, 94, 96, 98], mid: [94, 95, 98, 95, 97, 96, 92, 98], wing: [99, 97, 97, 99, 99, 98, 88, 97] };
+const wide = { back: [90, 89, 95, 93, 92, 94, 92, 98], mid: [94, 95, 98, 95, 97, 96, 88, 98], wing: [99, 97, 97, 99, 99, 98, 84, 97] };
 const SKILLS = {
-  GK: [62, 45, 64, 42, 51, 50, 86, 65],
-  CB: [89, 90, 94, 92, 91, 93, 99, 95], LB: wide.back, RB: wide.back,
-  CDM: [92, 92, 98, 91, 93, 95, 98, 98], CM: [93, 94, 99, 94, 92, 97, 94, 99], CAM: [96, 98, 98, 96, 96, 99, 90, 97],
+  GK: [62, 45, 64, 42, 51, 50, 82, 65],
+  CB: [89, 90, 94, 92, 91, 93, 95, 95], LB: wide.back, RB: wide.back,
+  CDM: [92, 92, 98, 91, 93, 95, 94, 98], CM: [93, 94, 99, 94, 92, 97, 90, 99], CAM: [96, 98, 98, 96, 96, 99, 86, 97],
   LM: wide.mid, RM: wide.mid, LW: wide.wing, RW: wide.wing,
-  ST: [98, 99, 95, 98, 95, 97, 84, 97],
+  ST: [98, 99, 95, 98, 95, 97, 80, 97],
 };
-const BASE = 0.82; // the `quality` those numbers are for
-/** quality: the club's level. Above BASE there is less and less to gain, so that the positions stay as different as they are. */
-export function makeAttrs(position, rng, quality = BASE) {
-  const level = (v) => Math.min((v * quality) / BASE, quality > BASE ? v + (0.99 - v) * Math.min(1, 4.5 * (quality - BASE)) : 1);
-  const make = (v, luck) => Math.max(0.3, Math.min(0.99, level(v) + (luck - 0.5) * 0.04)); // little luck, or it would shuffle the positions
+const TOP = 0.82 + (Math.max(...CLUBS.map((c) => c.rating)) - 80) / 100; // the `quality` those numbers are for
+/** quality: the club's level, 0.82 for a rating of 80. */
+export function makeAttrs(position, rng, quality = 0.82) {
+  const make = (v, luck) => Math.max(0.3, Math.min(v, (v * quality) / TOP + (luck - 0.5) * 0.04)); // little luck, or it would shuffle the positions
   const base = Object.fromEntries(KEYS.map((k, i) => [k, SKILLS[position][i] / 100])), a = {};
   for (const k of ['pace', 'shot', 'pass', 'dribble', 'defend']) a[k] = make(base[k], rng());
   // The luck of these comes from the others, not the dice.
@@ -165,8 +167,8 @@ export function overall(attrs, position) {
 }
 /** A club's overall as you would play with them, like the number on a player's card: the average of its first eleven. */
 export function teamOverall(club) {
-  const eleven = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'], quality = 0.82 + (CLUBS[club].rating - 80) / 100;
-  return Math.round(eleven.reduce((sum, at) => sum + overall(makeAttrs(at, () => 0.5, quality), at), 0) / eleven.length * 100);
+  const eleven = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'];
+  return Math.round(eleven.reduce((sum, at) => sum + overall(typicalAttrs(at, CLUBS[club]), at), 0) / eleven.length * 100);
 }
-/** The typical player in a position, for the settings screen. */
-export const typicalAttrs = (position) => Object.fromEntries([...KEYS.map((k, i) => [k, SKILLS[position][i] / 100]), ['keeper', position === 'GK' ? 0.99 : 0.1]]);
+/** The typical player of a club in a position, for the settings screen. */
+export const typicalAttrs = (position, club) => makeAttrs(position, () => 0.5, 0.82 + (club.rating - 80) / 100);

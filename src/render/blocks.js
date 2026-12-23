@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mainColour, secondColour } from '../sim/teams.js';
 import {
   HALF_L, HALF_W, GOAL_W, GOAL_H, GOAL_DEPTH, POST_R, BOX_DEPTH, BOX_W, SIX_DEPTH, SIX_W,
   CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R, CAGE_H, ARENA,
@@ -93,7 +94,7 @@ function goals(b) {
 function stadium(b, clubs) {
   b.add(0, -0.6, 0, 400, 1, 400, '#4c6b41');
   b.add(0, -0.06, 0, HALF_L * 2 + 20, 0.1, HALF_W * 2 + 16, '#2f8a3a');
-  const [{ shirt: home, trim, ground }, { shirt: away }] = clubs, { tiers, roof, bowl, mow } = ground;
+  const [{ ground }] = clubs, [home, away] = clubs.map(mainColour), trim = secondColour(clubs[0]), { tiers, roof, bowl, mow } = ground;
   const stripes = mow === 'wide' ? 10 : 18, sw = (HALF_L * 2) / stripes, rows = mow === 'checks' ? 12 : 1, rh = (HALF_W * 2 + 6) / rows;
   for (let i = 0; i < stripes; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2 === 0) b.add(-HALF_L + (i + 0.5) * sw, -0.045, -HALF_W - 3 + (j + 0.5) * rh, sw, 0.1, rh, '#3c9c46');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -195,7 +196,7 @@ function cage(b) {
 export function buildBlockWorld(clubs, round = false) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  const isCage = ARENA === 'cage', key = ([home, away]) => `${home.id} ${home.shirt} ${away.shirt}`;
+  const isCage = ARENA === 'cage', key = ([home, away]) => [home.id, ...[home, away].flatMap((c) => [mainColour(c), secondColour(c)])].join();
   let venue = null, dressed = null;
   const build = (playing) => {
     if (venue) { venue.removeFromParent(); for (const m of venue.children) { m.material.dispose(); m.dispose(); } }

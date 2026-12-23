@@ -1,6 +1,6 @@
 // Club crests: made up, drawn from a few shapes, and the same drawing on the
 // shirts (canvas) as in the menus (SVG).
-import { CLUBS } from './sim/teams.js';
+import { CLUBS, mainColour, secondColour } from './sim/teams.js';
 
 // Outlines on a 64 x 72 card.
 const SHIELDS = [
@@ -60,9 +60,9 @@ const WEARS = [
 const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11; };
 /** What the crest of club `id` is made of. Always the club's own colours, whatever it is wearing. */
 function design(id) {
-  const c = CLUBS[id];
-  const ink = Math.abs(light(c.trim) - light(c.shirt)) > 60 ? c.trim : light(c.shirt) > 130 ? '#17181b' : '#ffffff';
-  return { shield: SHIELDS[(id * 3 + 1) % SHIELDS.length], emblem: EMBLEMS[WEARS[id]] || EMBLEMS.star, field: c.shirt, ink, short: c.short };
+  const c = CLUBS[id], field = mainColour(c), second = secondColour(c);
+  const ink = Math.abs(light(second) - light(field)) > 60 ? second : light(field) > 130 ? '#17181b' : '#ffffff';
+  return { shield: SHIELDS[(id * 3 + 1) % SHIELDS.length], emblem: EMBLEMS[WEARS[id]] || EMBLEMS.star, field, ink, short: c.short };
 }
 
 let clips = 0;

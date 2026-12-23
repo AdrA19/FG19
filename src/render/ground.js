@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mainColour, secondColour } from '../sim/teams.js';
 import { HALF_L, HALF_W, BOARD_X, BOARD_Z } from '../sim/constants.js';
 
 // A club's own ground: stands, roof, crowd, boards and floodlights, from the
@@ -61,7 +62,8 @@ export function buildGround(home, away, glow) {
 
   const concrete = std({ roughness: 1 }), roofMat = std({ roughness: 0.8, side: THREE.DoubleSide });
   const stripMat = std({ color: '#ffffff', emissive: '#eaf2ff' });
-  const fans = [crowdTexture(home.shirt, home.trim, home.shirt), crowdTexture(away.shirt, away.trim, home.shirt)];
+  const colour = mainColour(home);
+  const fans = [crowdTexture(colour, secondColour(home), colour), crowdTexture(mainColour(away), secondColour(away), colour)];
   const lit = []; // boards and signs glow a little at night
   const sign = (tex) => { const m = std({ map: tex, emissiveMap: tex, emissive: '#ffffff' }); lit.push(m); return m; };
   const crowdMat = (side, u, v) => {
@@ -73,7 +75,7 @@ export function buildGround(home, away, glow) {
   };
 
   // Advertising boards (the ball bounces off these in the sim)
-  const ads = [[home.name.toUpperCase(), home.shirt, inkOn(home.shirt)], ['FG 19', '#0b3d91', '#ffffff'], [name.toUpperCase(), '#1c1c1c', '#ffd21f'], ['PLAY FAIR', '#0e6b3a', '#ffffff']]
+  const ads = [[home.name.toUpperCase(), colour, inkOn(colour)], ['FG 19', '#0b3d91', '#ffffff'], [name.toUpperCase(), '#1c1c1c', '#ffd21f'], ['PLAY FAIR', '#0e6b3a', '#ffffff']]
     .map(([t, bg, fg]) => sign(lettering(t, bg, fg)));
   let n = 0;
   const board = (x, z, len, turn) => { mesh(new THREE.BoxGeometry(len, 0.9, 0.15), ads[n++ % ads.length], x, 0.45, z).rotation.y = turn; };
@@ -81,9 +83,9 @@ export function buildGround(home, away, glow) {
   for (let z = -HALF_W; z < HALF_W; z += 17) { board(-BOARD_X, z + 8.5, 16.8, Math.PI / 2); board(BOARD_X, z + 8.5, 16.8, -Math.PI / 2); }
 
   // The name along the front of the roofs, once every 30 m or so.
-  const nameTex = lettering(home.name.toUpperCase(), home.shirt, inkOn(home.shirt), 1024, 64);
+  const nameTex = lettering(home.name.toUpperCase(), colour, inkOn(colour), 1024, 64);
   const band = (len) => { const t = nameTex.clone(); t.repeat.set(Math.max(1, Math.round(len / 30)), 1); t.needsUpdate = true; return sign(t); };
-  const plain = std({ color: home.shirt, roughness: 0.7 });
+  const plain = std({ color: colour, roughness: 0.7 });
 
   /** One stand facing the middle of the pitch; `guests` is how much of it is for the away fans. */
   const stand = (len, t, covered, x, z, turn, guests = 0) => {
@@ -119,7 +121,7 @@ export function buildGround(home, away, glow) {
   if (bowl) {
     const depth = DEPTH[tiers], height = HEIGHT[tiers], d = depth / tiers, h = height / tiers;
     const turn = (points, mat, start, x, z, y = 0) => mesh(new THREE.LatheGeometry(points.map(([r, py]) => new THREE.Vector2(r, py)), 8, start, Math.PI / 2), mat, x, y, z);
-    const wall = std({ roughness: 1, side: THREE.DoubleSide }), curve = std({ color: home.shirt, roughness: 0.7, side: THREE.DoubleSide });
+    const wall = std({ roughness: 1, side: THREE.DoubleSide }), curve = std({ color: colour, roughness: 0.7, side: THREE.DoubleSide });
     concrete.userData.like = wall;
     [[1, 1, 0], [1, -1, 1], [-1, -1, 2], [-1, 1, 3]].forEach(([sx, sz, q]) => {
       const x = sx * (fx - CORNER), z = sz * (fz - CORNER), start = (q * Math.PI) / 2, back = CORNER + depth;

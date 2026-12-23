@@ -70,7 +70,7 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
   let wins = 0, kicked = false;
   for (let seed = 1; seed <= 30; seed++) {
     const s = setup(seed);
-    s.h.attrs.defend = typicalAttrs('CB').defend; // a defender
+    s.h.attrs.defend = typicalAttrs('CB', { rating: 91 }).defend; // a defender
     s.foe.pos.set(12, 0, 6);
     give(s.m, s.foe, -0.5);
     s.tick();
@@ -271,7 +271,7 @@ for (const [key, action] of [['KeyJ', 'shot'], ['KeyC', 'lob'], ['KeyK', 'pass']
 // Slide goes at the ball even when not looking straight at it, and mostly gets it.
 {
   let hits = 0;
-  for (let seed = 1; seed <= 10; seed++) {
+  for (let seed = 1; seed <= 30; seed++) {
     const s = setup(seed);
     s.foe.pos.set(3, 0, 1.6);
     give(s.m, s.foe, -0.5);
@@ -284,8 +284,8 @@ for (const [key, action] of [['KeyJ', 'shot'], ['KeyC', 'lob'], ['KeyK', 'pass']
     s.tick(40, () => { hit ||= s.m.lastTouch === s.h || s.m.ball.lastTouch === s.h || s.m.ball.owner !== s.foe; });
     if (hit) hits++;
   }
-  console.log({ slideHits: `${hits}/10` });
-  check(hits >= 6, 'slide should knock the ball loose');
+  console.log({ slideHits: `${hits}/30` });
+  check(hits >= 17, 'slide should knock the ball loose');
 }
 
 // Third button switches player when defending, and only on a press.
@@ -486,6 +486,20 @@ for (const press of [false, true]) {
 }
 
 check(ACTIONS.defend[2] === 'switch', 'switch slot');
+
+// Good defenders are back on their feet sooner after a slide.
+{
+  const down = (defend) => {
+    const s = setup(3); s.h.attrs.defend = defend;
+    s.foe.pos.set(3, 0, 1.6); give(s.m, s.foe, -0.5); s.tick(); s.c.yaw = 0;
+    s.inp.press('KeyK'); s.tick(); s.inp.release('KeyK');
+    let n = 0; while ((s.h.slide > 0 || s.h.stun > 0) && n < 400) { s.tick(); n++; }
+    return n;
+  };
+  const [good, poor] = [down(0.95), down(0.6)];
+  console.log({ slideAndUp: `${good} ticks with 95, ${poor} with 60` });
+  check(good < poor && poor < 400, 'defending should get you up faster');
+}
 
 if (!ok) process.exit(1);
 console.log('controls ok');
