@@ -38,7 +38,7 @@ export const careerView = () => ({ tab: 'home', line: 'all', sort: 'r', who: 'ca
 function start(el, pick, now) {
   const { clubs } = LEAGUES[pick.league];
   el.innerHTML = `<div class="lg-head"><h2>Start a career</h2><p>Take a small club to the title.</p></div>
-    <p class="note">You run the club and play its matches. Whichever club you pick, you start with the same weak squad and ${START_MONEY} million. Nobody in the league is above ${BASE_MAX} at first. Win matches and better players will want to join you.</p>
+    <p class="note">You run the club and play its matches. Whichever club you pick, you start with an equally weak squad and ${START_MONEY} million. Nobody in the league is above ${BASE_MAX} at first. Win matches and better players will want to join you.</p>
     <div class="row league-tabs"><label>League</label>${seg('league', CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]), pick.league)}</div>
     <div class="clubs">${clubs.map((i) => `<button data-set="club" data-to="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}"><span class="badge">${crest(i)}${shirt(i)}</span><b>${CLUBS[i].name}</b></button>`).join('')}</div>
     <div class="row"><label>Season length</label>${seg('legs', [1, 2].map((v) => [v, `${(clubs.length - 1) * v} matches`]), pick.legs)}</div>

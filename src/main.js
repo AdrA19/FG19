@@ -462,6 +462,7 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(typ
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('button') && !e.target.closest('#hud')) audio.click(); }, true);
 /** Your own songs or the meme songs where you want them. Else the game's tune in the menus and behind practice, samba in the cage, and at the stadium only the crowd. */
+let varHush = false; // from a VAR check until play goes on: no meme song over its sound
 function updateMusic() {
   if (!audio.music) return;
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
@@ -470,7 +471,8 @@ function updateMusic() {
   const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
   playlist.setLevel(mine ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
-  audio.memeSongs(jokes ? (menus ? 0.25 : 0.5) : 0);
+  if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
+  audio.memeSongs(jokes && !varHush ? (menus ? 0.25 : 0.5) : 0);
   audio.samba(mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
   audio.music.setLevel(mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
@@ -551,7 +553,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
-  bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
+  varHush = false; bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
   nameBoard(); commentary.start(tutorial ? null : match, boardFlip);
@@ -1621,7 +1623,7 @@ function handleEvents() {
         if (e.on) toast(`${match.teams[e.team].club.short}: ${e.on} on, ${e.off} off`, 1.8);
         break;
       case 'var':
-        varAt = e; varFor = Infinity;
+        varAt = e; varFor = Infinity; varHush = true;
         $('var-text').textContent = `Checking: ${e.text.toLowerCase()}`;
         $('var').classList.remove('done'); $('var').classList.add('show');
         audio.notes([76, 76, 81], 0.13, 0.14);
