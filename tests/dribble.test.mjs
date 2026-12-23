@@ -74,10 +74,10 @@ for (const sprinting of [false, true]) {
 
 // A sharp cut in front of a defender puts some of them on the grass, more often with a better dribbler; running straight never does.
 {
-  const tries = (skill, defend, cut, slot = 2, turn = 1.3) => {
+  const tries = (skill, defend, cut, slot = 2, turn = 1.3, team = 1) => {
     let down = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[slot]; m.state = 'play'; m.restart = null;
+      const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[team].players[slot]; m.state = 'play'; m.restart = null;
       h.pos.set(-20, 0, 0); h.yaw = 0; h.vel.set(6, 0, 0); h.attrs = { ...h.attrs, control: skill, dribble: skill }; foe.attrs = { ...foe.attrs, defend, keeper: defend };
       m.ball.reset(-19.5, 0); m.ball.owner = h;
       for (let i = 0; i < 120; i++) {
@@ -91,9 +91,9 @@ for (const sprinting of [false, true]) {
     }
     return down;
   };
-  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false), slight = tries(0.95, 0.6, true, 2, 0.45);
-  console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on, ${slight} turning 26 degrees`);
-  if (good < 55 || poor < 25 || poor >= good || straight || slight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
+  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false), slight = tries(0.95, 0.6, true, 2, 0.45), own = tries(0.95, 0.6, true, 2, 1.3, 0);
+  console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on, ${slight} turning 26 degrees, ${own} teammates`);
+  if (good < 55 || poor < 25 || poor >= good || straight || slight || own || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
 }
 
 // Pressed, you spin and go round them: that always does it. Running straight past, or spinning on the spot, doesn't.

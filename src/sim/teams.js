@@ -131,7 +131,8 @@ export function squadNames(clubIndex) {
   for (let i = 0; i < 8; i++) rng(); // small seeds start off alike
   const names = new Map(); // by surname: no two alike in a club
   while (names.size < SQUAD_NUMBERS.length) { const name = makeName(rng, from), last = name.slice(3); if (!names.has(last)) names.set(last, name); }
-  return [...names.values()];
+  const own = CLUBS[clubIndex].players; // names you gave (customs.js)
+  return [...names.values()].map((name, i) => own?.[i]?.name || name);
 }
 
 // The most each position has in everything: what a player at the best clubs has.

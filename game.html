@@ -117,7 +117,7 @@
     <section class="home" data-for="home">
       <div class="hero">
         <h1><svg role="img" aria-label="FG 19" viewBox="0 0 512 512"><path fill="#D97757" d="M0 0H512V512H0Z"/><path fill="#C6613F" opacity="0.6" d="M250 0H330L90 512H10ZM512 170V330L427 512H352Z"/><g transform="translate(47 0) skewX(-10)"><path fill="#FAF9F5" d="M74 104H232V160H138V196H218V250H138V318H74Z"/><path fill="#FAF9F5" d="M262 104H424V160H326V262H364V232H332V184H424V318H262Z"/><path fill="#191919" d="M74 342H424V432H74Z"/><path fill="#FAF9F5" d="M190 356H222V418H198V380H182V364ZM240 356H312V418H240V403H288V394H240ZM264 370V381H288V370Z" fill-rule="evenodd"/></g></svg></h1>
-        <div class="cta"><button id="home-main" class="primary"></button><button id="home-second" class="secondary"></button><button id="get" class="secondary" hidden>Download the game</button></div>
+        <div class="cta"><button id="home-main" class="primary"></button><button id="home-second" class="secondary"></button><button id="home-learn" class="secondary" data-learn hidden>New here? Learn to play</button><button id="get" class="secondary" hidden>Download the game</button></div>
       </div>
       <aside id="home-league"></aside>
       <div class="modes">
@@ -128,7 +128,7 @@
         <button data-mode="match"><b>Match</b><span>11v11 on the full pitch</span></button>
         <button data-mode="cage"><b>Cage</b><span>5v5 on a rooftop, off the walls</span></button>
         <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
-        <button data-learn><b>Tutorial</b><span>Learn the controls</span></button>
+        <button data-learn><b>Tutorial</b><span>Learn it all, step by step</span></button>
       </div>
     </section>
 
@@ -270,7 +270,7 @@
 
     <section class="sheet" data-for="controls">
         <h2>Controls</h2>
-        <button class="secondary" data-learn>Play the tutorial</button>
+        <div class="file-buttons"><button class="secondary" data-learn>Play the tutorial</button><button class="secondary" data-look-round>Tour of the menus</button></div>
         <table class="controls">
           <tr><td>W A S D</td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
@@ -313,6 +313,8 @@
     </div>
   </div>
 
+  <div id="tour" role="region" aria-label="Tour of the menus" hidden><div><small></small><b></b><p aria-live="polite"></p><nav></nav></div></div>
+
   <div id="lessons" class="overlay hidden">
     <div class="panel">
       <h2></h2>
@@ -320,6 +322,7 @@
       <div id="lessons-list"></div>
       <div class="lessons-end">
         <button id="ls-go" class="primary"></button>
+        <button id="ls-tour" class="secondary" data-look-round>Tour of the menus</button>
         <button id="ls-play" class="secondary">Play a match</button>
         <button id="ls-home" class="secondary">Exit to home</button>
       </div>

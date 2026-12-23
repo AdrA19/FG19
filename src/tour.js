@@ -1,0 +1,119 @@
+// The second half of the tutorial: a tour of the menus. It opens every page,
+// points at what is there and says what it is for. The pages stay as they are,
+// so everything can be tried on the way.
+
+/** A frame around something on the screen; it stays on it however the page moves. */
+export class Pointer {
+  constructor(parent) { this.el = document.createElement('div'); this.el.className = 'pointer'; this.el.hidden = true; parent.append(this.el); }
+  /** What `at` shows (selectors, the best one first), or null if none of it is on the screen. */
+  static find(at) { return at.split(', ').flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getClientRects().length) || null; }
+  to(at) {
+    this.at = at;
+    if (!at) { this.el.hidden = true; return; }
+    if (this.running) return;
+    this.running = true;
+    const follow = () => {
+      if (!this.at) { this.running = false; return; }
+      const r = Pointer.find(this.at)?.getBoundingClientRect(), s = this.el.style;
+      this.el.hidden = !r?.width;
+      if (r) { const x = Math.max(3, r.left - 6), y = Math.max(3, r.top - 6); s.left = `${x}px`; s.top = `${y}px`; s.width = `${Math.min(innerWidth - 3, r.right + 6) - x}px`; s.height = `${Math.min(innerHeight - 3, r.bottom + 6) - y}px`; }
+      requestAnimationFrame(follow);
+    };
+    follow();
+  }
+}
+
+/** [page, what to point at, name, text, only if it is there] */
+export const STOPS = [
+  ['home', '#menu nav', 'The pages', 'Everything has its own page up here. This tour opens them one by one. Try anything you see on the way, then press Next.'],
+  ['home', '.cta', 'Carry on playing', 'The orange button is the quickest way in: a match, or the next one of your league season.'],
+  ['home', '.modes', 'Ways to play', 'A league season, two cups, a friend online, single matches, the cage and practice. Your league and cups are saved as you go.'],
+  ['home', '#get', 'Take it with you', 'This downloads the whole game as one file. It works without the internet.', true],
+  ['play', '[data-for=play] [data-opt=mode]', 'Single matches', 'Match is 11v11 with all the rules. Cage is 5v5 on a rooftop: the ball never goes out, so play it off the walls, and there are no offsides, free kicks or injuries. Practice has no clock.'],
+  ['play', '.row:has(> .pick #club-home)', 'Choose your club', 'The number next to a club is how good it is overall. Better clubs have quicker, stronger players. Under it you choose who you play, and home or away.'],
+  ['play', '[data-for=play] .row:has([data-opt=difficulty])', 'How hard it is', 'There are two levels: one for the opponents and one for their goalkeeper. Start on Amateur, and go up when you win easily.'],
+  ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Win with both on World class and a random player of yours becomes 99 at everything, for good. Then you can give them a name and a look of your own.'],
+  ['play', '#start', 'Kick off', 'First you see your line-up and tactics. Change what you like, then start the match.'],
+  ['league', '#league-body', 'League', 'Pick a club in one of three leagues and play a whole season, home and away. The table, top scorers, injuries and red cards carry on after every match.'],
+  ['league', '.row:has(> .file-buttons #league-save)', 'Keep your season', 'Your seasons stay in this browser. Save them to a file to have a copy, or to carry on somewhere else.'],
+  ['cup', '#cup-body', 'Cups', 'The FG Cup is 11v11 and the Rooftop Cup is in the cage. 16 clubs, one match a round, and if you lose you’re out. A draw goes on until someone scores.'],
+  ['online', '#online-body [data-do=make], #online-body', 'Play a friend', 'Press Get a code and send the five letters to a friend, who types them in under Join a friend. Play against each other or together. You each have 40 seconds of pause.'],
+  ['online', '#online-body .row:has(> #on-name)', 'Your profile', 'Your name, favourite club and position. Friends see them, and your matches against friends are counted here.', true],
+  ['clubs', '#clubs-body .row:has(> #cl-name)', 'Make a club yours', 'Choose any club, then change its name, logo and colours. It looks that way everywhere, and for friends you play online.'],
+  ['clubs', '#clubs-body [data-onto=home]', 'Kits', 'Drop in a kit picture here for the home, away or goalkeeper kit, or pick the colours yourself at the bottom of the page.'],
+  ['clubs', '#clubs-body [data-onto=chants]', 'Chants', 'Add songs of your own and your fans sing them at home.'],
+  ['clubs', '#clubs-body h3', '99 players', 'The players you won on World class are here. Change their name, skin, face, hair, eyes and boots.'],
+  ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. The bench is below.'],
+  ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan.'],
+  ['clips', '[data-for=clips]', 'Replays', 'Replays you save in a match are here, each with all its views. Watch them and download them all together or one by one.'],
+  ['settings', '#settings-form .row:has([data-opt=view]), #settings-form', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],
+  ['settings', '#settings-form .row:has([data-opt=switching])', 'Who you play as', 'Smart makes you whoever is closest to the ball. Manual only changes when you press Switch. With One player you keep one position all match and call for the ball.'],
+  ['settings', '#settings-form .row:has([data-opt=graphics])', 'If the game is slow', 'Go down to Medium, Low or Ultra low, and turn the shaders off. Light theme is a day match, dark is a night match.'],
+  ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects and your playlist each have their own slider.'],
+  ['settings', '#settings-form .row:has([data-opt=memes])', 'Meme sounds', 'Funny sounds on goals, misses, tackles, broken ankles and more. Turn them on and you can put your own on every moment.'],
+  ['settings', '#playlist', 'Your playlist', 'Add your own songs and hear them in the menus, in matches or both.'],
+  ['controls', '[data-for=controls] table', 'Every button', 'All the buttons are listed here, if you forget one. The tutorial and this tour are here too.'],
+  ['home', '.modes', 'You’re ready', 'That is the whole game. A match on Amateur is a good start. Have fun!'],
+];
+
+export class Tour {
+  /** show(page): open a page of the menu; lessons(): the part on the pitch. */
+  constructor(el, show, lessons) {
+    Object.assign(this, { el, show, at: -1 });
+    this.pointer = new Pointer(el);
+    el.addEventListener('click', (e) => {
+      const { tour } = e.target.closest('button')?.dataset || {};
+      if (tour === 'next') this.step(1);
+      if (tour === 'back') this.step(-1);
+      if (tour === 'end') this.end();
+      if (tour === 'play') { this.end(); show('play'); }
+      if (tour === 'lessons') { this.end(); lessons(); }
+    });
+  }
+  get on() { return this.at >= 0; }
+  start() { this.go(0); }
+  end() { this.at = -1; document.body.classList.remove('touring'); this.pointer.to(null); this.el.hidden = true; }
+
+  step(by) {
+    let to = this.at + by;
+    for (; to > 0 && to < STOPS.length - 1; to += by) {
+      const [page, at, , , maybe] = STOPS[to];
+      if (!maybe) break;
+      this.open(page, to);
+      if (Pointer.find(at)) break;
+    }
+    if (to >= STOPS.length) this.end(); else this.go(Math.max(0, to));
+  }
+  open(page, at) { this.at = at; if (document.getElementById('menu').dataset.screen !== page) this.show(page); }
+  go(to) {
+    const [page, at, name, text] = STOPS[to], last = to === STOPS.length - 1;
+    this.open(page, to);
+    this.el.hidden = false; document.body.classList.add('touring');
+    this.el.querySelector('small').textContent = `Tour of the menus · ${to + 1} of ${STOPS.length}`;
+    this.el.querySelector('b').textContent = name;
+    this.el.querySelector('p').textContent = text;
+    this.el.querySelector('nav').innerHTML = last ? '<button data-tour="play" class="go">Play a match</button><button data-tour="lessons">Practise the lessons</button><button data-tour="end">Close</button>'
+      : `<button data-tour="next" class="go">Next</button>${to ? '<button data-tour="back">Back</button>' : ''}<button data-tour="end">End the tour</button>`;
+    this.pointer.to(at);
+    this.see(Pointer.find(at));
+    this.el.querySelector('.go').focus({ preventScroll: true });
+  }
+  /** Bring it into view between the pages at the top and this card at the bottom. */
+  see(what) {
+    const menu = document.getElementById('menu'), r = what?.getBoundingClientRect();
+    if (!r) return;
+    const top = 84, room = this.el.querySelector('div').getBoundingClientRect().top - top;
+    menu.scrollTop += r.top - top - Math.max(0, (room - r.height) / 2);
+  }
+  /** Another page was opened: by you, so go on from there. */
+  went(page) {
+    if (!this.on || STOPS[this.at][0] === page) return;
+    const to = STOPS.findIndex(([p]) => p === page);
+    if (to >= 0) this.go(to); else this.end();
+  }
+  key(code) {
+    if (code === 'Escape') this.end();
+    else if (code === 'ArrowRight') this.step(1);
+    else if (code === 'ArrowLeft') this.step(-1);
+  }
+}

@@ -13,9 +13,24 @@ const LIGHT = '#e6b592', TAN = '#bb805a', BROWN = '#89583d';
 const SKIN_MIX = [...Array(3).fill(LIGHT), ...Array(5).fill(TAN), ...Array(2).fill(BROWN)]; // 30%, 50% and 20% of the players
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
 const STYLES = HAIR_STYLES.filter((s) => !s.dreads), DARK_STYLES = HAIR_STYLES.filter((s) => s.dreads); // black players always have dreads, nobody else does
-const DARK_SKIN = BROWN, DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
+const DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
+/** What you can choose for a player of your own; the order is the number that is kept. */
+export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Buzz cut'], face: ['1', '2', '3', '4', '5'] };
+const SKINS = [LIGHT, TAN, BROWN];
+/** Whether that hair goes with that skin: dreads are for the brown one. */
+export const hairFits = (hair, skin) => skin === 2 || !HAIR_STYLES[hair].dreads;
+/** What someone looks like: the same in every match, with what you chose for them over it. */
+export function lookOf(club, squad) {
+  const seed = Math.abs(Math.sin(club.id * 31.7 + squad * 7.31) * 1000), own = club.players?.[squad] || {};
+  const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
+  const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
+  const hair = own.hair !== undefined && hairFits(own.hair, skin) ? own.hair : HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : STYLES, 5.3));
+  return { seed, pick, skin, hair, face: own.face ?? Math.floor((seed * 9.7 % 1) * HEADS.length), hairColour: own.hairColour ?? pick(dark ? DARK_HAIR : HAIR, 2.1), eyes: own.eyes ?? (dark ? '#4a2f1b' : pick(EYES, 4.3)), boots: own.boots ?? pick(BOOTS, 3.7) };
+}
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
+
+const isDark = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 < 145; };
 
 // ------------------------------------------------------------ textures
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -364,13 +379,13 @@ function labelTexture(text, colour, highlight, hurt) {
 
 // ------------------------------------------------------------ view
 /** Materials for every part of a detailed player. */
-function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
+function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.96, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.82);
   const hairTint = style.buzz ? mix(hairColor, skinColor, 0.12) : hairColor;
-  const face = std({ map: faceTexture(skinColor, hairTint, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.84 });
+  const face = std({ map: faceTexture(skinColor, hairTint, eyes, style, seed), roughness: 0.84 });
   // Every surface its own: matt hair, soft skin, dull cloth, knitted socks, polished boots, rubber gloves. Only the boots may shine.
   const hair = style.dreads ? mat(mix(hairTint, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
     : mat(mix(hairTint, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
@@ -382,8 +397,7 @@ function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, soc
   const plainShorts = mat(shortsColor, 0.96, cloth);
   const second = art ? socksColor : isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
   const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 1 }), sockTrim = mat(second, 1);
-  const bootColor = pick(BOOTS, 3.7);
-  const boots = std({ map: bootTexture(bootColor, bootColor === '#141414' || bootColor === '#ff4f1f' || bootColor === '#ff2e8a' ? '#f4f4f4' : '#141414'), roughness: 0.38 });
+  const boots = std({ map: bootTexture(bootColor, isDark(bootColor) ? '#f4f4f4' : '#141414'), roughness: 0.38 });
   const dark = mat('#1b1b1b', 0.5);
   const glove = mat('#e9ff3b', 0.72);
   const under = mat(shirtColor, 0.7, { normalMap: foldsTexture(), normalScale: new THREE.Vector2(0.4, 0.4) }); // a few wear a base layer
@@ -422,17 +436,14 @@ export class PlayerView {
   constructor(player, club, scene, blocks = false) {
     this.p = player;
     const isGK = this.isGK = player.role === ROLE.GK;
-    const seed = Math.abs(Math.sin(club.id * 31.7 + player.squad * 7.31) * 1000); // the same face in every match
-    const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
+    const person = lookOf(club, player.squad), { seed } = person;
     const shirtColor = isGK ? club.gk : club.shirt;
     const art = (isGK ? club.gkArt : club.art) || null, plain = isGK && art ? art.colours : club; // art: a kit from a file
     const shortsColor = isGK && !art ? club.gk : plain.shorts; // keepers are one colour from head to toe
     const socksColor = isGK && !art ? club.gk : plain.socks;
-    const skinColor = pick(SKIN_MIX, 1.3);
-    const hairColor = pick(skinColor === DARK_SKIN ? DARK_HAIR : HAIR, 2.1);
-    const style = pick(skinColor === DARK_SKIN ? DARK_STYLES : STYLES, 5.3);
+    const skinColor = SKINS[person.skin], hairColor = person.hairColour, style = HAIR_STYLES[person.hair];
     this.skinColor = skinColor;
-    const look = { player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
+    const look = { player, club, art, isGK, seed, eyes: person.eyes, bootColor: person.boots, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
 
     // Skeleton, posed by the animator. `body` leans, falls and dives as a whole.
     const root = new THREE.Group();
@@ -459,7 +470,7 @@ export class PlayerView {
       const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
         shirt: shirtColor, sleeve: shirtColor, pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
-        hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: pick(BOOTS, 3.7),
+        hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: person.boots,
       }, blocks === 'round', prints);
       const print = (map) => new THREE.MeshLambertMaterial({ map, vertexColors: true });
       const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
@@ -470,7 +481,7 @@ export class PlayerView {
     } else {
       const slots = kit(look);
       this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
-      const head = Math.floor((seed * 9.7 % 1) * HEADS.length);
+      const head = person.face;
       this.upper = skinnedMesh(upperWith(head), UPPER_SLOTS.map((n) => slots[n]));
       this.far = [farUpper(head), farLower(), style.far];
       this.hair = style.geo ? new THREE.Mesh(style.geo, slots.hair) : new THREE.Group();

@@ -25,13 +25,20 @@ function chapters({ touch, solo, fps }) {
   /** A set piece, given again until you have taken it. */
   const piece = (type, x, z, done) => ({ start: (t) => t.piece(type, x, z), do: (t) => { if (t.match.state !== 'restart' && (t.lost += t.dt) > 3) t.piece(type, x, z); return done(t); } });
   /** Something to read: Next goes on. */
-  const read = (name, text) => ({ name, text, info: true, do: () => 0 });
+  const read = (name, text, mark) => ({ name, text, mark, info: true, do: () => 0 });
   const twice = (on) => (t) => { if (on(t)) t.sum = Math.max(t.sum, 0.5); else if (t.sum >= 0.5) t.sum = 1; return t.sum; }; // turned on, and off again
   return [
+    ['Welcome', [
+      read('How this works', `The tutorial has two parts. First short lessons here on the practice pitch: do what this card says and the next one starts. Then a tour of the menus. ${touch ? k('Lessons, exit') : k('M')} shows all lessons, and lets you leave. ${touch ? 'Tap' : 'Press'} ${touch ? k('Next') : k('N')} to go on.`),
+      read('You', 'This is who you are now: name, position and number. The green bar is your energy. It goes down when you sprint and tackle, and fills up when you walk.', '#player-card'),
+      read('The map', 'The whole pitch from above. The dots are the players of both teams and the ball. If you can’t see the ball, the orange arrow shows which way it is.', '#minimap'),
+      read('Three buttons', `Three buttons do nearly everything. What they do changes: with the ball you kick, without it you defend. ${touch ? '' : `They are ${k('Left click')}, ${k('Right click')} and ${k('C')}.`}`, '#actions'),
+      !touch && read('If you forget', 'All the buttons for what you are doing right now are in this list.', '#controls-panel'),
+    ]],
     ['Getting around', [
       fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim. Look down and you see yourself.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
       { name: 'Move', text: `${n.move} to run.`, do: (t) => (t.sum += t.moved) / 10 },
-      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. More stamina means a longer bar that refills faster.`, do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
+      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. More stamina means a longer bar that refills faster.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
       !touch && { name: 'Zoom', text: `Turn the ${k('scroll wheel')} to zoom in and out.`, do: saw('zoom') },
       fps && { name: 'Lock on to the ball', text: `Press ${n.lock} and your eyes follow the ball. With the ball at your feet you still look around freely. Press it again to let go.`, tip: 'It says “locked on the ball” under the crosshair while it is on.', start: (t) => t.serve(14, 3), do: (t) => { if ((t.lost += t.dt) > 4) t.serve(14, 3); return twice((q) => q.control.locked)(t); } },
       !touch && { name: 'Camera', text: `Press ${k('V')} for the TV view, and ${k('V')} again to come back.`, do: (t) => twice((q) => q.fps !== q.fpsAtStart)(t) },
@@ -39,7 +46,7 @@ function chapters({ touch, solo, fps }) {
     ['On the ball', [
       { name: 'Dribble', text: `The ball stays at your feet. Take it for a run. Spin around too sharply and you lose it, unless your control is good. ${n.ball} gives you a new ball.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me ? t.moved : 0) / 12; } },
       !touch && { name: 'Close control', text: `Hold ${k('X')} while you run: the ball stays even closer and is harder to take.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me && t.me.input.closeControl ? t.moved : 0) / 6; } },
-      { on: 'defenders', name: 'Break ankles', text: 'Run at the defender and cut sharply to the side, right in front of them. Do it well and they fall over. Three sharp cuts will do too.', tip: 'Get some speed first, then turn at least a quarter of the way round, about two steps from them. Best of all, right after they lunge for the ball and miss.', start: (t) => t.face(8),
+      { on: 'defenders', name: 'Break ankles', text: `Sprint at the defender, and about two steps from them turn hard to the side${fps ? ': your run follows where you look' : ''}. Do it well and they fall over, and it says “ANKLES BROKEN!”. Only opponents in front of you can fall. Three sharp cuts will do too.`, tip: 'Get some speed first, then turn at least a quarter of the way round, about two steps from them. Best of all, right after they lunge for the ball and miss.', start: (t) => t.face(8),
         do: (t) => { lost(t, 0, 1.5, () => t.face(8)); if (saw('ankles', (e) => e.by.team === 0)(t)) return 1; if (t.me.cutAt > (t.cut ?? t.since)) { t.cut = t.me.cutAt; t.sum++; } return t.sum / 3; } },
     ]],
     ['Kicking', [
@@ -78,39 +85,29 @@ function chapters({ touch, solo, fps }) {
     ]],
     ['The match', [
       read('Offside and VAR', 'Don’t pass to a teammate who is behind the last defender. VAR checks the close ones, and penalties, and shows you the picture with the line.'),
-      read('Cards', 'Bad tackles get a yellow, very bad ones a red. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show on the player card.'),
+      read('Cards', 'Bad tackles get a yellow, very bad ones a red. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show here, on the player card.', '#player-card'),
       read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. Change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
-      read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.'),
-      read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
-      read('99 players', 'Win a match with the opponent level and keeper both on World class, and a random player of your club becomes 99 at everything, for good. Clubs shows who you have.'),
-      read('Goalkeepers', 'The computer plays your keeper. How good theirs is has a setting of its own, next to the difficulty. You can even dribble round them or break their ankles.'),
+      read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.', '#scoreboard'),
+      read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. If you fall, it says “They broke your ankles!”. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
+      read('Goalkeepers', 'The computer plays your keeper. You can even dribble round them or break their ankles.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
     ['Replays', [
       { name: 'Watch again', text: `Press ${n.replay} to see the last few seconds again. While it runs, ${touch ? 'tap the view button' : `press ${k('V')}`} to change the view: from the side, behind the goal or through the player’s eyes. ${touch ? 'Tap' : `Click or press ${k('Space')}`} to come back.`, tip: 'Change the view at least once.', do: (t) => { if (saw('replay')(t)) t.sum = 0.5; return saw('angle')(t) || t.sum; } },
       { name: 'Save a replay', text: `Press ${n.replay}, then ${touch ? k('Save') : k('F')}: it is saved from every view when it ends. Press again to change your mind.`, do: saw('film') },
-      read('Your replays', 'They are on the Replays page: Replay 1, Replay 2 and so on. Open one to watch its views, and download them all together or one by one. In Chrome and Edge you can also pick a folder on your computer there and they go straight into it.'),
     ]],
-    ['The rest of the game', [
+    ['Menus', [
       { name: 'Pause and settings', text: `${touch ? `Tap ${k('Pause')}` : `Press ${k('Esc')} or ${k('P')}`} to pause. All settings are there. ${touch ? 'Then resume.' : `${k('Esc')} again takes you back.`}`, do: saw('pause') },
       !touch && { name: 'Controls panel', text: `Press ${k('H')} to hide or show the list of buttons at the side.`, do: saw('help') },
-      read('Player switching', 'In Settings: Smart makes you whoever is closest to the ball, Manual only changes when you press Switch, and One player lets you play one position all match and call for the ball.'),
-      read('Graphics', 'High, Medium, Low (circles) or Ultra low (blocks): go down if the game is slow. Shaders add shadows of the stands, soft shade and sunbeams. Pixel mode gives big square pixels and works with all of them. Light theme is a day match, dark is a night match.'),
-      read('Sound and music', 'Music, effects, your playlist and meme sounds have their own sliders. Turn on Meme sounds to put your own sounds on goals, misses, cards and more. Add your own songs in Settings, change their order, shuffle them or repeat one, and choose if they play in the menus, in matches or both.'),
-      read('Cage 5v5', 'A small court on a rooftop. The ball never goes out: play it off the walls. No offside, free kicks, penalties, injuries or VAR, and tackling costs little energy.'),
-      read('League', 'Pick one of 48 clubs in three leagues and play a whole season, home and away. The table, top scorers, injuries and red cards carry on after every match. You can save your seasons to a file.'),
-      read('Cups', 'The FG Cup is 11v11 and the Rooftop Cup is in the cage. 16 clubs, and if you lose you’re out. Choose your club, and carry on whenever you like.'),
-      read('Clubs', 'On the Clubs page you change any club’s name, logo, colours and kits, or drop in kit files. You can also add chants that the fans sing at home.'),
-      read('Online', 'Open Online, press Get a code and send the five letters to a friend. Play against each other or together. Your friend sees your kits. You have 40 seconds of pause time each match.'),
-      read('Practice', 'Practice has no clock: only a keeper, or defenders too, on the full pitch or in the cage.'),
+      read('Next: the menus', 'You know how to play now. Go on for a tour of the menus: leagues, cups, online, your own clubs and kits, replays and settings.'),
     ]],
   ].map(([name, list]) => [name, list.filter(Boolean)]);
 }
 
 export class Tutorial {
-  /** stage(kind): start practice against 'keeper' or 'defenders'. learned: names of lessons done before; save(): keep them. menu(): show the list of lessons. */
-  constructor({ input, controllerOf, matchOf, touch, solo, fps, stage, tick, el, learned, save, menu }) {
-    Object.assign(this, { input, controllerOf, matchOf, stage, tick, el, learned, save, menu, touch, seen: [], at: -1, on: 'keeper', done: 0 });
+  /** stage(kind): start practice against 'keeper' or 'defenders'. learned: names of lessons done before; save(): keep them. menu(): show the list of lessons. point(at): a frame around that part of the screen. */
+  constructor({ input, controllerOf, matchOf, touch, solo, fps, stage, tick, el, learned, save, menu, point = () => {} }) {
+    Object.assign(this, { input, controllerOf, matchOf, stage, tick, el, learned, save, menu, point, touch, seen: [], at: -1, on: 'keeper', done: 0 });
     this.chapters = chapters({ touch, solo, fps });
     this.list = this.chapters.flatMap(([, l]) => l);
     el.querySelector('.ls-menu').innerHTML = `Lessons, exit${touch ? '' : k('M')}`;
@@ -140,6 +137,7 @@ export class Tutorial {
     q('p').innerHTML = l ? l.text : `Play here as long as you like. ${names(this.touch).ball} gives you a new ball.`;
     q('i').innerHTML = l?.tip ? `Tip: ${l.tip}` : '';
     this.bar(0);
+    this.point(l?.mark);
     if (!l) { for (const b of document.querySelectorAll('#actions .learn')) b.classList.remove('learn'); return; }
     const on = l.on || 'keeper';
     if (on !== this.on) { this.on = on; this.stage(on); }

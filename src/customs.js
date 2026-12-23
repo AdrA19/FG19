@@ -1,7 +1,7 @@
 // Your own names, colours, logos and kits for the clubs. They are written over the
 // clubs in sim/teams.js, so everything that shows a club shows yours. Kept in
 // this browser: names and colours in localStorage, kits and logos in IndexedDB.
-import { CLUBS } from './sim/teams.js';
+import { CLUBS, SQUAD_NUMBERS } from './sim/teams.js';
 import { clearAround, filled } from './cutout.js';
 import { readSheet, SIZES } from './render/kitsheet.js';
 
@@ -29,6 +29,21 @@ async function store(mode, run) {
   } finally { db.close(); }
 }
 
+/** What can be changed about a player: which skin, face and hair (see PEOPLE in render/players.js), and colours. */
+const PICKS = { skin: 3, face: 5, hair: 5 }, PAINT = ['hairColour', 'eyes', 'boots'];
+export function cleanPlayers(list) {
+  const out = {};
+  for (const [i, p] of Object.entries(list && typeof list === 'object' ? list : {})) {
+    if (!/^\d{1,2}$/.test(i) || Number(i) >= SQUAD_NUMBERS.length || !p || typeof p !== 'object') continue;
+    const to = {}, name = String(p.name ?? '').replace(/[<>"&`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    if (name) to.name = name;
+    for (const [k, n] of Object.entries(PICKS)) if (Number.isInteger(p[k]) && p[k] >= 0 && p[k] < n) to[k] = p[k];
+    for (const k of PAINT) if (/^#[0-9a-f]{6}$/i.test(p[k])) to[k] = p[k].toLowerCase();
+    if (Object.keys(to).length) out[i] = to;
+  }
+  return out;
+}
+
 /** Only what makes sense, and only what differs from the club as it came. */
 export function cleanEdit(id, e) {
   const was = original[id], out = {}, put = (k, v) => { if (v && v !== was[k]) out[k] = v; };
@@ -37,6 +52,8 @@ export function cleanEdit(id, e) {
   if (Object.hasOwn(PATTERNS, e?.pattern)) put('pattern', e.pattern);
   for (const k of Object.keys(COLOURS)) if (/^#[0-9a-f]{6}$/i.test(e?.[k])) put(k, e[k].toLowerCase());
   for (const k of Object.keys(TEAM)) if (/^#[0-9a-f]{6}$/i.test(e?.[k])) out[k] = e[k].toLowerCase();
+  const players = cleanPlayers(e?.players);
+  if (Object.keys(players).length) out.players = players;
   return out;
 }
 
@@ -145,9 +162,12 @@ export class Customs {
   /** Dress the club in what it has now. */
   apply(id) {
     const c = CLUBS[id], theirs = this.own(Number(id)) ? null : this.lent.get(Number(id)), kit = (k) => (theirs ? theirs.kits[k] : this.kits.get(`${id}.${k}`)), home = kit('home'), away = kit('away'), gk = kit('gk');
-    Object.assign(c, { main: null, accent: null }, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
+    Object.assign(c, { main: null, accent: null, players: null }, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
     if (gk) c.gk = gk.colours.shirt;
   }
+
+  /** Change one player's name or look; `patch` null: back to how they came. */
+  editPlayer(id, squad, patch) { const { players } = this.edits[id] || {}; this.edit(id, { players: { ...players, [squad]: patch && { ...players?.[squad], ...patch } } }); }
 
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.edits)); return true; } catch { return false; } }
 

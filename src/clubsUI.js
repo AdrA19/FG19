@@ -1,11 +1,24 @@
 // The Clubs page: rename a club, change its colours, or give it a logo and kits from files.
-import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER, SQUAD_NUMBERS, squadNames } from './sim/teams.js';
+import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
 import { crest } from './crest.js';
 import { LONGEST } from './chants.js';
+import { PEOPLE, hairFits } from './render/players.js';
 import { COLOURS, FILES, KITS, PATTERNS, TEAM } from './customs.js';
 
+/** Your 99 players: one of them at a time, to name and dress up. star: { squad, name, look, face, figure, own }. */
+function starForm(stars, star) {
+  if (!star) return '';
+  const { look } = star, pick = (k, label) => `<div class="row"><label>${label}</label><div class="seg">${PEOPLE[k].map((t, i) => (k === 'hair' && !hairFits(i, look.skin) ? '' : `<button data-star-pick="${k}" data-v="${i}"${look[k] === i ? ' class="on"' : ''}>${t}</button>`)).join('')}</div></div>`;
+  const paint = (k, label) => `<div class="row"><label for="cl-star-${k}">${label}</label><input type="color" id="cl-star-${k}" data-star="${k}" value="${look[k]}"></div>`;
+  return `<div class="stars">${stars.map((s) => `<button data-star-at="${s.squad}" aria-pressed="${s.squad === star.squad}">${s.face}<span>${s.name}</span></button>`).join('')}</div>
+    <div class="star-look">${star.figure}</div>
+    <div class="row"><label for="cl-star-name">Name</label><input id="cl-star-name" data-star="name" maxlength="18" autocomplete="off" spellcheck="false" value="${star.name}"></div>
+    ${pick('skin', 'Skin')}${pick('face', 'Face')}${pick('hair', 'Hair')}${paint('hairColour', 'Hair colour')}${paint('eyes', 'Eyes')}${paint('boots', 'Boots')}
+    <button class="secondary" data-star-reset${star.own ? '' : ' disabled'}>Reset ${star.name}</button>`;
+}
+
 /** picture: what the club wears now, as HTML. sure: the next click resets every club. */
-export function clubsScreen(el, { id, customs, chants, stars, picture, sure }) {
+export function clubsScreen(el, { id, customs, chants, stars, star, picture, sure }) {
   const songs = chants.of(id), changed = (k) => customs.isEdited(k) || chants.of(k).length > 0;
   const c = CLUBS[id], own = customs.has(id, 'home');
   const colour = (k) => `<div class="row"><label for="cl-${k}">${COLOURS[k]}</label><input type="color" id="cl-${k}" data-edit="${k}" value="${c[k]}"></div>`;
@@ -17,7 +30,8 @@ export function clubsScreen(el, { id, customs, chants, stars, picture, sure }) {
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>
       <div class="row"><label for="cl-short">Short name</label><input id="cl-short" data-edit="short" maxlength="3" autocomplete="off" spellcheck="false" value="${c.short}"></div>
       <h3>99 players</h3>
-      <p class="note">${stars.length ? `99 at everything: <b>${stars.map((n) => `${SQUAD_NUMBERS[n]} ${squadNames(id)[n]}`).join(', ')}</b>. ` : ''}Win a match with ${c.name} with the opponent level and keeper both on World class, and a random player${stars.length ? ' more' : ''} becomes 99 at everything. Not online, in practice or on Auto play.</p>
+      <p class="note">${stars.length ? 'These are 99 at everything, and you can change their name and look. ' : ''}Win a match with ${c.name} with the opponent level and keeper both on World class, and a random player${stars.length ? ' more' : ''} becomes 99 at everything. ${stars.length ? '' : 'You can then change their name and look. '}Not online, in practice or on Auto play.</p>
+      ${starForm(stars, star)}
       <h3>Team colours</h3>
       ${[['main', mainColour], ['accent', secondColour]].map(([k, now]) => `<div class="row"><label for="cl-${k}">${TEAM[k]}</label><span class="file-buttons">${c[k] ? `<button class="secondary" data-same="${k}">Same as the kit</button>` : ''}<input type="color" id="cl-${k}" data-edit="${k}" value="${now(c)}"></span></div>`).join('')}
       <p class="note">For the badge, the scoreboard, the stadium, the fans and the outline of the numbers above your players. The kit keeps its own colours, further down.</p>

@@ -37,6 +37,13 @@ export class Portraits {
     return `<img class="wardrobe" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="${club.name}: the kits" draggable="false">`;
   }
 
+  /** An <img> of one player from head to toe, front and back. */
+  figure(p, club, blocks) {
+    const key = ['figure', club.id, p.squad, club.look || '', blocks || ''].join();
+    if (!this.done.has(key) && !this.jobs.has(key)) this.jobs.set(key, { club, blocks, all: true, who: { team: 0, index: -1, role: p.role, number: p.number, squad: p.squad, name: p.name, yaw: 0 } });
+    return `<img class="figure" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="${p.name}, front and back" draggable="false">`;
+  }
+
   /** Take the next `n` pictures. Whatever is drawn next must cover the whole canvas. */
   work(n) {
     for (const [key, job] of this.jobs) {
@@ -49,10 +56,10 @@ export class Portraits {
     }
   }
 
-  takeAll({ club, blocks }) {
+  takeAll({ club, blocks, who: one }) {
     const { renderer: r, scene } = this, el = r.domElement, names = squadNames(club.id);
     const who = (squad, role) => ({ team: 0, index: -1, role, number: SQUAD_NUMBERS[squad], squad, name: names[squad], yaw: 0 });
-    const shots = [[club, who(9, 'FWD'), 0], [club, who(9, 'FWD'), Math.PI], ...(club.away ? [[{ ...club, ...club.away }, who(7, 'MID'), 0]] : []), [club, who(0, 'GK'), 0]];
+    const shots = one ? [[club, one, 0.25], [club, one, Math.PI]] : [[club, who(9, 'FWD'), 0], [club, who(9, 'FWD'), Math.PI], ...(club.away ? [[{ ...club, ...club.away }, who(7, 'MID'), 0]] : []), [club, who(0, 'GK'), 0]];
     const views = shots.map(([c, p, turn], i) => {
       const v = new PlayerView(p, c, scene, blocks);
       v.label.visible = false; v.root.scale.setScalar(1); // all the same size, to compare the kits
