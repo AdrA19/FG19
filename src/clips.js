@@ -30,6 +30,7 @@ export class Film {
   /** Paused: that goes into the film as nothing at all. */
   hold() { if (this.rec.state === 'recording') this.rec.pause(); }
   frame() {
+    this.begun = true;
     if (this.rec.state === 'paused') this.rec.resume();
     const { g, canvas: c } = this;
     g.drawImage(this.source, 0, 0, c.width, c.height);
@@ -65,7 +66,7 @@ async function store(mode, run) {
 }
 // Where the browser won't keep anything, clips last until the page is closed.
 const kept = [];
-/** clip: { title, about, name, at, blob }. True if it will still be there next time. */
+/** clip: { title, about, number, view, at, blob }. True if it will still be there next time. */
 export async function saveClip(clip) {
   if (await allowed()) await putInFolder(fileName(clip), clip.blob).catch(() => {}); // the folder may be gone: it is kept here all the same
   try { await store('readwrite', (s) => s.add(clip)); return true; } catch { kept.push({ ...clip, id: `t${kept.length}${clip.at}` }); return false; }
@@ -80,8 +81,11 @@ async function dropClip(id) {
   if (i >= 0) kept.splice(i, 1); else await store('readwrite', (s) => s.delete(id));
 }
 
-/** Each clip has a name of its own: the match, then when it was saved. */
-export function fileName({ blob, name, at }) {
+/** The number for the next recording: one more than the last, whatever is still here. */
+export async function nextNumber(last = 0) { return Math.max(last, ...(await allClips()).map((c) => c.number || 0)) + 1; }
+/** “FG-19 recording 1 view-eye.mp4”. Older ones have the match and when it was saved. */
+export function fileName({ blob, name, at, number, view }) {
+  if (number) return `FG-19 recording ${number} ${view}.${ext(blob.type)}`;
   const d = new Date(at), two = (n) => String(n).padStart(2, '0');
   return `${name}-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext(blob.type)}`;
 }
@@ -120,14 +124,14 @@ export async function clipsScreen(el) {
   urls = [];
   el.replaceChildren();
   if (canPickFolder()) el.append(await folderRow(clips, el));
-  if (!clips.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and it will be here.'; el.append(p); return; }
+  if (!clips.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and every view of it will be here.'; el.append(p); return; }
   for (const c of clips) {
     const box = document.createElement('article'), url = URL.createObjectURL(c.blob);
     urls.push(url);
     const video = Object.assign(document.createElement('video'), { src: url, controls: true, loop: true, preload: 'metadata', playsInline: true });
     const h = document.createElement('h3'), p = document.createElement('p'), row = document.createElement('div');
-    h.textContent = c.title;
-    p.className = 'note'; p.textContent = `${c.about}. ${new Date(c.at).toLocaleDateString()}, ${(c.blob.size / 1e6).toFixed(1)} MB`;
+    h.textContent = c.number ? fileName(c).replace(/\.\w+$/, '') : c.title;
+    p.className = 'note'; p.textContent = `${c.number ? `${c.title}. ` : ''}${c.about}. ${new Date(c.at).toLocaleDateString()}, ${(c.blob.size / 1e6).toFixed(1)} MB`;
     const button = (text, cls, run) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', () => run(b)); row.append(b); };
     button(`Download ${ext(c.blob.type).toUpperCase()}`, 'primary', (b) => downloadClip(c).catch(() => { b.textContent = 'Download was cancelled. Try again'; }));
     button('Delete', 'secondary', async (b) => {

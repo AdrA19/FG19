@@ -6,8 +6,9 @@ import {
 } from '../sim/constants.js';
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { skinned } from './body.js';
+import { LIGHT } from './world.js';
 
-// The two simplest kinds of graphics: no textures, no shadows, and the whole
+// The two simplest kinds of graphics: no textures, small shadows, and the whole
 // venue in one to three draw calls. Ultra low is all coloured boxes; in low,
 // whatever isn't flat is round: balls and tubes.
 const SHAPES = { box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.OctahedronGeometry(0.5, 1), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 8) };
@@ -32,9 +33,11 @@ class Blocks {
         o.position.set(x, y, z); o.rotation.set(s === 'z' ? Math.PI / 2 : 0, yaw, s === 'x' ? Math.PI / 2 : 0);
         if (s === 'x') o.scale.set(h, w, d); else if (s === 'z') o.scale.set(w, d, h); else o.scale.set(w, h, d);
         o.updateMatrix();
-        m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color));
+        // Further back in the stands, under the roof, it is darker.
+        const back = y > 0.3 && y < 40 ? Math.max(Math.abs(x) - BOARD_X, Math.abs(z) - BOARD_Z, 0) : 0;
+        m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color).multiplyScalar(ARENA === 'cage' ? 1 : 1 - Math.min(0.42, back * 0.013)));
       });
-      m.frustumCulled = false;
+      m.frustumCulled = false; m.receiveShadow = true;
       all.add(m);
     }
     return all;
@@ -217,10 +220,19 @@ export function buildBlockWorld(clubs, round = false) {
   const clouds = sky.mesh();
   scene.add(clouds);
 
-  const hemi = new THREE.HemisphereLight('#ffffff', '#c4ccc0', 1.8);
-  const sun = new THREE.DirectionalLight('#ffffff', 2);
-  sun.position.set(-30, 60, 25);
-  scene.add(hemi, sun, sun.target);
+  // A strong light with shadows of the players, a weak one from the other side, and the sky.
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight();
+  rim.position.set(45, 35, -30);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 10, far: 160 });
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  scene.add(hemi, sun, sun.target, rim);
+  // Paler towards the horizon.
+  const dome = new THREE.SphereGeometry(450, 16, 12); dome.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dome.attributes.position.count * 3), 3));
+  const air = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }));
+  air.renderOrder = -3;
+  scene.add(air);
+  let isDay = false;
 
   const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra })); scene.add(m); return m; };
   const flat = (m) => { m.rotation.x = -Math.PI / 2; return m; };
@@ -233,6 +245,7 @@ export function buildBlockWorld(clubs, round = false) {
   const ballMesh = round
     ? new THREE.Mesh(tint(new THREE.SphereGeometry(BALL_R, 18, 13).rotateZ(Math.PI / 2), (x) => (Math.abs(x) > BALL_R * 0.72 ? ends : white)), new THREE.MeshLambertMaterial({ vertexColors: true }))
     : new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [ends, ends, white, white, white, white].map((color) => new THREE.MeshLambertMaterial({ color })));
+  ballMesh.castShadow = true;
   scene.add(ballMesh);
   const blob = flat(part(round ? new THREE.CircleGeometry(BALL_R * 1.1, 16) : new THREE.PlaneGeometry(BALL_R * 2.2, BALL_R * 2.2), '#000000', { ...clear, opacity: 0.35 }));
   const ring = flat(part(frame(0.75, 0.2), '#D97757', clear));
@@ -246,12 +259,17 @@ export function buildBlockWorld(clubs, round = false) {
 
   return {
     scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
+    get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; },
     /** Move to the home club's ground, with both sets of fans in their colours. */
     setClubs(playing) { if (!isCage && key(playing) !== dressed) build(playing); },
     setDay(day) {
-      scene.background.set(day ? '#8cc4ee' : '#0b1430');
-      hemi.color.set(day ? '#ffffff' : '#aebfff'); hemi.intensity = day ? 1.9 : 1.15;
-      sun.intensity = day ? 2.2 : 1.7;
+      isDay = day;
+      const low = new THREE.Color(day ? '#cfe6f5' : '#2a3c74'), high = new THREE.Color(day ? '#3f93dd' : '#050a1c'), c = new THREE.Color(), { position: p, color } = dome.attributes;
+      for (let i = 0; i < p.count; i++) { c.lerpColors(low, high, Math.min(1, Math.max(0, p.getY(i) / 330)) ** 0.7); color.setXYZ(i, c.r, c.g, c.b); }
+      color.needsUpdate = true;
+      hemi.color.set(day ? '#d3e5ff' : '#92a8ea'); hemi.groundColor.set(day ? '#a9b892' : '#3b5a44'); hemi.intensity = day ? 1.35 : 1.05;
+      sun.color.set(day ? '#fff0d0' : '#f4f7ff'); sun.intensity = day ? 3.3 : 2.5;
+      rim.color.set(day ? '#cfe2ff' : '#dfe8ff'); rim.intensity = day ? 0.35 : 1.1;
       clouds.visible = day;
     },
   };

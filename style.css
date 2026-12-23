@@ -502,6 +502,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 .act.learn { animation: learn 1.2s ease-in-out infinite; border-radius: 12px; }
 @keyframes learn { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--orange) 55%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .act.learn { animation: none; box-shadow: 0 0 0 4px var(--orange); } }
+#lesson.info u { display: none; }
 #lessons .panel { width: min(720px, 94vw); padding-bottom: 0; }
 #lessons h2 { margin-bottom: 4px; } #lessons .sub { text-transform: none; letter-spacing: 0; font-size: 15px; }
 #lessons h3 { margin: 16px 0 8px; font-size: 17px; }

@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Shade } from './render/shade.js';
 import { PlayerView } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch } from './touch.js';
@@ -18,7 +19,7 @@ import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
-import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen, allClips, fileName } from './clips.js';
+import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen, allClips, fileName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
@@ -56,6 +57,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   settings.effects = was(loadSettings().effects ?? 1);
   delete settings.volume;
 }
+settings.shaders ??= settings.graphics === 'high' ? 'on' : 'off';
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
@@ -142,6 +144,8 @@ camera.rotation.order = 'YXZ';
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
+const shade = new Shade(); shade.camera = camera;
+composer.addPass(shade);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -158,15 +162,24 @@ const retro = new ShaderPass({
     }`,
 });
 composer.addPass(retro);
-const pixelMode = () => settings.pixel === 'on';
+const pixelMode = () => settings.pixel === 'on', shaders = () => settings.shaders === 'on';
+/** Draw what the camera sees. */
+function picture() { if (settings.graphics === 'high' || pixelMode() || shaders()) composer.render(); else renderer.render(scene, camera); }
 function applyQuality() {
   const high = settings.graphics === 'high';
-  bloom.enabled = high;
+  bloom.enabled = high || shaders();
+  shade.enabled = shaders(); shade.sun = world.sun;
   retro.enabled = pixelMode();
   // Smooth before shrinking to big pixels, or thin pitch lines break up.
-  for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = pixelMode() ? 4 : 0; t.dispose(); }
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+    t.samples = pixelMode() || (shaders() && (devicePixelRatio < 2 || !high)) ? 4 : 0;
+    if (!shaders()) { t.depthTexture?.dispose(); t.depthTexture = null; } else t.depthTexture ||= new THREE.DepthTexture(t.width, t.height);
+    t.dispose();
+  }
   document.body.classList.toggle('pixel', pixelMode());
-  world.sun.shadow.mapSize.set(high ? 4096 : 1024, high ? 4096 : 1024);
+  const map = high ? 4096 : settings.graphics === 'low' ? 2048 : 1024;
+  world.sun.shadow.mapSize.set(map, map);
+  world.setRich?.(high);
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   resize();
 }
@@ -190,7 +203,8 @@ function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
   world.setDay(!dark);
-  bloom.strength = dark ? 0.32 : 0.06;
+  shade.day = !dark;
+  bloom.strength = (dark ? 0.32 : 0.06) * (shaders() ? 1.6 : 1);
 }
 prefersDark.addEventListener('change', applyTheme);
 applyTheme();
@@ -440,6 +454,7 @@ function setPaused(on) {
   }
   $('pause').classList.toggle('hidden', !on);
   drawWaiting();
+  if (on) tutorial?.event({ type: 'pause' });
   if (on) { audio.hush(); input.unlock(); $('pause-settings').append($('settings-form')); syncSettings(); }
   else if (viewMode === 'fps') input.lock(true);
 }
@@ -548,7 +563,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && !paused) match.newBall();
   if (e.code === 'KeyN' && !paused) tutorial?.skip();
   if (e.code === 'KeyM' && !paused) openLessons(true);
-  if (e.code === 'KeyH') $('controls-panel').classList.toggle('hidden');
+  if (e.code === 'KeyH') { $('controls-panel').classList.toggle('hidden'); tutorial?.event({ type: 'help' }); }
   if (e.code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
     if (viewMode === 'fps') input.lock(); else input.unlock();
@@ -917,7 +932,7 @@ function initMenu() {
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
-        if (key === 'graphics' || key === 'pixel') applyQuality();
+        if (key === 'graphics' || key === 'pixel' || key === 'shaders') { applyQuality(); applyTheme(); }
         if (key === 'pixelSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
         if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
@@ -969,7 +984,7 @@ function initMenu() {
   $('replay-angle').addEventListener('click', (e) => { e.currentTarget.blur(); nextAngle(); });
   $('replay-save').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(false); });
   $('replay-video').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(true); });
-  $('replay-video').firstChild.textContent = `Download ${formatName()}`;
+  $('replay-save').firstChild.textContent = 'Save all views'; $('replay-video').firstChild.textContent = `Download this view (${formatName()})`;
   $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle, #replay-save, #replay-video')) endReplay(); });
   $('quit').addEventListener('click', () => show(origin()));
   const bind = (id, key, prop = 'value', conv = Number) => {
@@ -1311,11 +1326,14 @@ function showLine(x) {
 
 // ---------------------------------------------------------------- replay
 const ANGLES = ['Side view', 'Behind the goal', 'Player’s eyes'];
+const VIEW_NAMES = ['view-side', 'view-goal', 'view-eye']; // in the names of recordings
 let angle = 0;
+const replayCams = [0, 1].map(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), cut: true, at: 0 })); // for the first two
 function nextAngle() {
   angle = (angle + 1) % ANGLES.length;
   $('replay-angle').firstChild.textContent = ANGLES[angle];
-  camState.cut = true;
+  for (const c of replayCams) c.cut = true;
+  tutorial?.event({ type: 'angle' });
 }
 // Goals and cards, kept to be seen again from the full-time screen.
 const clips = new Map(); // the goal or card: its pictures
@@ -1365,7 +1383,7 @@ function beginReplay(opts) {
   replay.follow = replay.line = null;
   $('replay-angle').firstChild.textContent = ANGLES[angle];
   document.body.classList.add('replaying');
-  camState.cut = true;
+  for (const c of replayCams) c.cut = true;
   startFilm(); showFilming();
 }
 /** The last few seconds, whenever you like. */
@@ -1391,37 +1409,46 @@ function goalReplay() {
   beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
   goalAt = null;
 }
-let filming = null; // { film, clip, save, download }: every replay is filmed as it runs, so keeping it never starts it again
+let filming = null; // { films, clip, save, download }: every replay is filmed from every view as it runs, so keeping it never starts it again
 const canFilm = () => !!videoType() && (!live() || match.state === 'fulltime'); // a match with a friend doesn't wait
 function startFilm() {
   if (!canFilm()) return;
   const [a, b] = board();
-  const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, name: `fg19-${a.club.short}-${a.score}-${b.score}-${b.club.short}`.toLowerCase(), at: Date.now() };
-  try { filming = { film: new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }), clip }; } catch { /* filmReplay tells */ }
+  const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, at: Date.now() };
+  const films = [];
+  try {
+    while (films.length < ANGLES.length) films.push(new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() }));
+    filming = { films, clip, turn: 0 };
+  } catch { for (const f of films) f.stop(); /* filmReplay tells */ }
 }
-/** Keep the replay that is running, as a file too if you like. It just plays on; again to change your mind. */
+/** Keep the replay that is running: every view of it, as files too, or just as a file the view you are watching. It plays on; again to change your mind. */
 function filmReplay(download) {
   if (!replay.on) return;
+  tutorial?.event({ type: 'film' });
   const title = $('replay').firstChild, what = download ? 'download' : 'save';
   if (!filming) { title.textContent = canFilm() || !videoType() ? 'This browser can’t record video' : 'Save it from the score sheet at full time'; return; }
-  filming[what] = !filming[what];
+  filming[what] = !filming[what]; filming.at = angle;
   if (filming[what]) allowed(); // asks, if it has to, while this is still your click
   showFilming();
 }
 function showFilming() {
   const { save, download } = filming || {};
   $('replay-save').setAttribute('aria-pressed', String(!!save)); $('replay-video').setAttribute('aria-pressed', String(!!download));
-  $('replay').firstChild.textContent = save || download ? `${save && download ? 'Saving and downloading' : save ? 'Saving' : 'Downloading'} when it ends` : 'Replay';
+  $('replay').firstChild.textContent = save || download ? save ? `Saving all ${ANGLES.length} views when it ends` : 'Downloading this view when it ends' : 'Replay';
 }
 async function finishFilm() {
-  const { film, clip, save, download } = filming;
+  const { films, clip, save, download, at } = filming;
   filming = null;
-  clip.blob = await film.stop();
+  const blobs = await Promise.all(films.map((f) => f.stop()));
   if (!save && !download) return;
-  if (!clip.blob) { toast('Couldn’t save the replay', 2); return; }
-  const stays = await saveClip(clip);
-  toast(download ? (save ? 'Replay saved and downloaded' : 'Replay downloaded') : stays ? 'Replay saved' : 'Saved until you close the page', 1.6);
-  if (download) downloadClip(clip).catch(() => toast('Download it from the Replays page', 2.5));
+  const made = blobs.map((blob, i) => ({ blob, i })).filter(({ blob, i }) => blob && (save || i === at));
+  if (!made.length) { toast('Couldn’t save the replay', 2); return; }
+  const number = settings.recordings = await nextNumber(settings.recordings); saveSettings();
+  const views3 = made.map(({ blob, i }) => ({ ...clip, blob, number, view: VIEW_NAMES[i] }));
+  let stays = true;
+  for (const c of views3) stays = await saveClip(c) && stays;
+  toast(save ? (stays ? `Recording ${number}: ${made.length} views saved` : 'Saved until you close the page') : `Recording ${number} downloaded`, 1.8);
+  try { for (const c of views3) await downloadClip(c); } catch { toast('Download it from the Replays page', 2.5); }
 }
 function endReplay() {
   replay.on = false;
@@ -1434,7 +1461,8 @@ function endReplay() {
   if (live()) { if (match.state === 'goal') net.say('seen'); } else if (match.state === 'goal' || match.state === 'var') match.stateTime = 9; // seen it: straight to the kick-off
   camState.cut = true;
 }
-function replayCamera(dt) {
+/** Put the camera where replay view `angle` has it. */
+function replayCamera(angle) {
   const p = replay.focus, b = replay.follow ? replay.follow.pos : match.ball.pos;
   const edge = match.cage ? -0.4 : 1;
   let fov = 40;
@@ -1452,11 +1480,12 @@ function replayCamera(dt) {
       b.z * 0.4);
     else tmpV.set(b.x - replay.goal * 5, match.cage ? 6 : 4.5, clamp(b.z + replay.side * 15, -HALF_W - edge, HALF_W + edge));
     tmpV2.set(b.x, Math.max(0.8, b.y * 0.7), b.z);
-    camState.pos.lerp(tmpV, camState.cut ? 1 : Math.min(1, dt * 5));
-    camState.look.lerp(tmpV2, camState.cut ? 1 : Math.min(1, dt * 10));
-    camState.cut = false;
-    camera.position.copy(camState.pos);
-    camera.lookAt(camState.look);
+    const c = replayCams[angle === 1 ? 1 : 0], dt = sceneTime - c.at;
+    c.pos.lerp(tmpV, c.cut ? 1 : Math.min(1, dt * 5));
+    c.look.lerp(tmpV2, c.cut ? 1 : Math.min(1, dt * 10));
+    c.cut = false; c.at = sceneTime;
+    camera.position.copy(c.pos);
+    camera.lookAt(c.look);
   }
   camera.fov = fov;
   camera.updateProjectionMatrix();
@@ -1469,18 +1498,28 @@ function replayFrame(dt) {
   }
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
-  replay.show(() => {
-    replayCamera(paused ? 0 : dt * replay.speed);
-    const eye = replay.mine && replay.eye;
-    for (const v of views) {
-      v.setFirstPerson(angle === 2 && (eye ? v.p === eye.p || Math.hypot(v.p.pos.x - eye.x, v.p.pos.z - eye.z) < 0.6 : v.p === replay.focus));
-      v.update(camera, false, match.ball.pos, sceneTime, 0);
-    }
-    drawBall(match.ball, 1, step);
-  });
   for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   feetCamOn = false;
   showLine(replay.line);
+  replay.show(() => {
+    drawBall(match.ball, 1, step);
+    const look = (angle) => {
+      replayCamera(angle);
+      const eye = replay.mine && replay.eye;
+      for (const v of views) {
+        v.setFirstPerson(angle === 2 && (eye ? v.p === eye.p || Math.hypot(v.p.pos.x - eye.x, v.p.pos.z - eye.z) < 0.6 : v.p === replay.focus));
+        v.update(camera, false, match.ball.pos, sceneTime, 0);
+      }
+    };
+    // The views you are not watching are filmed too: one of them each time, less often if the computer is slow.
+    const f = filming;
+    if (f && !paused) {
+      f.pace = (f.pace ?? 1 / 60) * 0.9 + dt * 0.1; f.turn++;
+      const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 2 : 1;
+      for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) { look(i); picture(); f.films[i].frame(); }
+    }
+    look(angle);
+  });
 }
 
 // --------------------------------------------------------------- render sync
@@ -1504,7 +1543,7 @@ function drawBall(b, big, dt) {
 
   // Shadow camera follows the action
   world.sun.target.position.set(b.pos.x * 0.8, 0, b.pos.z * 0.6);
-  world.sun.position.set(world.sun.target.position.x - 30, 60, world.sun.target.position.z + 25);
+  world.sun.position.copy(world.sun.target.position).add(world.lightFrom);
 }
 function syncScene(dt) {
   const h = match.human;
@@ -1564,7 +1603,7 @@ let feetCamOn = false;
 function updateFeetCam() {
   const h = match.human;
   feetCamOn = false;
-  if (viewMode !== 'fps' || !h || h.holding || !settings.touchCam) return;
+  if (viewMode !== 'fps' || !h || h.holding || !settings.touchCam || tutorial?.lesson?.info) return;
   const bp = match.ball.pos;
   if (h.pos.distXZ(bp) > 4) return;
   tmpV.set(bp.x, bp.y, bp.z).project(camera);
@@ -1870,8 +1909,8 @@ function frame(now) {
   const ex = Math.min(1.5, audio.excite) * (running ? 1 : 0);
   for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
   portraits.work(running && !paused ? 1 : 3);
-  if (settings.graphics === 'high' || pixelMode()) composer.render(); else renderer.render(scene, camera);
-  if (filming && replay.on) { if (paused) filming.film.hold(); else filming.film.frame(); }
+  picture();
+  if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(); }
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);

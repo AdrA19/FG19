@@ -26,9 +26,9 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | G | Auto play: the computer plays for you. Move or kick and you take over until you let go for a moment |
 | Tab | First person: lock your view on to the ball, press again to unlock. It stays on when you get the ball: with it at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
-| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it and M downloads it as a video once it ends (you can do both, and it plays on), V changes the angle and R, Space or a click skips it |
+| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves and downloads every view of it once it ends, M downloads only the view you're watching (it plays on), V changes the view and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
-| Esc / P | Pause, and back to the match (settings: sensitivity, invert Y, graphics, pixel mode and pixel size, touch cam, goal replays, music, effects, your playlist) |
+| Esc / P | Pause, and back to the match (settings: sensitivity, invert Y, graphics, shaders, pixel mode and pixel size, touch cam, goal replays, music, effects, your playlist) |
 
 **The three action buttons change with the situation** (they're shown on screen, next to the minimap):
 
@@ -56,7 +56,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 
 ## Modes
 
-- **Tutorial**: about 28 short lessons in six chapters on the practice pitch: getting around, on the ball, kicking, defending, set pieces and your team. Each one waits until you have done it (N skips it). M opens the list of lessons, where you can pick any of them or leave. It remembers which ones you have done.
+- **Tutorial**: about 50 short lessons in nine chapters on the practice pitch: getting around, on the ball, kicking, defending, set pieces, your team, the match, replays and the rest of the game. Each one waits until you have done it (N skips it); rules and modes are short texts to read (N goes on). M opens the list of lessons, where you can pick any of them or leave. It remembers which ones you have done.
 - **League**: 48 made-up clubs in three leagues (the FG League, the Premier Division and the Liga Primera). Pick one and play everyone once, or home and away. Every club has its own ground, colours and way of playing. The other results, the table and the top scorers are worked out after each round and saved in your browser. You can skip a match and just take a result, and carry on season after season. *Save to file* on the League page writes your seasons to a JSON file, and *Load from file* brings them back, in any browser.
 - **Match 11v11** on the full pitch, with offside, throw-ins, corners and penalties.
 - **Cage 5v5** on a small fenced court on a city rooftop. The ball never goes out: play it off the walls. Street rules: no offside, free kicks, penalties, VAR or injuries.
@@ -77,7 +77,7 @@ Play with one friend, each on your own device: open **Online**, press *Get a cod
 
 ## Saved replays
 
-Press **Save** while a replay runs and the clip is kept in this browser, on the *Replays* page. **Download** saves it as a video file: MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
+Press **Save all views** while a replay runs: the side view, the one behind the goal and the player's eyes are each kept in this browser, on the *Replays* page, and downloaded as `FG-19 recording 1 view-side`, `view-goal` and `view-eye`. The next one is recording 2, and so on. The browser may ask once if the game may download several files. **Download this view** gives you only the one you are watching. The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
 
 *Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far.
 
@@ -85,8 +85,9 @@ Press **Save** while a replay runs and the clip is kept in this browser, on the 
 
 In Settings and on the pause screen:
 
-- **High**: glowing lights and sharp shadows. **Medium**: faster, without the glow.
-- **Low (circles)**: simple round people, a round crowd and plain colours, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.
+- **High**: glowing lights, sharp shadows and a soft reflection of the sky. **Medium**: faster, without the glow.
+- **Shaders** (on or off, with any of these): sunbeams by day, soft shade under players and in corners, a stronger glow and richer colours. They need a graphics card; turn them off if the game runs slowly.
+- **Low (circles)**: simple round people, a round crowd and plain colours, with simple shadows, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
 - **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
 

@@ -70,8 +70,14 @@ export async function allowed() {
 }
 /** Put a recording in it, unless it is already there. */
 export async function putInFolder(name, blob) {
-  const file = await folder.getFileHandle(name, { create: true });
-  if ((await file.getFile()).size === blob.size) return;
+  let file;
+  for (let n = 1; ; n++) { // never over another recording of the same name
+    const [, first, end] = name.match(/^(.*?)(\.\w+)?$/);
+    file = await folder.getFileHandle(n > 1 ? `${first} (${n})${end || ''}` : name, { create: true });
+    const { size } = await file.getFile();
+    if (size === blob.size) return;
+    if (!size) break;
+  }
   const w = await file.createWritable();
   await w.write(blob); await w.close();
 }

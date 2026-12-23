@@ -253,12 +253,12 @@ function locks(style) {
       n.set((p.x - cx) / rx ** 2, p.y > 0.03 ? (p.y - 0.03) / 0.01 : 0, p.z / rz ** 2).normalize();
       comb(p, d); d.normalize(); d.x += turn; d.z += lean; d.addScaledVector(n, -d.dot(n)).normalize();
       side.crossVectors(d, n);
-      const w = wide * Math.min(1, 0.6 + t * 1.5) * (1 - t ** 2.6) + 0.0003, up = style.thick * (style.cut ? 0.3 + 0.3 * near : 0.6) + lift * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.62) + stand * t * t;
+      const w = wide * Math.min(1, 0.6 + t * 1.5) * (1 - 0.5 * t ** 3) + 0.0003, up = style.thick * (style.cut ? 0.3 + 0.3 * near : 0.6) + lift * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.62) + stand * t * t;
       q.copy(p).addScaledVector(n, up);
-      for (const [k, high] of [[-1, 0], [0, 0.55], [1, 0]]) {
+      for (const [k, high] of [[-1, 0], [0, 0.3], [1, 0]]) {
         pos.push(q.x + side.x * w * k + n.x * w * high, q.y + side.y * w * k + n.y * w * high, q.z + side.z * w * k + n.z * w * high);
-        v.copy(n).addScaledVector(side, k * 0.55).normalize(); nor.push(v.x, v.y, v.z);
-        uv.push(u + (k + 1) * 0.06, 0.12 + t * 0.86);
+        v.copy(n).addScaledVector(side, k * 0.22).normalize(); nor.push(v.x, v.y, v.z);
+        uv.push(u + (k + 1) * (0.012 + wide * 9), 0.12 + t * 0.86);
       }
       if (s) for (const o of [0, 1]) { const b = first + (s - 1) * 3 + o; idx.push(b, b + 1, b + 3, b + 1, b + 4, b + 3); }
       v.copy(p).addScaledVector(d, long / steps).sub(MID).normalize();
@@ -273,7 +273,7 @@ function locks(style) {
 /** Dreads: ropes that grow out of the top of the head, fall down over the sides and rest on the head. */
 function dreads(style) {
   const { count, length, thick } = style.dreads, STEPS = 14, ROUND = 7;
-  const pos = [], idx = [], uv = [];
+  const pos = [], nor = [], idx = [], uv = [];
   let seed = 11;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = () => random() * 2 - 1;
   const v = new THREE.Vector3(), d = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3();
@@ -291,12 +291,13 @@ function dreads(style) {
       for (let k = 0; k <= ROUND; k++) {
         const b = (k / ROUND) * Math.PI * 2, c = Math.cos(b) * w, e = Math.sin(b) * w;
         pos.push(p.x + a1.x * c + a2.x * e, p.y + a1.y * c + a2.y * e, p.z + a1.z * c + a2.z * e);
+        nor.push((a1.x * c + a2.x * e) / w, (a1.y * c + a2.y * e) / w, (a1.z * c + a2.z * e) / w);
         uv.push(u + (k / ROUND) * 0.12, 0.3 + t * 0.6);
-        if (s && k) { const o = first + s * (ROUND + 1) + k; idx.push(o - ROUND - 2, o - 1, o, o - ROUND - 2, o, o - ROUND - 1); }
+        if (s && k) { const o = first + s * (ROUND + 1) + k; idx.push(o - ROUND - 2, o, o - 1, o - ROUND - 2, o - ROUND - 1, o); }
       }
       if (front > 0.3 && p.x > -0.03) d.x -= 0.5; else d.y -= 0.55; // swept back over the top; then they are heavy
       d.normalize();
-      a1.copy(p); p.addScaledVector(d, step1);
+      a1.copy(p); p.addScaledVector(d, s >= STEPS - 2 ? step1 * 0.35 : step1); // rounded at the end
       // Out of the head again, and along it.
       v.copy(p).sub(MID); const far = v.length(), skin = scalp(v.normalize()).sub(MID).length() + fat * 0.9;
       if (far < skin) { p.copy(MID).addScaledVector(v, skin); d.copy(p).sub(a1).normalize(); p.copy(a1).addScaledVector(d, step1); }
@@ -304,8 +305,8 @@ function dreads(style) {
     }
   }
   const g = new THREE.BufferGeometry();
-  for (const [name, list, size] of [['position', pos, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  g.setIndex(idx); g.computeVertexNormals();
+  for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(idx);
   return g;
 }
 /** A small bun at the back of the head, wound from the same strands. */
@@ -314,14 +315,15 @@ function bun() {
   for (let i = 0; i < at.count; i++) at.setXY(i, at.getY(i) * 2 + at.getX(i), 0.35 + 0.3 * Math.sin(at.getX(i) * Math.PI * 2) ** 2);
   g.rotateY(Math.PI / 2); g.translate(-0.126, 0.05, 0);
   const knot = new THREE.SphereGeometry(0.013, 10, 8); knot.translate(-0.13, 0.05, 0);
+  const k = knot.attributes.uv; for (let i = 0; i < k.count; i++) k.setY(i, 0.2 + 0.25 * k.getY(i)); // not the thin ends
   return [g, knot];
 }
 
 const FADE = { front: 0.075, side: 0.045, back: 0.028 }; // on the short cuts the sides are shaved: painted on, thinner and thinner downwards
 export const HAIR = [
-  { thick: 0.005, sides: 0.002, cut: FADE, locks: { count: 1500, length: 0.031, width: 0.0032, rise: 0.0045, tip: 0.003, messy: 0.5, steps: 3, comb: (p, d) => d.set(1, -0.1, p.z * 3) } }, // crop, combed forward
-  { thick: 0.006, sides: 0.002, front: 0.079, cut: { ...FADE, front: 0.079 }, locks: { count: 1300, length: 0.037, width: 0.0038, rise: 0.007, steps: 4, tip: 0.012, messy: 0.65, comb: (p, d) => d.set(0.5, 0.2, 0.8) } }, // textured top, faded sides
-  { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 800, length: 0.06, width: 0.005, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
+  { thick: 0.005, sides: 0.002, cut: FADE, locks: { count: 2600, length: 0.034, width: 0.0044, rise: 0.0045, tip: 0.003, messy: 0.5, steps: 3, comb: (p, d) => { const b = step(-0.05, -0.11, p.x); d.set(1 - 0.9 * b, -0.1 - 1.2 * b, p.z * 3); } } }, // crop, combed forward
+  { thick: 0.006, sides: 0.002, front: 0.079, cut: { ...FADE, front: 0.079 }, locks: { count: 2400, length: 0.039, width: 0.0048, rise: 0.007, steps: 4, tip: 0.012, messy: 0.65, comb: (p, d) => { const b = step(-0.05, -0.11, p.x); d.set(0.5 - 0.4 * b, 0.2 - 1.2 * b, 0.8 - 0.5 * b); } } }, // textured top, faded sides
+  { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 1000, length: 0.06, width: 0.0052, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
   { thick: 0.005, sides: 0.003, cut: { front: 0.077, side: 0.034, back: 0.0 }, dreads: { count: 190, length: 0.1, thick: 0.0078 } }, // short dreads over faded sides
   { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, buzz: true }, // buzz cut: only painted on
 ].map((style) => ({ ...style, geo: style.buzz ? null : merge([shell(style), ...(style.locks ? [locks(style)] : []), ...(style.dreads ? [dreads(style)] : []), ...(style.bun ? bun() : [])]) }));

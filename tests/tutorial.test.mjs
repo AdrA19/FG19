@@ -43,10 +43,12 @@ function run(solo) {
     Header: (i) => { toBall(); if (i % 60 === 50) input.press('Space'); else input.up('Space'); },
     Pressure: () => { toBall(); input.press(HARD); }, 'Slide tackle': (i) => { toBall(); hold(LOW, i, 3); }, 'Switch player': (i) => hold(LOFT, i, 3),
     'Free kick': (i) => { goal(i); hold(HARD, i); }, Corner: (i) => { look(match.attackGoalX(0) * 0.85, 0, 0); hold(LOFT, i); }, 'Throw-in': (i) => { look(match.attackGoalX(0) * 0.6, 0, 0); hold(LOW, i); }, Penalty: (i) => { goal(i); hold(HARD, i); },
-    'Call for the ball': (i) => hold(LOW, i, 3), Tactics: () => t.event({ type: 'plan' }), 'Attack or defend': (i) => { if (i === 5) match.setTactics(0, { mentality: 2 }); }, 'Auto play': (i) => { if (i === 20 || i === 80) input.press('KeyG'); else input.up('KeyG'); }, Replay: () => t.event({ type: 'replay' }),
+    'Call for the ball': (i) => hold(LOW, i, 3), Tactics: () => t.event({ type: 'plan' }), 'Attack or defend': (i) => { if (i === 5) match.setTactics(0, { mentality: 2 }); }, 'Auto play': (i) => { if (i === 20 || i === 80) input.press('KeyG'); else input.up('KeyG'); }, 'First-time kick': (i) => { toBall(); if (match.ball.owner !== match.human && t.lost > 0.9) input.press(HARD); else input.up(HARD); },
+    'Watch again': (i) => t.event({ type: i ? 'angle' : 'replay' }), 'Save a replay': () => t.event({ type: 'film' }), 'Pause and settings': () => t.event({ type: 'pause' }), 'Controls panel': () => t.event({ type: 'help' }),
   };
   for (let l = 0; l < t.list.length; l++) {
-    const { name } = t.list[l], act = doIt[name];
+    const { name, info } = t.list[l], act = doIt[name];
+    if (info) { t.skip(); continue; }
     let i = 0;
     for (; i < 60 * 45 && t.at === l && !(t.done > 0); i++) {
       act(i);

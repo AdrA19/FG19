@@ -170,6 +170,9 @@ function buildStadium(scene, renderer, clubs) {
   };
 }
 
+/** Where the light comes from: the sun by day, the brightest floodlights at night. */
+export const LIGHT = { day: new THREE.Vector3(-42, 47, 30), night: new THREE.Vector3(-30, 60, 25) };
+
 /** The scene for the current arena (see setArena in constants.js). */
 export function buildWorld(renderer, clubs) {
   const scene = new THREE.Scene();
@@ -177,7 +180,7 @@ export function buildWorld(renderer, clubs) {
   scene.fog = new THREE.Fog('#000000', 160, 420);
 
   // Sky dome: stars at night; sun and drifting clouds by day (see setDay).
-  const SUN_DIR = new THREE.Vector3(-30, 60, 25).normalize();
+  const SUN_DIR = LIGHT.day.clone().normalize();
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SUN_DIR }, day: { value: 0 }, time: { value: 0 } },
@@ -222,7 +225,7 @@ export function buildWorld(renderer, clubs) {
   const hemi = new THREE.HemisphereLight('#bcd3ff', '#28401f', 0.9);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffffff', 2.4);
-  sun.position.set(-30, 60, 25);
+  sun.position.copy(LIGHT.night);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera;
@@ -335,8 +338,20 @@ export function buildWorld(renderer, clubs) {
   aimDot.visible = false;
   scene.add(aimDot);
 
+  // What everything reflects a little of: the sky above and the grass below. Only in high.
+  const around = new THREE.Scene(), under = new THREE.Mesh(new THREE.CircleGeometry(400, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
+  under.position.y = -20; around.add(new THREE.Mesh(sky.geometry, skyMat), under);
+  let rich = false, isDay = false, seen = null;
+  function reflect() {
+    seen?.dispose(); seen = null;
+    if (rich) { const maker = new THREE.PMREMGenerator(renderer); seen = maker.fromScene(around, 0.03, 0.1, 1000); maker.dispose(); }
+    scene.environment = seen?.texture || null;
+    scene.environmentIntensity = isDay ? 0.55 : 0.9;
+    hemi.intensity = (isDay ? 1.15 : 0.8) * (rich ? 0.62 : 1);
+  }
   /** Day match (light mode) or night match under floodlights (dark mode). */
   function setDay(day) {
+    isDay = day;
     skyMat.uniforms.day.value = day ? 1 : 0;
     skyMat.uniforms.top.value.set(day ? '#2f7fd0' : '#02040b');
     skyMat.uniforms.horizon.value.set(day ? '#b4d6ee' : '#1c2c52');
@@ -344,13 +359,14 @@ export function buildWorld(renderer, clubs) {
     scene.fog.color.set(day ? '#b4d6ee' : '#0a1324');
     scene.fog.near = day ? 220 : 160; scene.fog.far = day ? 700 : 420;
     stars.visible = !day;
-    hemi.color.set(day ? '#dcecff' : '#bcd3ff'); hemi.groundColor.set(day ? '#a8a498' : '#28401f');
-    hemi.intensity = day ? 1.7 : 0.9;
-    sun.color.set(day ? '#fff1d6' : '#ffffff'); sun.intensity = day ? 3.4 : 2.4;
-    for (const [l, i] of fills) l.intensity = day ? i * 0.35 : i;
+    hemi.color.set(day ? '#cfe3ff' : '#9fb8f2'); hemi.groundColor.set(day ? '#a09f88' : '#2a3f2a');
+    sun.color.set(day ? '#ffedcb' : '#f6f8ff'); sun.intensity = day ? 4.2 : 2.9;
+    for (const [l, i] of fills) l.intensity = i * (day ? 0.5 : 1.15);
+    under.material.color.set(day ? '#7d8770' : '#1a2a20');
+    reflect();
     venue.setDay(day);
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs, setDay, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs, setDay, setRich(on) { if (rich !== on) { rich = on; reflect(); } }, get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; }, skyTime: skyMat.uniforms.time };
 }
