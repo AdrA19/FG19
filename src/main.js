@@ -429,6 +429,7 @@ function changeKits() {
   world.setClubs?.(board().map((t) => t.club));
   clearViews(); makeViews(); nameBoard();
   if (tacticsOpen) redrawSheet();
+  if (beforeKickoff) drawTie();
 }
 
 /** Lessons on the practice pitch; see tutorial.js. */
@@ -515,6 +516,8 @@ function applySwitching() {
   document.body.classList.toggle('pro', settings.switching === 'off');
 }
 let redrawSheet = () => {}; // the open team sheet, after a change from elsewhere
+/** Who plays whom, on the team sheet before kick-off. */
+function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}`; }
 function toggleTactics(on) {
   if (!running || (on && match.state === 'fulltime')) return;
   if (live()) {
@@ -536,7 +539,7 @@ function toggleTactics(on) {
     const interval = match.state === 'halftime';
     sheetAt = match.state;
     $('tactics-title').textContent = beforeKickoff ? 'Before kick-off' : interval ? 'Half time' : 'Tactics';
-    if (beforeKickoff) $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}`;
+    if (beforeKickoff) drawTie();
     else $('tactics-score').textContent = interval ? scoreLine() : `${scoreLine()} · ${match.minuteText}`;
     $('tactics-close').textContent = beforeKickoff ? 'Kick off' : interval ? 'Start the second half' : 'Back to the match';
     $('tactics-back').classList.toggle('hidden', !beforeKickoff);
@@ -634,7 +637,6 @@ function show(screen) {
   $('menu').dataset.screen = screen;
   $('menu').scrollTop = 0;
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
-  if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   if (screen !== 'league') forgetFile();
   chants.stop();
   if (screen === 'clubs') { customs.note = chants.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; }
@@ -643,8 +645,9 @@ function show(screen) {
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
+function drawHome() { [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league); }
 /** The pages that show clubs. */
-function drawScreen(screen) { ({ league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
+function drawScreen(screen) { ({ home: drawHome, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
