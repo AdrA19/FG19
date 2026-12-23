@@ -884,7 +884,7 @@ function show(screen) {
   if (duel || (net?.matched && screen !== 'online')) leaveNet(); // nobody is looked for behind your back
   running = paused = tacticsOpen = beforeKickoff = false;
   $('tactics').classList.add('hidden');
-  audio.hush();
+  audio.hush(); if (fresh) audio.noMemes(); quietUntil = 0;
   if (replay) replay.on = false;
   endIntro(false);
   for (const f of filming?.films || []) f.stop();

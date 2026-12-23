@@ -123,16 +123,22 @@ export class Audio {
 
   /** One of your meme sounds. Each plays to its end, over the others. */
   meme(clip) {
+    const on = this.memesOn ||= new Set(); // what can still be heard, to be stopped: see noMemes
     if (clip.url) { // played from where it is; each time a new one, so they can overlap
       if (!this.jokes?.gain.value) return;
       const tag = clip.tag.cloneNode();
       tag.volume = Math.min(1, this.jokes.gain.value);
-      tag.play().then(() => setTimeout(() => tag.pause(), clip.secs * 1000)).catch(() => { /* no connection */ });
+      const one = { stop: () => { one.gone = true; tag.pause(); } };
+      on.add(one); tag.onended = () => on.delete(one);
+      tag.play().then(() => { if (one.gone) tag.pause(); else setTimeout(() => { tag.pause(); on.delete(one); }, clip.secs * 1000); }).catch(() => { on.delete(one); /* no connection */ });
       return;
     }
     this.clips.meme = [clip];
-    this.play('meme', 1, { vary: 0, bus: this.jokes });
+    const s = this.play('meme', 1, { vary: 0, bus: this.jokes });
+    if (s) { on.add(s); s.onended = () => on.delete(s); }
   }
+  /** Back in the menus: none of them plays on. */
+  noMemes() { for (const s of this.memesOn || []) try { s.stop(); } catch { /* it had ended */ } this.memesOn?.clear(); this.memeSongs(0); }
 
   // ---------------------------------------------------------------- the ball
   /** struck: hard, low and lofted kicks all sound the same, only louder the harder they are. The rest are touches. */
