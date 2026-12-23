@@ -28,12 +28,16 @@ export class RefGame {
     this.help();
   }
 
-  help() { this.$('.ref-help').textContent = this.input.touch ? '' : `${this.tv ? '' : 'W A S D to walk, Shift to run, mouse to look. '}Click or Space: whistle. V: ${this.tv ? 'walk the pitch' : 'view from the stand'}. Esc: pause.`; }
+  help() {
+    this.el.classList.toggle('free', this.tv); // then there is a button for it too
+    this.$('.ref-help').textContent = this.input.touch ? '' : `${this.tv ? '' : 'W A S D to walk, Shift to run, mouse to look. '}Click or Space: whistle. V: ${this.tv ? 'walk the pitch' : 'view from the stand'}. Esc: pause.`;
+  }
   say(text, secs = 3, how = '') { const p = this.$('.ref-say'); p.textContent = text; p.className = `ref-say ${how}`; this.sayFor = secs; }
   get still() { return this.asking || this.paused || this.done; }
   /** Would a click on the pitch catch the mouse? */
   get wantsMouse() { return !this.still && !this.tv && !this.input.locked && !this.input.touch; }
-  catchMouse() { if (!this.tv) this.input.lock(); }
+  /** again: it was let go a moment ago, when browsers may say no once. */
+  catchMouse(again = false) { if (!this.tv) this.input.lock(again); }
   lockChanged(locked) {
     if (locked && this.still) this.input.unlock();
     else if (!locked && !this.still && !this.tv && performance.now() - this.input.lockedAt > 400) this.pause(true);
@@ -55,7 +59,7 @@ export class RefGame {
     if (what.startsWith('card-')) { this.card = what.slice(5); this.ask(); return; }
     if (what === 'again') this.again(); else if (what === 'leave') this.leave(); else if (what === 'resume') this.pause(false); else if (what === 'on') this.close(); else if (CALLS[what]) this.give(what);
   }
-  close() { this.asking = false; this.el.classList.remove('asking'); this.input.releaseAll(); this.catchMouse(); }
+  close() { this.asking = false; this.el.classList.remove('asking'); this.input.releaseAll(); this.catchMouse(true); }
   give(said) {
     const card = said === 'offside' || this.card === 'none' ? null : this.card, { truth, needs, by } = refCall(this.match, said, card);
     this.seen = null;
@@ -85,8 +89,9 @@ export class RefGame {
   pause(on) {
     if (this.asking || this.done) return;
     this.paused = on; this.input.releaseAll();
-    if (on) { this.input.unlock(); this.audio.hush(); this.$('.ref-panel').innerHTML = '<h2>Paused</h2><button class="primary" data-ref="resume">Carry on</button><button class="secondary" data-ref="leave">Leave the match</button>'; } else this.catchMouse();
+    if (on) { this.input.unlock(); this.audio.hush(); this.$('.ref-panel').innerHTML = '<h2>Paused</h2><button class="primary" data-ref="resume">Carry on</button><button class="secondary" data-ref="leave">Leave the match</button>'; } else this.catchMouse(true);
     this.el.classList.toggle('asking', on);
+    if (on) this.$('.ref-panel button').focus({ preventScroll: true });
   }
   key(e) {
     if (e.repeat) return;
@@ -94,10 +99,12 @@ export class RefGame {
       const pick = { Digit1: 'foul', Digit2: 'penalty', Digit3: 'offside', Digit4: 'on', Escape: 'on', KeyN: 'card-none', KeyY: 'card-yellow', KeyR: 'card-red' }[e.code];
       if (pick) { e.preventDefault(); this.act(pick); }
     } else if (this.done) { if (e.code === 'Escape') this.leave(); } else if (e.code === 'Escape' || e.code === 'KeyP') this.pause(!this.paused);
-    else if (this.paused) return;
+    else if (this.paused) { if (['Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); this.pause(false); } }
     else if (e.code === 'Space') this.blow();
-    else if (e.code === 'KeyV') { this.tv = !this.tv; this.at = null; this.help(); if (this.tv) this.input.unlock(); else this.catchMouse(); }
+    else if (e.code === 'KeyV' && !this.input.touch) { this.input.noLock = false; this.view(!this.tv); }
   }
+  /** tv: from the stand, with the mouse free; else on the pitch. */
+  view(tv) { this.tv = tv; this.at = null; this.help(); if (tv) this.input.unlock(); else this.catchMouse(); }
   /** After the match has moved on by dt: what happened, and where you are. */
   update(dt) {
     const m = this.match, { input } = this;
@@ -110,8 +117,9 @@ export class RefGame {
         this.x = clamp(this.x + (c * f - n * r) * go, -HALF_L - 2, HALF_L + 2); this.z = clamp(this.z + (n * f + c * r) * go, -HALF_W - 2, HALF_W + 2);
         this.step += go * l * 1.6;
       }
-      if (input.locked && input.btnHit(0)) { this.blow(); return; }
+      if (input.noLock) { this.view(true); this.say('This page can’t catch the mouse, so you watch from the stand.', 4); } // no way to look around
     }
+    if (input.btnHit(0)) { this.blow(); return; } // the click that catches the mouse never gets here
     for (const e of m.drainEvents()) this.event(e);
     for (const b of m.ball.events) if (b.type === 'post') { this.audio.post(this.heard(m.ball.pos)); this.audio.ooh(); } else if (b.type === 'net') this.audio.net(this.heard(m.ball.pos));
     m.ball.events.length = 0;
@@ -145,6 +153,8 @@ export class RefGame {
     if (all !== this.shown) { this.shown = all; this.$('.ref-top b').textContent = text; this.$('.ref-mark').textContent = mark === null ? '' : `You: ${mark}`; }
     this.$('.ref-flag').classList.toggle('up', !!this.seen?.flag && !this.still);
     this.$('.ref-dot').classList.toggle('hidden', this.tv);
+    const loose = this.wantsMouse; // the browser let go of it, or said no for a moment
+    if (loose !== this.loose) { this.loose = loose; if (loose) this.$('.ref-help').textContent = 'Click on the pitch to look around and use the whistle. Space works too.'; else this.help(); }
   }
   /** Put the camera where you are. */
   look(camera, dt) {

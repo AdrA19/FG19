@@ -2590,7 +2590,11 @@ function refFrame(dt) {
   ahead(demo, () => {
     refGame.look(camera, dt);
     if (!refGame.still) sceneTime += dt;
-    for (const v of views) { v.setFirstPerson(false); v.update(camera, true, demo.ball.pos, sceneTime, 0); }
+    for (const v of views) {
+      const far = Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z);
+      v.setFirstPerson(false); v.update(camera, !refGame.tv && far > 6 && far < 32, demo.ball.pos, sceneTime, 0); // up close their number is on their back
+      v.setHighlight(false); // writes the tag: without it, it is an empty white box
+    }
     drawBall(demo.ball, 1, refGame.still ? 0 : dt);
   });
 }
