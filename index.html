@@ -561,7 +561,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 
 /* Your own songs */
 #settings-tabs { margin: 0 0 4px; } #settings-tabs button { flex: 1; padding: 10px 6px; font-size: 15px; text-align: center; }
-#settings-form h3 { margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--light-gray); font-size: 17px; font-weight: 700; } #settings-form [data-part-of] > h3:first-child { margin-top: 18px; }
+#settings-form h3 { margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--light-gray); font-size: 17px; font-weight: 700; } #settings-form [data-part-of] > h3:first-child, #settings-form #playlist > h3 { margin-top: 18px; }
 #settings-form .row { min-height: 34px; margin: 8px 0; } #settings-form .row label { flex: 1 1 auto; } #settings-form .row > .seg { flex: 0 1 auto; } #settings-form .row > input[type=range] { flex: 0 1 260px; min-width: 0; }
 #settings-form .note { margin: -2px 0 12px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
 .pause-row { display: flex; gap: 8px; } .pause-row button.secondary { flex: 1; }
@@ -949,16 +949,6 @@ body.no-talk #commentary, body:has(.overlay:not(.hidden)) #commentary { display:
           <p class="note">Real shadows, soft shade and sunbeams. If the game runs slowly, turn shaders off first, then lower the graphics.</p>
         </div>
         <div data-part-of="sound">
-          <h3>Volume</h3>
-          <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
-          <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
-          <div class="row"><label for="playlist-volume">Your playlist</label><input type="range" id="playlist-volume" min="0" max="1" step="0.05"></div>
-          <div class="row"><label for="meme-volume">Meme sounds and songs</label><input type="range" id="meme-volume" min="0" max="1" step="0.05"></div>
-          <h3>What plays</h3>
-          <div class="row"><label>In the menus</label>
-            <div class="seg" data-opt="menuMusic"><button data-v="game">Game music</button><button data-v="playlist">Your playlist</button></div></div>
-          <div class="row"><label>In matches</label>
-            <div class="seg" data-opt="matchMusic"><button data-v="meme">Meme songs</button><button data-v="playlist">Your playlist</button><button data-v="game">Stadium only</button></div></div>
           <div id="playlist" class="empty">
             <h3>Your playlist</h3>
             <p class="note">Your own MP3, M4A or MP4 files. They stay in this browser.</p>
@@ -969,6 +959,16 @@ body.no-talk #commentary, body:has(.overlay:not(.hidden)) #commentary { display:
             <div class="row"><label>Shuffle</label>
               <div class="seg" data-opt="shuffle"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
           </div>
+          <h3>Volume</h3>
+          <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="playlist-volume">Your playlist</label><input type="range" id="playlist-volume" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="meme-volume">Meme sounds and songs</label><input type="range" id="meme-volume" min="0" max="1" step="0.05"></div>
+          <h3>What plays</h3>
+          <div class="row"><label>In the menus</label>
+            <div class="seg" data-opt="menuMusic"><button data-v="game">Game music</button><button data-v="playlist">Your playlist</button></div></div>
+          <div class="row"><label>In matches</label>
+            <div class="seg" data-opt="matchMusic"><button data-v="meme">Meme songs</button><button data-v="playlist">Your playlist</button><button data-v="game">Stadium only</button></div></div>
           <p class="note credits">Crowd recordings by Gregor Quendel (CC BY 4.0), edited. Singing voices from the VCTK (CC BY 4.0) and Sharvard (CC BY 3.0) recordings</p>
         </div>
         <div data-part-of="memes">
@@ -5860,4 +5860,4 @@ uniform sampler2D grassDetail;`).replace("#include <map_fragment>",`#include <ma
 </script>
 </body>
 </html>
-<!-- made by single.mjs from 18d9684974686c2b -->
+<!-- made by single.mjs from 2fdfc13b37bfa785 -->
