@@ -2,17 +2,19 @@
 import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
 import { crest } from './crest.js';
 import { LONGEST } from './chants.js';
-import { PEOPLE, hairFits } from './render/players.js';
+import { WORD } from './cards.js';
+import { PEOPLE } from './render/players.js';
 import { COLOURS, FILES, KITS, PATTERNS, TEAM } from './customs.js';
 
 /** Your 99 players: one of them at a time, to name and dress up. star: { squad, name, look, face, figure, own }. */
 function starForm(stars, star) {
   if (!star) return '';
-  const { look } = star, pick = (k, label) => `<div class="row"><label>${label}</label><div class="seg">${PEOPLE[k].map((t, i) => (k === 'hair' && !hairFits(i, look.skin) ? '' : `<button data-star-pick="${k}" data-v="${i}"${look[k] === i ? ' class="on"' : ''}>${t}</button>`)).join('')}</div></div>`;
+  const { look } = star, pick = (k, label) => `<div class="row"><label>${label}</label><div class="seg">${PEOPLE[k].map((t, i) => `<button data-star-pick="${k}" data-v="${i}"${look[k] === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
   const paint = (k, label) => `<div class="row"><label for="cl-star-${k}">${label}</label><input type="color" id="cl-star-${k}" data-star="${k}" value="${look[k]}"></div>`;
-  return `<div class="stars">${stars.map((s) => `<button data-star-at="${s.squad}" aria-pressed="${s.squad === star.squad}">${s.face}<span>${s.name}</span></button>`).join('')}</div>
-    <div class="star-look">${star.figure}</div>
+  return `<div class="stars">${stars.map((s) => `<button data-star-at="${s.squad}" aria-pressed="${s.squad === star.squad}">${s.face}<span>${s.name}</span><small>${s.at} · ${s.number}</small></button>`).join('')}</div>
+    <div class="star-look">${star.figure}<p>${WORD[star.at]}, number ${star.number}</p></div>
     <div class="row"><label for="cl-star-name">Name</label><input id="cl-star-name" data-star="name" maxlength="18" autocomplete="off" spellcheck="false" value="${star.name}"></div>
+    <div class="row"><label for="cl-star-number">Number</label><input type="number" id="cl-star-number" data-star="number" min="1" max="99" value="${star.number}"></div>
     ${pick('skin', 'Skin')}${pick('face', 'Face')}${pick('hair', 'Hair')}${paint('hairColour', 'Hair colour')}${paint('eyes', 'Eyes')}${paint('boots', 'Boots')}
     <button class="secondary" data-star-reset${star.own ? '' : ' disabled'}>Reset ${star.name}</button>`;
 }
@@ -30,7 +32,7 @@ export function clubsScreen(el, { id, customs, chants, stars, star, picture, sur
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>
       <div class="row"><label for="cl-short">Short name</label><input id="cl-short" data-edit="short" maxlength="3" autocomplete="off" spellcheck="false" value="${c.short}"></div>
       <h3>99 players</h3>
-      <p class="note">${stars.length ? 'These are 99 at everything, and you can change their name and look. ' : ''}Win a match with ${c.name} with the opponent level and keeper both on World class, and a random player${stars.length ? ' more' : ''} becomes 99 at everything. ${stars.length ? '' : 'You can then change their name and look. '}Not online, in practice or on Auto play.</p>
+      <p class="note">${stars.length ? 'These are 99 at everything, and you can change their name, number and look. A teammate who wears the number you pick gets this player’s usual one. ' : ''}${stars.length ? '' : `Play a match for ${c.name} and a random player becomes 99 at everything, for good. You can then change their name, number and look. `}Every win with the opponent level and keeper both on World class adds another. Not online, in practice or on Auto play.</p>
       ${starForm(stars, star)}
       <h3>Team colours</h3>
       ${[['main', mainColour], ['accent', secondColour]].map(([k, now]) => `<div class="row"><label for="cl-${k}">${TEAM[k]}</label><span class="file-buttons">${c[k] ? `<button class="secondary" data-same="${k}">Same as the kit</button>` : ''}<input type="color" id="cl-${k}" data-edit="${k}" value="${now(c)}"></span></div>`).join('')}

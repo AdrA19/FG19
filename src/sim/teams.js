@@ -134,6 +134,17 @@ export function squadNames(clubIndex) {
   const own = CLUBS[clubIndex].players; // names you gave (customs.js)
   return [...names.values()].map((name, i) => own?.[i]?.name || name);
 }
+/** The numbers on a club's shirts, in the same order. Whoever had a number you gave to somebody else gets theirs. */
+export function squadNumbers(clubIndex) {
+  const list = [...SQUAD_NUMBERS];
+  for (const [i, { number }] of Object.entries(CLUBS[clubIndex]?.players || {})) {
+    if (!number) continue;
+    const other = list.indexOf(number);
+    if (other >= 0) list[other] = list[i];
+    list[i] = number;
+  }
+  return list;
+}
 
 // The most each position has in everything: what a player at the best clubs has.
 // At other clubs it is less, going by their rating.

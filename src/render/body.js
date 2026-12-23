@@ -325,11 +325,11 @@ export const HAIR = [
   { thick: 0.006, sides: 0.002, front: 0.079, cut: { ...FADE, front: 0.079 }, locks: { count: 2400, length: 0.039, width: 0.0048, rise: 0.007, steps: 4, tip: 0.012, messy: 0.65, comb: (p, d) => { const b = step(-0.05, -0.11, p.x); d.set(0.5 - 0.4 * b, 0.2 - 1.2 * b, 0.8 - 0.5 * b); } } }, // textured top, faded sides
   { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 1000, length: 0.06, width: 0.0052, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
   { thick: 0.005, sides: 0.003, cut: { front: 0.077, side: 0.034, back: 0.0 }, dreads: { count: 190, length: 0.1, thick: 0.0078 } }, // short dreads over faded sides
-  { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, buzz: true }, // buzz cut: only painted on
+  { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, bald: true }, // nothing at all
 ].map((style) => {
   const grow = (s, small) => merge([shell(s, small), ...(s.locks ? [locks(s)] : []), ...(s.dreads ? [dreads(s, small)] : []), ...(s.bun ? bun() : [])]);
   const { locks: l } = style;
-  return { ...style, geo: style.buzz ? null : grow(style), far: style.buzz ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true) }; // far: fewer, wider locks, for seen from far away
+  return { ...style, geo: style.bald ? null : grow(style), far: style.bald ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true) }; // far: fewer, wider locks, for seen from far away
 });
 
 // ---------------------------------------------------------------- hands

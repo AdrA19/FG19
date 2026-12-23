@@ -1,6 +1,6 @@
 // Your own clubs: reading a kit sheet, and what two clubs wear when one has kits of its own.
 import { readSheet, layoutOf, LAYOUTS } from '../src/render/kitsheet.js';
-import { CLUBS, kits, clash, squadNames } from '../src/sim/teams.js';
+import { CLUBS, kits, clash, squadNames, squadNumbers } from '../src/sim/teams.js';
 import { cleanEdit } from '../src/customs.js';
 import { clearAround, filled } from '../src/cutout.js';
 import { Looks, squeeze, unsqueeze } from '../src/net/looks.js';
@@ -83,6 +83,8 @@ const logo = new Uint8ClampedArray(128 * 128 * 4).map((_, i) => (i * 7) % 256); 
 // Players of your own: only what can be chosen, and the name shows everywhere.
 const who = cleanEdit(5, { players: { 3: { name: ' <b>Raju "10" ', skin: 2, hair: 9, face: 4, eyes: '#ABCDEF', boots: 'red', evil: 1 }, 40: { name: 'x' }, a: { skin: 1 }, 7: { skin: 7 }, 8: null } });
 check(JSON.stringify(who) === JSON.stringify({ players: { 3: { name: 'bRaju 10', skin: 2, face: 4, eyes: '#abcdef' } } }), `a player was not cleaned: ${JSON.stringify(who)}`);
+CLUBS[5].players = { 9: { number: 10 }, 3: { number: 77 } };
+{ const n = squadNumbers(5); check(n[9] === 10 && n[7] === 9 && n[3] === 77 && new Set(n).size === n.length, `shirt numbers: ${n}`); }
 CLUBS[5].players = who.players;
 check(squadNames(5)[3] === 'bRaju 10' && squadNames(5)[4] !== 'bRaju 10', 'the name you gave');
 CLUBS[5].players = null;

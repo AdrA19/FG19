@@ -321,6 +321,11 @@ export function buildWorld(renderer, clubs) {
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   scene.add(ring);
+  // Where a high ball comes down
+  const landing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color: '#FAF9F5', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  landing.rotation.x = -Math.PI / 2;
+  landing.visible = false;
+  scene.add(landing);
   // Controlled-player marker (for broadcast cam)
   const marker = new THREE.Mesh(
     new THREE.ConeGeometry(0.25, 0.45, 3),
@@ -381,5 +386,5 @@ export function buildWorld(renderer, clubs) {
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs && ((c) => { venue.setClubs(c); shadows(); }), setStands(on) { stands = on; shadows(); }, get wide() { return wide(); }, setDay, setRich(on) { if (rich !== on) { rich = on; reflect(); } }, get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; }, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs && ((c) => { venue.setClubs(c); shadows(); }), setStands(on) { stands = on; shadows(); }, get wide() { return wide(); }, setDay, setRich(on) { if (rich !== on) { rich = on; reflect(); } }, get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; }, skyTime: skyMat.uniforms.time };
 }

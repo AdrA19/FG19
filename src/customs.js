@@ -1,7 +1,7 @@
 // Your own names, colours, logos and kits for the clubs. They are written over the
 // clubs in sim/teams.js, so everything that shows a club shows yours. Kept in
 // this browser: names and colours in localStorage, kits and logos in IndexedDB.
-import { CLUBS, SQUAD_NUMBERS } from './sim/teams.js';
+import { CLUBS, SQUAD_NUMBERS, squadNumbers } from './sim/teams.js';
 import { clearAround, filled } from './cutout.js';
 import { readSheet, SIZES } from './render/kitsheet.js';
 
@@ -38,6 +38,7 @@ export function cleanPlayers(list) {
     const to = {}, name = String(p.name ?? '').replace(/[<>"&`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
     if (name) to.name = name;
     for (const [k, n] of Object.entries(PICKS)) if (Number.isInteger(p[k]) && p[k] >= 0 && p[k] < n) to[k] = p[k];
+    if (Number.isInteger(Number(p.number)) && p.number >= 1 && p.number <= 99) to.number = Number(p.number);
     for (const k of PAINT) if (/^#[0-9a-f]{6}$/i.test(p[k])) to[k] = p[k].toLowerCase();
     if (Object.keys(to).length) out[i] = to;
   }
@@ -167,6 +168,13 @@ export class Customs {
   }
 
   /** Change one player's name or look; `patch` null: back to how they came. */
+  /** Another number for a player. If you gave it to somebody else before, they swap. */
+  number(id, squad, n) {
+    const list = squadNumbers(id), other = list.indexOf(n), was = list[squad];
+    if (!(n >= 1 && n <= 99) || n === was) { this.edit(id, {}); return; }
+    if (other >= 0 && this.edits[id]?.players?.[other]?.number) this.editPlayer(id, other, { number: was });
+    this.editPlayer(id, squad, { number: n });
+  }
   editPlayer(id, squad, patch) { const { players } = this.edits[id] || {}; this.edit(id, { players: { ...players, [squad]: patch && { ...players?.[squad], ...patch } } }); }
 
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.edits)); return true; } catch { return false; } }

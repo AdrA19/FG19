@@ -262,12 +262,14 @@ export function buildBlockWorld(clubs, round = false) {
   const marker = part(round ? new THREE.SphereGeometry(0.22, 14, 10) : new THREE.BoxGeometry(0.35, 0.35, 0.35), '#D97757');
   marker.rotation.set(Math.PI / 4, 0, Math.PI / 4);
   const meRing = flat(part(frame(0.6, 0.12), '#FAF9F5', clear));
+  const landing = part(frame(1, 0.16), '#FAF9F5', { ...clear, opacity: 0.85 }); // where a high ball comes down
+  landing.rotation.x = -Math.PI / 2; landing.visible = false;
   const aimDot = part(frame(0.2, 0.08), '#ffffff', { ...clear, opacity: 0.8, depthTest: false });
   aimDot.renderOrder = 10;
   aimDot.visible = false;
 
   return {
-    scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
+    scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
     get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; },
     /** Move to the home club's ground, with both sets of fans in their colours. */
     setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); shadows(); } },
@@ -317,8 +319,6 @@ const upper = [
   ['trim', box(0.26, 0.05, 0.2), 'chest', all('chest'), [0, 0.31, 0]],
   ['skin', box(0.25, 0.27, 0.25), 'head', all('head'), [0, 0, 0]],
   ['skin', box(0.05, 0.06, 0.05), 'head', all('head'), [0.14, -0.02, 0]],
-  ['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]],
-  ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]],
 ];
 const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 0]]];
 [-1, 1].forEach((side, i) => {
@@ -338,7 +338,17 @@ const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 
   );
 });
 const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots', 'pelvis'];
-const BLOCKS = [skinned(upper, UPPER_SLOTS), skinned(lower, LOWER_SLOTS)];
+const tufts = (make, list) => list.map(([x, y, z]) => ['hair', make(), 'head', all('head'), [x, y, z]]);
+const flatTop = [['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]], ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]]];
+/** Crop, textured, bun, dreads, bald: the order of HAIR in body.js. */
+const BLOCK_HAIR = [
+  flatTop,
+  [...flatTop, ...tufts(() => box(0.1, 0.07, 0.1), [[0.09, 0.2, -0.08], [0.06, 0.21, 0.07], [-0.06, 0.2, -0.02], [-0.09, 0.2, 0.1], [-0.02, 0.21, -0.11]])],
+  [...flatTop, ...tufts(() => box(0.12, 0.12, 0.12), [[-0.17, 0.17, 0]])],
+  [...flatTop, ...tufts(() => box(0.055, 0.2, 0.055), [-0.1, -0.02, 0.06].flatMap((x) => [[x, 0.07, -0.15], [x, 0.07, 0.15]])), ...tufts(() => box(0.055, 0.26, 0.055), [-0.1, 0, 0.1].map((z) => [-0.17, 0.02, z])), ...tufts(() => box(0.06, 0.05, 0.06), [[0.13, 0.17, -0.08], [0.13, 0.17, 0.02], [0.08, 0.2, 0.09]])],
+  [],
+];
+const BLOCKS = [upper, skinned(lower, LOWER_SLOTS), BLOCK_HAIR, []];
 
 // The same people, rounded: a ball for a head, a bean for a body, sausages for limbs.
 const oval = (w, h, d) => new THREE.SphereGeometry(0.5, 14, 10).scale(w, h, d);
@@ -351,7 +361,6 @@ const roundUpper = [
   ['trim', oval(0.19, 0.08, 0.2), 'chest', all('chest'), [0, 0.32, 0]],
   ['skin', oval(0.28, 0.3, 0.28), 'head', all('head'), [0, 0.005, 0]],
   ['skin', oval(0.055, 0.055, 0.055), 'head', all('head'), [0.142, -0.015, 0]],
-  ['hair', cap(), 'head', all('head'), [-0.004, 0.012, 0]],
 ];
 const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, -0.02, 0]]];
 [-1, 1].forEach((side, i) => {
@@ -370,9 +379,21 @@ const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, 
     ['boots', oval(0.15, 0.09, 0.125), `toe${i}`, all(`toe${i}`), [0.03, 0.012, 0]],
   );
 });
-const ROUND = [skinned(roundUpper, UPPER_SLOTS), skinned(roundLower, LOWER_SLOTS)];
+const oneCap = [['hair', cap(), 'head', all('head'), [-0.004, 0.012, 0]]];
+/** Places round the head: `a` from the front, `r` out, `y` up. */
+const around = (r, y, ...at) => at.flatMap((a) => (a === 0 || a === 180 ? [a] : [a, -a])).map((a) => [Math.cos(a * Math.PI / 180) * r, y, Math.sin(a * Math.PI / 180) * r]);
+const ROUND_HAIR = [
+  oneCap,
+  [...oneCap, ...tufts(() => oval(0.1, 0.075, 0.1), [[0, 0.155, 0], ...around(0.085, 0.135, 0, 60, 120, 180)])],
+  [...oneCap, ...tufts(() => oval(0.12, 0.12, 0.12), [[-0.15, 0.12, 0]])],
+  [...oneCap, ...tufts(() => bean(0.048, 0.2, 0.048), around(0.147, 0.0, 95, 118, 141, 164)), ...tufts(() => bean(0.045, 0.12, 0.045), around(0.14, 0.065, 48, 72)), ...tufts(() => oval(0.075, 0.06, 0.075), [[0, 0.155, 0], ...around(0.085, 0.14, 0, 60, 120, 180)])],
+  [],
+];
+const ROUND = [roundUpper, skinned(roundLower, LOWER_SLOTS), ROUND_HAIR, []];
+/** Head, chest and arms with that hair, made the first time somebody has it. */
+const upperOf = (kind, hair) => (kind[3][hair] ||= skinned([...kind[0], ...kind[2][hair]], UPPER_SLOTS));
 /** One shape for the shadow of everybody in these. */
-export const blockCaster = (round) => (casters[round] ||= caster(round ? ROUND : BLOCKS, 0.05));
+export const blockCaster = (round) => (casters[round] ||= caster([upperOf(round ? ROUND : BLOCKS, 0), (round ? ROUND : BLOCKS)[1]], 0.05));
 const casters = {};
 export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
@@ -380,7 +401,7 @@ export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true 
  * Boxy or round body in one player's colours: { upper, lower }, one material
  * each. `prints` are the slots with a picture on them: they are left white, as groups 1, 2... in that order.
  */
-export function blockBody(colors, round, prints = []) {
+export function blockBody(colors, round, prints = [], hair = 0) {
   const paint = (geo, slots) => {
     const g = geo.clone(), c = new THREE.Color(), rgb = new Float32Array(g.attributes.position.count * 3);
     g.clearGroups();
@@ -394,6 +415,6 @@ export function blockBody(colors, round, prints = []) {
     g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
     return g;
   };
-  const [upperGeo, lowerGeo] = round ? ROUND : BLOCKS;
-  return { upper: paint(upperGeo, UPPER_SLOTS), lower: paint(lowerGeo, LOWER_SLOTS) };
+  const kind = round ? ROUND : BLOCKS;
+  return { upper: paint(upperOf(kind, hair), UPPER_SLOTS), lower: paint(kind[1], LOWER_SLOTS) };
 }

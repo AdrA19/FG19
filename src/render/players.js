@@ -12,20 +12,18 @@ import { ARENA } from '../sim/constants.js';
 const LIGHT = '#e6b592', TAN = '#bb805a', BROWN = '#89583d';
 const SKIN_MIX = [...Array(3).fill(LIGHT), ...Array(5).fill(TAN), ...Array(2).fill(BROWN)]; // 30%, 50% and 20% of the players
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
-const STYLES = HAIR_STYLES.filter((s) => !s.dreads), DARK_STYLES = HAIR_STYLES.filter((s) => s.dreads); // black players always have dreads, nobody else does
+const DARK_STYLES = HAIR_STYLES.filter((s) => s.dreads); // black players always have dreads, the others any hair
 const DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 /** What you can choose for a player of your own; the order is the number that is kept. */
-export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Buzz cut'], face: ['1', '2', '3', '4', '5'] };
+export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Bald'], face: ['1', '2', '3', '4', '5'] };
 const SKINS = [LIGHT, TAN, BROWN];
-/** Whether that hair goes with that skin: dreads are for the brown one. */
-export const hairFits = (hair, skin) => skin === 2 || !HAIR_STYLES[hair].dreads;
 /** What someone looks like: the same in every match, with what you chose for them over it. */
 export function lookOf(club, squad) {
   const seed = Math.abs(Math.sin(club.id * 31.7 + squad * 7.31) * 1000), own = club.players?.[squad] || {};
   const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
   const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
-  const hair = own.hair !== undefined && hairFits(own.hair, skin) ? own.hair : HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : STYLES, 5.3));
+  const hair = own.hair ?? HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : HAIR_STYLES, 5.3));
   return { seed, pick, skin, hair, face: own.face ?? Math.floor((seed * 9.7 % 1) * HEADS.length), hairColour: own.hairColour ?? pick(dark ? DARK_HAIR : HAIR, 2.1), eyes: own.eyes ?? (dark ? '#4a2f1b' : pick(EYES, 4.3)), boots: own.boots ?? pick(BOOTS, 3.7) };
 }
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
@@ -297,12 +295,11 @@ function faceTexture(skin, hair, eye, style, seed) {
   for (const side of [-1, 1]) at(6.4, -30.5, side, () => { g.globalAlpha = 0.6; g.fillStyle = mix(skin, '#200805', 0.75); g.beginPath(); g.ellipse(0, 0, 3.4, 1.7, -0.25, 0, 7); g.fill(); });
 
   // Hair: solid where locks grow over it, shaved shorter and shorter down to the hairline, and little strokes at the edge.
-  const root = mix(hair, '#000000', style.buzz ? 0.22 : 0.45);
+  const root = mix(hair, '#000000', 0.45);
   g.lineWidth = 1.2;
-  for (let x = 0; x < W; x += 2) {
+  for (let x = 0; x < W && !style.bald; x += 2) {
     const a = Math.PI / 2 + paintAngle(x / W), low = hairline(style, a) * 1000, high = Math.max(low, hairline({ ...style, ...style.cut }, a) * 1000 + 6), y = Y(low), top = Y(high);
     g.globalAlpha = 1; g.fillStyle = g.strokeStyle = root; g.fillRect(x, 0, 2, high - low > 8 ? top : y);
-    if (style.buzz) for (let n = 0; n < 130; n++) { const dark = Math.random() < 0.62; g.globalAlpha = dark ? 0.3 : 0.13; g.fillStyle = dark ? '#000000' : skin; g.fillRect(x + Math.random() * 2, Math.random() * y, 0.9, dark ? 1.5 : 0.9); }
     if (high - low > 8) {
       const fade = g.createLinearGradient(0, top, 0, y);
       for (const [t, k] of [[0, 'ff'], [0.35, 'b8'], [0.7, '58'], [1, '00']]) fade.addColorStop(t, root + k);
@@ -384,11 +381,10 @@ function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, short
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
   const cloth = { roughness: 0.96, normalMap: foldsTexture() };
   const skin = mat(skinColor, 0.82);
-  const hairTint = style.buzz ? mix(hairColor, skinColor, 0.12) : hairColor;
-  const face = std({ map: faceTexture(skinColor, hairTint, eyes, style, seed), roughness: 0.84 });
+    const face = std({ map: faceTexture(skinColor, hairColor, eyes, style, seed), roughness: 0.84 });
   // Every surface its own: matt hair, soft skin, dull cloth, knitted socks, polished boots, rubber gloves. Only the boots may shine.
-  const hair = style.dreads ? mat(mix(hairTint, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
-    : mat(mix(hairTint, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
+  const hair = style.dreads ? mat(mix(hairColor, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
+    : mat(mix(hairColor, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
   const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.96, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
@@ -471,7 +467,7 @@ export class PlayerView {
       const geo = blockBody({
         shirt: shirtColor, sleeve: shirtColor, pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: person.boots,
-      }, blocks === 'round', prints);
+      }, blocks === 'round', prints, person.hair);
       const print = (map) => new THREE.MeshLambertMaterial({ map, vertexColors: true });
       const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
       if (blocks === 'round') this.far = [simpler(geo.upper, 0.045), simpler(geo.lower, 0.045)];

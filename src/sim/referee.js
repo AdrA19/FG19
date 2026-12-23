@@ -112,7 +112,7 @@ export function closeCall(m, p, near, flagged) {
 
 /** The flag is up and it was tight: look at the line before the free kick. */
 export function offsideCheck(m, p, near, give) {
-  if (!hasVar(m) || !near || near.over > 2.5) return false;
+  if (!hasVar(m) || !near || near.over > 5) return false;
   review(m, { text: 'Possible offside', time: near.time, player: p, line: near.line, changed: false, verdict: 'Offside', finish: give });
   return true;
 }

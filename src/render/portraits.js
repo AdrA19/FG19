@@ -3,7 +3,7 @@
 // canvas, just before the match is drawn over it.
 import * as THREE from 'three';
 import { PlayerView, UNSEEN } from './players.js';
-import { SQUAD_NUMBERS, squadNames } from '../sim/teams.js';
+import { squadNames, squadNumbers } from '../sim/teams.js';
 
 const SIZE = 192;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -58,7 +58,7 @@ export class Portraits {
 
   takeAll({ club, blocks, who: one }) {
     const { renderer: r, scene } = this, el = r.domElement, names = squadNames(club.id);
-    const who = (squad, role) => ({ team: 0, index: -1, role, number: SQUAD_NUMBERS[squad], squad, name: names[squad], yaw: 0 });
+    const who = (squad, role) => ({ team: 0, index: -1, role, number: squadNumbers(club.id)[squad], squad, name: names[squad], yaw: 0 });
     const shots = one ? [[club, one, 0.25], [club, one, Math.PI]] : [[club, who(9, 'FWD'), 0], [club, who(9, 'FWD'), Math.PI], ...(club.away ? [[{ ...club, ...club.away }, who(7, 'MID'), 0]] : []), [club, who(0, 'GK'), 0]];
     const views = shots.map(([c, p, turn], i) => {
       const v = new PlayerView(p, c, scene, blocks);

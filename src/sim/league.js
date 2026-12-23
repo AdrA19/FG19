@@ -1,6 +1,6 @@
 // A league season: fixtures, results, table and top scorers. Plain data, so it
 // can be saved as JSON; you play your match and the rest are worked out here.
-import { CLUBS, LEAGUES, SQUAD_NUMBERS, squadNames } from './teams.js';
+import { CLUBS, LEAGUES, SQUAD_NUMBERS, squadNames, squadNumbers } from './teams.js';
 import { makeRng } from './vec.js';
 
 // How often each position scores when a match is worked out (squad order, the first eleven).
@@ -94,7 +94,7 @@ export const missing = (l) => ['out', 'banned'].flatMap((key) => Object.entries(
 export function topScorers(l, n = 5) {
   return Object.entries(l.goals).map(([key, goals]) => {
     const [club, i] = key.split(':').map(Number);
-    return { club, goals, number: SQUAD_NUMBERS[i], name: squadNames(club)[i] };
+    return { club, goals, number: squadNumbers(club)[i], name: squadNames(club)[i] };
   }).sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name)).slice(0, n);
 }
 

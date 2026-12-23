@@ -34,6 +34,7 @@
       <span class="clock" id="sb-clock">0'</span>
     </div>
     <div id="lesson" class="hidden"><small></small><b></b><p></p><i></i><u><s></s></u><div><button class="ls-skip" tabindex="-1"></button><button class="ls-menu" tabindex="-1"></button></div></div>
+    <div id="commentary" role="log" aria-label="Commentators"></div>
     <div id="goal-mine" class="goal-tag">Your goal</div>
     <div id="goal-theirs" class="goal-tag">Score here</div>
     <div id="crosshair">
@@ -148,7 +149,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Win with both on World class and a random player of yours becomes 99 at everything, for good.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
         <div class="row" data-show="match"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row" data-show="cage"><label>Half length</label>
@@ -169,7 +170,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Win with both on World class and a random player of yours becomes 99 at everything, for good.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row"><label>Your leagues as a file</label>
@@ -186,7 +187,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Win with both on World class and a random player of yours becomes 99 at everything, for good.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="cageHalf"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         </div>
@@ -195,7 +196,7 @@
     <section class="sheet wide" data-for="clubs"><div id="clubs-body"></div></section>
 
     <section class="sheet wide" data-for="plan">
-        <h2>Game plan</h2>
+        <div class="head-row"><h2>Game plan</h2><button class="secondary" data-go="settings">Settings</button></div>
         <p class="note">Your teammates follow this in every match. 11v11 and the cage each have a plan of their own. <span class="key-hint">Press T to change it while you play.</span></p>
         <div class="row"><label>Team for</label>
           <div class="seg" id="plan-for"><button data-v="full">Match 11v11</button><button data-v="cage">Cage 5v5</button></div></div>
@@ -209,7 +210,7 @@
     </section>
 
     <section class="sheet" data-for="settings">
-        <h2>Settings</h2>
+        <div class="head-row"><h2>Settings</h2><button class="secondary" data-go="plan">Tactics</button></div>
         <div id="settings-form">
         <div class="row menu-only"><label>View</label>
           <div class="seg" data-opt="view"><button data-v="fps">First person</button><button data-v="broadcast">Broadcast</button></div></div>
@@ -221,6 +222,9 @@
         <div class="row"><label>Auto play</label>
           <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <p class="note">The computer plays for you. Move or kick and it switches off, so you play yourself. <b>G</b> turns it on and off during a match.</p>
+        <div class="row"><label>Commentators</label>
+          <div class="seg" data-opt="commentary"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        <p class="note">Two fans comment on the match at the side of the screen, one for each club.</p>
         <div class="row"><label>Theme</label>
           <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
         <div class="row"><label>Graphics</label>
@@ -307,6 +311,7 @@
       <h2>Paused</h2>
       <p id="pause-net" class="net-line"></p>
       <button id="resume" class="primary">Resume</button>
+      <button id="pause-tactics" class="secondary">Tactics</button>
       <button id="pause-lessons" class="secondary hidden">All lessons</button>
       <button id="quit" class="secondary">Quit to home</button>
       <div id="pause-settings"></div>
@@ -337,9 +342,10 @@
       <div class="sheet-cols">
         <div id="game-pitch" class="team-pitch"></div>
         <div>
-          <div class="seg" id="tactics-tabs"><button data-tab="plan" class="on">Game plan</button><button data-tab="players">Bench</button></div>
+          <div class="seg" id="tactics-tabs"><button data-tab="plan" class="on">Game plan</button><button data-tab="players">Bench</button><button data-tab="settings">Settings</button></div>
           <div id="game-tactics" class="tactics-form"></div>
           <div id="game-squad"></div>
+          <div id="game-settings"></div>
         </div>
       </div>
       <div class="sheet-end"><button id="tactics-back" class="secondary">Back to the menu</button><button id="tactics-close" class="primary">Back to the match</button></div>

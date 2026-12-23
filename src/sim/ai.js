@@ -46,6 +46,7 @@ export function interceptPoint(m, p, out) {
   const speed = 7.2;
   for (let t = 0; t <= 3; t += 0.15) {
     m.predictBall(t, out);
+    if (out.y > (p.role === ROLE.GK ? 2.2 : 1.2)) continue; // over their head there: where it comes down
     const d = Math.hypot(out.x - p.pos.x, out.z - p.pos.z);
     if (d / speed <= t + 0.15) return t;
   }
@@ -103,7 +104,7 @@ function formationTarget(m, team, p, inPoss, out) {
     } else { x = Math.max(x + 14 * K, last + 3); z *= 0.75; }
   }
   // Runs in behind are timed by eye: now and then someone goes a touch early.
-  const early = p.ai.run > 0 && p.ai.runKind !== 'check' ? 1.7 + 1.6 * Math.sin(m.time * 1.7 + p.index * 2.1) : 0;
+  const early = p.ai.run > 0 && p.ai.runKind !== 'check' ? 2.7 + 2 * Math.sin(m.time * 1.7 + p.index * 2.1) : 0;
   if (inPoss) x = Math.min(x, Math.max(line - 0.6 + early, ballL - 1));
   x = clamp(x, -HALF_L + 4 * K, HALF_L - 5 * K);
   z = clamp(z, -HALF_W + 2, HALF_W - 2);
@@ -116,12 +117,12 @@ function bestPass(m, p, team, brave = 0) {
   const T = team.tactics;
   const countering = T.buildup === 'counter' && m.time - team.wonAt < 6;
   const gainW = T.buildup === 'possession' ? 0.035 : T.buildup === 'direct' ? 0.12 : countering ? 0.15 : 0.07;
-  const lobPenalty = T.buildup === 'possession' ? 3.5 : T.buildup === 'direct' || countering ? 1.4 : 2.4;
+  const lobPenalty = T.buildup === 'possession' ? 6.5 : T.buildup === 'direct' || countering ? 3.2 : 5; // most long balls are given away
   const maxD = T.buildup === 'possession' ? 30 : T.buildup === 'direct' ? 55 : 42;
-  const distW = T.buildup === 'possession' ? 0.06 : 0.015;
+  const distW = T.buildup === 'possession' ? 0.07 : T.buildup === 'direct' ? 0.02 : 0.045;
   const opps = m.opponents(team.id);
   // Nobody sees the line perfectly: now and then a runner who has gone a little early gets the ball.
-  const early = m.rng() < 0.6 ? 2.6 : 0.2;
+  const early = m.rng() < 0.75 ? 4 : 0.2;
   let best = null;
   for (const mate of team.players) {
     if (mate === p) continue;
@@ -136,14 +137,14 @@ function bestPass(m, p, team, brave = 0) {
     }
     const gain = (tx - p.pos.x) * dir;
     let kind = 'pass';
-    let score = gain * gainW + Math.min(open, 9) * 0.28 - d * distW;
+    let score = gain * gainW + Math.min(open, 9) * 0.28 - d * distW + Math.min(lane, 5) * 0.3 + (m.rng() - 0.5) * m.diff.decide * 5; // to feet, with nobody near the way there; the better they are, the better they see it
     if (lane < (1.4 + d * 0.05) * (1 - 0.55 * brave)) {
       if (m.cage ? brave < 1 || d < 7 || open < 2 : d < 16 || open < 4.5) continue; // over the top only to someone with room to bring it down
       kind = 'lob';
       score -= lobPenalty;
     }
     if (mate.role === ROLE.GK) score -= 2.5;
-    if (mate.ai.run > 0 && mate.ai.runKind === 'behind' && gain > 4) score += mate.pos.x * dir > offsideLineX(m, team) - 8 ? 4 : 1.5; // a runner to slip in
+    if (mate.ai.run > 0 && mate.ai.runKind === 'behind' && gain > 4) score += mate.pos.x * dir > offsideLineX(m, team) - 8 ? (kind === 'lob' ? 3.5 : 5.5) : 1.5; // a runner to slip in
     if (Math.abs(tx) > HALF_L - 1 || Math.abs(tz) > HALF_W - 1) continue;
     if (m.offsideFlags && (mate.pos.x * dir > offsideLineX(m, team) + early && mate.pos.x * dir > p.pos.x * dir)) continue;
     if (mate.isHuman && m.passRequest && m.time - m.passRequest.time < 2.5) score += 3;
@@ -205,6 +206,9 @@ function trick(m, team, p, dt) {
   return true;
 }
 
+/** How well the players of this level read the game: 0 amateur to 1 World class. */
+const sense = (m) => clamp((0.45 - m.diff.decide) / 0.27, 0, 1);
+
 function carrierThink(m, team, p, dt) {
   const dir = team.attackDir;
   const gx = dir * HALF_L;
@@ -228,8 +232,9 @@ function carrierThink(m, team, p, dt) {
     const T = team.tactics;
     const range = (28 + T.mentality * 2) * SHOOT_SCALE;
     const clear = !m.cage || blockers === 0 || m.rng() < 0.15 + hurry * (blockers < 2 ? 0.35 : 0.12); // small court: wait for a gap, but not for ever
-    // Close in, always. From further out with a clear sight of goal.
-    if (angleOk && (clear || must) && (distGoal < 19 * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.8) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.3 + hurry * 0.4) || (must && distGoal < range))) {
+    // Close in, always. From further out with a clear sight of goal: the good ones would rather get nearer first.
+    const wise = m.cage ? 0 : sense(m);
+    if (angleOk && (clear || must) && (distGoal < (19 - 3 * wise) * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 - wise && m.rng() < 0.8 - 0.55 * wise) || (distGoal < range + 2 && blockers === 0 && m.rng() < (0.3 + hurry * 0.4) * (1 - 0.85 * wise)) || (must && distGoal < range * (1 - 0.2 * wise)))) {
       const target = shotTarget(m, team, p);
       const power = clamp(0.7 + distGoal / 45 + m.rng() * 0.15, 0.7, 0.96);
       const curl = Math.abs(p.pos.z) > 6 ? -Math.sign(p.pos.z) * dir * (m.rng() * 0.6) : 0;
@@ -238,7 +243,8 @@ function carrierThink(m, team, p, dt) {
     // Clearance in own third under pressure
     const localX = p.pos.x * dir;
     const option = bestPass(m, p, team, hurry);
-    if (localX < -32 * K && pressure.d < 2 && p.role !== ROLE.FWD && !(option?.score > 1)) {
+    const wild = option?.kind === 'lob' && option.score < 1 && held < 4; // rather keep it than give it away
+    if (localX < -32 * K && pressure.d < 2 && p.role !== ROLE.FWD && !(option && !wild && option.score > 0)) {
       const target = new V3(dir * 10, 0, Math.sign(p.pos.z || 1) * 20);
       if (m.kick(p, { kind: 'clear', power: 1, target })) return;
     }
@@ -252,7 +258,7 @@ function carrierThink(m, team, p, dt) {
       if (m.kick(p, { kind, power: clamp(d / 40, 0.3, 0.8), target: h.pos.clone(), receiver: h })) return;
     }
     const patient = T.buildup === 'possession';
-    const wantPass = option && (must ||
+    const wantPass = option && !wild && (must ||
       (pressure.d < (patient ? 3 : 2.2) && option.score > 0.8) || (pressure.d < 1.5 && option.score > 0) ||
       (option.score > 2.4 && m.rng() < (option.kind === 'pass' ? 0.35 : 0.1)) ||
       (option.kind === 'pass' && m.rng() < (patient ? 0.22 : 0.08) + hurry * 0.5 && option.score > 0.5 - hurry * 1.5) ||
@@ -666,7 +672,7 @@ export function thinkTeam(m, team, dt) {
   // at the higher levels, besides the one already on the ball, so the rest keep their shape.
   const stepping = new Map();
   if (theirs && !rally && (owner || m.lastKick?.player)?.isHuman && m.freeKick?.team !== 1 - team.id) {
-    const near = [], reach = (8 * K + 3) * (0.35 + 0.65 * clamp((0.45 - m.diff.decide) / 0.27, 0, 1)); // sooner at the higher levels
+    const near = [], reach = (8 * K + 3) * (0.35 + 0.65 * sense(m)); // sooner at the higher levels
     for (const p of team.players) {
       if (p.role === ROLE.GK || p.isHuman || p === presser || p === presser2 || p.stun > 0 || p.pos.distXZ(b.pos) > (owner ? reach : 30 * K)) continue;
       const at = new V3();
@@ -777,7 +783,7 @@ export function thinkTeam(m, team, dt) {
     line ??= offsideLineX(m, team);
     const T2 = team.tactics;
     const counterRun = T2.buildup === 'counter' && m.time - team.wonAt < 4 && p.role === ROLE.FWD;
-    const runRate = 0.45 * (1 + T2.mentality * 0.4) * (T2.buildup === 'direct' ? 1.6 : 1);
+    const runRate = 0.45 * (1 + T2.mentality * 0.4) * (T2.buildup === 'direct' ? 1.6 : 1) * (1 + 0.6 * sense(m));
     // A pass on its way to a teammate is still our ball: keep looking that way,
     // and finish a run that has started.
     const ours = inPoss || (!owner && m.passTarget?.team === team.id);

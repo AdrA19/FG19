@@ -1,7 +1,7 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE, TRIP_TIME, DIVE_TIME, fullStamina } from './player.js';
-import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
+import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
@@ -115,7 +115,7 @@ export class Match {
       const edge = ((team.club?.rating ?? 80) - 80) / 100;
       const ours = this.managed(team.id), quality = (ours ? 0.82 : this.diff.aiQuality) + edge;
       const known = team.club?.id ?? -1;
-      const names = known < 0 ? null : squadNames(known);
+      const names = known < 0 ? null : squadNames(known), numbers = squadNumbers(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
@@ -126,7 +126,7 @@ export class Match {
         const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
         const at = SHIRT_NUMBERS.indexOf(number);
-        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
+        const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
         if (!this.opts.practice) p.tire = 0.3 / (2 * this.opts.halfSeconds);
         team.players.push(p);
         this.players.push(p);
@@ -637,9 +637,10 @@ export class Match {
       const keeperHands = p.role === ROLE.GK && this.inOwnBox(p);
       if (keeperHands && b.vel.len() > 13) continue; // a hard shot has to be saved, see keeperSaves
       if (p === up && (b.vel.y > 0 || b.pos.y > 0.34)) continue; // let it come down first
-      const reachY = (keeperHands ? 2.4 : up && p !== up ? 0.8 : 1.3) + p.pos.y;
-      if (foot < 0.78 && b.pos.y < reachY) {
-        const score = foot + (this.rng() - 0.5) * 0.25;
+      const high = p === to && ['lob', 'clear'].includes(this.lastKick.kind); // a long ball meant for them: they have watched it all the way, and take it on the chest or at a stretch
+      const reachY = (keeperHands ? 2.4 : up && p !== up ? 0.8 : high ? 1.7 : 1.3) + p.pos.y;
+      if (foot < (high ? 1.3 : 0.78) && b.pos.y < reachY) {
+        const score = foot + (this.rng() - 0.5) * 0.25 - (high ? 0.6 : 0);
         if (score < bestD) { bestD = score; best = p; }
       }
     }
@@ -1238,8 +1239,9 @@ export class Match {
       }
       if (touching && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
-        const skill = gk.attrs.keeper;
-        const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98);
+        const skill = gk.attrs.keeper; // from close by there is hardly time to react
+        const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.5 + (dh > 0.35 ? 0.06 : 0);
+        const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98) - late;
         if (this.rng() < pSave) {
           this.touch(gk);
           const catchable = !low && spd < 13 + 11 * skill && this.rng() < 0.5 + skill * 0.5;

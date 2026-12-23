@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { mainColour, CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, SQUAD_NUMBERS } from './sim/teams.js';
+import { mainColour, CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -40,6 +40,7 @@ import { Memes, memesList } from './memes.js';
 import { clubsScreen } from './clubsUI.js';
 import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
+import { Commentary } from './commentary.js';
 import { Pointer, Tour } from './tour.js';
 import { defaultTactics, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
 
@@ -51,7 +52,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -108,6 +109,12 @@ function openCup(kind) {
   try { const c = JSON.parse(localStorage.getItem(CUP_KEYS[kind])); if (isCup(c)) cup = { ...c, kind }; } catch { /* none */ }
 }
 openCup(settings.cup === 'cage' ? 'cage' : 'full');
+// Clubs you were already playing for before every club had a 99 player get theirs too.
+{
+  const before = Object.values(seasons).filter((l) => l.round > 0).map((l) => l.club);
+  for (const key of Object.values(CUP_KEYS)) try { const c = JSON.parse(localStorage.getItem(key)); if (isCup(c) && c.round > 0) before.push(c.club); } catch { /* none */ }
+  for (const id of before) if (!starsOf(id).length) { settings.stars[id] = [Math.floor(Math.random() * SQUAD_NUMBERS.length)]; saveSettings(); }
+}
 function saveCup() { try { localStorage.setItem(CUP_KEYS[cupKind], JSON.stringify(cup)); } catch { /* not saved */ } }
 
 // ------------------------------------------------------------------ renderer
@@ -130,7 +137,7 @@ const live = () => !!(duel && net);
 /** Where you came from, and go back to. */
 const origin = () => (duel ? 'online' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
-const marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
+const commentary = new Commentary($('commentary')), marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
 const arenaFor = () => (duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
 // High, medium (saved as 'low', as it was once called), low ('round': balls and tubes) and ultra low ('ultra': boxes).
 const blocky = () => ({ ultra: 'blocks', round: 'round' })[settings.graphics] || false;
@@ -279,7 +286,7 @@ function startDemo() {
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
   demo.events.length = demo.ball.events.length = 0;
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   world.setClubs?.(clubs);
   makeViews();
   camState.pos.copy(demoCamera());
@@ -317,6 +324,7 @@ const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
+const showTalk = () => document.body.classList.toggle('no-talk', settings.commentary === 'off');
 const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
@@ -406,7 +414,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
-  nameBoard();
+  nameBoard(); commentary.start(tutorial ? null : match, boardFlip);
   $('lesson').classList.toggle('hidden', !tutorial);
   $('pause-lessons').classList.toggle('hidden', !tutorial);
   for (const b of document.querySelectorAll('#actions .learn')) b.classList.remove('learn');
@@ -510,6 +518,7 @@ let tacticsOpen = false, beforeKickoff = false;
 let halfTimeOf = null; // the match whose half-time talk has been given
 function tacticsTab(tab) {
   $('tactics').dataset.tab = tab;
+  if (tab === 'settings') { $('game-settings').append($('settings-form')); syncSettings(); }
   for (const b of $('tactics-tabs').children) b.classList.toggle('on', b.dataset.tab === tab);
 }
 /** The changes made before kick-off, all in place at once and without a word. */
@@ -665,8 +674,8 @@ let starAt = null; // the 99 player being changed there
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
-  const club = CLUBS[clubAt], names = squadNames(clubAt), stars = starsOf(clubAt).map((squad) => {
-    const p = { squad, name: names[squad], number: SQUAD_NUMBERS[squad], role: [1, 12].includes(SQUAD_NUMBERS[squad]) ? 'GK' : 'MID' };
+  const club = CLUBS[clubAt], names = squadNames(clubAt), place = new Map([...lineUp(planFor(false), club, false).map((p) => [p.squad, positionName(p, false)]), ...benchOf(club).map((p) => [p.squad, p.natural])]), stars = starsOf(clubAt).map((squad) => {
+    const p = { squad, name: names[squad], at: place.get(squad), number: squadNumbers(clubAt)[squad], role: place.get(squad) === 'GK' ? 'GK' : 'MID' };
     return { ...p, face: portraits.html(p, club, blocky()) };
   }), on = stars.find((s) => s.squad === starAt) || stars.at(-1);
   const star = on && { ...on, look: lookOf(club, on.squad), figure: portraits.figure(on, club, blocky()), own: !!club.players?.[on.squad] };
@@ -687,6 +696,7 @@ function initClubs() {
     else if (e.target.id === 'cl-chants') chants.add(clubAt, [...e.target.files]);
     else if (e.target.id === 'cl-file') { if (e.target.files[0]) customs.addKit(clubAt, which, e.target.files[0]); }
     else if (edit) customs.edit(clubAt, { [edit]: e.target.value });
+    else if (e.target.dataset.star === 'number') customs.number(clubAt, starNow(), Math.round(e.target.value));
     else if (e.target.dataset.star) customs.editPlayer(clubAt, starNow(), { [e.target.dataset.star]: e.target.value });
   });
   const starNow = () => (starsOf(clubAt).includes(starAt) ? starAt : starsOf(clubAt).at(-1));
@@ -788,15 +798,16 @@ const mine = () => ({ name: settings.profile.name, record: settings.profile.reco
 const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
 /** Full time against a friend: it goes on your profile. */
-/** You beat a World class side and its World class keeper yourself: a random player of yours is 99 at everything from now on. */
+/** Every club you have played for has a player who is 99 at everything, a random one; beating a World class side and its World class keeper yourself earns one more. */
 let prize = null;
 function winPrize() {
-  if (duel || controller.auto || !beatTheBest(match)) return;
-  const club = match.teams[0].club.id, left = notYet(match.teams[0], starsOf(club));
+  const club = match.teams[0].club.id, first = !starsOf(club).length;
+  if (duel || controller.auto || match.opts.practice || !(first || beatTheBest(match))) return;
+  const left = notYet(match.teams[0], starsOf(club));
   if (!left.length) return; // all of them already
   const p = left[Math.floor(Math.random() * left.length)];
   settings.stars[club] = [...starsOf(club), p.squad]; saveSettings();
-  prize = { name: p.name, number: p.number, squad: p.squad, natural: p.natural, attrs: starAttrs() };
+  prize = { why: beatTheBest(match) ? 'You beat World class' : `You played for ${match.teams[0].club.name}`, name: p.name, number: p.number, squad: p.squad, natural: p.natural, attrs: starAttrs() };
 }
 function recordFriendly() {
   const [a, b] = match.teams.map((t) => t.score), { record, goals } = settings.profile;
@@ -1003,6 +1014,7 @@ function initMenu() {
         setOption(key, b.dataset.v);
         if (key === 'autoPlay' && running && !tutorial) controller.auto = settings.autoPlay === 'on';
         if (key === 'memes') showMemes();
+        if (key === 'commentary') showTalk();
         if (key === 'theme') applyTheme();
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
@@ -1064,6 +1076,7 @@ function initMenu() {
     document.querySelector('#clubs-body .stars')?.scrollIntoView({ block: 'center' });
   });
   $('resume').addEventListener('click', () => setPaused(false));
+  $('pause-tactics').addEventListener('click', () => { $('pause').classList.add('hidden'); toggleTactics(true); });
   $('replay-angle').addEventListener('click', (e) => { e.currentTarget.blur(); nextAngle(); });
   $('replay-save').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(); });
   $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle, #replay-save')) endReplay(); });
@@ -1076,7 +1089,7 @@ function initMenu() {
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   let moment = null;
-  drawMemes(); showMemes();
+  drawMemes(); showMemes(); showTalk();
   $('memes').addEventListener('click', (e) => {
     const { memeAdd, memePlay, memeDrop, memeLink, memeUse } = e.target.dataset;
     if (memeAdd) { moment = memeAdd; $('memes-file').click(); }
@@ -1146,7 +1159,7 @@ function handleEvents() {
   for (const e of events) {
     if (e.theirs && e.type !== 'squad' || (e.type === 'call' && !friendly(e.player))) continue; // your opponent’s own business
     tutorial?.event(e);
-    joke(e);
+    joke(e); commentary.event(e);
     switch (e.type) {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind !== 'throw'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
@@ -1274,7 +1287,7 @@ function showResult() {
   $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}${line(e)}</li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
-  $('result-prize').innerHTML = !prize ? '' : `<h3>You beat World class: ${prize.name} is now 99 at everything!</h3><div class="bigcard">${bigCard(prize, { at: prize.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button id="prize-edit" class="secondary">Change their name and look</button>`;
+  $('result-prize').innerHTML = !prize ? '' : `<h3>${prize.why}: ${prize.name} is now 99 at everything!</h3><div class="bigcard">${bigCard(prize, { at: prize.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button id="prize-edit" class="secondary">Change their name and look</button>`;
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : finished(league)
     ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;
@@ -1607,7 +1620,7 @@ function replayFrame(dt) {
   said.classList.toggle('show', !!word); if (word) said.textContent = word;
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
-  for (const o of [world.ring, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   feetCamOn = false;
   showLine(replay.line);
   replay.show(() => {
@@ -1679,6 +1692,10 @@ function syncScene(dt) {
   const pc = controller.passCandidate;
   world.ring.visible = !!pc;
   if (pc) { world.ring.position.set(pc.pos.x, 0.02, pc.pos.z); world.ring.rotation.z += dt * 2; }
+  // A high ball: where it comes down, to be there in time.
+  const fall = landing();
+  world.landing.visible = !!fall;
+  if (fall) world.landing.position.set(fall.x, 0.03, fall.z);
   // Controlled player marker (broadcast)
   world.marker.visible = !fps && !!h;
   world.marker.scale.setScalar(1.8);
@@ -1707,6 +1724,13 @@ function syncScene(dt) {
 let hintHold = 0;
 // Touch cam: small picture-in-picture over the shoulder when the ball is at
 // your feet but below the first-person view.
+/** Where a ball in the air comes down, if it is worth running to: not your own shots, nor one that is nearly there. */
+function landing() {
+  const b = match.ball, k = match.lastKick;
+  if (match.state !== 'play' || b.owner || b.pos.y < 1.2 || !['lob', 'clear', 'throw'].includes(k?.kind)) return null;
+  for (let t = 0.2; t < 3; t += 0.1) if (match.predictBall(t, tmpV).y < 0.4) return tmpV;
+  return null;
+}
 const feetCam = new THREE.PerspectiveCamera(55, 300 / 170, 0.05, 300);
 let feetCamOn = false;
 function updateFeetCam() {
@@ -1995,7 +2019,7 @@ function frame(now) {
     const { position: at, rotation: r } = camera;
     match.eye = viewMode === 'fps' && match.human ? { p: match.human, x: at.x, y: at.y, z: at.z, rx: r.x, ry: r.y, rz: r.z, fov: camera.fov } : null; // for the replay
     syncScene(paused ? dt : dt * speed);
-    updateHUD(dt);
+    updateHUD(dt); if (!paused) commentary.update(dt);
     updateFeetCam();
   } else if (demo) {
     if (demo.state === 'fulltime') startDemo();

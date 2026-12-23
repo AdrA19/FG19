@@ -2,7 +2,7 @@
 // bench beside it. Drag anyone to where you want them to play. Pick one, then
 // another (or drop one on the other), and they trade places.
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
-import { BENCH, SHIRT_NUMBERS, SQUAD_NUMBERS, squadNames } from './sim/teams.js';
+import { BENCH, SHIRT_NUMBERS, SQUAD_NUMBERS, squadNames, squadNumbers } from './sim/teams.js';
 import { CAGE_NUMBERS } from './sim/match.js';
 import { freeChanges } from './sim/squad.js';
 import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
@@ -118,7 +118,7 @@ export function renderShape(el, tactics, club, onMove, face, cage = false) {
   slotsOf(tactics, cage).forEach((slot, i) => {
     const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), number = (cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i], squad = SHIRT_NUMBERS.indexOf(number);
     n.className = 'tok';
-    n.innerHTML = smallCard({ name: names[squad], number, squad, role: slot.role }, { at, role: slot.role, club, face });
+    n.innerHTML = smallCard({ name: names[squad], number: squadNumbers(club.id)[squad], squad, role: slot.role }, { at, role: slot.role, club, face });
     n.title = WORD[at];
     place(n, slot, cage);
     if (i) {
@@ -138,11 +138,11 @@ export function lineUp(tactics, club, cage) {
   const names = squadNames(club.id);
   return slotsOf(tactics, cage).map((home, index) => {
     const number = (cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[index], squad = SHIRT_NUMBERS.indexOf(number);
-    return { index, role: home.role, home, number, squad, name: names[squad] };
+    return { index, role: home.role, home, number: squadNumbers(club.id)[squad], squad, name: names[squad] };
   });
 }
 /** And the bench. */
-export const benchOf = (club) => { const names = squadNames(club.id); return BENCH.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number, squad, name: names[squad] }; }); };
+export const benchOf = (club) => { const names = squadNames(club.id); return BENCH.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number: squadNumbers(club.id)[squad], squad, name: names[squad] }; }); };
 /** Who do you want to be? Click them on the pitch. */
 export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
   const board = pitch(el, 'you', cage);

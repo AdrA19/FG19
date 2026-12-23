@@ -32,7 +32,7 @@ export const STOPS = [
   ['play', '[data-for=play] [data-opt=mode]', 'Single matches', 'Match is 11v11 with all the rules. Cage is 5v5 on a rooftop: the ball never goes out, so play it off the walls, and there are no offsides, free kicks or injuries. Practice has no clock.'],
   ['play', '.row:has(> .pick #club-home)', 'Choose your club', 'The number next to a club is how good it is overall. Better clubs have quicker, stronger players. Under it you choose who you play, and home or away.'],
   ['play', '[data-for=play] .row:has([data-opt=difficulty])', 'How hard it is', 'There are two levels: one for the opponents and one for their goalkeeper. Start on Amateur, and go up when you win easily.'],
-  ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Win with both on World class and a random player of yours becomes 99 at everything, for good. Then you can give them a name and a look of your own.'],
+  ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Every club you play for gets a random player who is 99 at everything, for good. Win with both levels on World class and you get another. You can give them a name and a look of your own.'],
   ['play', '#start', 'Kick off', 'First you see your line-up and tactics. Change what you like, then start the match.'],
   ['league', '#league-body', 'League', 'Pick a club in one of three leagues and play a whole season, home and away. The table, top scorers, injuries and red cards carry on after every match.'],
   ['league', '.row:has(> .file-buttons #league-save)', 'Keep your season', 'Your seasons stay in this browser. Save them to a file to have a copy, or to carry on somewhere else.'],
@@ -42,7 +42,7 @@ export const STOPS = [
   ['clubs', '#clubs-body .row:has(> #cl-name)', 'Make a club yours', 'Choose any club, then change its name, logo and colours. It looks that way everywhere, and for friends you play online.'],
   ['clubs', '#clubs-body [data-onto=home]', 'Kits', 'Drop in a kit picture here for the home, away or goalkeeper kit, or pick the colours yourself at the bottom of the page.'],
   ['clubs', '#clubs-body [data-onto=chants]', 'Chants', 'Add songs of your own and your fans sing them at home.'],
-  ['clubs', '#clubs-body h3', '99 players', 'The players you won on World class are here. Change their name, skin, face, hair, eyes and boots.'],
+  ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win on World class. Change their name, skin, face, hair, eyes and boots.'],
   ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. The bench is below.'],
   ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan.'],
   ['clips', '[data-for=clips]', 'Replays', 'Replays you save in a match are here, each with all its views. Watch them and download them all together or one by one.'],
@@ -50,12 +50,15 @@ export const STOPS = [
   ['settings', '#settings-form .row:has([data-opt=switching])', 'Who you play as', 'Smart makes you whoever is closest to the ball. Manual only changes when you press Switch. With One player you keep one position all match and call for the ball.'],
   ['settings', '#settings-form .row:has([data-opt=graphics])', 'If the game is slow', 'Go down to Medium, Low or Ultra low, and turn the shaders off. Light theme is a day match, dark is a night match.'],
   ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects and your playlist each have their own slider.'],
+  ['settings', '#settings-form .row:has([data-opt=commentary])', 'Commentators', 'Two fans comment on every match at the side of the screen, one for each club. Here you turn them off.'],
   ['settings', '#settings-form .row:has([data-opt=memes])', 'Meme sounds', 'Funny sounds on goals, misses, tackles, broken ankles and more. Turn them on and you can put your own on every moment.'],
   ['settings', '#playlist', 'Your playlist', 'Add your own songs and hear them in the menus, in matches or both.'],
   ['controls', '[data-for=controls] table', 'Every button', 'All the buttons are listed here, if you forget one. The tutorial and this tour are here too.'],
   ['home', '.modes', 'You’re ready', 'That is the whole game. A match on Amateur is a good start. Have fun!'],
 ];
 
+/** The ones for something that is hidden don't count. (What is not there at all comes when its page opens.) */
+const here = ([, at, , , maybe]) => { const e = maybe && document.querySelector(at); return !e || (getComputedStyle(e).display !== 'none' && !e.hidden); };
 export class Tour {
   /** show(page): open a page of the menu; lessons(): the part on the pitch. */
   constructor(el, show, lessons) {
@@ -89,7 +92,7 @@ export class Tour {
     const [page, at, name, text] = STOPS[to], last = to === STOPS.length - 1;
     this.open(page, to);
     this.el.hidden = false; document.body.classList.add('touring');
-    this.el.querySelector('small').textContent = `Tour of the menus · ${to + 1} of ${STOPS.length}`;
+    this.el.querySelector('small').textContent = `Tour of the menus · ${1 + STOPS.slice(0, to).filter(here).length} of ${STOPS.filter(here).length}`;
     this.el.querySelector('b').textContent = name;
     this.el.querySelector('p').textContent = text;
     this.el.querySelector('nav').innerHTML = last ? '<button data-tour="play" class="go">Play a match</button><button data-tour="lessons">Practise the lessons</button><button data-tour="end">Close</button>'
@@ -102,7 +105,7 @@ export class Tour {
   see(what) {
     const menu = document.getElementById('menu'), r = what?.getBoundingClientRect();
     if (!r) return;
-    const top = 84, room = this.el.querySelector('div').getBoundingClientRect().top - top;
+    const top = 84, card = this.el.querySelector('div').getBoundingClientRect(), room = (card.left > innerWidth / 2 ? innerHeight : card.top) - top;
     menu.scrollTop += r.top - top - Math.max(0, (room - r.height) / 2);
   }
   /** Another page was opened: by you, so go on from there. */
