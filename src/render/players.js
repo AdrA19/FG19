@@ -376,7 +376,7 @@ export class PlayerView {
     const socksColor = isGK && !art ? club.gk : plain.socks;
     const skinColor = pick(SKIN_MIX, 1.3);
     const hairColor = pick(skinColor === DARK_SKIN ? DARK_HAIR : HAIR, 2.1);
-    const style = HAIR_STYLES[Math.floor(seed * 5.3) % HAIR_STYLES.length];
+    const style = pick(HAIR_STYLES, 5.3);
     this.skinColor = skinColor;
     const look = { player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style };
 
@@ -403,7 +403,7 @@ export class PlayerView {
     };
     // `upper` and `hair` are hidden in first person.
     if (blocks) {
-      const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = blocks === 'round' && art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
+      const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
         shirt: shirtColor, sleeve: shirtColor, pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: pick(BOOTS, 3.7),

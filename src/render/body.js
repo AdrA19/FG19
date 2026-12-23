@@ -169,7 +169,7 @@ function head(shape = HEADS[0]) {
     const t = paintAngle(s / 96);
     let y = -0.08;
     for (let k = 0; k < 12; k++) y += (jaw(skull(y, t, shape)[0]) - y) * 0.5;
-    return y + (-0.104 - y) * step(0.02, 0.7, -Math.cos(t)); // at the back the skull runs down into the neck
+    return y + (-0.104 - y) * step(-0.12, 0.6, -Math.cos(t)); // from below the ears on, the skull runs down into the neck
   });
   const g = grid(upper + down + under.length, 96, (r, u) => {
     const t = paintAngle(u), bottom = edge[Math.round(u * 96)];
@@ -177,7 +177,7 @@ function head(shape = HEADS[0]) {
     const k = Math.min(1, (r - upper) / (down - 1)), y = low + (bottom - low) * (1 - (1 - k) ** 1.25), p = skull(y, t, shape);
     const nx = -0.003 + Math.cos(t) * 0.036, nz = -Math.sin(t) * 0.036, round = 0.4 * step(0.3, 1.25, k) ** 1.4; // the edge of the jaw is rounded off
     p[0] += (nx - p[0]) * round; p[2] += (nz - p[2]) * round;
-    const nape = step(-0.02, 0.36, -Math.cos(t)) * step(0, 0.72, k), sink = 0.008 * step(0.5, 1, k); // at the back it runs smoothly into the neck
+    const nape = step(-0.42, 0.22, -Math.cos(t)) * step(0, 0.66, k), sink = 0.006 * step(0.72, 1, k); // from the corner of the jaw on it runs smoothly into the neck
     p[0] += (-0.0157 + Math.cos(t) * (0.0538 - sink) - p[0]) * nape; p[2] += (-Math.sin(t) * (0.0552 - sink) - p[2]) * nape;
     if (r < upper + down) return fit([...p, v(y)]);
     const i = under[r - upper - down];
@@ -186,7 +186,7 @@ function head(shape = HEADS[0]) {
   // Where it lies on the neck it is lit like the neck, so the join does not show.
   const n = g.attributes.normal, q = new THREE.Vector3(), out = new THREE.Vector3();
   for (let i = 0; i < n.count; i++) {
-    const t = paintAngle((i % 97) / 96), k = (Math.floor(i / 97) - upper) / (down - 1), w = step(0, 0.36, -Math.cos(t)) * step(0.15, 0.6, k);
+    const t = paintAngle((i % 97) / 96), k = (Math.floor(i / 97) - upper) / (down - 1), w = step(-0.4, 0.15, -Math.cos(t)) * step(0.1, 0.6, k);
     if (w) { q.fromBufferAttribute(n, i).lerp(out.set(Math.cos(t), 0, -Math.sin(t)), w).normalize(); n.setXYZ(i, q.x, q.y, q.z); }
   }
   return g;
@@ -207,34 +207,34 @@ export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.18
 }
 /** Hair close to the head: a shell over the skull down to the hairline. The locks grow on top of it. */
 function shell(style) {
-  const { thick, sides = thick, long = false } = style, rows = 18, seg = 56;
+  const { thick, sides = thick } = style, rows = 18, seg = 56;
   return grid(rows, seg, (r, u) => {
     const a = u * Math.PI * 2, f = Math.sin(a), line = hairline({ ...style, ...style.cut }, a) + (style.locks ? 0.003 : 0), t = r / (rows - 1);
-    const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9, [rx, rz, cx] = scalpAt(y, f, long);
+    const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9, [rx, rz, cx] = scalpAt(y, f);
     // Grow straight out of the skull, so thick hair stays round.
     const up = Math.max(0, Math.min(1, y / HEAD_TOP)) ** 1.6, out = Math.sqrt(1 - up * up);
     const k = Math.max(0.001, (sides + (thick - sides) * Math.max(0, Math.min(1, (y - 0.02) / 0.07))) * Math.min(1, (1 - t) * 4 + 0.1)); // thin out at the hairline
     return [cx + boxy(f) * (rx + k * out), y + k * up, boxy(Math.cos(a)) * (rz + k * out), style.locks ? 0.12 : 1 - t];
   });
 }
-/** The head under the hair at height y. Long hair hangs straight down at the back; short hair follows the head in to the neck. */
-function scalpAt(y, f, long) {
+/** The head under the hair at height y: it follows the head in to the neck. */
+function scalpAt(y, f) {
   if (f >= 0) return headAt(y);
-  return long ? headAt(Math.max(y, -0.045)) : headAt(y).map((v, i) => (i < 2 && y < -0.02 ? Math.max(v, 0.054) : v));
+  return headAt(y).map((v, i) => (i < 2 && y < -0.02 ? Math.max(v, 0.054) : v));
 }
 const MID = new THREE.Vector3(-0.012, 0.03, 0);
 /** The point of the scalp seen from the middle of the head in direction d. */
-function scalp(d, long) {
+function scalp(d) {
   let near = 0, far = 0.4;
   for (let i = 0; i < 14; i++) {
-    const k = (near + far) / 2, x = MID.x + d.x * k, y = MID.y + d.y * k, [rx, rz, cx] = scalpAt(y, x + 0.01, long);
+    const k = (near + far) / 2, x = MID.x + d.x * k, y = MID.y + d.y * k, [rx, rz, cx] = scalpAt(y, x + 0.01);
     if (y < HEAD_TOP && Math.abs((x - cx) / rx) ** (2 / BOXY) + Math.abs((d.z * k) / rz) ** (2 / BOXY) < 1) near = k; else far = k;
   }
   return d.clone().multiplyScalar(near).add(MID);
 }
 /** Locks of hair: tapered, ridged strands that start all over the scalp and are combed along it. */
 function locks(style) {
-  const { count, length, width, rise, tip = 0, messy = 0, blunt = 2.6, steps = 5, comb } = style.locks;
+  const { count, length, width, rise, tip = 0, messy = 0, steps = 5, comb } = style.locks;
   const pos = [], nor = [], uv = [], idx = [];
   let seed = 7;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = () => random() * 2 - 1;
@@ -242,18 +242,18 @@ function locks(style) {
   for (let i = 0; i < count; i++) {
     // Spread evenly over a ball, and keep the ones that land inside the hairline.
     const h = 1 - (2 * (i + 0.5)) / count, a = i * 2.39996 + any() * 0.12, r = Math.sqrt(1 - h * h);
-    let p = scalp(v.set(Math.sin(a) * r, h, Math.cos(a) * r), style.long);
+    let p = scalp(v.set(Math.sin(a) * r, h, Math.cos(a) * r));
     const over = p.y - hairline({ ...style, ...style.cut }, Math.atan2(p.x + 0.01, p.z)) - 0.001;
     if (over < 0) continue;
     const near = style.cut && p.x < 0.05 ? Math.min(1, over / 0.03) : 1; // shorter and flatter towards the shaved sides
     const long = length * (0.75 + random() * 0.5) * (0.4 + 0.6 * near), wide = width * (0.75 + random() * 0.5), lift = rise * (0.6 + random() * 0.8) * (0.2 + 0.8 * near), stand = tip * random() * near;
     const turn = any() * messy, lean = any() * messy, u = random() * 0.85, first = pos.length / 3;
     for (let s = 0; s <= steps; s++) {
-      const t = s / steps, [rx, rz, cx] = scalpAt(p.y, p.x + 0.01, style.long);
+      const t = s / steps, [rx, rz, cx] = scalpAt(p.y, p.x + 0.01);
       n.set((p.x - cx) / rx ** 2, p.y > 0.03 ? (p.y - 0.03) / 0.01 : 0, p.z / rz ** 2).normalize();
       comb(p, d); d.normalize(); d.x += turn; d.z += lean; d.addScaledVector(n, -d.dot(n)).normalize();
       side.crossVectors(d, n);
-      const w = wide * Math.min(1, 0.6 + t * 1.5) * (1 - t ** blunt) + 0.0003, up = style.thick * (style.cut ? 0.3 + 0.3 * near : 0.6) + lift * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.62) + stand * t * t;
+      const w = wide * Math.min(1, 0.6 + t * 1.5) * (1 - t ** 2.6) + 0.0003, up = style.thick * (style.cut ? 0.3 + 0.3 * near : 0.6) + lift * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.62) + stand * t * t;
       q.copy(p).addScaledVector(n, up);
       for (const [k, high] of [[-1, 0], [0, 0.55], [1, 0]]) {
         pos.push(q.x + side.x * w * k + n.x * w * high, q.y + side.y * w * k + n.y * w * high, q.z + side.z * w * k + n.z * w * high);
@@ -262,7 +262,7 @@ function locks(style) {
       }
       if (s) for (const o of [0, 1]) { const b = first + (s - 1) * 3 + o; idx.push(b, b + 1, b + 3, b + 1, b + 4, b + 3); }
       v.copy(p).addScaledVector(d, long / steps).sub(MID).normalize();
-      p = scalp(v, style.long);
+      p = scalp(v);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -284,7 +284,6 @@ export const HAIR = [
   { thick: 0.005, sides: 0.002, cut: FADE, locks: { count: 1500, length: 0.031, width: 0.0032, rise: 0.0045, tip: 0.003, messy: 0.5, steps: 3, comb: (p, d) => d.set(1, -0.1, p.z * 3) } }, // crop, combed forward
   { thick: 0.006, sides: 0.002, front: 0.079, cut: { ...FADE, front: 0.079 }, locks: { count: 1300, length: 0.037, width: 0.0038, rise: 0.007, steps: 4, tip: 0.012, messy: 0.65, comb: (p, d) => d.set(0.5, 0.2, 0.8) } }, // textured top, faded sides
   { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 800, length: 0.06, width: 0.005, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
-  { thick: 0.007, sides: 0.005, side: 0.014, back: -0.105, nape: [0.1, 0.38], front: 0.074, long: true, locks: { count: 1000, length: 0.085, width: 0.0062, rise: 0.006, messy: 0.12, blunt: 7, comb: (p, d) => (p.x < -0.03 && p.y < 0.07 ? d.set(-0.12, -1, 0) : d.set(-1, p.y < 0.05 ? 0 : -0.25, Math.sign(p.z + 0.012) * 0.75)) } }, // long and loose, behind the ears down to the collar
   { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, buzz: true }, // buzz cut: only painted on
 ].map((style) => ({ ...style, geo: style.buzz ? null : merge([shell(style), ...(style.locks ? [locks(style)] : []), ...(style.bun ? bun() : [])]) }));
 
@@ -482,9 +481,9 @@ const spot = (d2, size) => Math.exp(-d2 / (size * size));
 const warm = (k, w) => [k * (1 + 0.1 * w), k * (1 - 0.13 * w), k * (1 - 0.16 * w)];
 const SHADE = {
   torso: (x, y, z) => (1 - 0.5 * spot((Math.abs(z) - 0.2) ** 2 + ((y - 0.4) * 0.7) ** 2, 0.06)) * (1 - 0.12 * step(0.1, 0.0, y) * (1 - step(0, -0.06, y))),
-  neck: (x, y) => (1 - 0.74 * step(-0.07, -0.008, y - BONES.head[2] - jaw(x)) * step(-0.05, 0.02, x)) * // the shadow of the jaw
+  neck: (x, y) => (1 - 0.5 * step(-0.085, 0.01, y - BONES.head[2] - jaw(x)) * step(-0.03, 0.045, x)) * // the shadow of the jaw
     (1 - 0.35 * step(0.0, -0.03, y)),
-  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.6 * step(-0.045, -0.01, x) * step(1, 0.74, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
+  head: (x, y, z) => { const [rx, rz, cx] = headAt(y); return 1 - 0.4 * step(-0.01, 0.04, x) * step(1, 0.7, Math.hypot((x - cx) / rx, z / rz)) * step(-0.02, -0.04, y); }, // under the jaw
   shorts: (side) => (x, y, z) => (1 - 0.45 * step(-0.075, 0, y)) * (1 - 0.4 * spot((z * side + 0.1) ** 2 + ((y + 0.12) * 0.5) ** 2, 0.06)),
   sleeve: (side) => (x, y, z) => 1 - 0.42 * step(0.03, -0.06, z * side) * step(0, -0.08, y),
   arm: (side) => (x, y, z) => warm((1 - 0.5 * step(-0.275, -0.2, y)) * (1 - 0.16 * step(0.02, -0.04, z * side)), spot((y + 0.31) ** 2 + (x + 0.04) ** 2, 0.05)),

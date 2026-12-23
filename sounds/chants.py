@@ -1,26 +1,28 @@
-"""The terraces singing: old tunes nobody owns, and shouts everybody knows. A few
-free speech voices (espeak-ng, pico2wave) say each word; every singer in the
-stand is one of them with another head size, pitch and sense of timing, sung
-to the tune. Needs numpy, pyworld, ffmpeg and those two:
-python3 sounds/chants.py [names...]"""
+"""The terraces singing: old tunes nobody owns, and shouts everybody knows. The
+singers are 47 men (and a few women) from the recordings behind the Piper
+speech voices, each with their own way of saying every word, sung to the tune
+the way a stand does it: late, a bit off, drifting, and louder than they can.
+Needs numpy, pyworld, piper-tts, ffmpeg and the voices (README.md):
+python3 sounds/chants.py FOLDER [names...]
+FOLDER holds en_GB-vctk-medium, es_ES-sharvard-medium, es_ES-davefx-medium and
+es_MX-claude-high, each an .onnx and its .json"""
 import subprocess
 import sys
-import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 import pyworld as pw
 
-NAMES, sys.argv = sys.argv[1:], sys.argv[:1]
+VOICES, NAMES, sys.argv = Path(sys.argv[1]), sys.argv[2:], sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).parent))
 from crowd import SR, save, stand, fade  # noqa: E402
 FS, HOP = 22050, 5.0  # the singers; ms between WORLD frames
-SINGERS = 44
+SINGERS = 60
 HERE = Path(__file__).parent
-SPEAKERS = {
-    'en': [f'espeak:en-gb+{v}' for v in ('m1', 'm2', 'm3', 'm4', 'm7', 'f2')] + ['pico:en-GB'],
-    'es': [f'espeak:es+{v}' for v in ('m1', 'm2', 'm3', 'm4', 'm7', 'f2')] + ['pico:es-ES'],
-}
+MEN = 'p226 p227 p232 p237 p241 p243 p245 p246 p247 p251 p252 p254 p255 p256 p258 p259 p260 p263 p270 p271 p272 p273 p274 p275 p278 p279 p281 p284 p285 p286 p287 p292 p298 p302 p304 p311 p316 p326 p334 p345 p347 p360 p363 p364 p374 p376'.split()
+WOMEN = 'p225 p229 p233 p240 p250 p268'.split()
+# Spanish sounds for the British to sing, as near as theirs get.
+NEAR = {'β': 'v', 'ɣ': 'ɡ', 'r': 'ɹ', 'ɾ': 'ɹ', 'o': 'ɔ', 'x': 'h', 'ʝ': 'j', 'ʎ': 'j'}
 
 # A line is a list of (word, its notes); a note is (semitones above the home note, beats). None: not sung, called out.
 def w(word, *notes):
@@ -67,38 +69,70 @@ CHANTS = {
 }
 
 
-def say(word, voice):
-    kind, v = voice.split(':')
-    with tempfile.TemporaryDirectory() as d:
-        f = f'{d}/x.wav'
-        subprocess.run(['espeak-ng', '-v', v, '-s', '120', '-a', '150', '-w', f, word] if kind == 'espeak' else ['pico2wave', '-l', v, '-w', f, word], check=True, capture_output=True)
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(FS), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, np.float32).astype(float)
-    loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
-    x = x[max(0, loud[0] - 200):loud[-1] + 200]
+loaded = {}
+
+
+def voice(name):
+    """One for each process, kept."""
+    if name not in loaded:
+        import onnxruntime
+        from piper import PiperVoice
+        loaded[name] = PiperVoice.load(VOICES / f'{name}.onnx' if (VOICES / f'{name}.onnx').exists() else next(VOICES.glob(f'*{name}/{name}.onnx')))
+        quiet = onnxruntime.SessionOptions()
+        quiet.intra_op_num_threads = 1
+        loaded[name].session = onnxruntime.InferenceSession(loaded[name].session._model_path, quiet, providers=['CPUExecutionProvider'])
+    return loaded[name]
+
+
+def say(word, who, lang, long):
+    """The word as this person says it when it has to last `long` seconds: (f0, envelope, breath)."""
+    from piper.config import SynthesisConfig
+    name, speaker = who
+    v = voice(name)
+    v.config.espeak_voice = {'en': 'en-gb-x-rp', 'es': 'es'}[lang]
+    sounds = [q for part in v.phonemize(word) for q in part]
+    if lang == 'es' and name.startswith('en'):
+        sounds = [NEAR.get(q, q) for q in sounds]
+    ids, x, scale = v.phonemes_to_ids(sounds + ['!']), None, 1.0
+    if isinstance(speaker, str):
+        speaker = v.config.speaker_id_map[speaker]
+    for _ in range(2):  # said once to hear how long it takes, then slower
+        x = v.phoneme_ids_to_audio(ids, SynthesisConfig(speaker_id=speaker, length_scale=scale, noise_scale=0.8, noise_w_scale=0.6))
+        x = np.asarray(x[0] if isinstance(x, tuple) else x, float).flatten()
+        loud = np.flatnonzero(np.abs(x) > 0.03 * np.abs(x).max())
+        x = x[max(0, loud[0] - 300):loud[-1] + 300]
+        scale = float(np.clip(long / (len(x) / FS), 0.6, 3.2))
     x = x / np.sqrt((x ** 2).mean()) * 0.1 + np.random.default_rng(1).normal(0, 1e-5, len(x))
-    f0, t = pw.harvest(x, FS, f0_floor=55, f0_ceil=450, frame_period=HOP)
+    f0, t = pw.harvest(x, FS, f0_floor=60, f0_ceil=420, frame_period=HOP)
     return f0, pw.cheaptrick(x, f0, t, FS), pw.d4c(x, f0, t, FS)
 
 
+def soften(x, width):
+    k = np.exp(-np.arange(-3 * width, 3 * width + 1) ** 2 / (2 * width ** 2))
+    return np.convolve(np.pad(x, 3 * width, mode='edge'), k / k.sum(), mode='valid')
+
+
 def sing(args):
-    """One singer, all the way through. (at, seconds) of each word are the same for everyone, more or less."""
-    words, said, bpm, home, called, seed, secs = args
+    """One singer, all the way through."""
+    words, who, woman, lang, bpm, home, called, seed, secs = args
     rng = np.random.default_rng(seed)
-    beat, head, late = 60 / bpm, rng.uniform(0.86, 1.1), abs(rng.normal(0, 0.035))
-    woman = said['woman'] or rng.random() < 0.12
-    if woman:
-        head = rng.uniform(0.98, 1.14) if said['woman'] else 1.17
-    off, out, at = rng.normal(0, 0.28), np.zeros(int((secs + 1.5) * FS)), 0
-    for word, notes in words:
+    beat, head = 60 / bpm, rng.uniform(0.95, 1.05) if who[0].startswith('en') else rng.uniform(0.87, 1.1)
+    # The far end of the stand hears it later, and some are always behind; nobody keeps time all song long.
+    late, wander = abs(rng.normal(0, 0.05)), 0.0
+    off, tuneless = rng.normal(0, 0.2), rng.random() < 0.08
+    out, at, said = np.zeros(int((secs + 1.8) * FS)), 0, {}
+    breath = rng.random(4096) < 0.045  # words they don't sing: out of breath, or laughing
+    for w_, (word, notes) in enumerate(words):
         long = sum(n for _, n in notes) * beat
         begin, at = at, at + long
-        if not word or notes[0][0] is None:
+        if not word or notes[0][0] is None or breath[w_]:
             continue
-        f0, sp, ap = said[word]
-        voiced, n = f0 > 0, int(long * 1000 / HOP * (0.93 if long > 0.35 else 1))
-        # Vowels are held, consonants are not.
-        want = np.where(voiced, max(0.15, (n - (~voiced).sum()) / max(1, voiced.sum())), 1.0)
+        key = (word, round(long, 2))
+        if key not in said:
+            said[key] = say(word, who, lang, long * 0.98)
+        f0, sp, ap = said[key]
+        voiced, n = f0 > 0, int(long * 1000 / HOP * rng.uniform(0.94, 1.06))
+        want = np.where(voiced, max(0.3, (n - (~voiced).sum()) / max(1, voiced.sum())), 1.0)
         path = np.cumsum(want) - want[0]
         i = np.interp(np.arange(n), path, np.arange(len(f0)))
         a, b, k = i.astype(int), np.minimum(i.astype(int) + 1, len(f0) - 1), (i % 1)[:, None]
@@ -106,27 +140,38 @@ def sing(args):
         bins = np.arange(env.shape[1])
         env = np.array([np.interp(bins / head, bins, e) for e in env])
         air = ap[a] * (1 - k) + ap[b] * k
-        # The tune, sliding into each note, a little off and a little unsteady.
+        # How their own voice trembles and moves when they say it: kept, on top of the tune.
+        ln = np.log2(np.where(voiced, f0, np.nan))
+        ln = np.interp(np.arange(len(ln)), np.flatnonzero(voiced), ln[voiced]) if voiced.any() else np.zeros(len(f0))
+        own = 12 * (ln - soften(ln, 14))[a]
+        own_slow = 12 * (soften(ln, 14) - ln.mean())[a]
         t, pitch, start = np.arange(n) * HOP / 1000, np.zeros(n), 0
         for semis, beats in notes:
             pitch[t >= start] = semis
             start += beats * beat
-        soft = np.exp(-np.arange(-30, 31) ** 2 / (2 * 5 ** 2))
-        pitch = np.convolve(np.pad(pitch, 30, mode='edge'), soft / soft.sum(), mode='valid')
+        pitch = soften(pitch, int(rng.uniform(5, 10)))
         if called:
-            pitch = pitch + rng.normal(0, 1.6) - 3.5 * np.clip(t / long, 0, 1) ** 2
+            pitch = pitch + rng.normal(0, 2.2) - 4 * np.clip(t / long, 0, 1) ** 2 + 0.6 * own_slow
         else:
-            pitch += off * rng.uniform(0.6, 1.2) + rng.normal(0, 0.12)
-        pitch += 0.12 * np.sin(2 * np.pi * rng.uniform(4.5, 6) * t + rng.uniform(0, 6)) * np.clip(t / 0.4, 0, 1)
+            if tuneless:
+                pitch = pitch * 0.55 + 2
+            pitch += off + rng.normal(0, 0.14) + 0.12 * own_slow - rng.uniform(0.4, 2.2) * np.exp(-t / 0.05) - rng.uniform(0, 0.8) * np.clip((t - long * 0.75) / (long * 0.25), 0, 1)
+        pitch += np.clip(own, -0.7, 0.7) + soften(rng.normal(0, 1, n), 12) * 0.8
         hz = 440 * 2 ** ((home + (12 if woman else 0) + pitch - 69) / 12)
-        y = pw.synthesize(np.where(voiced[a], hz, 0.0), env.copy(order='C'), np.clip(air, 0, 1).copy(order='C'), FS, HOP)
-        m = np.minimum(1, np.arange(len(y)) / (0.012 * FS)) * np.minimum(1, np.arange(len(y))[::-1] / (0.05 * FS))
-        p = int(max(0, begin + 0.15 + late + rng.normal(0, 0.018)) * FS)
-        y = (y * m)[:len(out) - p]
+        # Singing at the top of your voice is rough: more air in it, and not every beat of the vocal cords alike.
+        hz *= 1 + rng.normal(0, 0.012, n)
+        rough = np.clip(np.linspace(0, 1, air.shape[1]) * 1.6, 0, 1) * rng.uniform(0.1, 0.5)
+        air = np.clip(air + rough[None, :] * (1 - air), 0, 1)
+        y = pw.synthesize(np.where(voiced[a], hz, 0.0), env.copy(order='C'), air.copy(order='C'), FS, HOP)
+        swell = 1 + 0.25 * soften(rng.normal(0, 1, len(y) // 110 + 2), 9).repeat(110)[:len(y)] * 4
+        m = np.minimum(1, np.arange(len(y)) / (0.015 * FS)) * np.minimum(1, np.arange(len(y))[::-1] / (0.07 * FS))
+        wander = 0.8 * wander + rng.normal(0, 0.022)
+        p = int(max(0, begin + 0.2 + late + wander) * FS)
+        y = (y * m * np.clip(swell, 0.3, 2) * rng.uniform(0.7, 1.15))[:max(0, len(out) - p)]
         out[p:p + len(y)] += y
-    out = np.append(out[0], out[1:] - 0.72 * out[:-1])  # nobody whispers up there
-    side = rng.uniform(0.1, 0.9)
-    return out[:, None] / (np.sqrt((out ** 2).mean()) + 1e-9) * rng.uniform(0.5, 1) * np.array([np.cos(side * np.pi / 2), np.sin(side * np.pi / 2)])
+    out = np.append(out[0], out[1:] - rng.uniform(0.5, 0.75) * out[:-1])  # nobody whispers up there
+    side = rng.uniform(0.08, 0.92)
+    return out[:, None] / (np.sqrt((out ** 2).mean()) + 1e-9) * rng.uniform(0.35, 1) * np.array([np.cos(side * np.pi / 2), np.sin(side * np.pi / 2)])
 
 
 def hits(name, times, secs, rng, people=1):
@@ -147,11 +192,15 @@ def chant(name, pool):
     rng, beat = np.random.default_rng(seed), 60 / bpm
     beats = sum(n for _, notes in words for _, n in notes)
     secs = beats * beat
-    said = []
-    for v in SPEAKERS[lang]:
-        said.append({'woman': 'f2' in v or 'pico' in v, **{word: say(word, v) for word, _ in words if word}})
-    who = [0, 1, 2, 3, 4, 0, 1, 2, 3, 6, 5]
-    parts = pool.map(sing, [(words, said[who[i % len(who)]], bpm, home, called, seed + i, secs) for i in range(SINGERS)])
+    singers = []
+    for i in range(SINGERS):
+        woman = i % 14 == 13
+        if lang == 'es' and i % 2 == 0 and not woman:
+            who = [('es_ES-sharvard-medium', 'M'), ('es_ES-davefx-medium', None), ('es_MX-claude-high', None)][i // 2 % 3]
+        else:
+            who = ('en_GB-vctk-medium', (WOMEN[i // 14 % len(WOMEN)] if woman else MEN[(i * 7 + seed) % len(MEN)]))
+        singers.append((words, who, woman, lang, bpm, home, called, seed + i, secs))
+    parts = pool.map(sing, singers)
     x = sum(parts)
     n = int(len(x) * SR / FS)
     x = np.stack([np.interp(np.arange(n) * FS / SR, np.arange(len(x)), x[:, c]) for c in (0, 1)], axis=1)
@@ -164,9 +213,18 @@ def chant(name, pool):
     if claps:
         c = hits('clap', every(claps), total, rng, 3)
         x += c / np.abs(c).max() * 2.4
-    x = stand(x, 0.6, 1.6)
+    # Most of them are far away: what reaches you is as much the ground as the voices.
+    x = stand(x, 0.95, 2.2)
     crowd = load_bed(len(x))
-    x += crowd / crowd.std() * x.std() * 0.22
+    # The rest of the ground joins in without words: the real crowd, swelling along with the song.
+    n = int(0.12 * SR)
+    level = np.convolve((x ** 2).mean(axis=1), np.ones(n) / n, mode='same') ** 0.5
+    level = level[:, None] / level.max()
+    x += crowd / crowd.std() * x.std() * (0.18 + 0.2 * level)
+    # From across a stadium: the air takes the top off, and there is little below a man's voice.
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    far = 1 / np.sqrt(1 + (f / 2600) ** 2) / np.sqrt(1 + (f / 5200) ** 4) * np.sqrt((f / 170) ** 2 / (1 + (f / 170) ** 2) + 0.05)
+    x = np.fft.irfft(np.fft.rfft(x, axis=0) * far[:, None], len(x), axis=0)
     save(name, fade(x, 0.1, 1.2), 0.85, '72k')
     return f'{name}: {len(x) / SR:.1f} s'
 

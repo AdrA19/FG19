@@ -138,7 +138,7 @@ function bestPass(m, p, team, brave = 0) {
     let kind = 'pass';
     let score = gain * gainW + Math.min(open, 9) * 0.28 - d * distW;
     if (lane < (1.4 + d * 0.05) * (1 - 0.55 * brave)) {
-      if (d < 16 || m.cage || open < 4.5) continue; // over the top only to someone with room to bring it down
+      if (m.cage ? brave < 1 || d < 7 || open < 2 : d < 16 || open < 4.5) continue; // over the top only to someone with room to bring it down
       kind = 'lob';
       score -= lobPenalty;
     }
@@ -179,7 +179,7 @@ function carrierThink(m, team, p, dt) {
   ai.decide -= dt * (pressure.d < 2.5 ? 1.6 : 1); // someone is on them: be quick about it
   if (ai.decide <= 0) {
     ai.decide = m.diff.decide * (0.7 + m.rng() * 0.6);
-    const hurry = clamp((m.time - ai.since - 1.5) / 2.5, 0, 1); // had it a while: time to do something with it
+    const held = m.time - ai.since, hurry = clamp((held - 1.2) / 1.8, 0, 1), must = held > 2.8; // had it a while: time to do something with it, and then it has to go
     // Shooting
     const angleOk = Math.abs(p.pos.z) < distGoal * (0.9 + (m.cage ? hurry * 0.08 : 0));
     let blockers = 0;
@@ -191,7 +191,7 @@ function carrierThink(m, team, p, dt) {
     const range = (28 + T.mentality * 2) * SHOOT_SCALE;
     const clear = !m.cage || blockers === 0 || m.rng() < 0.15 + hurry * (blockers < 2 ? 0.35 : 0.12); // small court: wait for a gap, but not for ever
     // Close in, always. From further out with a clear sight of goal.
-    if (angleOk && clear && (distGoal < 19 * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.8) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.3 + hurry * 0.4))) {
+    if (angleOk && (clear || must) && (distGoal < 19 * SHOOT_SCALE || (distGoal < 26 * SHOOT_SCALE && blockers < 2 && m.rng() < 0.8) || (distGoal < range + 2 && blockers === 0 && m.rng() < 0.3 + hurry * 0.4) || (must && distGoal < range))) {
       const target = shotTarget(m, team, p);
       const power = clamp(0.7 + distGoal / 45 + m.rng() * 0.15, 0.7, 0.96);
       const curl = Math.abs(p.pos.z) > 6 ? -Math.sign(p.pos.z) * dir * (m.rng() * 0.6) : 0;
@@ -214,7 +214,7 @@ function carrierThink(m, team, p, dt) {
       if (m.kick(p, { kind, power: clamp(d / 40, 0.3, 0.8), target: h.pos.clone(), receiver: h })) return;
     }
     const patient = T.buildup === 'possession';
-    const wantPass = option && (
+    const wantPass = option && (must ||
       (pressure.d < (patient ? 3 : 2.2) && option.score > 0.8) || (pressure.d < 1.5 && option.score > 0) ||
       (option.score > 2.4 && m.rng() < (option.kind === 'pass' ? 0.35 : 0.1)) ||
       (option.kind === 'pass' && m.rng() < (patient ? 0.22 : 0.08) + hurry * 0.5 && option.score > 0.5 - hurry * 1.5) ||

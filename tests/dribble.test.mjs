@@ -210,4 +210,24 @@ for (const sprinting of [false, true]) {
   console.log('trap distance', d.toFixed(2));
   if (d > 1.6 || m.ball.owner !== h) fail('first touch trap failed');
 }
+// The other side does something with the ball, also with you on top of them: nobody runs around with it for long.
+{
+  let longest = 0;
+  for (const [seed, arena] of [[51, 'cage'], [53, 'cage'], [55, 'full']]) {
+    const m = new Match({ humanTeam: 0, seed, arena, difficulty: 'normal' }), dir = m.teams[1].attackDir;
+    let who = null, since = 0;
+    for (let i = 0; i < 120 * 40; i++) {
+      const h = m.human, o = m.ball.owner;
+      h.input.move.set(0, 0, 0);
+      if (o?.team === 1) { const x = o.pos.x + dir * 1.5 - h.pos.x, z = o.pos.z - h.pos.z, d = Math.hypot(x, z); if (d > 0.4) h.input.move.set(x / d, 0, z / d); h.input.sprint = d > 4; }
+      if (o === h || (m.state === 'restart' && m.restart.taker === h && m.takerReady())) m.kick(h, { kind: 'pass', power: 0.6, target: m.teams[0].players.at(-2).pos.clone() });
+      m.update(1 / 120); m.drainEvents();
+      const c = m.state === 'play' && m.ball.owner?.team === 1 && m.ball.owner.role !== 'GK' ? m.ball.owner : null;
+      if (c !== who) { who = c; since = m.time; }
+      if (c) longest = Math.max(longest, m.time - since);
+    }
+  }
+  console.log('longest an opponent keeps the ball', longest.toFixed(1));
+  if (longest > 4.5) fail('an opponent runs around with the ball');
+}
 process.exit(ok ? 0 : 1);

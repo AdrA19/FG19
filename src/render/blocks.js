@@ -259,46 +259,64 @@ export function buildBlockWorld(clubs, round = false) {
 // ---------------------------------------------------------------- players
 const all = (bone) => () => [[bone, 1]];
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+/** Pictures of kits are cut for the real shirt or shorts, which reach from `top` down to `low` (body.js). i: which half of a picture for two limbs. */
+const onKit = (g, y, top, low, i) => {
+  const { position: p, uv } = g.attributes;
+  for (let k = 0; k < p.count; k++) uv.setXY(k, i === null ? uv.getX(k) : (uv.getX(k) + i) / 2, Math.max(0, Math.min(1, (p.getY(k) + y - low) / (top - low))));
+  return g;
+};
+/** A box with such a picture round its four sides, from the middle of one side to the front, the other side and the back. */
+const crate = (w, h, d, ...at) => {
+  const pos = [], nor = [], uv = [], idx = [], x = w / 2, y = h / 2, z = d / 2, s = w / (w + d) / 4;
+  const quad = (points, n) => { const o = pos.length / 3; for (const [u, ...p] of points) { pos.push(...p); nor.push(...n); uv.push(u, 0); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  const round = [[0, 0, z], [s, x, z], [0.5 - s, x, -z], [0.5 + s, -x, -z], [1 - s, -x, z], [1, 0, z]];
+  round.slice(1).forEach(([u1, x1, z1], k) => {
+    const [u0, x0, z0] = round[k], l = Math.hypot(x1 - x0, z1 - z0);
+    quad([[u0, x0, -y, z0], [u1, x1, -y, z1], [u1, x1, y, z1], [u0, x0, y, z0]], [(z0 - z1) / l, 0, (x1 - x0) / l]);
+  });
+  for (const e of [1, -1]) quad([[0.01, x, e * y, z * e], [0.01, x, e * y, -z * e], [0.01, -x, e * y, -z * e], [0.01, -x, e * y, z * e]], [0, e, 0]); // top and bottom in one colour
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(idx);
+  return onKit(g, ...at);
+};
+const SHIRT = [0.612, -0.094, null], SLEEVE = [0.03, -0.216], SHORTS = [0.07, -0.301], SOCK = [-0.055, -0.445];
 const upper = [
-  ['shirt', box(0.25, 0.66, 0.42), 'chest', all('chest'), [0, -0.03, 0]],
+  ['shirt', crate(0.25, 0.66, 0.42, 0.24, ...SHIRT), 'chest', all('chest'), [0, -0.03, 0]],
   ['trim', box(0.26, 0.05, 0.2), 'chest', all('chest'), [0, 0.31, 0]],
   ['skin', box(0.25, 0.27, 0.25), 'head', all('head'), [0, 0, 0]],
   ['skin', box(0.05, 0.06, 0.05), 'head', all('head'), [0.14, -0.02, 0]],
   ['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]],
   ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]],
 ];
-const lower = [['shorts', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 0]]];
+const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 0]]];
 [-1, 1].forEach((side, i) => {
   upper.push(
     ['dark', box(0.02, 0.05, 0.05), 'head', all('head'), [0.125, 0.03, side * 0.06]],
-    ['shirt', box(0.15, 0.24, 0.14), `arm${i}`, all(`arm${i}`), [0, -0.06, side * 0.06]],
+    ['sleeve', crate(0.15, 0.24, 0.14, -0.06, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.06, side * 0.06]],
     ['arm', box(0.11, 0.16, 0.1), `arm${i}`, all(`arm${i}`), [0, -0.24, side * 0.06]],
     ['arm', box(0.1, 0.25, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
     ['hand', box(0.11, 0.11, 0.11), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
   );
   lower.push(
-    ['shorts', box(0.23, 0.28, 0.18), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
+    ['shorts', crate(0.23, 0.28, 0.18, -0.11, ...SHORTS, i), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
     ['skin', box(0.15, 0.24, 0.14), `leg${i}`, all(`leg${i}`), [0, -0.33, 0]],
-    ['socks', box(0.14, 0.4, 0.13), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
+    ['socks', crate(0.14, 0.4, 0.13, -0.2, ...SOCK, i), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
     ['boots', box(0.2, 0.11, 0.13), `foot${i}`, all(`foot${i}`), [0.02, -0.02, 0]],
     ['boots', box(0.1, 0.08, 0.13), `toe${i}`, all(`toe${i}`), [0.06, 0.015, 0]],
   );
 });
-const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
+const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots', 'pelvis'];
 const BLOCKS = [skinned(upper, UPPER_SLOTS), skinned(lower, LOWER_SLOTS)];
 
 // The same people, rounded: a ball for a head, a bean for a body, sausages for limbs.
 const oval = (w, h, d) => new THREE.SphereGeometry(0.5, 14, 10).scale(w, h, d);
 const bean = (w, h, d) => { const r = Math.max(w, d) / 2; return new THREE.CapsuleGeometry(r, Math.max(0.001, h - r * 2), 4, 12).scale(w / 2 / r, 1, d / 2 / r); };
-/** The same bean, with a picture cut for the real shirt or shorts round it; that one reaches from `top` down to `low` (body.js). i: which half of a picture for two limbs. */
-const printed = (w, h, d, y, top, low, i = null) => {
-  const g = bean(d, h, w).rotateY(Math.PI / 2), { position: p, uv } = g.attributes; // turned, so that the picture starts where it should
-  for (let k = 0; k < p.count; k++) uv.setXY(k, i === null ? uv.getX(k) : (uv.getX(k) + i) / 2, Math.max(0, Math.min(1, (p.getY(k) + y - low) / (top - low))));
-  return g;
-};
+/** The same bean with a kit's picture round it; turned, so that it starts where it should. */
+const printed = (w, h, d, ...at) => onKit(bean(d, h, w).rotateY(Math.PI / 2), ...at);
 const cap = () => new THREE.SphereGeometry(0.152, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.47).rotateZ(0.42);
 const roundUpper = [
-  ['shirt', printed(0.29, 0.76, 0.46, 0.22, 0.612, -0.094), 'chest', all('chest'), [0, -0.05, 0]],
+  ['shirt', printed(0.29, 0.76, 0.46, 0.22, ...SHIRT), 'chest', all('chest'), [0, -0.05, 0]],
   ['trim', oval(0.19, 0.08, 0.2), 'chest', all('chest'), [0, 0.32, 0]],
   ['skin', oval(0.28, 0.3, 0.28), 'head', all('head'), [0, 0.005, 0]],
   ['skin', oval(0.055, 0.055, 0.055), 'head', all('head'), [0.142, -0.015, 0]],
@@ -308,27 +326,25 @@ const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, 
 [-1, 1].forEach((side, i) => {
   roundUpper.push(
     ['dark', oval(0.025, 0.045, 0.04), 'head', all('head'), [0.127, 0.03, side * 0.05]],
-    ['sleeve', printed(0.16, 0.3, 0.16, -0.07, 0.03, -0.216, i), `arm${i}`, all(`arm${i}`), [0, -0.07, side * 0.05]],
+    ['sleeve', printed(0.16, 0.3, 0.16, -0.07, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.07, side * 0.05]],
     ['arm', bean(0.11, 0.28, 0.11), `arm${i}`, all(`arm${i}`), [0, -0.2, side * 0.055]],
     ['arm', bean(0.1, 0.32, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
     ['hand', oval(0.13, 0.14, 0.12), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
   );
   roundLower.push(
-    ['shorts', printed(0.22, 0.34, 0.2, -0.11, 0.07, -0.301, i), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
+    ['shorts', printed(0.22, 0.34, 0.2, -0.11, ...SHORTS, i), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
     ['skin', bean(0.15, 0.36, 0.15), `leg${i}`, all(`leg${i}`), [0, -0.31, 0]],
-    ['socks', printed(0.135, 0.46, 0.135, -0.2, -0.055, -0.445, i), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
+    ['socks', printed(0.135, 0.46, 0.135, -0.2, ...SOCK, i), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
     ['boots', oval(0.24, 0.12, 0.13), `foot${i}`, all(`foot${i}`), [0.03, -0.015, 0]],
     ['boots', oval(0.15, 0.09, 0.125), `toe${i}`, all(`toe${i}`), [0.03, 0.012, 0]],
   );
 });
-const ROUND_UPPER = [...UPPER_SLOTS, 'sleeve'], ROUND_LOWER = [...LOWER_SLOTS, 'pelvis'];
-const ROUND = [skinned(roundUpper, ROUND_UPPER), skinned(roundLower, ROUND_LOWER)];
+const ROUND = [skinned(roundUpper, UPPER_SLOTS), skinned(roundLower, LOWER_SLOTS)];
 export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /**
  * Boxy or round body in one player's colours: { upper, lower }, one material
- * each. `prints` are the slots of a round one with a picture on them: they are
- * left white, as groups 1, 2... in that order.
+ * each. `prints` are the slots with a picture on them: they are left white, as groups 1, 2... in that order.
  */
 export function blockBody(colors, round, prints = []) {
   const paint = (geo, slots) => {
@@ -345,5 +361,5 @@ export function blockBody(colors, round, prints = []) {
     return g;
   };
   const [upperGeo, lowerGeo] = round ? ROUND : BLOCKS;
-  return { upper: paint(upperGeo, round ? ROUND_UPPER : UPPER_SLOTS), lower: paint(lowerGeo, round ? ROUND_LOWER : LOWER_SLOTS) };
+  return { upper: paint(upperGeo, UPPER_SLOTS), lower: paint(lowerGeo, LOWER_SLOTS) };
 }
