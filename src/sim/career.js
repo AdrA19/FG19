@@ -74,7 +74,7 @@ function tell(c, text) { c.news.unshift({ s: c.l.season, r: c.l.round, t: text }
 
 export function newCareer({ club, legs = 2, seed = 1 }) {
   const c = { v: 1, seed, rolls: 0, ids: 100, l: newLeague({ club, legs, seed }), squads: {}, free: [], money: START_MONEY, rep: START_REP, board: 60, goal: 17, sacked: false,
-    auto: true, eleven: [], bench: [], offers: [], no: {}, news: [], deals: [], past: [], last: null, focus: 'all', ground: 1, training: 1, youth: 1 };
+    auto: true, eleven: [], bench: [], offers: [], talks: {}, no: {}, news: [], deals: [], past: [], last: null, focus: 'all', ground: 1, training: 1, youth: 1 };
   for (const id of LEAGUES[CLUBS[club].league].clubs) {
     const rng = dice(c), level = 62 + (CLUBS[id].rating - 74) * 0.75; // 62 for the weakest club, 75 for the best
     c.squads[id] = PLACES.map((p, i) => {
@@ -161,8 +161,6 @@ function asking(c, p, club) {
   return Math.min(price(v), p.x);
 }
 export const newWage = (p) => Math.max(p.w, Math.round(wageFor(p.r) * 1.1));
-/** For a contract with a clause that nobody pays lightly. */
-export const highWage = (p) => Math.round(newWage(p) * 1.25);
 const stamp = (c) => c.l.season * 100 + c.l.round;
 function moveTo(c, p, club) {
   for (const id of Object.keys(c.squads)) c.squads[id] = c.squads[id].filter((q) => q !== p);
@@ -179,32 +177,89 @@ function trim(c, club, keep) { const squad = c.squads[club]; if (squad.length <=
 /** A club that let someone go finds somebody a bit worse in their place. */
 function refill(c, rng, club, p) { if (c.squads[club].length < PLACES.length || p.p === 'GK') { const q = person(c, rng, { p: p.p, r: Math.round(clamp(p.r - 3 - rng() * 4, 50, 90)), a: 18 + Math.floor(rng() * 10) }); q.k = freeNumber(c.squads[club]); c.squads[club].push(q); } }
 
-/** Offer `fee` for someone. Returns { done, text, ask }: ask is what their club would take. */
+// -------------------------------------------------------------- talks
+// First you and their club agree on a fee, then you and the player on a contract.
+// Both open high and have a lowest they would take, which you don't see. Every
+// offer they turn down costs patience, a silly one twice as much, and when that
+// is gone they stop listening until after your next match.
+const PATIENCE = 3;
+export const CLAUSES = { low: 1.5, normal: 2.2, high: 3.5 }; // times what they are worth
+const CLAUSE_PAY = { low: 0.9, normal: 1, high: 1.2 }; // a high one ties them down, so they want more
+export const YEARS = [1, 2, 3, 4, 5];
+
+/** Why there is nothing to talk about, or ''. Someone of yours: about a new contract. */
+export function blocked(c, id) {
+  const { p, club } = find(c, id);
+  if (c.no[id] === stamp(c)) return `${club === null || club === c.l.club ? p.n : CLUBS[club].name} won’t talk any more until after your next match.`;
+  if (club === c.l.club) return p.r > reach(c) + 8 ? `${p.n} doesn’t want to stay: they want a bigger club.` : '';
+  if (club !== null && !windowOpen(c)) return windowText(c);
+  if (mine(c).length >= MOST) return `Your squad is full (${MOST}). Let someone go first.`;
+  if (p.r > reach(c) + 0.99) return `${p.n} wants to play for a bigger club. Win more matches and players like this will listen.`;
+  return c.money < 0 ? 'The club is in debt. Sell someone first.' : '';
+}
+/**
+ * The talks about someone, begun if they have not. Null if there can't be any.
+ * ask: what the club wants, low: the least it takes, fee: agreed (null: not yet);
+ * w, lw: the same for the wage, y: seasons they would like; left: patience.
+ */
+export function talkOf(c, id) {
+  if (blocked(c, id)) return null;
+  const now = stamp(c), { p, club } = find(c, id);
+  for (const [k, t] of Object.entries(c.talks)) if (t.at !== now) delete c.talks[k];
+  if (c.talks[id]) return c.talks[id];
+  const rng = dice(c), base = asking(c, p, club), pays = newWage(p), theirs = club !== null && club !== c.l.club;
+  const ask = Math.min(price(base * (1.1 + rng() * 0.15)), p.x);
+  c.talks[id] = { at: now, ask, low: Math.min(price(base * (0.88 + rng() * 0.08)), ask), fee: theirs ? null : 0,
+    w: Math.round(pays * (1.1 + rng() * 0.2)), lw: Math.max(1, Math.round(pays * 0.95)), y: p.a <= 23 ? 4 : p.a <= 29 ? 3 : p.a <= 32 ? 2 : 1, left: PATIENCE };
+  return c.talks[id];
+}
+/** What they think of an offer: 'yes', 'more', 'hurt' (far too little) or 'gone' (no patience left). */
+function hear(t, rng, offer, ask, low) {
+  if (offer >= ask * 0.995 || (offer >= low && rng() < 0.6 * (offer - low) / (ask - low || 1))) return 'yes';
+  const silly = offer < low * 0.75;
+  t.left -= silly ? 2 : 1;
+  return t.left <= 0 ? 'gone' : silly ? 'hurt' : 'more';
+}
+const nearer = (ask, offer, low) => Math.max(low, ask - (ask - offer) * 0.4);
+function walkOut(c, id) { delete c.talks[id]; c.no[id] = stamp(c); }
+
+/** Offer their club `fee`. Returns { agreed, text }. */
 export function bid(c, id, fee) {
-  const who = find(c, id);
-  if (!who || who.club === c.l.club) return { text: '' };
-  const { p, club } = who, their = club === null ? '' : CLUBS[club].name;
-  if (club !== null && !windowOpen(c)) return { text: windowText(c) };
-  if (mine(c).length >= MOST) return { text: `Your squad is full (${MOST}). Let someone go first.` };
-  if (p.r > reach(c) + 0.99) return { text: `${p.n} wants to play for a bigger club. Win more matches and players like this will listen.` };
-  if (c.money < 0) return { text: 'The club is in debt. Sell someone first.' };
-  const clause = club !== null && fee >= p.x; // then nobody has to agree
-  if (!clause && c.no[id] === stamp(c)) return { text: `${their} won’t talk about ${p.n} again until after your next match.` };
-  if (!(fee >= 0)) return { text: 'Type how much you offer.' };
+  const { p, club } = find(c, id), why = blocked(c, id), t = why ? null : talkOf(c, id);
+  if (!t || t.fee !== null) return { text: why };
+  if (!(fee > 0)) return { text: 'Type how much you offer.' };
   if (fee > c.money) return { text: 'You don’t have that much.' };
-  const ask = asking(c, p, club);
-  if (!clause && fee < ask * 0.97) {
-    if (fee >= ask * 0.75) return { text: `${their} said no, but they would let ${p.n} go for a bit more.`, ask };
-    c.no[id] = stamp(c);
-    return { text: `${their} turned your offer for ${p.n} down flat. Try again after your next match.` };
+  const their = CLUBS[club].name, clause = fee >= p.x, said = clause ? 'yes' : hear(t, dice(c), fee, t.ask, t.low);
+  if (said === 'gone') { walkOut(c, id); return { text: `${their} have had enough and end the talks. Try again after your next match.` }; }
+  if (said === 'hurt') return { text: `${their} are insulted. They still want ${t.ask} million.` };
+  if (said === 'more') { t.ask = price(nearer(t.ask, fee, t.low)); return { text: `${their} say no to ${fee} million, but they would take ${t.ask} million.` }; }
+  Object.assign(t, { fee, left: PATIENCE });
+  return { agreed: true, text: clause ? `That is the buyout clause, so ${their} can’t say no. Now talk to ${p.n}.` : `${their} accept ${fee} million! Now talk to ${p.n}.` };
+}
+/** The wage they ask for with these terms: they like the length they had in mind. */
+export const wageAsked = (t, years, clause) => Math.round(t.w * (1 + 0.05 * Math.abs(years - t.y)) * CLAUSE_PAY[clause]);
+/** Offer someone a contract, a new player or one of yours: { w, years, clause }. Returns { done, text }. */
+export function offerTerms(c, id, { w, years, clause }) {
+  const { p, club } = find(c, id), why = blocked(c, id), t = why ? null : talkOf(c, id), ours = club === c.l.club;
+  if (!t || t.fee === null) return { text: why };
+  if (!(w >= 1)) return { text: 'Type what you want to pay them a week.' };
+  if (ours && years < p.c) return { text: `${p.n} already has a contract for longer than that.` };
+  if (t.fee > c.money) return { text: 'You don’t have the money for the fee any more.' };
+  const ask = wageAsked(t, years, clause), part = ask / t.w, said = hear(t, dice(c), w, ask, t.lw * part);
+  if (said === 'gone') { walkOut(c, id); return { text: `${p.n} has had enough and ends the talks. Try again after your next match.` }; }
+  if (said === 'hurt') return { text: `${p.n} is insulted by that. They still want ${ask}K a week for this contract.` };
+  if (said === 'more') { t.w = Math.round(nearer(ask, w, t.lw * part) / part); return { text: `${p.n} says no, but would sign this contract for ${wageAsked(t, years, clause)}K a week.` }; }
+  const { fee } = t, bought = !ours && club !== null && fee >= p.x;
+  delete c.talks[id];
+  if (!ours) {
+    c.money = cents(c.money - fee);
+    noted(c, p, club, c.l.club, fee, bought);
+    moveTo(c, p, c.l.club);
+    if (club !== null) refill(c, dice(c), club, p);
+    tell(c, club === null ? `${p.n} joins you on a free transfer.` : bought ? `You pay the buyout clause of ${p.n}, ${fee} million, and ${CLUBS[club].name} have to let them go.` : `${p.n} joins you from ${CLUBS[club].name} for ${fee} million.`);
   }
-  c.money = cents(c.money - fee);
-  p.w = newWage(p); p.c = p.a >= 32 ? 1 : 3;
-  noted(c, p, club, c.l.club, fee, clause);
-  moveTo(c, p, c.l.club);
-  if (club !== null) refill(c, dice(c), club, p);
-  tell(c, club === null ? `${p.n} joins you on a free transfer.` : clause ? `You pay the buyout clause of ${p.n}, ${fee} million, and ${their} have to let them go.` : `${p.n} joins you from ${their} for ${fee} million.`);
-  return { done: true, text: `${p.n} is yours! They signed for ${p.c} season${p.c > 1 ? 's' : ''}.` };
+  Object.assign(p, { w: Math.round(w), c: years, x: clauseFor(p, CLAUSES[clause]) });
+  return { done: true, text: `${p.n} ${ours ? 'signs a new contract' : 'is yours'}: ${years} season${years > 1 ? 's' : ''} at ${p.w}K a week, with a buyout clause of ${p.x} million.` };
 }
 /** Why someone can't leave, or ''. */
 export function needed(c, p) {
@@ -218,7 +273,7 @@ function offerFor(c, rng, p) {
   const others = theOthers(c), want = wanting(c, p);
   const fee = valueOf(p) * (p.l ? 0.85 + rng() * 0.3 : 1.1 + rng() * 0.5) * (want.length ? 1 : 0.75);
   c.offers = c.offers.filter((o) => o.id !== p.id);
-  c.offers.push({ id: p.id, club: any(rng, want.length ? want : others), fee: fee < 10 ? Math.max(0.05, cents(Math.round(fee * 20) / 20)) : Math.round(fee) });
+  c.offers.push({ id: p.id, club: any(rng, want.length ? want : others), top: price(fee * (1.05 + rng() * 0.4)), left: 2, fee: fee < 10 ? Math.max(0.05, cents(Math.round(fee * 20) / 20)) : Math.round(fee) });
 }
 /** Somebody pays the clause of one of yours, and there is nothing you can do. The lower it is for what they are worth, the likelier. */
 function poached(c, rng) {
@@ -244,6 +299,17 @@ export function forSale(c, id) {
   if (windowOpen(c) && p.asked !== stamp(c)) { p.asked = stamp(c); const rng = dice(c); if (rng() < 0.7) { offerFor(c, rng, p); return `There is an offer for ${p.n}. It is on the Transfers page.`; } }
   return `${p.n} is for sale. Offers come in while the transfer window is open.`;
 }
+/** Ask a club that wants one of yours for `more`. top: the most they would pay, which you don't see. */
+export function askMore(c, id, more) {
+  const o = c.offers.find((q) => q.id === id);
+  if (!o) return '';
+  const their = CLUBS[o.club].name;
+  if (!(more > o.fee)) return `Ask for more than the ${o.fee} million they offer.`;
+  if (more <= o.top) { o.fee = o.top = price(more); o.left = 0; return `${their} agree to ${o.fee} million. Sell them if you’re happy with that.`; }
+  if (o.left <= 0 || more > o.top * 1.6) { c.offers = c.offers.filter((q) => q !== o); return `That was too much for ${their}. They take their offer back.`; }
+  o.fee = Math.max(o.fee, price(o.fee + (o.top - o.fee) * 0.6)); o.left--;
+  return `${their} say no, but go up to ${o.fee} million.${o.left ? '' : ' That is their last offer.'}`;
+}
 export function answer(c, id, yes) {
   const o = c.offers.find((q) => q.id === id), p = mine(c).find((q) => q.id === id);
   if (!o || !p) return '';
@@ -264,14 +330,6 @@ export function release(c, id) {
   moveTo(c, p, null);
   tell(c, `You let ${p.n} go.`);
   return `${p.n} has left the club.`;
-}
-/** high: with a much higher buyout clause, for more pay. */
-export function renew(c, id, high = false) {
-  const p = mine(c).find((q) => q.id === id);
-  if (p.c >= 4 && !high) return `${p.n} already has a long contract.`;
-  if (p.r > reach(c) + 8) return `${p.n} doesn’t want to stay: they want a bigger club.`;
-  p.w = high ? highWage(p) : newWage(p); p.c = Math.min(5, p.c + (p.a >= 32 ? 1 : 3)); p.x = clauseFor(p, high ? 3.5 : 2.2);
-  return `${p.n} signed for ${p.c} season${p.c > 1 ? 's' : ''}. Their buyout clause is now ${p.x} million.`;
 }
 /** The other clubs trade too. One takes a better player, mostly the better club, and sends money and one of its own; now and then it pays the clause. */
 function othersDeal(c, rng) {
@@ -400,7 +458,7 @@ function seasonOver(c) {
 export function nextCareerSeason(c, { legs = c.l.legs, seed }) {
   const rng = dice(c), us = c.l.club;
   c.l = newLeague({ club: us, legs, seed, season: c.l.season + 1, titles: c.l.titles });
-  c.offers = []; c.no = {}; c.last = null;
+  c.offers = []; c.no = {}; c.talks = {}; c.last = null;
   freeAgents(c, rng);
   for (const id of Object.keys(c.squads).map(Number)) {
     const ours = id === us;
@@ -448,7 +506,9 @@ export function readCareer(d) {
   const list = (v) => (Array.isArray(v) ? v : []);
   return { v: 1, seed: int(d.seed, 0, 1e10), rolls: int(d.rolls, 0, 1e7), ids: Math.max(int(d.ids, 100, 1e9), ...all.map((p) => p.id + 1)), l, squads, free,
     money: num(d.money, -1e4, 1e5, 0), rep: num(d.rep, 62, 99), board: num(d.board, 0, 100, 60), goal: int(d.goal, 1, 20, 17), sacked: d.sacked === true, auto: d.auto !== false, eleven: ids(d.eleven), bench: ids(d.bench),
-    offers: list(d.offers).filter((o) => o && squads[l.club].some((p) => p.id === o.id) && o.club !== l.club && squads[o.club] && Number.isFinite(o.fee)).map((o) => ({ id: o.id, club: Number(o.club), fee: num(o.fee, 0, 1e4) })),
+    offers: list(d.offers).filter((o) => o && squads[l.club].some((p) => p.id === o.id) && o.club !== l.club && squads[o.club] && Number.isFinite(o.fee)).map((o) => ({ id: o.id, club: Number(o.club), fee: num(o.fee, 0, 1e4), top: num(o.top, 0, 1e5, o.fee), left: int(o.left, 0, 2) })),
+    talks: Object.fromEntries(Object.entries(d.talks || {}).filter(([k, t]) => t && all.some((p) => p.id === Number(k)) && ['at', 'ask', 'low', 'w', 'lw', 'y', 'left'].every((f) => Number.isFinite(t[f]) && t[f] >= 0) && (t.fee === null || Number.isFinite(t.fee)))
+      .map(([k, t]) => [k, { at: t.at, ask: t.ask, low: t.low, fee: t.fee, w: t.w, lw: t.lw, y: t.y, left: int(t.left, 1, PATIENCE) }])),
     no: Object.fromEntries(Object.entries(d.no || {}).filter(([k, v]) => Number.isInteger(Number(k)) && Number.isInteger(v))), news: list(d.news).slice(0, 30).map((n) => ({ s: int(n?.s, 1, 9999), r: int(n?.r, 0, 99), t: plain(n?.t, 200) })),
     deals: list(d.deals).slice(0, 40).filter((m) => m && POSITIONS.includes(m.p) && [m.from, m.to].every((id) => id === null || squads[id])).map((m) => ({ s: int(m.s, 1, 9999), r: int(m.r, 0, 99), n: plain(m.n, 24), p: m.p, v: int(m.v, 0, 99), from: m.from, to: m.to, fee: num(m.fee, 0, 1e4), clause: m.clause === true })),
     past: list(d.past).slice(-200).map((s) => ({ s: int(s?.s, 1, 9999), place: int(s?.place, 1, 20) })), last: d.last ? { income: num(d.last.income, 0, 1e4), wages: num(d.last.wages, 0, 1e4) } : null,

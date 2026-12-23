@@ -28,7 +28,7 @@ import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, forSale, answer, release, renew, upgrade, find, boostFor, valueOf, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { COMPETITIONS, LEAGUE_KEYS, addMedal, allMedals, medalLine } from './medals.js';
 import { crest } from './crest.js';
@@ -818,6 +818,8 @@ function drawCareer() {
   careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
   if (at) document.querySelector(`#career-body .pcard[data-id="${at}"]`)?.focus({ preventScroll: true });
 }
+/** Sit down with someone: the form starts at what they would like. */
+function openTerms(id) { const t = talkOf(career, id); if (t) Object.assign(careerSeen, { wage: t.w, years: t.y, clause: 'normal' }); }
 /** Everything you can press on the Career screen. */
 function careerAct(act, id, el) {
   const see = careerSeen, say = (text) => { see.note = text; };
@@ -834,28 +836,37 @@ function careerAct(act, id, el) {
     case 'reset': // sacked
       career = null; careerSeen = careerView(); break;
     case 'pick':
+      see.terms = null;
       if (see.swap && see.swap !== id) { say(trade(career, myPlaces(), see.swap, id)); see.swap = see.pick = null; } else { see.pick = see.pick === id ? null : id; see.swap = null; }
       break;
     case 'swap': see.swap = id; see.pick = null; break;
     case 'sale': say(forSale(career, id)); break;
-    case 'renew': case 'secure': say(renew(career, id, act === 'secure')); break;
+    case 'terms': see.terms = see.terms === id ? null : id; if (see.terms) openTerms(id); break;
     case 'release':
       if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sure? Press again'; return; }
       say(release(career, id)); see.pick = null; break;
     case 'deal': {
       see.deal = see.deal === id ? null : id;
       const who = find(career, id);
-      see.offer = who.club === null ? 0 : Math.round(valueOf(who.p) * 11) / 10;
+      see.offer = who.club === null ? 0 : Math.round(valueOf(who.p) * 10) / 10; see.more = null;
+      openTerms(id);
       break;
     }
-    case 'bid': case 'clause': {
-      const fee = $('ca-fee'), typed = act === 'clause' ? find(career, id).p.x : fee ? (fee.value === '' ? NaN : Number(fee.value)) : 0, said = bid(career, id, typed);
-      see.offer = said.ask ?? (fee ? fee.value : 0);
-      say(said.ask ? `${said.text} They want ${said.ask} million.` : said.text);
-      if (said.done) see.deal = null;
+    case 'bid': case 'take': case 'clause': {
+      const t = talkOf(career, id), said = bid(career, id, act === 'clause' ? find(career, id).p.x : act === 'take' ? t?.ask : see.offer === '' ? NaN : Number(see.offer));
+      say(said.text);
+      if (said.agreed) openTerms(id);
       break;
     }
-    case 'yes': case 'no': say(answer(career, id, act === 'yes')); see.deal = null; break;
+    case 'sign': case 'please': {
+      const t = talkOf(career, id), years = Number(see.years), w = act === 'please' && t ? wageAsked(t, years, see.clause) : see.wage === '' ? NaN : Math.round(Number(see.wage)), said = offerTerms(career, id, { w, years, clause: see.clause });
+      say(said.text);
+      if (said.done) see.deal = see.terms = null;
+      break;
+    }
+    case 'more': see.more = id; see.deal = null; see.asked = Math.round(career.offers.find((o) => o.id === id).fee * 12) / 10; break;
+    case 'ask': say(askMore(career, id, see.asked === '' ? NaN : Number(see.asked))); see.more = null; break;
+    case 'yes': case 'no': say(answer(career, id, act === 'yes')); see.deal = see.more = null; break;
     case 'upgrade': say(upgrade(career, id)); break;
     default: return;
   }
@@ -877,13 +888,15 @@ function initCareer() {
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
       careerSeen[set] = set === 'page' ? Number(to) : to;
-      if (set === 'tab') Object.assign(careerSeen, { pick: null, swap: null, deal: null });
+      if (set === 'tab') Object.assign(careerSeen, { pick: null, swap: null, deal: null, terms: null, more: null });
       if (['line', 'sort', 'who'].includes(set)) Object.assign(careerSeen, { page: 0, deal: null });
     }
     drawCareer();
   });
+  el.addEventListener('input', (e) => { const key = { 'ca-fee': 'offer', 'ca-wage': 'wage', 'ca-more': 'asked' }[e.target.id]; if (key) careerSeen[key] = e.target.value; });
   el.addEventListener('keydown', (e) => {
-    if (e.target.id === 'ca-fee' && e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-act=bid]').click(); }
+    const press = e.key === 'Enter' && { 'ca-fee': 'bid', 'ca-wage': 'sign', 'ca-more': 'ask' }[e.target.id];
+    if (press) { e.preventDefault(); el.querySelector(`[data-act=${press}]`).click(); }
   });
   const say = (text) => { note.textContent = text; }, ask = (found) => { waiting = found; load.textContent = found ? 'Replace my careers' : 'Load from file'; };
   const take = (found) => {
