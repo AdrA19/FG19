@@ -243,7 +243,7 @@ export class HumanController {
         if (m.lastKick.player !== h || m.time - m.lastKick.time > 1) this.switchPlayer(h, fps);
       }
       else if (action === 'call') m.requestPass(h);
-      else { this.charge = { action, slot, t: 0 }; this.onMove?.('charge'); } // hold to charge, release to strike
+      else { this.charge = { action, slot, t: 0 }; this.onMove?.('charge', action); } // hold to charge, release to strike
     }
     if (m.human !== h) { this.path.length = 0; return; } // switched: the new player takes over next frame
     // Holding the shot button as they win the ball: that is Pressure now.
@@ -256,7 +256,7 @@ export class HumanController {
       this.charge.t += dt;
       if (!this.slotDown(this.charge.slot)) {
         this.buffered = { action: this.charge.action, power: this.power, curl, until: m.time + BUFFER_TIME };
-        this.onMove?.('release');
+        this.onMove?.('release', this.charge.action);
         this.charge = null;
       }
     }

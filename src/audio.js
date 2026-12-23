@@ -120,6 +120,13 @@ export class Audio {
 
   /** One of your meme sounds. Each plays to its end, over the others. */
   meme(clip) {
+    if (clip.url) { // played from where it is; each time a new one, so they can overlap
+      if (!this.jokes?.gain.value) return;
+      const tag = clip.tag.cloneNode();
+      tag.volume = Math.min(1, this.jokes.gain.value);
+      tag.play().then(() => setTimeout(() => tag.pause(), clip.secs * 1000)).catch(() => { /* no connection */ });
+      return;
+    }
     this.clips.meme = [clip];
     this.play('meme', 1, { vary: 0, bus: this.jokes });
   }

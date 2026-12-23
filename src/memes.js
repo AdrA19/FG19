@@ -1,9 +1,10 @@
-// Meme sounds: your own sound files for moments in a match. Kept in this
-// browser (IndexedDB); a moment with several plays one of them.
+// Meme sounds: your own sound files, or links to them, for moments in a match.
+// Kept in this browser (IndexedDB); a moment with several plays one of them.
 import { hear } from './chants.js';
 
 export const MOMENTS = {
-  charge: 'You charge a kick', release: 'You let the kick go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
+  charge: 'Hard kick: charging', release: 'Hard kick: letting go', chargelow: 'Low kick: charging', releaselow: 'Low kick: letting go', chargeloft: 'Lofted kick: charging', releaseloft: 'Lofted kick: letting go',
+  tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
@@ -11,7 +12,8 @@ export const MOMENTS = {
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
 const BUILT_IN = {
-  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark and fart'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
+  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], chargelow: ['charge', 'Gun reload'], releaselow: ['release', 'Pump shotgun'], chargeloft: ['charge', 'Gun reload'], releaseloft: ['release', 'Pump shotgun'],
+  miss: ['miss', 'Bark and fart'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
   conceded: ['conceded', 'Bruh'], owngoal: ['owngoal', 'SpongeBob fail'], theirmiss: ['theirmiss', 'Ha-ha!'], save: ['save', 'Nope'], saved: ['miss', 'Bark and fart'], post: ['post', 'Metal pipe'], foul: ['foul', 'Oof'], penalty: ['penalty', 'Dun dun dun'], yellow: ['yellow', 'Windows error'], red: ['red', 'Vine boom'], injury: ['injury', 'Minecraft hurt'], var: ['var', 'Emergency meeting'], disallowed: ['disallowed', 'Wrong buzzer'], halftime: ['halftime', 'Air horn'], win: ['win', 'Mission passed'], draw: ['draw', 'Crickets'], loss: ['loss', 'Wasted'],
 };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
@@ -30,7 +32,8 @@ export function momentOf(e, score = [0, 0]) {
     case 'card': return e.color === 'red' ? 'red' : 'yellow';
     case 'toast': return e.text === 'HALF TIME' ? 'halftime' : null;
     case 'fulltime': return score[0] > score[1] ? 'win' : score[0] < score[1] ? 'loss' : 'draw';
-    case 'charge': case 'release': case 'slide': case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
+    case 'charge': case 'release': return e.type + ({ pass: 'low', lob: 'loft' }[e.kick] ?? '');
+    case 'slide': case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
     default: return null;
   }
 }
@@ -51,10 +54,30 @@ async function store(mode, run) {
 }
 const ready = (file) => hear(file, { longest: LONGEST, shortest: 0.08, loud: 0.2 });
 
+/** Where the sound of a pasted link is, or null. A myinstants page nearly always names its file after itself. */
+export function soundLink(text) {
+  let url;
+  try { url = new URL(/^[a-z]+:/i.test(text.trim()) ? text.trim() : `https://${text.trim()}`); } catch { return null; }
+  if (url.protocol !== 'https:' || !url.hostname.includes('.')) return null;
+  const page = /(^|\.)myinstants\.com$/.test(url.hostname) && /\/instant\/([\w-]+)/.exec(url.pathname);
+  return page ? { url: `https://www.myinstants.com/media/sounds/${page[1].replace(/-\d+$/, '')}.mp3`, page: true } : { url: url.href, page: false };
+}
+const called = (url) => {
+  let s = new URL(url).pathname.split('/').pop();
+  try { s = decodeURIComponent(s); } catch { /* as it is, then */ }
+  return s.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 60) || 'Sound from a link';
+};
+/** A sound that stays where it is: most sites let others play theirs, but not copy them. */
+const streamed = (url) => { const tag = new Audio(); tag.preload = 'auto'; tag.src = url; return { url, tag, secs: LONGEST }; };
+const loads = ({ tag }) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(new Error('too slow')), 12000), end = (f) => () => { clearTimeout(t); f(); };
+  tag.addEventListener('loadeddata', end(ok), { once: true }); tag.addEventListener('error', end(() => no(new Error('no sound'))), { once: true });
+});
+
 export class Memes {
   /** play: sounds a clip; changed: called when there are others; fetch: a file of the game's. */
   constructor(play, changed, fetch) {
-    Object.assign(this, { play, changed, all: [], built: [], note: '' }); // all: { id, moment, name, file, clip }
+    Object.assign(this, { play, changed, all: [], built: [], note: '', linking: null }); // all: { id, moment, name, file or url, clip }; linking: { moment, text } being typed in
     for (const [moment, [file, name]] of Object.entries(BUILT_IN)) {
       const k = { id: `built-${moment}`, moment, name, built: true };
       this.built.push(k);
@@ -62,13 +85,14 @@ export class Memes {
     }
     this.ready = store('readonly', (s) => s.getAll()).then(async (kept) => {
       const good = kept.filter((k) => Object.hasOwn(MOMENTS, k.moment));
-      await Promise.all(good.map(async (k) => { k.clip = await ready(k.file).catch(() => null); }));
+      await Promise.all(good.map(async (k) => { k.clip = k.url ? streamed(k.url) : await ready(k.file).catch(() => null); }));
       this.all = [...good.filter((k) => k.clip), ...this.all];
       if (this.all.length) changed();
     }).catch(() => { /* nothing kept here */ });
   }
   of(moment) { const own = this.all.filter((k) => k.moment === moment); return own.length ? own : this.built.filter((k) => k.moment === moment); }
 
+  nextId(more = []) { return Math.max(Date.now(), ...[...this.all, ...more].map((k) => k.id + 1)); }
   async add(moment, files) {
     this.note = '';
     const bad = [], fresh = [];
@@ -76,13 +100,42 @@ export class Memes {
       try {
         if (file.size > BIGGEST) throw new Error('too big');
         const clip = await ready(file);
-        fresh.push({ id: Math.max(Date.now(), ...[...this.all, ...fresh].map((k) => k.id + 1)), moment, name: file.name.replace(/\.\w+$/, ''), file, clip });
+        fresh.push({ id: this.nextId(fresh), moment, name: file.name.replace(/\.\w+$/, ''), file, clip });
       } catch { bad.push(file.name); }
     }
     this.all.push(...fresh);
     if (bad.length) this.note = `Couldn’t use ${bad.join(', ')}. It has to be a sound file with something to hear, up to 20 MB.`;
     try { if (fresh.length) await store('readwrite', (s) => { for (const { id, name, file } of fresh) s.put({ id, moment, name, file }); }); } catch { this.note = 'This browser couldn’t keep the sounds, so they will be gone when you close the game.'; }
     this.changed();
+  }
+  /** A link to a sound. It is copied where the site allows it, otherwise it is played from there each time. */
+  async addLink(moment, text) {
+    const link = soundLink(text);
+    this.linking = { moment, text };
+    this.note = link ? 'Getting the sound…' : 'That isn’t a link. It should start with https://';
+    this.changed();
+    if (!link) return;
+    const k = { id: this.nextId(), moment, name: called(link.url) };
+    try {
+      const got = await fetch(link.url, { credentials: 'omit', signal: AbortSignal.timeout(12000) });
+      const file = await got.blob();
+      if (!got.ok || file.size > BIGGEST) throw new Error('no use');
+      k.clip = await ready(file); k.file = file;
+    } catch {
+      k.clip = streamed(link.url); k.url = link.url;
+      try { await loads(k.clip); } catch {
+        this.note = link.page ? 'Couldn’t find the sound of that page. On the page, right-click “Download MP3”, copy that link and paste it here.' : 'Couldn’t play that link. It has to go straight to a sound, like one ending in .mp3.';
+        this.changed();
+        return;
+      }
+    }
+    this.all.push(k);
+    if (this.linking?.text === text) this.linking = null;
+    this.note = link.page ? 'Added. Not the right sound? Remove it, then right-click “Download MP3” on that page, copy that link and paste it here.' : 'Added.';
+    const { clip, ...kept } = k;
+    try { await store('readwrite', (s) => { s.put(kept); }); } catch { this.note = 'This browser couldn’t keep the link, so it will be gone when you close the game.'; }
+    this.changed();
+    this.play(clip);
   }
   async remove(id) {
     this.all = this.all.filter((k) => k.id !== id); this.note = '';
@@ -93,7 +146,9 @@ export class Memes {
   /** Something happened in the match. The clip it plays, or null. */
   event(e, score) {
     if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return null; // the slide has a sound of its own
-    const moment = momentOf(e, score), list = this.of(moment).filter((k) => k.clip);
+    const moment = momentOf(e, score), works = (k) => k.moment === moment && k.clip && !k.clip.tag?.error;
+    let list = this.all.filter(works);
+    if (!list.length) list = this.built.filter(works); // also when your link is dead
     if (!list.length) return null;
     const { clip } = list[Math.floor(Math.random() * list.length)];
     this.play(clip);
@@ -101,7 +156,7 @@ export class Memes {
   }
 }
 
-const plain = (s) => s.replace(/[<>&"]/g, ' ');
+const plain = (s) => s.replace(/[<>&"]/g, ' '), quoted = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 export function memesList(el, memes) {
-  el.innerHTML = Object.entries(MOMENTS).map(([k, name]) => `<li data-meme="${k}"><span>${name}</span><button class="secondary" data-meme-add="${k}" aria-label="Add a sound: ${name}">Add</button>${memes.of(k).map((m) => `<div><i>${plain(m.name)}</i><button class="secondary" data-meme-play="${m.id}">Play</button>${m.built ? '' : `<button class="secondary" data-meme-drop="${m.id}">Remove</button>`}</div>`).join('')}</li>`).join('');
+  el.innerHTML = Object.entries(MOMENTS).map(([k, name]) => `<li data-meme="${k}"><span>${name}</span><button class="secondary" data-meme-add="${k}" aria-label="Add a sound file: ${name}">File</button><button class="secondary" data-meme-link="${k}" aria-label="Add a link to a sound: ${name}">Link</button>${memes.linking?.moment === k ? `<div><input id="meme-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link to a sound" aria-label="Link to a sound: ${name}" value="${quoted(memes.linking.text)}"><button class="secondary" data-meme-use="${k}">Add</button></div>` : ''}${memes.of(k).map((m) => `<div><i>${plain(m.name)}</i><button class="secondary" data-meme-play="${m.id}">Play</button>${m.built ? '' : `<button class="secondary" data-meme-drop="${m.id}">Remove</button>`}</div>`).join('')}</li>`).join('');
 }

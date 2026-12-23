@@ -392,7 +392,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   makeViews();
   controller = new HumanController(match, input, settings);
   controller.auto = !lesson && settings.autoPlay === 'on';
-  controller.onMove = (type) => joke({ type }); // charge, release and slide: once each, however long you hold it
+  controller.onMove = (type, kick) => joke({ type, kick }); // charge, release and slide: once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
@@ -1035,10 +1035,19 @@ function initMenu() {
   let moment = null;
   drawMemes(); showMemes();
   $('memes').addEventListener('click', (e) => {
-    const { memeAdd, memePlay, memeDrop } = e.target.dataset;
+    const { memeAdd, memePlay, memeDrop, memeLink, memeUse } = e.target.dataset;
     if (memeAdd) { moment = memeAdd; $('memes-file').click(); }
     if (memePlay) memes.listen(memePlay);
     if (memeDrop) memes.remove(Number(memeDrop));
+    if (memeLink) { memes.linking = memes.linking?.moment === memeLink ? null : { moment: memeLink, text: '' }; memes.note = ''; drawMemes(); $('meme-link')?.focus(); }
+    if (memeUse) memes.addLink(memeUse, $('meme-link').value);
+  });
+  $('memes').addEventListener('input', (e) => { if (e.target.id === 'meme-link') memes.linking.text = e.target.value; });
+  $('memes').addEventListener('keydown', (e) => {
+    if (e.target.id !== 'meme-link') return;
+    e.stopPropagation(); // you are typing, not playing
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') memes.addLink(memes.linking.moment, e.target.value);
+    if (e.code === 'Escape') { memes.linking = null; drawMemes(); }
   });
   $('memes-file').addEventListener('change', (e) => { memes.add(moment, [...e.target.files]); e.target.value = ''; });
   $('songs-next').addEventListener('click', () => playlist.next());

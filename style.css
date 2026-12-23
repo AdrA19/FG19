@@ -603,6 +603,7 @@ body:not(.memes) #memes { display: none; }
 #memes-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; } #memes-list li + li { border-top: 1px solid var(--light-gray); }
 #memes-list span, #memes-list i { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
 #memes-list div { display: flex; align-items: center; gap: 6px; flex: 0 0 100%; padding-left: 14px; color: var(--text-3); font-size: 15px; }
+#meme-link { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--light-gray); border-radius: 8px; background: var(--white); color: var(--slate); font: 400 15px var(--font); }
 #memes-list button { width: auto; margin: 0; padding: 6px 12px; font-size: 14px; }
 
 /* Clubs */
