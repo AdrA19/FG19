@@ -626,3 +626,5 @@ body:not(.memes) #memes { display: none; }
 @media (max-width: 760px) { .club-look { position: static; } .club-resets { flex-wrap: wrap; } }
 #replay button[aria-pressed=true] { background: var(--orange); color: var(--light); }
 .tactics-form select { width: 250px; max-width: 100%; }
+#result-prize:empty { display: none; }
+#result-prize > h3 { margin: 6px 0 12px; font-size: 19px; text-align: center; color: var(--orange); }

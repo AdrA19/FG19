@@ -1,4 +1,6 @@
 // Cage football and practice mode.
+import { CLUBS } from '../src/sim/teams.js';
+import { beatTheBest, cleanStars, notYet } from '../src/sim/stars.js';
 import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
 import { HALF_L, HALF_W, GOAL_W, CAGE_H, FK_DIST, setArena } from '../src/sim/constants.js';
@@ -142,6 +144,17 @@ for (const arena of ['full', 'cage']) {
   check(m.keeperWithBall === gk, `${arena}: the keeper should still have it`);
   check(Math.min(...at) > FK_DIST - 0.3, `${arena}: an opponent stayed too close to the keeper`);
   check(step * 120 < 9, `${arena}: an opponent was thrown out instead of walking`);
+}
+
+// Beating World class with its World class keeper earns a player who is 99 at everything.
+{
+  const stars = [3, 16], won = (opts, a, b) => { const m = new Match({ humanTeam: 0, seed: 2, difficulty: 'world', keeper: 'world', stars, ...opts }); m.teams[0].score = a; m.teams[1].score = b; return m; };
+  const m = won({}, 2, 1), all = [...m.teams[0].players, ...m.teams[0].bench], is = (p) => Object.values(p.attrs).every((v) => v === 0.99);
+  check(all.filter(is).map((p) => p.squad).join() === '3,16', 'the two stars, one of them on the bench');
+  check(![...m.teams[1].players, ...m.teams[1].bench].some(is), 'none for the others');
+  check(beatTheBest(m) && !beatTheBest(won({}, 1, 1)) && !beatTheBest(won({ keeper: 'pro' }, 2, 0)) && !beatTheBest(won({ difficulty: 'pro' }, 2, 0)) && !beatTheBest(won({ practice: 'keeper' }, 2, 0)), 'only for a win, with both on World class');
+  check(notYet(m.teams[0], stars).length === all.length - 2, 'never the same one twice');
+  check(JSON.stringify(cleanStars({ 0: [3, 3, 'x', -1], 9999: [1], a: 2 }, CLUBS)) === '{"0":[3]}', 'only real stars are read back');
 }
 
 setArena('full');

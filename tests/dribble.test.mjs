@@ -230,4 +230,27 @@ for (const sprinting of [false, true]) {
   console.log('longest an opponent keeps the ball', longest.toFixed(1));
   if (longest > 4.5) fail('an opponent runs around with the ball');
 }
+
+// The computer goes for your ankles too: often if you run right at them, seldom if you stand your ground.
+{
+  const meet = (rush) => {
+    let tried = 0, down = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const m = new Match({ humanTeam: 0, seed, difficulty: 'world', playerLock: true }), h = m.human, foe = m.teams[1].players[9], d = m.teams[1].attackDir;
+      m.state = 'play'; m.restart = null; let at = false, fell = false;
+      foe.pos.set(0, 0, 0); foe.vel.set(d * 5, 0, 0); foe.yaw = d > 0 ? 0 : Math.PI; h.pos.set(d * 7, 0, 0.5); m.ball.reset(d * 0.5, 0); m.ball.owner = foe;
+      for (let i = 0; i < 300 && !fell && m.ball.owner === foe; i++) {
+        for (const p of m.players) if (p !== h && p !== foe) { p.pos.set(-d * 45, 0, p.index * 3 - 30 + p.team); p.vel.set(0, 0, 0); }
+        const x = foe.pos.x - h.pos.x, z = foe.pos.z - h.pos.z, l = Math.hypot(x, z) || 1;
+        h.input.move.set(rush ? x / l : 0, 0, rush ? z / l : 0); h.input.sprint = rush; h.input.faceYaw = Math.atan2(z, x);
+        m.update(1 / 120); at ||= !!foe.ai.trick; fell = m.drainEvents().some((e) => e.type === 'ankles' && e.player === h);
+      }
+      tried += at; down += fell;
+    }
+    return { tried, down };
+  };
+  const rush = meet(true), stand = meet(false);
+  console.log('they go for your ankles:', JSON.stringify({ rush, stand }));
+  if (rush.tried < 25 || rush.down < 12 || rush.down > 30 || stand.down > rush.down / 2) fail('the computer’s tricks are off');
+}
 process.exit(ok ? 0 : 1);

@@ -4,7 +4,7 @@ import { hear } from './chants.js';
 
 export const MOMENTS = {
   charge: 'Hard kick: charging', release: 'Hard kick: letting go', chargelow: 'Low kick: charging', releaselow: 'Low kick: letting go', chargeloft: 'Lofted kick: charging', releaseloft: 'Lofted kick: letting go',
-  tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
+  tackle: 'You win a standing tackle', slide: 'Your slide tackle lands', tackled: 'You get tackled', slid: 'You get slide tackled',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
@@ -28,15 +28,15 @@ export function momentOf(e, score = [0, 0]) {
     case 'goal': return e.own ? 'owngoal' : e.team === 0 ? 'goal' : 'conceded';
     case 'miss': return mine(e.player) ? 'miss' : 'theirmiss';
     case 'save': return mine(e.player) ? 'save' : 'saved';
-    case 'tackle': return !e.from || e.from.team === e.player.team ? null : e.by && mine(e.player) ? 'tackle' : e.off && mine(e.from) ? (e.slide ? 'slid' : 'tackled') : null;
-    case 'slid': return e.off && mine(e.from) ? 'slid' : null; // got you, not the ball
+    case 'tackle': return !e.from || e.from.team === e.player.team ? null : e.by && mine(e.player) ? (e.slide ? 'slide' : 'tackle') : e.off && mine(e.from) ? (e.slide ? 'slid' : 'tackled') : null;
+    case 'slid': return e.off && mine(e.from) ? 'slid' : e.by && mine(e.player) ? 'slide' : null; // the player, not the ball
     case 'ankles': return mine(e.by) ? 'ankles' : 'broken';
     case 'restart': return e.kind === 'freekick' ? 'foul' : e.kind === 'penalty' ? 'penalty' : null;
     case 'card': return e.color === 'red' ? 'red' : 'yellow';
     case 'toast': return e.text === 'HALF TIME' ? 'halftime' : null;
     case 'fulltime': return score[0] > score[1] ? 'win' : score[0] < score[1] ? 'loss' : 'draw';
     case 'charge': case 'release': return e.type + ({ pass: 'low', lob: 'loft' }[e.kick] ?? '');
-    case 'slide': case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
+    case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
     default: return null;
   }
 }
@@ -148,7 +148,6 @@ export class Memes {
   listen(id) { const k = [...this.all, ...this.built].find((q) => String(q.id) === id); if (k?.clip) this.play(k.clip); }
   /** Something happened in the match. The clip it plays, or null. */
   event(e, score) {
-    if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return null; // the slide has a sound of its own
     const moment = momentOf(e, score), works = (k) => k.moment === moment && k.clip && !k.clip.tag?.error;
     let list = this.all.filter(works);
     if (!list.length) list = this.built.filter(works); // also when your link is dead

@@ -1,6 +1,6 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE, TRIP_TIME, DIVE_TIME } from './player.js';
+import { Player, ROLE, TRIP_TIME, DIVE_TIME, fullStamina } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
@@ -10,14 +10,15 @@ import {
 import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
 import { makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
+import { starAttrs } from './stars.js';
 import { injure, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
-  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.6 },
-  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.69 },
-  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.78 },
-  world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.92 },
+  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.6, tricks: 0.2 },
+  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.69, tricks: 0.35 },
+  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.78, tricks: 0.55 },
+  world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.92, tricks: 0.8 },
 };
 
 const FLICK = 4.5; // m/s upwards: about waist high, a second in the air
@@ -116,6 +117,7 @@ export class Match {
       const known = team.club?.id ?? -1;
       const names = known < 0 ? null : squadNames(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
+      const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
         if (picked && !picked.includes(i)) return;
@@ -123,12 +125,14 @@ export class Match {
         if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
         const number = (this.cage ? CAGE_NUMBERS : SHIRT_NUMBERS)[i];
         const name = names ? names[SHIRT_NUMBERS.indexOf(number)] : makeName(this.rng);
-        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs, squad: SHIRT_NUMBERS.indexOf(number), pos: positionName({ role: slot.role, home: slot }, this.cage) });
+        const at = SHIRT_NUMBERS.indexOf(number);
+        const p = new Player({ team: team.id, index: i, role: slot.role, number, home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
         if (!this.opts.practice) p.tire = 0.3 / (2 * this.opts.halfSeconds);
         team.players.push(p);
         this.players.push(p);
       });
       if (!picked) team.bench = makeBench(this, team, quality, names, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
+      for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);
     }
@@ -721,9 +725,13 @@ export class Match {
     // In front of them, where they were heading: the one most in the way first. Never someone behind.
     const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
     for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
-      if (!this.canFall(q) || q.pos.distXZ(p.pos) > 2.7 || this.inView(p, q) < 0.15) continue;
+      const you = q.isHuman, d = q.pos.distXZ(p.pos);
+      const lunged = you && this.time - (q.lungedAt ?? -9) < 0.6 && q.trip <= 0 && q.slide <= 0 && q.onGround;
+      if (!(lunged || this.canFall(q)) || d > (you ? 3.2 : 2.7) || this.inView(p, q) < (you ? -0.5 : 0.15)) continue;
+      // You: standing off keeps you up; running right at them, or a tackle that missed, does not.
+      const rush = you ? clamp(-(q.vel.x * (q.pos.x - p.pos.x) + q.vel.z * (q.pos.z - p.pos.z)) / (d || 1) / 6, 0, 1) * 0.35 + (lunged ? 0.3 : 0) - 0.1 : 0;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      if (this.rng() > clamp(0.1 + (angle - 0.7) * 0.25 + better(p, q) + wrong * 0.3, 0, 0.75)) continue;
+      if (this.rng() > clamp(0.1 + (angle - 0.7) * 0.25 + better(p, q) + wrong * 0.3 + rush, 0, 0.75)) continue;
       this.breakAnkles(q, p);
       return;
     }
@@ -744,7 +752,7 @@ export class Match {
       p.feint = { until: this.time + 0.25, x: w.x / l, z: w.z / l, speed: l, luck: (0.5 - this.rng()) * 0.2 }; // a moment to finish the turn
     }
     const c = p.feint, sharp = clamp((turned(c.x, c.z) - Math.PI / 6) / (Math.PI / 4), 0, 1), pace = clamp((c.speed - 1.8) / 4, 0, 1);
-    let best = null, most = 0.62 - c.luck;
+    let best = null, most = 0.67 - c.luck;
     for (const q of this.opponents(p.team)) {
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > 4 || dx * c.x + dz * c.z < 0.5 * d || this.inView(p, q) < -0.1) continue; // in your way, never behind you
@@ -1191,7 +1199,7 @@ export class Match {
         if (off(q.pos) < 0.42 && q.stun <= 0) {
           p.ai.slideFouled = true;
           q.stun = 1.1 * q.getUp;
-          this.emit('slid', { player: p, from: q, off: this.people.includes(q) });
+          this.emit('slid', { player: p, from: q, by: this.people.includes(p), off: this.people.includes(q) });
           this.foul(p, q, { slide: true, hadBall: b.owner === q });
           return;
         }

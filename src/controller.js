@@ -451,8 +451,6 @@ export class HumanController {
     const lead = b.pos.clone().addScaled(b.owner ? b.owner.vel : b.vel, 0.25);
     const yaw = Math.atan2(lead.z - h.pos.z, lead.x - h.pos.x);
     if (h.slide <= 0 && h.pos.distXZ(b.pos) < 5 && Math.abs(angleDiff(h.yaw, yaw)) < 1.2) h.yaw = yaw;
-    const down = this.m.slideTackle(h);
-    if (down) this.onMove?.('slide');
-    return down;
+    return this.m.slideTackle(h);
   }
 }

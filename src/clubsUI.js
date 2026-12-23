@@ -1,11 +1,11 @@
 // The Clubs page: rename a club, change its colours, or give it a logo and kits from files.
-import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER } from './sim/teams.js';
+import { mainColour, secondColour, CLUBS, LEAGUES, LEAGUE_ORDER, SQUAD_NUMBERS, squadNames } from './sim/teams.js';
 import { crest } from './crest.js';
 import { LONGEST } from './chants.js';
 import { COLOURS, FILES, KITS, PATTERNS, TEAM } from './customs.js';
 
 /** picture: what the club wears now, as HTML. sure: the next click resets every club. */
-export function clubsScreen(el, { id, customs, chants, picture, sure }) {
+export function clubsScreen(el, { id, customs, chants, stars, picture, sure }) {
   const songs = chants.of(id), changed = (k) => customs.isEdited(k) || chants.of(k).length > 0;
   const c = CLUBS[id], own = customs.has(id, 'home');
   const colour = (k) => `<div class="row"><label for="cl-${k}">${COLOURS[k]}</label><input type="color" id="cl-${k}" data-edit="${k}" value="${c[k]}"></div>`;
@@ -16,6 +16,8 @@ export function clubsScreen(el, { id, customs, chants, picture, sure }) {
       <div class="row"><label for="cl-club">Club</label><span class="pick"><i>${crest(id)}</i><select id="cl-club">${LEAGUE_ORDER.map((i) => `<optgroup label="${LEAGUES[i].name}">${LEAGUES[i].clubs.map((k) => `<option value="${k}"${k === id ? ' selected' : ''}>${CLUBS[k].name}${changed(k) ? ' (changed)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></span></div>
       <div class="row"><label for="cl-name">Name</label><input id="cl-name" data-edit="name" maxlength="22" autocomplete="off" spellcheck="false" value="${c.name}"></div>
       <div class="row"><label for="cl-short">Short name</label><input id="cl-short" data-edit="short" maxlength="3" autocomplete="off" spellcheck="false" value="${c.short}"></div>
+      <h3>99 players</h3>
+      <p class="note">${stars.length ? `99 at everything: <b>${stars.map((n) => `${SQUAD_NUMBERS[n]} ${squadNames(id)[n]}`).join(', ')}</b>. ` : ''}Win a match with ${c.name} with the opponent level and keeper both on World class, and a random player${stars.length ? ' more' : ''} becomes 99 at everything. Not online, in practice or on Auto play.</p>
       <h3>Team colours</h3>
       ${[['main', mainColour], ['accent', secondColour]].map(([k, now]) => `<div class="row"><label for="cl-${k}">${TEAM[k]}</label><span class="file-buttons">${c[k] ? `<button class="secondary" data-same="${k}">Same as the kit</button>` : ''}<input type="color" id="cl-${k}" data-edit="${k}" value="${now(c)}"></span></div>`).join('')}
       <p class="note">For the badge, the scoreboard, the stadium, the fans and the outline of the numbers above your players. The kit keeps its own colours, further down.</p>

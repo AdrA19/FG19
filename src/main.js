@@ -31,7 +31,8 @@ import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { crest } from './crest.js';
 import { Online } from './net/online.js';
 import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
-import { statRow } from './cards.js';
+import { statRow, bigCard } from './cards.js';
+import { beatTheBest, cleanStars, notYet, starAttrs } from './sim/stars.js';
 import { Portraits } from './render/portraits.js';
 import { Customs } from './customs.js';
 import { Chants, hear } from './chants.js';
@@ -64,6 +65,8 @@ if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
 settings.cageTactics = Object.assign(defaultTactics(), settings.cageTactics || structuredClone(settings.tactics)); // there used to be one plan for both
+settings.stars = cleanStars(settings.stars, CLUBS); // your players who are 99 at everything, by club
+const starsOf = (club) => settings.stars[club] || [];
 /** Your game plan for 11v11, or the one for the cage. */
 const planFor = (cage) => (cage ? settings.cageTactics : settings.tactics);
 settings.online = { arena: 'full', together: false, half: 240, var: true, injuries: true, difficulty: 'pro', keeper: 'pro', ...settings.online };
@@ -309,7 +312,7 @@ const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').tex
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
 const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
-  if (clip) replay?.heard(clip); // in the replay too, and so in what you record of it
+  if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
 const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
@@ -376,7 +379,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   clearViews(); demo = null;
   setVenue();
   const opts = {
-    arena: arenaFor(), golden: cupGame, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
+    arena: arenaFor(), golden: cupGame, stars: duel ? [] : starsOf(me.id), practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
     ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
@@ -386,13 +389,14 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
     Object.assign(opts, { position: settings.position, arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
   }
+  prize = null;
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
   running = true; syncCage();
   world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
   controller.auto = !lesson && settings.autoPlay === 'on';
-  controller.onMove = (type, kick) => joke({ type, kick }); // charge, release and slide: once each, however long you hold it
+  controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
@@ -650,7 +654,7 @@ function drawScreen(screen) { ({ home: drawHome, league: drawLeague, cup: drawCu
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
-  clubsScreen($('clubs-body'), { id: clubAt, customs, chants, picture: portraits.wardrobe(CLUBS[clubAt], blocky()), sure: performance.now() - sureAt < 5000 });
+  clubsScreen($('clubs-body'), { id: clubAt, customs, chants, stars: starsOf(clubAt), picture: portraits.wardrobe(CLUBS[clubAt], blocky()), sure: performance.now() - sureAt < 5000 });
   if (at?.startsWith('cl-')) $(at)?.focus();
 }
 /** The clubs' names, crests and all where you pick one. */
@@ -762,6 +766,16 @@ const mine = () => ({ name: settings.profile.name, record: settings.profile.reco
 const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
 /** Full time against a friend: it goes on your profile. */
+/** You beat a World class side and its World class keeper yourself: a random player of yours is 99 at everything from now on. */
+let prize = null;
+function winPrize() {
+  if (duel || controller.auto || !beatTheBest(match)) return;
+  const club = match.teams[0].club.id, left = notYet(match.teams[0], starsOf(club));
+  if (!left.length) return; // all of them already
+  const p = left[Math.floor(Math.random() * left.length)];
+  settings.stars[club] = [...starsOf(club), p.squad]; saveSettings();
+  prize = { name: p.name, number: p.number, squad: p.squad, natural: p.natural, attrs: starAttrs() };
+}
 function recordFriendly() {
   const [a, b] = match.teams.map((t) => t.score), { record, goals } = settings.profile;
   record[a > b ? 0 : a === b ? 1 : 2]++;
@@ -1061,7 +1075,7 @@ function drawPositions() {
   const club = running ? match.teams[0].club : CLUBS[settings.home] || CLUBS[0];
   const players = running ? match.teams[0].players : lineUp(planFor(cage), club, cage);
   const mine = playerAt(players, settings.position, cage, settings.spot);
-  if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage), club));
+  if (mine) drawStats($('position-stats'), mine.attrs || (starsOf(club.id).includes(mine.squad) ? starAttrs() : null) || typicalAttrs(positionName(mine, cage), club));
   renderChoice($('positions'), players, {
     mine, cage, club, face: faceOf(club),
     onPick: (p, at) => {
@@ -1142,6 +1156,7 @@ function handleEvents() {
         audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
         if (leagueGame) recordLeague();
         if (cupGame) recordCup();
+        winPrize();
         if (live() && !duel.together) recordFriendly();
         const m = match;
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
@@ -1229,6 +1244,7 @@ function showResult() {
   $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}${line(e)}</li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
+  $('result-prize').innerHTML = !prize ? '' : `<h3>You beat World class: ${prize.name} is now 99 at everything!</h3><div class="bigcard">${bigCard(prize, { at: prize.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div>`;
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : finished(league)
     ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;

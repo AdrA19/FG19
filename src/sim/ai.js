@@ -168,6 +168,43 @@ function shotTarget(m, team, p) {
   return new V3(gx, y, z);
 }
 
+/**
+ * Going for your ankles: straight at you, then a hard cut to the side you are
+ * not running to. True while they are at it. Only against people.
+ */
+function trick(m, team, p, dt) {
+  const { ai } = p;
+  if (!ai.trick) {
+    if (m.time < (ai.nextTrick ?? 0) || p.breath < 0.15 || p.vel.lenXZ() < 1.5) return false;
+    for (const q of m.opponents(team.id)) {
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (!q.isHuman || d < 2.4 || d > 7 || dx * team.attackDir < -0.2 * d || m.inView(p, q) < 0.4 || !m.canFall(q)) continue;
+      ai.nextTrick = m.time + 1.5 + m.rng();
+      if (m.rng() < m.diff.tricks) ai.trick = { q, time: 0, out: null };
+      break;
+    }
+    if (!ai.trick) return false;
+  }
+  const t = ai.trick, dx = t.q.pos.x - p.pos.x, dz = t.q.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+  t.time += dt;
+  if (!t.out) {
+    if (t.time > 1.3 || d > 8 || !m.canFall(t.q)) { ai.trick = null; return false; }
+    const closing = (p.vel.x - t.q.vel.x) * ux + (p.vel.z - t.q.vel.z) * uz;
+    if (d > 1.5 + Math.max(0, closing) * 0.2) { p.input.move.set(ux, 0, uz); p.input.sprint = true; p.input.closeControl = false; p.input.faceYaw = null; return true; }
+    const across = t.q.vel.z * ux - t.q.vel.x * uz; // which way you are running, seen from them
+    let side = Math.abs(across) > 0.8 ? -Math.sign(across) : Math.sign(-p.pos.z * ux) || 1; // else to where there is more pitch
+    if (Math.abs(p.pos.z + side * ux * 4) > HALF_W - 1) side = -side;
+    t.time = 0; t.out = { ux, uz, side };
+  }
+  const o = t.out, turn = t.time < 0.35 ? 1.45 : 0.7; // out, then on past you
+  if (t.time > 0.75) { ai.trick = null; ai.nextTrick = m.time + 2; ai.decide = 0; return false; }
+  const c = Math.cos(turn), s = Math.sin(turn) * o.side;
+  p.input.move.set(o.ux * c - o.uz * s, 0, o.uz * c + o.ux * s);
+  ai.target.copy(p.input.move);
+  p.input.sprint = true; p.input.closeControl = true; p.input.faceYaw = null;
+  return true;
+}
+
 function carrierThink(m, team, p, dt) {
   const dir = team.attackDir;
   const gx = dir * HALF_L;
@@ -175,7 +212,8 @@ function carrierThink(m, team, p, dt) {
   const pressure = nearestOpp(m, p);
   const ai = p.ai;
 
-  if (m.carrier !== p) { m.carrier = p; ai.since = m.time; ai.decide = Math.max(ai.decide || 0, m.diff.decide * (1 + m.rng())); } // a touch to settle, and a look up
+  if (m.carrier !== p) { m.carrier = p; ai.trick = null; ai.since = m.time; ai.decide = Math.max(ai.decide || 0, m.diff.decide * (1 + m.rng())); } // a touch to settle, and a look up
+  if (trick(m, team, p, dt)) return;
   ai.decide -= dt * (pressure.d < 2.5 ? 1.6 : 1); // someone is on them: be quick about it
   if (ai.decide <= 0) {
     ai.decide = m.diff.decide * (0.7 + m.rng() * 0.6);

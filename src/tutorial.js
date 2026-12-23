@@ -81,6 +81,8 @@ function chapters({ touch, solo, fps }) {
       read('Cards', 'Bad tackles get a yellow, very bad ones a red. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show on the player card.'),
       read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. Change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
       read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.'),
+      read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
+      read('99 players', 'Win a match with the opponent level and keeper both on World class, and a random player of your club becomes 99 at everything, for good. Clubs shows who you have.'),
       read('Goalkeepers', 'The computer plays your keeper. How good theirs is has a setting of its own, next to the difficulty. You can even dribble round them or break their ankles.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
