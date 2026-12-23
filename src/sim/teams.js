@@ -131,37 +131,37 @@ export function squadNames(clubIndex) {
   return [...names.values()];
 }
 
-// What each position is good at (0..1), before the club's level and a little
-// luck. Midfielders do a bit of everything; the rest are specialists.
-const wide = { back: [0.84, 0.52, 0.74, 0.68, 0.82], mid: [0.85, 0.74, 0.82, 0.84, 0.64], wing: [0.92, 0.8, 0.77, 0.89, 0.42] };
-const SKILLS = { //  pace, shot, pass, dribble, defend
-  GK: [0.6, 0.4, 0.6, 0.4, 0.4],
-  CB: [0.68, 0.42, 0.68, 0.55, 0.92], LB: wide.back, RB: wide.back,
-  CDM: [0.74, 0.62, 0.82, 0.74, 0.85], CM: [0.78, 0.76, 0.84, 0.8, 0.74], CAM: [0.8, 0.82, 0.9, 0.87, 0.52],
+// What each position is good at, for a typical player at a club rated 80. The
+// best position at something has 99; the rest follow in order.
+const KEYS = ['pace', 'shot', 'pass', 'curl', 'dribble', 'control', 'defend', 'stamina'];
+const wide = { back: [84, 62, 84, 84, 78, 84, 91, 96], mid: [91, 88, 92, 91, 93, 93, 70, 95], wing: [99, 92, 88, 99, 99, 96, 46, 90] };
+const SKILLS = {
+  GK: [62, 45, 64, 42, 42, 50, 42, 65],
+  CB: [78, 62, 80, 52, 62, 72, 99, 84], LB: wide.back, RB: wide.back,
+  CDM: [85, 76, 91, 74, 82, 86, 94, 96], CM: [88, 86, 96, 87, 88, 95, 82, 99], CAM: [92, 95, 99, 97, 96, 99, 58, 88],
   LM: wide.mid, RM: wide.mid, LW: wide.wing, RW: wide.wing,
-  ST: [0.86, 0.92, 0.7, 0.82, 0.38],
+  ST: [96, 99, 78, 92, 92, 90, 41, 86],
 };
-// How long their legs last.
-const STAMINA = { GK: 0.6, CB: 0.76, LB: 0.88, RB: 0.88, CDM: 0.88, CM: 0.9, CAM: 0.8, LM: 0.87, RM: 0.87, LW: 0.82, RW: 0.82, ST: 0.78 };
-// How well the ball stays with them: through sharp turns, on the first touch and in a tackle.
-const CONTROL = { GK: 0.45, CB: 0.62, LB: 0.71, RB: 0.71, CDM: 0.77, CM: 0.85, CAM: 0.92, LM: 0.84, RM: 0.84, LW: 0.87, RW: 0.87, ST: 0.81 };
-// How much they can bend a kick.
-const CURL = { GK: 0.4, CB: 0.46, LB: 0.76, RB: 0.76, CDM: 0.68, CM: 0.79, CAM: 0.9, LM: 0.84, RM: 0.84, LW: 0.88, RW: 0.88, ST: 0.8 };
-export function makeAttrs(position, rng, quality = 0.8) {
-  const j = (v) => Math.max(0.3, Math.min(0.99, v * quality / 0.8 + (rng() - 0.5) * 0.12));
-  const [pace, shot, pass, dribble, defend] = SKILLS[position].map(j);
-  const luck = (pace * 7919 + defend * 6007) % 1; // from the others, not the dice
-  const stamina = Math.max(0.3, Math.min(0.99, STAMINA[position] * quality / 0.8 + (luck - 0.5) * 0.12));
-  const control = Math.max(0.3, Math.min(0.99, CONTROL[position] * quality / 0.8 + ((shot * 7919 + pass * 6007) % 1 - 0.5) * 0.12));
-  const curl = Math.max(0.3, Math.min(0.99, CURL[position] * quality / 0.8 + ((dribble * 7919 + pass * 6007) % 1 - 0.5) * 0.12));
-  return { pace, shot, pass, curl, dribble, control, defend, stamina, keeper: position === 'GK' ? j(0.85) : 0.1 };
+const BASE = 0.82; // the `quality` those numbers are for
+/** quality: the club's level. Above BASE there is less and less to gain, so that the positions stay as different as they are. */
+export function makeAttrs(position, rng, quality = BASE) {
+  const level = (v) => Math.min((v * quality) / BASE, quality > BASE ? v + (0.99 - v) * Math.min(1, 4.5 * (quality - BASE)) : 1);
+  const make = (v, luck) => Math.max(0.3, Math.min(0.99, level(v) + (luck - 0.5) * 0.12));
+  const base = Object.fromEntries(KEYS.map((k, i) => [k, SKILLS[position][i] / 100])), a = {};
+  for (const k of ['pace', 'shot', 'pass', 'dribble', 'defend']) a[k] = make(base[k], rng());
+  // The luck of these comes from the others, not the dice.
+  a.stamina = make(base.stamina, (a.pace * 7919 + a.defend * 6007) % 1);
+  a.control = make(base.control, (a.shot * 7919 + a.pass * 6007) % 1);
+  a.curl = make(base.curl, (a.dribble * 7919 + a.pass * 6007) % 1);
+  a.keeper = position === 'GK' ? make(0.99, rng()) : 0.1;
+  return a;
 }
 /** One number for how good someone is in a position, 0..1: what matters there counts most. */
 export function overall(attrs, position) {
   if (position === 'GK') return attrs.keeper;
   let sum = 0, all = 0;
-  [attrs.pace, attrs.shot, attrs.pass, attrs.dribble, attrs.defend].forEach((v, i) => { const w = SKILLS[position][i] ** 4; sum += v * w; all += w; });
-  return sum / all;
+  for (const k of ['pace', 'shot', 'pass', 'dribble', 'defend']) { const w = SKILLS[position][KEYS.indexOf(k)] ** 4; sum += attrs[k] * w; all += w; }
+  return (sum / all) ** 1.5; // spread out: most are near the top at what their position is about
 }
 /** A club's overall as you would play with them, like the number on a player's card: the average of its first eleven. */
 export function teamOverall(club) {
@@ -169,4 +169,4 @@ export function teamOverall(club) {
   return Math.round(eleven.reduce((sum, at) => sum + overall(makeAttrs(at, () => 0.5, quality), at), 0) / eleven.length * 100);
 }
 /** The typical player in a position, for the settings screen. */
-export const typicalAttrs = (position) => makeAttrs(position, () => 0.5);
+export const typicalAttrs = (position) => Object.fromEntries([...KEYS.map((k, i) => [k, SKILLS[position][i] / 100]), ['keeper', position === 'GK' ? 0.99 : 0.1]]);

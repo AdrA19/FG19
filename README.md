@@ -40,7 +40,7 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 
 While you hold a kick, an orange line shows where the ball will go (struck cleanly; hard shots can stray a little). Press either of the other two buttons to cancel it.
 
-**Every position has its strengths** (pace, shot, pass, curl, dribble, control, defend and stamina, shown on the player card; curl is how much a curved kick bends; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills): centre-backs win tackles but shoot poorly, central midfielders are solid at everything, wingers are quick dribblers, strikers finish best and defend worst. Better clubs have better numbers.
+**Every position has its strengths** (pace, shot, pass, curl, dribble, control, defend and stamina, shown on the player card; curl is how much a curved kick bends; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is and how fast it refills). The best position at something has 99: wingers at pace, dribble and curl, strikers at shot, attacking midfielders at pass and control, centre-backs at defend, central midfielders at stamina. Better clubs have better numbers.
 
 **Your own clubs:** the *Clubs* page changes any club's name, short name, logo, colours and pattern, or gives it home, away and goalkeeper kits from files (the flat 512 x 512 kit sheets of Dream League Soccer, old or new layout); drag them onto the page or pick them. Reset one club or all of them there. It all stays in your browser, and a friend you play online sees your club the way you made it.
 
