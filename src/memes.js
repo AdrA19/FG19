@@ -10,7 +10,7 @@ export const MOMENTS = {
   halftime: 'Half time', win: 'You win', draw: 'Draw', loss: 'You lose',
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
-const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], ankles: ['ankles', 'Faaah'], broken: ['ankles', 'Faaah'] };
+const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
