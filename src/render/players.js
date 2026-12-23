@@ -10,9 +10,9 @@ import { positionName } from '../sim/tactics.js';
 import { ARENA } from '../sim/constants.js';
 
 const LIGHT = '#e6b592', TAN = '#bb805a', BROWN = '#89583d';
-const SKIN_MIX = [...Array(14).fill(LIGHT), ...Array(5).fill(TAN), BROWN]; // 70%, 25% and 5% of the players
+const SKIN_MIX = [...Array(3).fill(LIGHT), ...Array(5).fill(TAN), ...Array(2).fill(BROWN)]; // 30%, 50% and 20% of the players
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
-const STYLES = HAIR_STYLES.filter((s) => !s.dreads), DARK_STYLES = [...HAIR_STYLES, ...HAIR_STYLES.filter((s) => s.dreads)]; // only black players have dreads, and one in three of them does
+const STYLES = HAIR_STYLES.filter((s) => !s.dreads), DARK_STYLES = HAIR_STYLES.filter((s) => s.dreads); // black players always have dreads, nobody else does
 const DARK_SKIN = BROWN, DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
