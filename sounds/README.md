@@ -25,6 +25,7 @@ Clips for *Meme sounds*, from myinstants.com, where anyone can upload; their lic
 - `charge.mp3`: https://www.myinstants.com/en/instant/reload-gun-sound-21869/
 - `release.mp3`: https://www.myinstants.com/en/instant/pump-shotgun-fortnite-loud-10601/
 - `goal.mp3`: https://www.myinstants.com/en/instant/faaah-63455/
-- `tackle.mp3`: https://www.myinstants.com/en/instant/death-sound-fortnite-13941/
+- `slide.mp3`: https://www.myinstants.com/en/instant/death-sound-fortnite-13941/
+- `tackle.mp3`: https://www.myinstants.com/en/instant/punch-sound-86161/
 - `ankles.mp3`: https://www.myinstants.com/en/instant/bone-crack-23901/
 - `miss.mp3`: https://www.myinstants.com/en/instant/bark-fart-38489/
