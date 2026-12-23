@@ -11,8 +11,8 @@ export const MOMENTS = {
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
 const BUILT_IN = {
-  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
-  conceded: ['conceded', 'Bruh'], owngoal: ['owngoal', 'SpongeBob fail'], theirmiss: ['theirmiss', 'Ha-ha!'], save: ['save', 'Nope'], saved: ['saved', 'Oh no no no'], post: ['post', 'Metal pipe'], foul: ['foul', 'Oof'], penalty: ['penalty', 'Dun dun dun'], yellow: ['yellow', 'Windows error'], red: ['red', 'Vine boom'], injury: ['injury', 'Minecraft hurt'], var: ['var', 'Emergency meeting'], disallowed: ['disallowed', 'Wrong buzzer'], halftime: ['halftime', 'Air horn'], win: ['win', 'Mission passed'], draw: ['draw', 'Crickets'], loss: ['loss', 'Wasted'],
+  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark and fart'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
+  conceded: ['conceded', 'Bruh'], owngoal: ['owngoal', 'SpongeBob fail'], theirmiss: ['theirmiss', 'Ha-ha!'], save: ['save', 'Nope'], saved: ['miss', 'Bark and fart'], post: ['post', 'Metal pipe'], foul: ['foul', 'Oof'], penalty: ['penalty', 'Dun dun dun'], yellow: ['yellow', 'Windows error'], red: ['red', 'Vine boom'], injury: ['injury', 'Minecraft hurt'], var: ['var', 'Emergency meeting'], disallowed: ['disallowed', 'Wrong buzzer'], halftime: ['halftime', 'Air horn'], win: ['win', 'Mission passed'], draw: ['draw', 'Crickets'], loss: ['loss', 'Wasted'],
 };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
