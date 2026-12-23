@@ -700,7 +700,7 @@ export class Match {
     this.wrongFoot(p, dt);
     const w = p.swerve, k = Math.min(1, dt / 0.16), l = w.lenXZ();
     w.x += (p.vel.x - w.x) * k; w.z += (p.vel.z - w.z) * k;
-    const you = p.isHuman, pace = you ? 1.8 : 3, least = you ? 0.4 : 0.7;
+    const you = p.isHuman, pace = you ? 1.8 : 3, least = you ? Math.PI / 6 : 0.7; // yours: 30 degrees
     if (sp < pace || l < pace || this.time < (p.cutAt ?? -9) + (you ? 0.35 : 0.9)) return;
     const angle = Math.acos(clamp((w.x * p.vel.x + w.z * p.vel.z) / (l * sp), -1, 1));
     if (angle < least) return;
@@ -709,6 +709,7 @@ export class Match {
     const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
     for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
       if (!this.canFall(q) || q.pos.distXZ(p.pos) > (you ? 4 : 2.7) || this.inView(p, q) < 0.15) continue;
+      if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
       const chance = 0.3 + (angle - least) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (you ? 0.5 : -0.2);
       if (this.rng() > clamp(chance, 0, you ? 0.97 : 0.75)) continue;
