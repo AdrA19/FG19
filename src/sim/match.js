@@ -1147,6 +1147,7 @@ export class Match {
         if (off(q.pos) < 0.42 && q.stun <= 0) {
           p.ai.slideFouled = true;
           q.stun = 1.1 * q.getUp;
+          this.emit('slid', { player: p, from: q, off: this.people.includes(q) });
           this.foul(p, q, { slide: true, hadBall: b.owner === q });
           return;
         }

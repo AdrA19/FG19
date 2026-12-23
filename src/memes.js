@@ -3,14 +3,14 @@
 import { hear } from './chants.js';
 
 export const MOMENTS = {
-  charge: 'You charge a shot', release: 'You let the shot go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled',
+  charge: 'You charge a shot', release: 'You let the shot go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
   halftime: 'Half time', win: 'You win', draw: 'Draw', loss: 'You lose',
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
-const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
+const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
@@ -20,7 +20,8 @@ export function momentOf(e, score = [0, 0]) {
     case 'goal': return e.own ? 'owngoal' : e.team === 0 ? 'goal' : 'conceded';
     case 'miss': return mine(e.player) ? 'miss' : 'theirmiss';
     case 'save': return mine(e.player) ? 'save' : 'saved';
-    case 'tackle': return !e.from || e.from.team === e.player.team ? null : e.by && mine(e.player) ? 'tackle' : e.off && mine(e.from) ? 'tackled' : null;
+    case 'tackle': return !e.from || e.from.team === e.player.team ? null : e.by && mine(e.player) ? 'tackle' : e.off && mine(e.from) ? (e.slide ? 'slid' : 'tackled') : null;
+    case 'slid': return e.off && mine(e.from) ? 'slid' : null; // got you, not the ball
     case 'ankles': return mine(e.by) ? 'ankles' : 'broken';
     case 'restart': return e.kind === 'freekick' ? 'foul' : e.kind === 'penalty' ? 'penalty' : null;
     case 'card': return e.color === 'red' ? 'red' : 'yellow';
@@ -88,7 +89,7 @@ export class Memes {
   listen(id) { const k = [...this.all, ...this.built].find((q) => String(q.id) === id); if (k?.clip) this.play(k.clip); }
   /** Something happened in the match. */
   event(e, score) {
-    if (e.type === 'tackle' && e.slide && e.by && this.of('slide').length) return; // the slide has a sound of its own
+    if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return; // the slide has a sound of its own
     const list = this.of(momentOf(e, score)).filter((k) => k.clip);
     if (list.length) this.play(list[Math.floor(Math.random() * list.length)].clip);
   }
