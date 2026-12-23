@@ -35,6 +35,7 @@ import { statRow } from './cards.js';
 import { Portraits } from './render/portraits.js';
 import { Customs } from './customs.js';
 import { Chants, hear } from './chants.js';
+import { Memes, memesList } from './memes.js';
 import { clubsScreen } from './clubsUI.js';
 import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
@@ -48,7 +49,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', memes: 'off', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -304,6 +305,10 @@ const playlist = new Playlist(() => {
   drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length);
 });
 playlist.last = settings.song;
+const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
+const memes = new Memes((clip) => audio.meme(clip), drawMemes);
+const joke = (e) => { if (settings.memes === 'on') memes.event(e, [match.teams[0].score, match.teams[1].score]); };
+const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
@@ -672,8 +677,8 @@ function initClubs() {
     }
   });
   // Pictures dropped on the page: onto a row for that, anywhere else for the home kit.
-  const lit = (row) => { for (const r of el.querySelectorAll('.onto')) if (r !== row) r.classList.remove('onto'); row?.classList.add('onto'); };
-  const rowAt = (t) => (el.contains(t) ? t.closest('[data-onto]') || el.querySelector('[data-onto=home]') : null);
+  const lit = (row) => { for (const r of document.querySelectorAll('.onto')) if (r !== row) r.classList.remove('onto'); row?.classList.add('onto'); };
+  const rowAt = (t) => t.closest?.('[data-meme]') || (el.contains(t) ? t.closest('[data-onto]') || el.querySelector('[data-onto=home]') : null);
   addEventListener('dragover', (e) => {
     if (!e.dataTransfer.types.includes('Files')) return;
     const row = rowAt(e.target);
@@ -688,6 +693,7 @@ function initClubs() {
     e.preventDefault();
     const row = rowAt(e.target), [file] = e.dataTransfer.files, sung = [...e.dataTransfer.files].filter((f) => /^audio\/|^video\/mp4/.test(f.type));
     lit(null);
+    if (row?.dataset.meme) { memes.add(row.dataset.meme, [...e.dataTransfer.files]); return; }
     if (row && (sung.length || row.dataset.onto === 'chants')) { chants.add(clubAt, sung.length ? sung : [...e.dataTransfer.files]); return; }
     if (row && file) customs.addKit(clubAt, row.dataset.onto, file);
   });
@@ -952,6 +958,7 @@ function initMenu() {
       b.addEventListener('click', () => {
         setOption(key, b.dataset.v);
         if (key === 'autoPlay' && running && !tutorial) controller.auto = settings.autoPlay === 'on';
+        if (key === 'memes') showMemes();
         if (key === 'theme') applyTheme();
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
@@ -1018,6 +1025,15 @@ function initMenu() {
   bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('shuffle', 'shuffle', 'checked', Boolean);
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
+  let moment = null;
+  drawMemes(); showMemes();
+  $('memes').addEventListener('click', (e) => {
+    const { memeAdd, memePlay, memeDrop } = e.target.dataset;
+    if (memeAdd) { moment = memeAdd; $('memes-file').click(); }
+    if (memePlay) memes.listen(Number(memePlay));
+    if (memeDrop) memes.remove(Number(memeDrop));
+  });
+  $('memes-file').addEventListener('change', (e) => { memes.add(moment, [...e.target.files]); e.target.value = ''; });
   $('songs-next').addEventListener('click', () => playlist.next());
   $('songs-repeat').addEventListener('click', () => { settings.repeat = !settings.repeat; saveSettings(); syncSettings(); });
   bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean); bind('sides', 'sides', 'checked', Boolean);
@@ -1069,6 +1085,7 @@ function handleEvents() {
   for (const e of events) {
     if (e.theirs && e.type !== 'squad' || (e.type === 'call' && !friendly(e.player))) continue; // your opponent’s own business
     tutorial?.event(e);
+    joke(e);
     switch (e.type) {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind === 'shot' || e.kind === 'clear'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
@@ -1153,7 +1170,7 @@ function handleEvents() {
     }
   }
   for (const be of match.ball.events) {
-    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); toast('WOODWORK!', 1.2); }
+    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); toast('WOODWORK!', 1.2); }
     else if (be.type === 'net') audio.net(heard(match.ball.pos));
     else if (be.type === 'cage') audio.fence(be.strength, heard(match.ball.pos));
     else if (be.type === 'bounce' && be.strength > 2) audio.bounce(be.strength, heard(match.ball.pos));

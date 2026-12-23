@@ -115,6 +115,13 @@ export class Audio {
     return s;
   }
 
+  /** One of your meme sounds. The next one cuts it off. */
+  meme(clip) {
+    if (this.joke) try { this.joke.stop(); } catch { /* it was over */ }
+    this.clips.meme = [clip];
+    this.joke = this.play('meme', 1, { vary: 0 });
+  }
+
   // ---------------------------------------------------------------- the ball
   kick(strength = 10, at = HERE, shot = false) {
     const v = Math.min(1, strength / 28);

@@ -18,18 +18,18 @@ async function store(mode, run) {
   } finally { db.close(); }
 }
 
-/** The sound in a file, ready to sing: the part after any silence, all as loud as each other. */
-export async function hear(file) {
+/** The sound in a file, ready to play: the part after any silence, all as loud as each other. */
+export async function hear(file, { longest = LONGEST, shortest = 0.5, loud = 0.13 } = {}) {
   const all = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
   const rate = all.sampleRate, left = all.getChannelData(0), right = all.getChannelData(all.numberOfChannels > 1 ? 1 : 0);
   let from = 0;
   while (from < left.length && Math.abs(left[from] + right[from]) < 0.03) from++;
-  const n = Math.min(left.length - from, LONGEST * rate);
-  if (n < rate / 2) throw new Error('nothing to hear');
+  const n = Math.min(left.length - from, longest * rate);
+  if (n < rate * shortest) throw new Error('nothing to hear');
   const buffer = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 1 }), x = buffer.getChannelData(0), fade = Math.min(n / 4, 1.5 * rate);
   let sum = 0;
   for (let i = 0; i < n; i++) { x[i] = (left[from + i] + right[from + i]) / 2 * Math.min(1, (n - i) / fade); sum += x[i] * x[i]; }
-  const gain = Math.min(6, 0.13 / Math.sqrt(sum / n)); // about as loud as the game's own songs
+  const gain = Math.min(6, loud / Math.sqrt(sum / n)); // about as loud as the game's own songs
   for (let i = 0; i < n; i++) x[i] = Math.tanh(x[i] * gain);
   return { buffer, at: 0 };
 }
