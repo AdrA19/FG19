@@ -49,7 +49,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', memes: 'off', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -1023,7 +1023,7 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('shuffle', 'shuffle', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume'); bind('shuffle', 'shuffle', 'checked', Boolean);
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   let moment = null;
@@ -1057,9 +1057,9 @@ function drawPositions() {
     },
   });
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('shuffle').checked = settings.shuffle; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
-function applySettings() { audio.setVolume(settings.effects); }
+function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('shuffle').checked = settings.shuffle; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function applySettings() { audio.setVolume(settings.effects); audio.setJokes(settings.memeVolume); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
 

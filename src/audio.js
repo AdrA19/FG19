@@ -58,6 +58,8 @@ export class Audio {
     // Everything but the music, with a slider of its own.
     this.effects = ctx.createGain();
     this.effects.connect(this.master);
+    this.jokes = ctx.createGain();
+    this.jokes.connect(this.master);
     this.crowd = ctx.createGain();
     this.crowd.connect(this.effects);
 
@@ -88,8 +90,9 @@ export class Audio {
   /** The page went out of sight, or came back. */
   sleep(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
 
-  /** Of everything but the music. */
+  /** Of everything but the music and the meme sounds. */
   setVolume(v) { if (this.effects) this.effects.gain.value = v; }
+  setJokes(v) { if (this.jokes) this.jokes.gain.value = v; }
 
   /**
    * Play one version of a sound, never the same twice running.
@@ -119,7 +122,7 @@ export class Audio {
   meme(clip) {
     if (this.joke) try { this.joke.stop(); } catch { /* it was over */ }
     this.clips.meme = [clip];
-    this.joke = this.play('meme', 1, { vary: 0 });
+    this.joke = this.play('meme', 1, { vary: 0, bus: this.jokes });
   }
 
   // ---------------------------------------------------------------- the ball
