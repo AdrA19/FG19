@@ -39,7 +39,7 @@ function chapters({ touch, solo, fps }) {
     ['On the ball', [
       { name: 'Dribble', text: `The ball stays at your feet. Take it for a run. Spin around too sharply and you lose it, unless your control is good. ${n.ball} gives you a new ball.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me ? t.moved : 0) / 12; } },
       !touch && { name: 'Close control', text: `Hold ${k('X')} while you run: the ball stays even closer and is harder to take.`, ...withBall, do: (t) => { mine(t); return (t.sum += t.match.ball.owner === t.me && t.me.input.closeControl ? t.moved : 0) / 6; } },
-      { on: 'defenders', name: 'Break ankles', text: 'Run at the defender and cut sharply to the side, right in front of them. Do it well and they fall over. Three sharp cuts will do too.', tip: 'Get some speed first, then turn at least a quarter of the way round, about two steps from them.', start: (t) => t.face(8),
+      { on: 'defenders', name: 'Break ankles', text: 'Run at the defender and cut sharply to the side, right in front of them. Do it well and they fall over. Three sharp cuts will do too.', tip: 'Get some speed first, then turn at least a quarter of the way round, about two steps from them. Best of all, right after they lunge for the ball and miss.', start: (t) => t.face(8),
         do: (t) => { lost(t, 0, 1.5, () => t.face(8)); if (saw('ankles', (e) => e.by.team === 0)(t)) return 1; if (t.me.cutAt > (t.cut ?? t.since)) { t.cut = t.me.cutAt; t.sum++; } return t.sum / 3; } },
     ]],
     ['Kicking', [

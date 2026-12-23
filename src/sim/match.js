@@ -36,6 +36,10 @@ const LOST = { goal: 0.7, card: 0.5, var: 1.2, squad: 0.3 };
 const LABELS = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
 /** How hard someone is to take the ball off. */
 const onBall = (o) => 0.35 * o.attrs.dribble + 0.65 * o.attrs.control;
+/** How much better `p` is on the ball than `q` at stopping them: about -0.3 to 0.3. */
+const better = (p, q) => 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7);
+/** The angle between a direction and a velocity of `speed`. */
+const turnOf = (x, z, vel, speed) => Math.acos(clamp((x * vel.x + z * vel.z) / (speed || 1), -1, 1));
 const tmpA = new V3();
 const tmpB = new V3();
 const tmpC = new V3(), tmpD = new V3();
@@ -398,6 +402,7 @@ export class Match {
     for (const t of this.teams) thinkTeam(this, t, dt);
 
     const has = this.ball.owner;
+    if (has && this.dancing && has.team !== this.dancing.team) this.dancing = null; // lost it: counting starts again
     if (has) { this.stats[has.team].possession += dt; this.touched[has.team] = { player: has, time: this.time }; this.played[has.team] = this.time; }
 
     this.stepPlayers(dt, false);
@@ -695,33 +700,59 @@ export class Match {
     }
   }
   canFall(q) { return !(q.stun > 0 || q.slide > 0 || q.dive > 0) && q.onGround; }
-  /** A sharp cut at speed right in front of someone: a good enough one and their legs go the wrong way. Easier for you than for the computer. */
+  /** A sharp cut at speed right in front of someone: a good enough one and their legs go the wrong way. */
   dodge(p, sp, dt) {
     this.wrongFoot(p, dt);
     const w = p.swerve, k = Math.min(1, dt / 0.16), l = w.lenXZ();
     w.x += (p.vel.x - w.x) * k; w.z += (p.vel.z - w.z) * k;
-    const you = p.isHuman, pace = you ? 1.8 : 3, least = you ? Math.PI / 6 : 0.7; // yours: 30 degrees
-    if (sp < pace || l < pace || this.time < (p.cutAt ?? -9) + (you ? 0.35 : 0.9)) return;
-    const angle = Math.acos(clamp((w.x * p.vel.x + w.z * p.vel.z) / (l * sp), -1, 1));
-    if (angle < least) return;
+    if (p.isHuman) { this.yourCut(p, sp, l); return; }
+    if (sp < 3 || l < 3 || this.time < (p.cutAt ?? -9) + 0.9) return;
+    const angle = turnOf(w.x / l, w.z / l, p.vel, sp);
+    if (angle < 0.7) return;
     p.cutAt = this.time;
-    // In front of you, where you were heading: the one most in the way first. Never someone behind.
+    // In front of them, where they were heading: the one most in the way first. Never someone behind.
     const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
     for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
-      const lunged = you && this.time - (q.lungedAt ?? -9) < 0.6 && q.trip <= 0 && q.slide <= 0 && q.onGround; // went for the ball and missed: off balance
-      if (!(lunged || this.canFall(q)) || q.pos.distXZ(p.pos) > (you ? 4 : 2.7) || this.inView(p, q) < 0.15) continue;
-      if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
+      if (!this.canFall(q) || q.pos.distXZ(p.pos) > 2.7 || this.inView(p, q) < 0.15) continue;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      const skill = 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7); // yours counts for less: weak players can do it too
-      const chance = 0.3 + (angle - least) * 0.25 + skill * (you ? 0.6 : 1) + wrong * 0.3 + (you ? 0.35 : -0.2) + (lunged ? 0.2 : 0);
-      if (this.rng() > clamp(chance, 0, you ? 0.97 : 0.75)) continue;
+      if (this.rng() > clamp(0.1 + (angle - 0.7) * 0.25 + better(p, q) + wrong * 0.3, 0, 0.75)) continue;
       this.breakAnkles(q, p);
       return;
     }
   }
+  /**
+   * Yours is down to you: how far you turn (30 degrees at least), how close to
+   * them, how fast you came, and whether you caught them off balance. The
+   * players' own skill counts a little, and luck only decides the close calls.
+   */
+  yourCut(p, sp, l) {
+    const w = p.swerve, go = p.input.move, steer = go.lenXZ();
+    const turned = (x, z) => Math.min(turnOf(x, z, p.vel, sp), turnOf(x, z, go, steer)); // where you steer, not where a bump sends you
+    if (steer < 0.1) return;
+    if (!p.feint || this.time > p.feint.until) {
+      p.feint = null;
+      if (sp < 1.8 || l < 1.8 || this.time < (p.cutAt ?? -9) + 0.35 || turned(w.x / l, w.z / l) < Math.PI / 6) return;
+      p.cutAt = this.time;
+      p.feint = { until: this.time + 0.25, x: w.x / l, z: w.z / l, speed: l, luck: (0.5 - this.rng()) * 0.2 }; // a moment to finish the turn
+    }
+    const c = p.feint, sharp = clamp((turned(c.x, c.z) - Math.PI / 6) / (Math.PI / 4), 0, 1), pace = clamp((c.speed - 1.8) / 4, 0, 1);
+    let best = null, most = 0.62 - c.luck;
+    for (const q of this.opponents(p.team)) {
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > 4 || dx * c.x + dz * c.z < 0.5 * d || this.inView(p, q) < -0.1) continue; // in your way, never behind you
+      const lunged = this.time - (q.lungedAt ?? -9) < 0.6 && q.trip <= 0 && q.slide <= 0 && q.onGround; // went for the ball and missed: off balance
+      if (!lunged && !this.canFall(q)) continue;
+      if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
+      const wrong = clamp((q.vel.x * c.x + q.vel.z * c.z) / 6, 0, 1); // running along with the feint
+      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + 0.3 * better(p, q);
+      if (how > most) { most = how; best = q; }
+    }
+    if (best) { p.feint = null; this.breakAnkles(best, p); }
+  }
   breakAnkles(q, by) {
     q.stun = q.trip = TRIP_TIME; q.tackleCd = Math.max(q.tackleCd, TRIP_TIME + 0.2);
-    this.emit('ankles', { player: q, by });
+    if (this.dancing?.team !== by.team) this.dancing = { team: by.team, times: 0 };
+    this.emit('ankles', { player: q, by, times: ++this.dancing.times });
   }
   /** Someone in front is right on you, you spin and go round them: they can't turn that fast. */
   goRound(p, sp, dt) {

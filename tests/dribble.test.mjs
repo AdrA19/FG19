@@ -74,7 +74,7 @@ for (const sprinting of [false, true]) {
 
 // A sharp cut in front of a defender puts some of them on the grass, more often with a better dribbler; running straight never does.
 {
-  const tries = (skill, defend, cut, slot = 2) => {
+  const tries = (skill, defend, cut, slot = 2, turn = 1.3) => {
     let down = 0;
     for (let seed = 1; seed <= 60; seed++) {
       const m = new Match({ humanTeam: 0, seed }), h = m.human, foe = m.teams[1].players[slot]; m.state = 'play'; m.restart = null;
@@ -83,7 +83,7 @@ for (const sprinting of [false, true]) {
       for (let i = 0; i < 120; i++) {
         for (const p of m.players) if (p !== h) p.pos.set(-45, 0, p.index * 3 - 30 + p.team);
         if (foe.trip <= 0) foe.pos.set(-14, 0, 0.3);
-        const yaw = cut && h.pos.x > -16.2 ? 1.3 : 0;
+        const yaw = cut && h.pos.x > -16.2 ? turn : 0;
         h.input.faceYaw = yaw; h.input.move.set(Math.cos(yaw), 0, Math.sin(yaw)); h.input.sprint = true;
         m.update(1 / 120);
       }
@@ -91,9 +91,9 @@ for (const sprinting of [false, true]) {
     }
     return down;
   };
-  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false);
-  console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on`);
-  if (good < 38 || good > 54 || poor < 20 || poor >= good || straight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
+  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false), slight = tries(0.95, 0.6, true, 2, 0.45);
+  console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on, ${slight} turning 26 degrees`);
+  if (good < 55 || poor < 25 || poor >= good || straight || slight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
 }
 
 // Pressed, you spin and go round them: that always does it. Running straight past, or spinning on the spot, doesn't.
