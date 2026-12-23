@@ -691,7 +691,7 @@ export class Match {
     for (const q of this.opponents(p.team)) {
       const w = q.swerve, ran = w.lenXZ(), now = q.vel.lenXZ(), back = w.x * q.vel.x + w.z * q.vel.z < -0.1 * ran * now;
       w.x += (q.vel.x - w.x) * k; w.z += (q.vel.z - w.z) * k;
-      if (cut && back && ran > 0.9 && now > 0.5 && q.pos.distXZ(p.pos) < 3.8 && this.canFall(q) && this.inView(p, q) > 0.15) return this.breakAnkles(q, p);
+      if (cut && back && ran > 0.9 && now > 0.5 && q.pos.distXZ(p.pos) < 4.3 && this.canFall(q) && this.inView(p, q) > 0.15) return this.breakAnkles(q, p);
     }
   }
   canFall(q) { return !(q.stun > 0 || q.slide > 0 || q.dive > 0) && q.onGround; }
@@ -700,18 +700,18 @@ export class Match {
     this.wrongFoot(p, dt);
     const w = p.swerve, k = Math.min(1, dt / 0.16), l = w.lenXZ();
     w.x += (p.vel.x - w.x) * k; w.z += (p.vel.z - w.z) * k;
-    const you = p.isHuman, pace = you ? 2.3 : 3, least = you ? 0.5 : 0.7;
-    if (sp < pace || l < pace || this.time < (p.cutAt ?? -9) + (you ? 0.5 : 0.9)) return;
+    const you = p.isHuman, pace = you ? 1.8 : 3, least = you ? 0.4 : 0.7;
+    if (sp < pace || l < pace || this.time < (p.cutAt ?? -9) + (you ? 0.35 : 0.9)) return;
     const angle = Math.acos(clamp((w.x * p.vel.x + w.z * p.vel.z) / (l * sp), -1, 1));
     if (angle < least) return;
     p.cutAt = this.time;
     // In front of you, where you were heading: the one most in the way first. Never someone behind.
     const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
     for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
-      if (!this.canFall(q) || q.pos.distXZ(p.pos) > (you ? 3.4 : 2.7) || this.inView(p, q) < 0.15) continue;
+      if (!this.canFall(q) || q.pos.distXZ(p.pos) > (you ? 4 : 2.7) || this.inView(p, q) < 0.15) continue;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      const chance = 0.3 + (angle - least) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (you ? 0.3 : -0.2);
-      if (this.rng() > clamp(chance, 0, you ? 0.9 : 0.75)) continue;
+      const chance = 0.3 + (angle - least) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (you ? 0.5 : -0.2);
+      if (this.rng() > clamp(chance, 0, you ? 0.97 : 0.75)) continue;
       this.breakAnkles(q, p);
       return;
     }
@@ -722,10 +722,10 @@ export class Match {
   }
   /** Someone in front is right on you, you spin and go round them: they can't turn that fast. */
   goRound(p, sp, dt) {
-    const fade = 1 - Math.min(1, dt / 1.1), ease = p.isHuman ? 0.75 : 1;
+    const fade = 1 - Math.min(1, dt / 1.1), ease = p.isHuman ? 0.55 : 1;
     for (const q of this.opponents(p.team)) {
       const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, side = Math.atan2(dz, dx);
-      if (Math.hypot(dx, dz) > (p.isHuman ? 3 : 2.6) || !this.canFall(q)) { q.beaten = null; continue; }
+      if (Math.hypot(dx, dz) > (p.isHuman ? 3.4 : 2.6) || !this.canFall(q)) { q.beaten = null; continue; }
       if (q.beaten?.by !== p) q.beaten = { by: p, side, near: 0, round: 0, turn: 0, front: -9, behind: -9 };
       const g = q.beaten, seen = this.inView(p, q);
       if (seen < -0.35) g.behind = this.time; // chasing you: turning round to them doesn't count

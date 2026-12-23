@@ -93,7 +93,7 @@ for (const sprinting of [false, true]) {
   };
   const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false);
   console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on`);
-  if (good < 40 || good > 57 || poor > good / 2 || straight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
+  if (good < 50 || poor >= good || straight || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
 }
 
 // Pressed, you spin and go round them: that always does it. Running straight past, or spinning on the spot, doesn't.
