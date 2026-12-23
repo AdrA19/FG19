@@ -454,8 +454,10 @@ const playlist = new Playlist(() => {
 playlist.last = settings.song;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
+let quietUntil = 0; // no music of any kind until the half-time, full-time or VAR sound is over
 const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
+  if (clip && (['var', 'fulltime'].includes(e.type) || e.text === 'HALF TIME')) quietUntil = performance.now() + 1000 * (clip.url ? clip.secs : clip.buffer.duration - (clip.at || 0)); // these have the stage to themselves
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
 const showTalk = () => { document.body.classList.toggle('no-talk', settings.commentary === 'off'); document.body.dataset.buttons = settings.touchSize; };
@@ -474,11 +476,12 @@ function updateMusic() {
   const mine = playlist.some && settings[running ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
   const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
-  playlist.setLevel(mine ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
+  const quiet = performance.now() < quietUntil;
+  playlist.setLevel(mine && !quiet ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
   if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
-  audio.memeSongs(jokes && !varHush ? (menus ? 0.25 : 0.5) : 0);
-  audio.samba(mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
-  audio.music.setLevel(mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
+  audio.memeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
+  audio.samba(quiet || mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
+  audio.music.setLevel(quiet || mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
 }
 let lastStep = 0;
@@ -557,7 +560,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
-  varHush = false; bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
+  quietUntil = 0; varHush = false; bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
   viewMode = settings.view;
   nameBoard(); commentary.start(tutorial ? null : match, boardFlip);
