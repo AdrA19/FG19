@@ -85,8 +85,8 @@ function chapters({ touch, solo, fps }) {
     ]],
     ['Replays', [
       { name: 'Watch again', text: `Press ${n.replay} to see the last few seconds again. While it runs, ${touch ? 'tap the view button' : `press ${k('V')}`} to change the view: from the side, behind the goal or through the player’s eyes. ${touch ? 'Tap' : `Click or press ${k('Space')}`} to come back.`, tip: 'Change the view at least once.', do: (t) => { if (saw('replay')(t)) t.sum = 0.5; return saw('angle')(t) || t.sum; } },
-      { name: 'Save a replay', text: `Press ${n.replay}, then ${touch ? k('Save all views') : k('F')}: every view is saved and downloaded as a video when it ends. ${touch ? k('Download this view') : k('M')} downloads only the one you’re watching. Press again to change your mind.`, do: saw('film') },
-      read('Your recordings', 'They are called “FG-19 recording 1 view-side”, “view-goal” and “view-eye”, and so on. The Replays page has all of them. In Chrome and Edge you can pick a folder there and they go straight into it.'),
+      { name: 'Save a replay', text: `Press ${n.replay}, then ${touch ? k('Save') : k('F')}: it is saved from every view when it ends. Press again to change your mind.`, do: saw('film') },
+      read('Your replays', 'They are on the Replays page: Replay 1, Replay 2 and so on. Open one to watch its views, and download them all together or one by one. In Chrome and Edge you can also pick a folder on your computer there and they go straight into it.'),
     ]],
     ['The rest of the game', [
       { name: 'Pause and settings', text: `${touch ? `Tap ${k('Pause')}` : `Press ${k('Esc')} or ${k('P')}`} to pause. All settings are there. ${touch ? 'Then resume.' : `${k('Esc')} again takes you back.`}`, do: saw('pause') },

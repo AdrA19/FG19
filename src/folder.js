@@ -68,12 +68,13 @@ export async function allowed() {
   if (!dir) return false;
   try { return (await dir.queryPermission?.({ mode: 'readwrite' }) ?? 'granted') === 'granted' || await dir.requestPermission({ mode: 'readwrite' }) === 'granted'; } catch { return false; }
 }
-/** Put a recording in it, unless it is already there. */
-export async function putInFolder(name, blob) {
+/** Put a recording in it, in the folder `inside` there, unless it is already there. */
+export async function putInFolder(inside, name, blob) {
+  const to = await folder.getDirectoryHandle(inside, { create: true });
   let file;
   for (let n = 1; ; n++) { // never over another recording of the same name
     const [, first, end] = name.match(/^(.*?)(\.\w+)?$/);
-    file = await folder.getFileHandle(n > 1 ? `${first} (${n})${end || ''}` : name, { create: true });
+    file = await to.getFileHandle(n > 1 ? `${first} (${n})${end || ''}` : name, { create: true });
     const { size } = await file.getFile();
     if (size === blob.size) return;
     if (!size) break;

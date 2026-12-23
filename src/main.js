@@ -19,7 +19,7 @@ import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
-import { Film, videoType, formatName, saveClip, downloadClip, saveFile, clipsScreen, allClips, fileName, nextNumber } from './clips.js';
+import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
@@ -579,8 +579,7 @@ addEventListener('keydown', (e) => {
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
   if (replay.on) { // the match is standing still: only these keys mean anything
     if (e.code === 'KeyV') nextAngle();
-    else if (e.code === 'KeyF' && !paused) filmReplay(false);
-    else if (e.code === 'KeyM' && !paused) filmReplay(true);
+    else if (e.code === 'KeyF' && !paused) filmReplay();
     else if (['KeyR', 'Space', 'Enter'].includes(e.code) && !paused && !e.repeat) endReplay();
     else if (e.code === 'KeyP') setPaused(!paused);
     else if (e.code === 'Escape') escape();
@@ -1020,10 +1019,8 @@ function initMenu() {
   $('result-home').addEventListener('click', () => show('home'));
   $('resume').addEventListener('click', () => setPaused(false));
   $('replay-angle').addEventListener('click', (e) => { e.currentTarget.blur(); nextAngle(); });
-  $('replay-save').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(false); });
-  $('replay-video').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(true); });
-  $('replay-save').firstChild.textContent = 'Save all views'; $('replay-video').firstChild.textContent = `Download this view (${formatName()})`;
-  $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle, #replay-save, #replay-video')) endReplay(); });
+  $('replay-save').addEventListener('click', (e) => { e.currentTarget.blur(); filmReplay(); });
+  $('replay').addEventListener('click', (e) => { if (replay?.on && !e.target.closest('#replay-angle, #replay-save')) endReplay(); });
   $('quit').addEventListener('click', () => show(origin()));
   const bind = (id, key, prop = 'value', conv = Number) => {
     const el = $(id);
@@ -1382,8 +1379,7 @@ function showLine(x) {
 }
 
 // ---------------------------------------------------------------- replay
-const ANGLES = ['Side view', 'Behind the goal', 'Player’s eyes'];
-const VIEW_NAMES = ['view-side', 'view-goal', 'view-eye']; // in the names of recordings
+const VIEW_NAMES = Object.keys(VIEWS), ANGLES = Object.values(VIEWS);
 let angle = 0;
 const replayCams = [0, 1].map(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), cut: true, at: 0 })); // for the first two
 function nextAngle() {
@@ -1469,7 +1465,7 @@ function goalReplay() {
   beginReplay({ from: time - 4, to: time + PARTY - 0.1, slowAt: time - 0.9, party: scorer ? time + 0.5 : Infinity, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
   goalAt = null;
 }
-let filming = null; // { films, clip, save, download }: every replay is filmed from every view as it runs, so keeping it never starts it again
+let filming = null; // { films, clip, save }: every replay is filmed from every view as it runs, so keeping it never starts it again
 const canFilm = () => !!videoType() && (!live() || match.state === 'fulltime'); // a match with a friend doesn't wait
 function startFilm() {
   if (!canFilm()) return;
@@ -1481,34 +1477,31 @@ function startFilm() {
     filming = { films, clip, turn: 0 };
   } catch { for (const f of films) f.stop(); /* filmReplay tells */ }
 }
-/** Keep the replay that is running: every view of it, as files too, or just as a file the view you are watching. It plays on; again to change your mind. */
-function filmReplay(download) {
+/** Keep the replay that is running, every view of it. It plays on; again to change your mind. */
+function filmReplay() {
   if (!replay.on) return;
   tutorial?.event({ type: 'film' });
-  const title = $('replay').firstChild, what = download ? 'download' : 'save';
-  if (!filming) { title.textContent = canFilm() || !videoType() ? 'This browser can’t record video' : 'Save it from the score sheet at full time'; return; }
-  filming[what] = !filming[what]; filming.at = angle;
-  if (filming[what]) allowed(); // asks, if it has to, while this is still your click
+  if (!filming) { $('replay').firstChild.textContent = canFilm() || !videoType() ? 'This browser can’t record video' : 'Save it from the score sheet at full time'; return; }
+  filming.save = !filming.save;
+  if (filming.save) allowed(); // asks, if it has to, while this is still your click
   showFilming();
 }
 function showFilming() {
-  const { save, download } = filming || {};
-  $('replay-save').setAttribute('aria-pressed', String(!!save)); $('replay-video').setAttribute('aria-pressed', String(!!download));
-  $('replay').firstChild.textContent = save || download ? save ? `Saving all ${ANGLES.length} views when it ends` : 'Downloading this view when it ends' : 'Replay';
+  const save = !!filming?.save;
+  $('replay-save').setAttribute('aria-pressed', String(save));
+  $('replay').firstChild.textContent = save ? 'Saving it when it ends' : 'Replay';
 }
 async function finishFilm() {
-  const { films, clip, save, download, at } = filming;
+  const { films, clip, save } = filming;
   filming = null;
   const blobs = await Promise.all(films.map((f) => f.stop()));
-  if (!save && !download) return;
-  const made = blobs.map((blob, i) => ({ blob, i })).filter(({ blob, i }) => blob && (save || i === at));
+  if (!save) return;
+  const made = blobs.map((blob, i) => ({ ...clip, blob, view: VIEW_NAMES[i] })).filter((c) => c.blob);
   if (!made.length) { toast('Couldn’t save the replay', 2); return; }
   const number = settings.recordings = await nextNumber(settings.recordings); saveSettings();
-  const views3 = made.map(({ blob, i }) => ({ ...clip, blob, number, view: VIEW_NAMES[i] }));
   let stays = true;
-  for (const c of views3) stays = await saveClip(c) && stays;
-  toast(save ? (stays ? `Recording ${number}: ${made.length} views saved` : 'Saved until you close the page') : `Recording ${number} downloaded`, 1.8);
-  try { for (const c of views3) await downloadClip(c); } catch { toast('Download it from the Replays page', 2.5); }
+  for (const c of made) stays = await saveClip({ ...c, number }) && stays;
+  toast(stays ? `Saved as Replay ${number}` : `Replay ${number} is kept until you close the page`, 1.8);
 }
 function endReplay() {
   replay.on = false;
@@ -2019,7 +2012,7 @@ async function offerDownload() {
   btn.addEventListener('click', async () => {
     btn.textContent = 'Packing…';
     try {
-      const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: fileName(c), blob: c.blob })));
+      const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: `${folderName(c)}/${fileName(c)}`, blob: c.blob })));
       await saveFile(data, 'FG 19.zip'); btn.textContent = text;
     } catch { btn.textContent = 'Download was cancelled. Try again'; }
   });

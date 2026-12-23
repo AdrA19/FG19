@@ -1,12 +1,14 @@
-// Saved replays: films the game's own picture while a replay runs, keeps the
-// clips in the browser (IndexedDB) and hands them out as video files. MP4 where
+// Saved replays: films the game's own picture while a replay runs and keeps it
+// in the browser (IndexedDB). On the Replays page each replay is a folder with
+// a video of every view, to download together or one by one. MP4 where
 // the browser can make it (Chrome, Edge, Safari), WebM otherwise (Firefox).
-import { allowed, canPickFolder, pickFolder, putInFolder, theFolder } from './folder.js';
+import { allowed, canPickFolder, pickFolder, putInFolder, theFolder, zip } from './folder.js';
 
 const TYPES = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4;codecs="avc1.42E01F,mp4a.40.2"', 'video/mp4', 'video/webm;codecs="vp9,opus"', 'video/webm'];
 export const videoType = () => (typeof MediaRecorder === 'undefined' ? null : TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || null);
 const ext = (type) => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
-export const formatName = () => (videoType()?.startsWith('video/mp4') ? 'MP4' : 'video');
+/** The views: what they are called in file names and on the page. */
+export const VIEWS = { 'view-side': 'Side view', 'view-goal': 'Behind the goal', 'view-eye': 'Player’s eyes' };
 
 /** One clip being made: call frame() after every picture, then stop(). */
 export class Film {
@@ -68,7 +70,7 @@ async function store(mode, run) {
 const kept = [];
 /** clip: { title, about, number, view, at, blob }. True if it will still be there next time. */
 export async function saveClip(clip) {
-  if (await allowed()) await putInFolder(fileName(clip), clip.blob).catch(() => {}); // the folder may be gone: it is kept here all the same
+  if (await allowed()) await putInFolder(folderName(clip), fileName(clip), clip.blob).catch(() => {}); // the folder may be gone: it is kept here all the same
   try { await store('readwrite', (s) => s.add(clip)); return true; } catch { kept.push({ ...clip, id: `t${kept.length}${clip.at}` }); return false; }
 }
 export async function allClips() {
@@ -81,15 +83,23 @@ async function dropClip(id) {
   if (i >= 0) kept.splice(i, 1); else await store('readwrite', (s) => s.delete(id));
 }
 
-/** The number for the next recording: one more than the last, whatever is still here. */
+/** The number for the next replay: one more than the last, whatever is still here. */
 export async function nextNumber(last = 0) { return Math.max(last, ...(await allClips()).map((c) => c.number || 0)) + 1; }
-/** “FG-19 recording 1 view-eye.mp4”. Older ones have the match and when it was saved. */
+const safe = (name) => name.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+/** “Replay 1”. The oldest ones have no number, just their match. */
+export const folderName = (c) => (c.number ? `Replay ${c.number}` : safe(c.title || c.name || 'Replay'));
+/** “FG-19 replay 1 view-eye.mp4”. */
 export function fileName({ blob, name, at, number, view }) {
-  if (number) return `FG-19 recording ${number} ${view}.${ext(blob.type)}`;
+  if (number) return `FG-19 replay ${number} ${view}.${ext(blob.type)}`;
   const d = new Date(at), two = (n) => String(n).padStart(2, '0');
   return `${name}-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext(blob.type)}`;
 }
-export const downloadClip = (clip) => saveFile(clip.blob, fileName(clip));
+/** The clips by replay, newest first, the views of each in their usual order. */
+export function replays(clips) {
+  const by = new Map(), order = Object.keys(VIEWS);
+  for (const c of clips) { const key = c.number ? `n${c.number}` : `c${c.id}`; by.set(key, [...(by.get(key) || []), c]); }
+  return [...by].map(([key, list]) => ({ key, name: folderName(list[0]), views: list.sort((a, b) => order.indexOf(a.view) - order.indexOf(b.view)) }));
+}
 /** Hand over a file. Rejects if that was cancelled. */
 export async function saveFile(blob, filename) {
   const own = await window.claude?.use?.('downloads'); // inside an artifact, links can't save files
@@ -105,40 +115,56 @@ async function folderRow(clips, el) {
   const row = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button'), dir = await theFolder();
   row.className = 'clips-folder'; p.className = 'note'; b.className = 'secondary';
   p.setAttribute('role', 'status');
-  p.textContent = dir ? `Every recording also goes into your folder “${dir.name}”.` : 'Pick your “FG 19” folder (or any other) and every recording goes into it too.';
+  p.textContent = dir ? `Every replay also goes into your folder “${dir.name}”, in a folder of its own.` : 'Pick your “FG 19” folder (or any other) on your computer and every replay goes into it too.';
   b.textContent = dir ? 'Change folder' : 'Choose a folder';
   b.addEventListener('click', async () => {
     try { await pickFolder(); } catch { return; }
-    try { for (const c of clips) await putInFolder(fileName(c), c.blob); } catch { p.textContent = 'Couldn’t write to that folder. Try another one.'; return; }
+    try { for (const c of clips) await putInFolder(folderName(c), fileName(c), c.blob); } catch { p.textContent = 'Couldn’t write to that folder. Try another one.'; return; }
     clipsScreen(el);
   });
   row.append(p, b);
   return row;
 }
 
+const make = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
+const size = (list) => `${(list.reduce((n, c) => n + c.blob.size, 0) / 1e6).toFixed(1)} MB`;
+function button(text, cls, run) { const b = make('button', text, cls); b.addEventListener('click', () => run(b)); return b; }
+const download = (text, cls, get) => button(text, cls, async (b) => {
+  b.textContent = 'One moment…';
+  try { await saveFile(...await get()); b.textContent = text; } catch { b.textContent = 'Download was cancelled. Try again'; }
+});
+const about = (c) => `${c.number ? `${c.title}. ` : ''}${c.about}. ${new Date(c.at).toLocaleDateString()}`;
+
 let urls = [];
-/** The Replays screen. */
-export async function clipsScreen(el) {
-  const clips = await allClips();
+const video = (c, more) => { const src = URL.createObjectURL(c.blob); urls.push(src); return Object.assign(document.createElement('video'), { src, preload: 'metadata', playsInline: true, muted: true, ...more }); };
+/** The Replays page: a folder for each replay, or what is in the one called `key`. */
+export async function clipsScreen(el, key = null) {
+  const clips = await allClips(), all = replays(clips), open = all.find((r) => r.key === key), row = open ? null : canPickFolder() && await folderRow(clips, el);
   for (const u of urls) URL.revokeObjectURL(u);
   urls = [];
   el.replaceChildren();
-  if (canPickFolder()) el.append(await folderRow(clips, el));
-  if (!clips.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and every view of it will be here.'; el.append(p); return; }
-  for (const c of clips) {
-    const box = document.createElement('article'), url = URL.createObjectURL(c.blob);
-    urls.push(url);
-    const video = Object.assign(document.createElement('video'), { src: url, controls: true, loop: true, preload: 'metadata', playsInline: true });
-    const h = document.createElement('h3'), p = document.createElement('p'), row = document.createElement('div');
-    h.textContent = c.number ? fileName(c).replace(/\.\w+$/, '') : c.title;
-    p.className = 'note'; p.textContent = `${c.number ? `${c.title}. ` : ''}${c.about}. ${new Date(c.at).toLocaleDateString()}, ${(c.blob.size / 1e6).toFixed(1)} MB`;
-    const button = (text, cls, run) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', () => run(b)); row.append(b); };
-    button(`Download ${ext(c.blob.type).toUpperCase()}`, 'primary', (b) => downloadClip(c).catch(() => { b.textContent = 'Download was cancelled. Try again'; }));
-    button('Delete', 'secondary', async (b) => {
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really delete?'; return; }
-      await dropClip(c.id); clipsScreen(el);
-    });
-    box.append(video, h, p, row);
+  if (open) { inside(el, open); return; }
+  if (row) el.append(row);
+  if (!all.length) el.append(make('p', 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and it will be here, with every view of it.', 'note'));
+  for (const { key: k, name, views } of all) {
+    const b = button('', 'replay-folder', () => clipsScreen(el, k));
+    b.append(video(views[0], { tabIndex: -1 }), make('b', name), make('span', about(views[0])), make('span', `${views.length} ${views.length > 1 ? 'views' : 'view'}, ${size(views)}`));
+    el.append(b);
+  }
+}
+function inside(el, { name, views }) {
+  const head = make('div', '', 'replay-head'), tools = make('div'), [c] = views;
+  head.append(button('← All replays', 'secondary', () => clipsScreen(el)), make('h3', name), make('p', about(c), 'note'), tools);
+  if (views.length > 1) tools.append(download(`Download all ${views.length} views (${size(views)})`, 'primary', async () => [await zip(views.map((v) => ({ name: `${name}/${fileName(v)}`, blob: v.blob }))), `FG-19 ${name.toLowerCase()}.zip`]));
+  tools.append(button('Delete this replay', 'secondary', async (b) => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really delete it?'; return; }
+    for (const v of views) await dropClip(v.id);
+    clipsScreen(el);
+  }));
+  el.append(head);
+  for (const v of views) {
+    const box = make('article');
+    box.append(video(v, { controls: true, loop: true, muted: false }), make('h4', VIEWS[v.view] || 'Video'), download(`Download ${ext(v.blob.type).toUpperCase()} (${size([v])})`, 'secondary', () => [v.blob, fileName(v)]));
     el.append(box);
   }
 }

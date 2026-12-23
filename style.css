@@ -520,8 +520,15 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 #clips video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #191919; }
 #clips h3 { margin: 10px 0 0; font-size: 17px; }
 #clips .note { margin: 2px 0 8px; }
-#clips article > div { display: flex; gap: 8px; }
+#clips h4 { margin: 10px 0 8px; font-size: 16px; }
 #clips button { width: auto; margin: 0; padding: 8px 16px; font-size: 15px; }
+#clips .replay-folder { position: relative; font-family: var(--font); display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 12px; border: 1px solid var(--light-gray); border-radius: 0 12px 12px 12px; background: var(--white); color: var(--slate); text-align: left; cursor: pointer; }
+#clips .replay-folder::before { content: ''; position: absolute; left: -1px; top: -13px; width: 96px; height: 12px; border: 1px solid var(--light-gray); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--white); } /* the tab of a folder */
+#clips .replay-folder:hover, #clips .replay-folder:hover::before { border-color: var(--orange); }
+#clips .replay-folder video { pointer-events: none; margin-bottom: 8px; }
+#clips .replay-folder b { font-size: 18px; }
+#clips .replay-folder span { color: var(--text-3); font-weight: 400; font-size: 14px; }
+.replay-head { grid-column: 1 / -1; } .replay-head h3 { font-size: 24px !important; } .replay-head > div { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Who you play as */
 .choice-title { margin: 14px 0 8px; font-weight: 600; }
