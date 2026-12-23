@@ -72,6 +72,7 @@ function chapters({ touch, solo, fps }) {
       !touch && { name: 'Attack or defend', text: `Keys ${k('1')} to ${k('5')} change it at once: 1 is park the bus, 5 is all-out attack.`, do: saw('tactics', (e) => e.team === 0) },
       { name: 'Auto play', text: `Press ${n.auto} and the computer plays for you. Press it again, or just start playing, and it is off. It is in Settings too.`, ...withBall, do: (t) => twice((q) => q.control.auto)(t) },
       read('Game plan', 'In Tactics you also choose how you build up (possession, direct, counter), how hard you press, how high and how wide you play. Possession players come to the ball, direct ones run in behind.'),
+      read('Set-piece takers', 'At the bottom of the game plan you choose who takes your penalties, free kicks and corners. You can change it when one is given too: press ' + n.plan + ' before it is taken.'),
       read('Substitutions', 'Below the pitch in Tactics is your bench. Pick two players and they trade places. Bring on fresh legs when a green bar is short, or when someone is hurt.'),
       read('Positions and stats', 'Each position is good at something: strikers shoot, wingers are quick, midfielders pass and run all day, centre-backs tackle. Better clubs have better numbers. Above every head you see the number and position, in the team’s colours.'),
     ]],

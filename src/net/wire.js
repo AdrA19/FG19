@@ -1,7 +1,7 @@
 // What goes over the line. `snapshot` is where everyone and the ball are,
 // thirty times a second and as small as it gets; the rest is plain objects.
 import { Player } from '../sim/player.js';
-import { FORMATIONS, MENTALITY, BUILDUP } from '../sim/tactics.js';
+import { FORMATIONS, MENTALITY, BUILDUP, SET_PIECES } from '../sim/tactics.js';
 
 export const VERSION = 4; // two different ones don't play together
 const KINDS = ['shot', 'pass', 'lob', 'clear', 'touch', 'tackle', 'header', 'volley', 'throw'];
@@ -80,6 +80,7 @@ export function cleanPlan(t) {
   if (Object.hasOwn(BUILDUP, t.buildup)) out.buildup = t.buildup;
   for (const k of ['press', 'line', 'width']) if ([0, 1, 2].includes(t[k])) out[k] = t[k];
   if (typeof t.crosses === 'boolean') out.crosses = t.crosses;
+  if (t.takers && typeof t.takers === 'object') out.takers = Object.fromEntries(SET_PIECES.filter((k) => Number.isInteger(t.takers[k]) && t.takers[k] >= 0 && t.takers[k] < 30).map((k) => [k, t.takers[k]]));
   for (const k of ['shape', 'cageShape']) {
     if (!(k in t)) continue;
     const s = t[k];

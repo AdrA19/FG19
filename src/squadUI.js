@@ -2,7 +2,7 @@
 // bench beside it. Drag anyone to where you want them to play. Pick one, then
 // another (or drop one on the other), and they trade places.
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
-import { SHIRT_NUMBERS, squadNames } from './sim/teams.js';
+import { BENCH, SHIRT_NUMBERS, SQUAD_NUMBERS, squadNames } from './sim/teams.js';
 import { CAGE_NUMBERS } from './sim/match.js';
 import { freeChanges } from './sim/squad.js';
 import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
@@ -141,6 +141,8 @@ export function lineUp(tactics, club, cage) {
     return { index, role: home.role, home, number, squad, name: names[squad] };
   });
 }
+/** And the bench. */
+export const benchOf = (club) => { const names = squadNames(club.id); return BENCH.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number, squad, name: names[squad] }; }); };
 /** Who do you want to be? Click them on the pitch. */
 export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
   const board = pitch(el, 'you', cage);

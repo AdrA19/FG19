@@ -286,7 +286,15 @@ export class Match {
   /** Seconds until the ball is put down. */
   get settling() { return this.state === 'dead' ? SETTLE[this.restart.type] - this.stateTime : 0; }
 
+  /** The one named for it in the game plan, if they are on the pitch. Free kicks in your own half go to whoever is near. */
+  namedTaker(type, teamId, at) {
+    const { tactics, players, attackDir } = this.teams[teamId], squad = this.cage ? null : tactics.takers?.[type];
+    if (!Number.isInteger(squad) || (type === 'freekick' && at.x * attackDir < 0)) return null;
+    return players.find((p) => p.squad === squad && p.role !== ROLE.GK) || null;
+  }
   pickTaker(type, teamId, at) {
+    const named = this.namedTaker(type, teamId, at);
+    if (named) return named;
     let best = null, bd = 1e9;
     // Penalties, free kicks you could score from and, playing one player only, corners are yours, whoever you are; other free kicks if you are not too far.
     const seat = this.cage ? null : this.seats.filter((s) => s.human?.team === teamId && s.human.role !== ROLE.GK).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
@@ -409,7 +417,7 @@ export class Match {
 
     if (this.state === 'dead') {
       this.rollOn(dt);
-      if (this.settling <= 0) { const r = this.restart; this.beginRestart(r.type, r.team, r.at, r.taker); }
+      if (this.settling <= 0) { const r = this.restart; this.beginRestart(r.type, r.team, r.at, this.namedTaker(r.type, r.team, r.at) || r.taker); }
       return;
     }
     if (this.state === 'restart') {
@@ -1530,6 +1538,9 @@ export class Match {
     const before = t.tactics.formation;
     Object.assign(t.tactics, patch);
     if (t.tactics.formation !== before || 'shape' in patch || 'cageShape' in patch) applyFormation(t);
+    // Someone else is to take the one that is waiting: they change places.
+    const r = this.state === 'restart' && 'takers' in patch && this.restart?.team === teamId ? this.restart : null, now = r && this.namedTaker(r.type, teamId, r.at);
+    if (now && now !== r.taker) { r.taker.pos.copy(now.pos); r.taker.holding = false; this.beginRestart(r.type, teamId, r.at, now); }
     if (patch.mentality !== undefined) this.emit('tactics', { team: teamId, text: MENTALITY.find((m) => m.key === t.tactics.mentality).label });
     else this.emit('tactics', { team: teamId, text: 'Tactics updated' });
   }

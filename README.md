@@ -111,6 +111,7 @@ Set before kick-off under Game plan, or mid-match with **T** (or quick mentality
 - **Build-up:** Possession (short and patient), Balanced, Direct (long balls in behind), Counter (break fast after winning it back). It also decides how teammates move and look: Possession players face the ball and come short for it, Direct and Counter players look up the pitch and run in behind
 - **Pressing:** stand off, mid block, or high press (with a second presser cutting off the pass)
 - **Defensive line** and **width**, and whether wide players cross
+- **Penalty, free kick and corner takers** (11v11): anyone but the keeper, or Automatic. You can still change it while the ball is waiting to be kicked. Free kicks in your own half go to whoever is near
 
 The AI opponent changes its own plan when it's losing or protecting a lead late on.
 

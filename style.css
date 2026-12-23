@@ -625,3 +625,4 @@ body:not(.memes) #memes { display: none; }
 .club-resets { display: flex; gap: 10px; margin-top: 18px; } .club-resets button:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 760px) { .club-look { position: static; } .club-resets { flex-wrap: wrap; } }
 #replay button[aria-pressed=true] { background: var(--orange); color: var(--light); }
+.tactics-form select { width: 250px; max-width: 100%; }

@@ -113,3 +113,29 @@ console.log('formation switch ok');
   must(positionName(cage.teams[0].players[4], true) === 'CM', 'the cage has its own');
   console.log('moved by hand ok');
 }
+
+// Named takers: they take it, you play them, and it can change while it waits.
+{
+  const must = (ok, what) => { if (!ok) { console.error('takers:', what); process.exit(1); } };
+  const at = { penalty: [41.5, 0], freekick: [25, 8], corner: [52, 33] }, start = (opts, takers) => new Match({ humanTeam: 0, seed: 5, tactics: [{ takers }, null], ...opts });
+  for (const type of Object.keys(at)) for (const autoSwitch of [true, false]) {
+    const m5 = start({ autoSwitch }, { [type]: 3 }), t = m5.teams[0], p = t.players.find((q) => q.squad === 3), other = t.players.find((q) => q.squad === 5), [x, z] = at[type];
+    const spot = m5.ball.pos.clone().set(x * t.attackDir, 0, z);
+    m5.award(type, 0, spot);
+    for (let i = 0; i < 120 * 20 && m5.state !== 'restart'; i++) m5.update(1 / 120);
+    must(m5.restart?.taker === p && m5.human === p, `${type} by the one named`);
+    m5.setTactics(0, { takers: { [type]: 5 } });
+    must(m5.restart.taker === other && m5.human === other && other.pos.distXZ(m5.ball.pos) < 1.5 && p.pos.distXZ(m5.ball.pos) > 1.5, `${type}: someone else after all`);
+  }
+  const alone = start({ playerLock: true, position: 'ST' }, { penalty: 3 }), me = alone.human, spot = alone.ball.pos.clone();
+  spot.set(41.5 * alone.teams[0].attackDir, 0, 0);
+  must(alone.pickTaker('penalty', 0, spot).squad === 3 && alone.human === me, 'one player only: a teammate takes it');
+  must(alone.pickTaker('corner', 0, spot) === me, 'nobody named: you');
+  alone.beginRestart('penalty', 0, spot);
+  for (let i = 0; i < 120 * 15 && alone.state === 'restart'; i++) alone.update(1 / 120);
+  must(alone.state !== 'restart', 'and really does');
+  const back = start({}, { freekick: 10, penalty: 0, corner: 17 }), own = spot.clone().set(-30 * back.teams[0].attackDir, 0, 0);
+  must(back.pickTaker('freekick', 0, own).squad !== 10, 'not in your own half');
+  must(back.pickTaker('penalty', 0, spot).role !== 'GK' && back.pickTaker('corner', 0, spot), 'never the keeper, and someone if they are on the bench');
+  console.log('set-piece takers ok');
+}

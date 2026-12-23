@@ -21,8 +21,8 @@ import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
-import { renderTacticsForm } from './tacticsUI.js';
-import { renderSquad, renderShape, renderChoice, lineUp } from './squadUI.js';
+import { renderTacticsForm, takersFrom } from './tacticsUI.js';
+import { renderSquad, renderShape, renderChoice, lineUp, benchOf } from './squadUI.js';
 import { newCup, nextCup, isCup, myTie, playCupRound } from './sim/cup.js';
 import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
@@ -39,7 +39,7 @@ import { Memes, memesList } from './memes.js';
 import { clubsScreen } from './clubsUI.js';
 import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
-import { defaultTactics, positionName, playerAt, describe, MENTALITY } from './sim/tactics.js';
+import { defaultTactics, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -551,7 +551,7 @@ function toggleTactics(on) {
       if (patch.formation) redraw();
       if (!duel?.together || net?.host) { Object.assign(planFor(match.cage), patch); saveSettings(); }
     };
-    const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan);
+    const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan, takersFrom(match.teams[0].players, match.teams[0].bench, match.cage || match.opts.practice));
     const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
     form();
     redrawSheet = () => { form(); redraw(); };
@@ -717,10 +717,11 @@ openLeague(leagueAt);
 let planCage = settings.mode === 'cage'; // which team the Game plan screen shows
 function drawPlan() {
   const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
-  renderTacticsForm($('menu-tactics'), () => mine, plan);
+  const club = CLUBS[settings.home] || CLUBS[0];
+  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage), benchOf(club), planCage));
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
-  renderShape($('menu-pitch'), mine, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]), planCage);
+  renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage);
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 /** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
@@ -1009,6 +1010,7 @@ function initMenu() {
   for (const b of document.querySelectorAll('#plan-for button')) b.addEventListener('click', () => { planCage = b.dataset.v === 'cage'; drawPlan(); });
   for (const b of document.querySelectorAll('#tactics-tabs button')) {
     b.addEventListener('click', () => {
+      if (b.dataset.tab === 'plan') redrawSheet(); // who can take set pieces may have changed
       tacticsTab(b.dataset.tab);
     });
   }
@@ -1765,7 +1767,7 @@ function updateHUD(dt) {
     if (input.catching() && !input.noLock) hint = 'Click to look around with the mouse';
     else if (match.state === 'restart' && r && r.taker === h && !controller.charge) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
-      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted`}`;
+      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted${SET_PIECES.includes(r.type) && !match.cage && !match.opts.practice ? ' · T: change taker' : ''}`}`;
     } else if (controller.charge && !input.touch) {
       hint = `Q / E: curve · ${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {

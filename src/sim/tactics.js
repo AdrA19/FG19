@@ -44,8 +44,10 @@ export const WIDTH = ['Narrow', 'Balanced', 'Wide'];
 
 export function defaultTactics() {
   // shape, cageShape: players moved by hand, { slot: { x, z } }, on top of the formation
-  return { formation: '4-3-3', shape: null, cageShape: null, mentality: 0, buildup: 'balanced', press: 1, line: 1, width: 1, crosses: true };
+  return { formation: '4-3-3', shape: null, cageShape: null, mentality: 0, buildup: 'balanced', press: 1, line: 1, width: 1, crosses: true, takers: {} };
 }
+/** Who can be named for these in a plan's `takers`, by their place in the squad; nobody named: whoever it falls to. */
+export const SET_PIECES = ['penalty', 'freekick', 'corner'];
 
 export function describe(t, cage = false) {
   return `${cage ? '1-2-1' : t.formation}${(cage ? t.cageShape : t.shape) ? ' (your own)' : ''} · ${MENTALITY.find((m) => m.key === t.mentality).label} · ${t.buildup} · ${['low', 'mid', 'high'][t.press]} press`;
