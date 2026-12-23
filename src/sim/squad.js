@@ -5,7 +5,7 @@ import { BENCH, SQUAD_NUMBERS, makeAttrs, makeName, squadNumbers } from './teams
 import { makeRng } from './vec.js';
 import { ROLE, fullStamina } from './player.js';
 
-const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'goals', 'hurt', 'hurtFor'];
+const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'warned', 'goals', 'hurt', 'hurtFor'];
 const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
 export const SUBS = 5;
 const AI_SUBS = 3;
@@ -19,7 +19,7 @@ export function makeBench(m, team, quality, names, list, keeper) {
   return (list || BENCH).map(([pos, number]) => {
     const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
     if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
-    return { name: names ? names[squad] : makeName(rng), number: numbers[squad], squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, goals: 0, hurt: null, hurtFor: 0 };
+    return { name: names ? names[squad] : makeName(rng), number: numbers[squad], squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0 };
   });
 }
 

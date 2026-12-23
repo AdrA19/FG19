@@ -6,7 +6,7 @@ import { V3, clamp, dirFromYaw } from './vec.js';
 import { HALF_L, HALF_W, BOX_DEPTH, BOX_W, PEN_SPOT } from './constants.js';
 import { ROLE } from './player.js';
 import { sendOff } from './squad.js';
-import { injure } from './injuries.js';
+import { injure, impact } from './injuries.js';
 
 const FEWEST = 7; // nobody else is sent off below this
 export const VAR_TIME = 4.5; // seconds, unless the pictures are watched first
@@ -15,22 +15,20 @@ export const AFTER = 2.2; // from the verdict to the kick-off, as long as for a 
 export const strict = (m) => !m.cage && !m.opts.practice;
 const hasVar = (m) => strict(m) && m.opts.var;
 
-/** What the foul deserves: 'red', 'yellow' or null. */
-function deserves(m, by, on, { slide, hadBall, hurt }, inBox) {
-  const dir = m.teams[on.team].attackDir, r = m.rng();
+/** What the foul deserves: 'red', 'yellow' or null. It depends on what you did, never on luck. */
+function deserves(m, by, on, { slide, hadBall, hurt, rush }, inBox) {
+  const dir = m.teams[on.team].attackDir;
   const f = dirFromYaw(on.yaw), dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z;
   const behind = f.x * dx + f.z * dz < -0.4 * Math.hypot(dx, dz);
   // Through on goal, nobody else back: a clear chance taken away.
   const toGoal = HALF_L - on.pos.x * dir;
   const through = hadBall && toGoal < 32 && Math.abs(on.pos.z) < 18
     && !m.teams[by.team].players.some((p) => p !== by && p.role !== ROLE.GK && p.pos.x * dir > on.pos.x * dir - 0.5 && Math.abs(p.pos.z - on.pos.z) < 12);
-  // Red is for a slide that takes out someone through on goal, or a very bad one.
-  if (through && hurt !== 'injury') return slide && !inBox && r < 0.35 ? 'red' : 'yellow';
-  // Someone got hurt: a card far more often, and worse for a real injury than for a knock.
-  if (hurt === 'injury') return r < (slide ? 0.45 : 0.2) ? 'red' : r < 0.95 ? 'yellow' : null;
-  if (hurt) return r < (slide ? 0.12 : 0.04) ? 'red' : r < (slide ? 0.75 : 0.55) ? 'yellow' : null;
-  if (slide) return r < (behind ? 0.02 : 0) ? 'red' : r < (behind ? 0.4 : 0.15) ? 'yellow' : null;
-  return behind && r < 0.12 ? 'yellow' : null;
+  if (hurt === 'injury') return slide && behind ? 'red' : 'yellow';
+  if (through) return slide && behind && !inBox ? 'red' : 'yellow'; // taken out from behind
+  if (hurt) return slide || behind ? 'yellow' : null;
+  if (slide) return behind || rush > 14 ? 'yellow' : null;
+  return behind && rush > 7 ? 'yellow' : null;
 }
 
 export function foul(m, by, on, how = {}) {
@@ -38,7 +36,8 @@ export function foul(m, by, on, how = {}) {
   if (m.cage) { if (m.ball.owner === on) m.ball.owner = null; return; } // street rules: play on
   m.emit('whistle', {});
   m.stats[by.team].fouls++;
-  how.hurt ??= injure(m, on, how.slide ? 0.1 : 0.03);
+  how.rush = Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z); // how fast they met
+  how.hurt ??= injure(m, on, impact(by, on, how.slide));
   const at = on.pos.clone();
   at.z = clamp(at.z, -HALF_W + 0.5, HALF_W - 0.5);
   at.x = clamp(at.x, -HALF_L + 0.5, HALF_L - 0.5);
@@ -49,24 +48,23 @@ export function foul(m, by, on, how = {}) {
   // Going into the goalkeeper is a yellow card, always.
   const keeper = on.role === 'GK';
   let card = strict(m) ? deserves(m, by, on, how, box) || (keeper ? 'yellow' : null) : null;
-  // Already booked: mostly a last warning.
-  const warned = !keeper && card === 'yellow' && !how.hurt && by.yellow > 0 && m.rng() < 0.7;
-  if (warned) card = null;
+  // Already booked: one last warning, and then you're off.
+  const warned = !keeper && card === 'yellow' && !how.hurt && by.yellow > 0 && !by.warned;
+  if (warned) { card = null; by.warned = true; }
   // What the referee gives at first.
   let saidBox = box, saidCard = card, tight = false;
   if (hasVar(m)) {
     const inX = BOX_DEPTH - Math.abs(at.x - m.goalX(by.team)), inZ = BOX_W / 2 - Math.abs(at.z), edge = Math.min(inX, inZ);
     tight = Math.abs(edge) < 1.2;
-    if (tight && m.rng() < 0.45) saidBox = !box;
-    if (card === 'red' && m.rng() < 0.4) saidCard = 'yellow';
-    else if (card === 'yellow' && m.rng() < 0.05) saidCard = 'red';
+    if (Math.abs(edge) < 0.5) saidBox = !box; // too close for the eye
+    if (card === 'red' && !how.hurt) saidCard = 'yellow';
   }
   // A foul on the edge of the box is always checked for a penalty, and most of
   // those well inside it. Nobody hears "penalty" until that is settled.
-  const boxCheck = (tight && (box || saidBox)) || (box && hasVar(m) && m.rng() < 0.6);
+  const boxCheck = (tight && (box || saidBox)) || (box && hasVar(m) && !!how.slide);
   m.emit('toast', { text: box && !boxCheck ? 'PENALTY!' : warned ? 'FOUL: LAST WARNING' : keeper ? 'FOUL ON THE KEEPER' : 'FOUL' });
   // A slide that took someone down gets a second look even when the first call was right.
-  const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && !boxCheck && m.rng() < (card === 'yellow' ? 0.75 : 0.2));
+  const redCheck = card === 'red' || saidCard === 'red' || (hasVar(m) && how.slide && !boxCheck && card === 'yellow');
   if (!hasVar(m) || !(boxCheck || redCheck)) { book(m, by, card); restart(); return; }
   const said = [];
   if (boxCheck) said.push(box ? 'Penalty given' : 'No penalty: outside the box');
@@ -104,7 +102,7 @@ export function endReview(m) {
 /** A pass just reached `p`, level with the last defender or nearly: is the flag missed? */
 export function closeCall(m, p, near, flagged) {
   if (!near || !hasVar(m)) return false;
-  if (flagged && (near.over > 1.5 || m.rng() >= 0.2)) return false; // well seen
+  if (flagged && near.over > 0.5) return false; // well seen: only the really close ones are missed
   if (near.over < -3) { m.onside = { ...near, team: p.team, player: p }; return false; } // clearly on
   if (!m.tight?.off) m.tight = { ...near, off: flagged, team: p.team, player: p };
   return flagged;

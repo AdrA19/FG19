@@ -332,7 +332,7 @@ function challenge(m, team, p, owner, dt) {
   if (d > 2.6) return;
   const behind = behindOf(p, owner);
   const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (m.cage ? 0.5 : p.yellow ? 0.02 : 0.06) : m.cage ? 1.8 : 1.4);
-  if (d <= 1.3) { if (m.rng() < keen) m.tackle(p); return; }
+  if (d <= 1.3) { if (m.rng() < keen && (d < 0.7 || m.duel(p, owner, d).edge > 0 || m.rng() < 0.08)) m.tackle(p); return; } // they wait for the moment, and now and then go too early
   const facing = Math.cos(p.yaw) * (m.ball.pos.x - p.pos.x) + Math.sin(p.yaw) * (m.ball.pos.z - p.pos.z) > 0.9 * d;
   if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && d < p.pos.distXZ(owner.pos) - 0.25 && m.rng() < keen * 0.12) m.slideTackle(p);
 }
@@ -404,8 +404,12 @@ function keeperThink(m, team, gk, dt) {
     const t = (gx - b.pos.x) / b.vel.x;
     if (gk.ai.shot !== m.lastKick) { // a new one: the better they are, the better they read it
       gk.ai.shot = m.lastKick;
-      const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * (m.cage ? 1.1 : 1.4) * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
-      gk.ai.missZ = off(); gk.ai.missY = off() * 0.6;
+      // No dice: you fool them by running one way and shooting the other, or with curl, which they read as if it flew straight.
+      // And they come a bit short of a ball in the corner. The better they are, the less of all this.
+      const by = m.lastKick.player, run = by ? by.vel.lenXZ() : 0, fast = b.vel.lenXZ() || 1, poor = Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
+      const wrongWay = run > 2.5 ? by.vel.z / run - b.vel.z / fast : 0, bends = clamp(b.pos.z + b.vel.z * Math.max(0, t) - m.predictBall(clamp(t, 0, 2), tmp2).z, -2.5, 2.5);
+      const wide = clamp((b.pos.z + b.vel.z * Math.max(0, t) - gk.pos.z) / 2, -1, 1);
+      gk.ai.missZ = clamp(wrongWay * 1.1 + bends * 0.7 - wide * 0.45, -1.5, 1.5) * MISREAD * (m.cage ? 1.1 : 1.4) * poor * dir; gk.ai.missY = -Math.abs(gk.ai.missZ) * 0.3;
       gk.ai.set = clamp(gk.pos.distXZ(b.pos) / 13, 0.25, 1); // up close they see it coming and go with the kick
     }
     if (t > 0 && t < 1.8 && m.time - m.lastKick.time > gk.ai.set * Math.max(0.1, (m.managed(gk.team) ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 0.92) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read

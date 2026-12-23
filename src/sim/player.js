@@ -43,7 +43,7 @@ export class Player {
     this.name = name;
     this.squad = squad; // who this is in the club's squad list; see squad.js
     this.natural = pos;
-    this.yellow = 0; this.goals = 0;
+    this.yellow = 0; this.warned = false; this.goals = 0;
     this.fit = 1; // legs left: drains over the match and caps stamina
     this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run

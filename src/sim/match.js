@@ -11,7 +11,7 @@ import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
 import { makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
 import { starAttrs } from './stars.js';
-import { injure, strains } from './injuries.js';
+import { injure, impact, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
@@ -134,7 +134,7 @@ export class Match {
         team.players.push(p);
         this.players.push(p);
       });
-      if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, goals: 0, hurt: null, hurtFor: 0 }));
+      if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0 }));
       else if (!picked) team.bench = makeBench(this, team, quality, names, cage?.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);
@@ -651,7 +651,7 @@ export class Match {
       const high = p === to && ['lob', 'clear'].includes(this.lastKick.kind); // a long ball meant for them: they have watched it all the way, and take it on the chest or at a stretch
       const reachY = (keeperHands ? 2.4 : up && p !== up ? 0.8 : high ? 1.7 : 1.3) + p.pos.y;
       if (foot < (high ? 1.3 : 0.78) && b.pos.y < reachY) {
-        const score = foot + (this.rng() - 0.5) * 0.25 - (high ? 0.6 : 0);
+        const score = foot - 0.1 * p.attrs.control - (high ? 0.6 : 0); // the nearest foot, or the better touch if it is close
         if (score < bestD) { bestD = score; best = p; }
       }
     }
@@ -911,7 +911,7 @@ export class Match {
     const o = b.owner;
     b.owner = null;
     tmpA.copy(b.pos).sub(tackler.pos); tmpA.y = 0; tmpA.normalize();
-    b.vel.set(tmpA.x * (3 + strength * 4) + (this.rng() - 0.5) * 2, 0.4, tmpA.z * (3 + strength * 4) + (this.rng() - 0.5) * 2);
+    b.vel.set(tmpA.x * (3 + strength * 4) + tackler.vel.x * 0.25, 0.4, tmpA.z * (3 + strength * 4) + tackler.vel.z * 0.25); // the way they came in
     if (o) { o.noTouch = 0.45; o.stun = Math.max(o.stun, 0.25); }
     this.touch(tackler);
     tackler.noTouch = 0.12;
@@ -1144,8 +1144,10 @@ export class Match {
     if (kind === 'throw') b.pos.y = 2.0;
 
     // Apply error
-    const yaw = k.yaw + (this.rng() - 0.5) * 2 * err;
-    let elev = k.elev + (this.rng() - 0.5) * 2 * err * 0.7 + elevBias;
+    // Yours goes where the line said. The computer's players aren't perfect: that is what their shooting and passing are for.
+    const off = p.isHuman ? 0 : err;
+    const yaw = k.yaw + (this.rng() - 0.5) * 2 * off;
+    let elev = k.elev + (this.rng() - 0.5) * 2 * off * 0.7 + elevBias;
     if (grip) elev = Math.min(elev, 0); // a curled low pass stays on the grass
     launch(b, { speed, spin, grip }, yaw, elev);
     b.owner = null;
@@ -1180,6 +1182,19 @@ export class Match {
     return true;
   }
 
+  /**
+   * How well `p` stands to take the ball off `o`, `d` from it: no dice. Close to
+   * the ball, from the front and with a good defender it works; close control, a
+   * roulette or your back to them keeps it. More than 0: they get it.
+   */
+  duel(p, o, d) {
+    const of = dirFromYaw(o.yaw, tmpA);
+    tmpB.copy(p.pos).sub(o.pos); tmpB.y = 0; tmpB.normalize();
+    const behind = of.dot(tmpB) < -0.4;
+    const edge = 0.52 + 0.6 * (p.attrs.defend - onBall(o)) - (behind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (o.skillKind === 2 && o.skill !== 0 && !behind ? 0.2 : 0) - (d - 0.8) * 0.3;
+    return { behind, edge: edge - (p.isHuman ? 0.32 : 0.5) }; // yours get a helping hand
+  }
+
   // Standing tackle (or poke at a loose ball).
   tackle(p) {
     if (p.tackleCd > 0 || p.stun > 0 || p.slide > 0) return false;
@@ -1198,22 +1213,16 @@ export class Match {
     if (o.team === p.team || o.holding) return false;
     p.spend('tackle', this.cage ? CAGE_TACKLE : 1);
     if (d > TACKLE) return false;
-    // Approaching from behind is harder and riskier.
-    const of = dirFromYaw(o.yaw, tmpA);
-    tmpB.copy(p.pos).sub(o.pos); tmpB.y = 0; tmpB.normalize();
-    const fromBehind = of.dot(tmpB) < -0.4;
-    // Your own tackles get a helping hand.
-    const help = p.isHuman ? 0.28 : 0;
-    const chance = clamp(0.52 + help + 0.6 * (p.attrs.defend - onBall(o)) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (o.skillKind === 2 && o.skill !== 0 && !fromBehind ? 0.2 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
-    if (this.rng() < chance) {
-      if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.tackled(p, o); }
+    const { behind: fromBehind, edge } = this.duel(p, o, d), rush = Math.hypot(p.vel.x - o.vel.x, p.vel.z - o.vel.z);
+    if (edge > 0) {
+      if (edge > 0.1) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.tackled(p, o); } // clean
       else this.looseBall(p, 0.7);
-      if (fromBehind) this.missed = { team: p.team, time: this.time, player: o, at: o.pos.clone(), foul: this.rng() < 0.4 }; // did nobody see that?
+      if (fromBehind) this.missed = { team: p.team, time: this.time, player: o, at: o.pos.clone(), foul: rush > 4.5 }; // did nobody see that?
       return true;
     }
     if (!fromBehind) p.lungedAt = this.time;
     p.stun = p.isHuman && p.input.sprint ? 0 : 0.45 * p.getUp; // holding Sprint you run straight on
-    if (fromBehind && !this.cage && this.rng() < 0.22) this.foul(p, o, { hadBall: true });
+    if (fromBehind && !this.cage && rush > 3.5) this.foul(p, o, { hadBall: true });
     return false;
   }
 
@@ -1235,15 +1244,16 @@ export class Match {
       if (!p.ai.slideTouched && b.pos.y < 0.6 && off(b.pos) < 0.32 + 0.35 * p.attrs.defend + (p.isHuman ? 0.15 : 0) && !(b.owner && b.owner.holding)) {
         p.ai.slideTouched = true;
         const o = b.owner;
-        // Good defenders reach further and time it better; a good dribbler can skip past.
-        if (o && o.team !== p.team && this.rng() > clamp(0.8 + 0.65 * (p.attrs.defend - onBall(o)), 0.35, 0.95)) continue;
+        // Good defenders reach further and time it better. Whoever has the ball skips past with a cut or a skill move at the right moment.
+        const skips = o ? (this.time - (o.cutAt ?? -9) < 0.4 ? 0.35 : 0) + (o.skill !== 0 ? 0.3 : 0) + (o.input.closeControl ? 0.1 : 0) : 0;
+        if (o && o.team !== p.team && 0.8 + 0.65 * (p.attrs.defend - onBall(o)) - skips < 0.55) continue;
         b.owner = null;
-        b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
+        b.vel.set(f.x * 7 + (o ? o.vel.x * 0.25 : 0), 0.8, f.z * 7 + (o ? o.vel.z * 0.25 : 0));
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
         if (o && o.team !== p.team) { o.stun = 0.7 * o.getUp; o.noTouch = 0.6; }
         this.tackled(p, o, true);
         // Got the ball, but hurt them doing it: that is a foul too.
-        const hurt = o && o.team !== p.team && injure(this, o, 0.02);
+        const hurt = o && o.team !== p.team && injure(this, o, impact(p, o, true) - 0.35);
         if (hurt) { this.foul(p, o, { slide: true, hadBall: true, hurt }); return; }
       }
       if (p.ai.slideTouched || p.ai.slideFouled) continue;
@@ -1293,25 +1303,26 @@ export class Match {
         const skill = gk.attrs.keeper; // from close by there is hardly time to react
         const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.32 + (dh > 0.35 ? 0.03 : 0);
         const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98) - late;
-        if (this.rng() < pSave) {
+        // No dice: what gets through the gloves is hit hard, from close, or just within their reach.
+        if (pSave >= (this.cage ? 0.64 : 0.8)) {
           this.touch(gk);
-          const catchable = !low && spd < 13 + 11 * skill && this.rng() < 0.5 + skill * 0.5;
+          const catchable = !low && spd < 10 + 11 * skill;
           if (catchable) {
             b.owner = gk; gk.holding = true; gk.ai.hold = 0;
             this.emit('save', { player: gk, caught: true });
           } else {
             // Push it wide, away from anyone waiting for a rebound, or round the post if it is close.
             const gx = this.goalX(gk.team), out = Math.sign(-gx), side = Math.sign(diving ? tmpB.z - tmpA.z : b.pos.z - cz) || 1;
-            const vz = 1.8 + spd * (0.08 + this.rng() * 0.09), toPost = GOAL_W / 2 + 0.8 - b.pos.z * side, gap = Math.abs(b.pos.x - gx);
-            const round = !this.cage && spd > 14 && toPost < 2.2 && gap > 0.3 && this.rng() < skill;
-            b.vel.set(round ? (-out * gap) / Math.max(0.1, (toPost / vz) * 1.8) : out * (1 + spd * 0.06), 0.8 + this.rng() * 1.8, side * vz);
+            const vz = 1.8 + spd * 0.125, toPost = GOAL_W / 2 + 0.8 - b.pos.z * side, gap = Math.abs(b.pos.x - gx);
+            const round = !this.cage && spd > 14 && toPost < 2.2 && gap > 0.3 && skill > 0.7;
+            b.vel.set(round ? (-out * gap) / Math.max(0.1, (toPost / vz) * 1.8) : out * (1 + spd * 0.06), 1.7, side * vz);
             b.spin.set(0, 0, 0);
             this.emit('save', { player: gk, caught: false });
           }
           this.countOnTarget(1 - gk.team);
         } else { // through the gloves, with some of the sting taken out
           this.touch(gk);
-          b.vel.scale(0.68); b.vel.z += (this.rng() - 0.5) * 4; b.vel.y += this.rng() * 1.5;
+          b.vel.scale(0.68); b.vel.z += (Math.sign(b.pos.z - cz) || 1) * 1.2; b.vel.y += 0.7;
           this.emit('deflect', { player: gk });
         }
       }
