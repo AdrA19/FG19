@@ -110,12 +110,21 @@ export class Customs {
   async load() {
     let all = [];
     try { all = await store('readonly', (s) => s.getAll()); } catch { return; }
-    for (const { id, file } of all) {
-      if (this.kits.has(id) || !CLUBS[id.split('.')[0]]) continue;
-      try { this.kits.set(id, await readFile(id.split('.')[1], file)); } catch { continue; }
-      this.apply(id.split('.')[0]);
+    all = all.filter(({ id }) => CLUBS[id.split('.')[0]]);
+    // The logos first and at once: they are small, and on every page.
+    const logo = ({ id }) => id.endsWith('.logo');
+    for (const some of [all.filter(logo), all.filter((f) => !logo(f))]) {
+      let got = false;
+      await Promise.all(some.map(async ({ id, file }) => {
+        const [club, which] = id.split('.');
+        if (this.kits.has(id)) return;
+        let made;
+        try { made = await readFile(which, file); } catch { return; }
+        if (this.kits.has(id)) return; // changed by you in the meantime
+        this.kits.set(id, made); this.apply(club); got = true;
+      }));
+      if (got) this.changed();
     }
-    if (all.length) this.changed();
   }
 
   has(id, which) { return this.kits.has(`${id}.${which}`); }

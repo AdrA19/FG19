@@ -72,7 +72,7 @@ const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.strin
 
 // Clubs with your own names and kits.
 const chants = new Chants(() => { if ($('menu').dataset.screen === 'clubs') drawClubs(); });
-const customs = new Customs(() => { nameClubs(); if ($('menu').dataset.screen === 'clubs') drawClubs(); if (!running) startDemo(); net?.share(); });
+const customs = new Customs(() => { nameClubs(); if (running) changeKits(); else { drawScreen($('menu').dataset.screen); startDemo(); } net?.share(); });
 
 // A season in each league, saved after every match; `league` is the one on show.
 const LEAGUES_KEY = 'fg19.leagues.v1';
@@ -610,7 +610,8 @@ function show(screen) {
   $('tactics').classList.add('hidden');
   audio.hush();
   if (replay) replay.on = false;
-  filming?.film.stop(); filming = null;
+  for (const f of filming?.films || []) f.stop();
+  filming = null;
   varLine.visible = false;
   $('var').classList.remove('show');
   document.body.classList.remove('replaying');
@@ -623,16 +624,16 @@ function show(screen) {
   $('menu').scrollTop = 0;
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
   if (screen === 'home') [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
-  if (screen === 'league') drawLeague(); else forgetFile();
-  if (screen === 'cup') drawCup();
-  if (screen === 'online') drawOnline();
-  if (screen === 'plan') drawPlan();
+  if (screen !== 'league') forgetFile();
   chants.stop();
-  if (screen === 'clubs') { customs.note = chants.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; drawClubs(); }
+  if (screen === 'clubs') { customs.note = chants.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; }
+  drawScreen(screen);
   if (screen === 'clips') clipsScreen($('clips'));
   if (screen === 'settings') { $('menu').querySelector('[data-for=settings]').append($('settings-form')); syncSettings(); }
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
+/** The pages that show clubs. */
+function drawScreen(screen) { ({ league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
