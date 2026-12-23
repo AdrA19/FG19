@@ -104,7 +104,7 @@ export function endReview(m) {
 /** A pass just reached `p`, level with the last defender or nearly: is the flag missed? */
 export function closeCall(m, p, near, flagged) {
   if (!near || !hasVar(m)) return false;
-  if (flagged && (near.over > 1.5 || m.rng() >= 0.45)) return false; // well seen
+  if (flagged && (near.over > 1.5 || m.rng() >= 0.2)) return false; // well seen
   if (near.over < -3) { m.onside = { ...near, team: p.team, player: p }; return false; } // clearly on
   if (!m.tight?.off) m.tight = { ...near, off: flagged, team: p.team, player: p };
   return flagged;
@@ -112,7 +112,7 @@ export function closeCall(m, p, near, flagged) {
 
 /** The flag is up and it was tight: look at the line before the free kick. */
 export function offsideCheck(m, p, near, give) {
-  if (!hasVar(m) || !near || near.over > 5) return false;
+  if (!hasVar(m) || !near || near.over > 15) return false;
   review(m, { text: 'Possible offside', time: near.time, player: p, line: near.line, changed: false, verdict: 'Offside', finish: give });
   return true;
 }

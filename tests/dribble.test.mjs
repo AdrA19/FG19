@@ -72,7 +72,7 @@ for (const sprinting of [false, true]) {
   if (!(spin(0.95, 0).gap < spin(0.55, 0).gap - 0.05)) fail('more control should keep it closer');
 }
 
-// A sharp cut in front of a defender puts some of them on the grass, more often with a better dribbler; running straight never does.
+// A sharp cut in front of a defender puts them on the grass, whoever you are: it is all skill; running straight never does.
 {
   const tries = (skill, defend, cut, slot = 2, turn = 1.3, team = 1) => {
     let down = 0;
@@ -91,9 +91,9 @@ for (const sprinting of [false, true]) {
     }
     return down;
   };
-  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.9, true), straight = tries(0.95, 0.6, false), slight = tries(0.95, 0.6, true, 2, 0.45), own = tries(0.95, 0.6, true, 2, 1.3, 0);
+  const good = tries(0.95, 0.6, true), poor = tries(0.6, 0.6, true), straight = tries(0.95, 0.6, false), slight = tries(0.95, 0.6, true, 2, 0.45), own = tries(0.95, 0.6, true, 2, 1.3, 0);
   console.log(`ankles broken in 60 dodges: ${good} by a good dribbler, ${poor} by a poor one, ${straight} running straight on, ${slight} turning 26 degrees, ${own} teammates`);
-  if (good < 55 || poor < 25 || poor >= good || straight || slight || own || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
+  if (good < 55 || poor < 40 || straight || slight || own || !tries(0.95, 0.6, true, 0)) fail('ankle breaking is off');
 }
 
 // Pressed, you spin and go round them: that always does it. Running straight past, or spinning on the spot, doesn't.
@@ -251,6 +251,6 @@ for (const sprinting of [false, true]) {
   };
   const rush = meet(true), stand = meet(false);
   console.log('they go for your ankles:', JSON.stringify({ rush, stand }));
-  if (rush.tried < 25 || rush.down < 12 || rush.down > 30 || stand.down > rush.down / 2) fail('the computer’s tricks are off');
+  if (rush.tried < 25 || rush.down < 25 || stand.down > rush.down / 2) fail('the computer’s tricks are off');
 }
 process.exit(ok ? 0 : 1);

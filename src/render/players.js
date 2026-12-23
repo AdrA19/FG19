@@ -12,28 +12,19 @@ import { ARENA } from '../sim/constants.js';
 const LIGHT = '#e6b592', TAN = '#bb805a', BROWN = '#89583d';
 const SKIN_MIX = [...Array(3).fill(LIGHT), ...Array(5).fill(TAN), ...Array(2).fill(BROWN)]; // 30%, 50% and 20% of the players
 const HAIR = ['#44321f', '#533522', '#7d5735', '#d0a663', '#3b332e', '#8a4824', '#443d39'];
-const FLOWING = HAIR_STYLES.findIndex((s) => s.flow), SHORT = HAIR_STYLES.filter((s) => !s.flow);
 const DARK_STYLES = HAIR_STYLES.filter((s) => s.dreads); // black players always have dreads, the others any hair
 const DARK_HAIR = ['#44321f', '#3b332e', '#4a3323'];
 const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a'];
 /** What you can choose for a player of your own; the order is the number that is kept. */
-export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Bald', 'Flowing'], face: ['1', '2', '3', '4', '5'] };
+export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Bald'], face: ['1', '2', '3', '4', '5'] };
 const SKINS = [LIGHT, TAN, BROWN];
 /** What someone looks like: the same in every match, with what you chose for them over it. */
 export function lookOf(club, squad) {
   const seed = Math.abs(Math.sin(club.id * 31.7 + squad * 7.31) * 1000), own = club.players?.[squad] || {};
   const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
   const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
-  const hair = own.hair ?? (!dark && seed * 11.9 % 1 < 0.16 ? FLOWING : HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : SHORT, 5.3)));
+  const hair = own.hair ?? HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : HAIR_STYLES, 5.3));
   return { seed, pick, skin, hair, face: own.face ?? Math.floor((seed * 9.7 % 1) * HEADS.length), hairColour: own.hairColour ?? pick(dark ? DARK_HAIR : HAIR, 2.1), eyes: own.eyes ?? (dark ? '#4a2f1b' : pick(EYES, 4.3)), boots: own.boots ?? pick(BOOTS, 3.7) };
-}
-/** Long hair swings: the lower it hangs, the more it goes where `swing` says (metres, seen from the head). */
-function loosen(material) {
-  const swing = material.userData.swing = { value: new THREE.Vector3() };
-  material.onBeforeCompile = (s) => {
-    s.uniforms.swing = swing;
-    s.vertexShader = `uniform vec3 swing;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat loose = smoothstep(0.03, -0.12, position.y); transformed += swing * loose * loose;');
-  };
 }
 const EYES = ['#4a2f1b', '#5b3a20', '#39566b', '#4b5f3a', '#2d1c12'];
 
@@ -394,7 +385,6 @@ function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, short
   // Every surface its own: matt hair, soft skin, dull cloth, knitted socks, polished boots, rubber gloves. Only the boots may shine.
   const hair = style.dreads ? mat(mix(hairColor, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
     : mat(mix(hairColor, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
-  if (style.flow) loosen(hair);
   const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
   const plainShirt = mat(shirtColor, 0.96, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
@@ -591,15 +581,6 @@ export class PlayerView {
       this.lookPitch = (this.lookPitch || 0) + (pitch - (this.lookPitch || 0)) * k;
       B.neck.rotation.set(0, -this.lookYaw * 0.4, this.lookPitch * 0.4);
       B.head.rotation.set(0, -this.lookYaw * 0.6, this.lookPitch * 0.6);
-    }
-
-    const swing = this.hair.material?.userData.swing;
-    if (swing) { // back in the wind, up and down with each step, and round behind a turn
-      const v = Math.min(9, Math.hypot(p.vel?.x || 0, p.vel?.z || 0)), turned = p.yaw - (this.lastYaw ?? p.yaw), s = this.swing ||= { x: 0, z: 0, vx: 0, vz: 0 };
-      this.lastYaw = p.yaw; this.steps = (this.steps || 0) + dt * (5 + v * 1.9);
-      const spin = dt > 0 ? Math.max(-9, Math.min(9, (turned - Math.round(turned / (Math.PI * 2)) * Math.PI * 2) / dt)) : 0;
-      for (const [k, to] of [['x', -0.0045 * v], ['z', 0.0045 * spin]]) { const w = `v${k}`; s[w] += ((to - s[k]) * 160 - s[w] * 12) * Math.min(dt, 0.03); s[k] = Math.max(-0.05, Math.min(0.05, s[k] + s[w] * Math.min(dt, 0.03))); }
-      swing.value.set(Math.min(0.004, s.x), 0.0016 * v * Math.sin(this.steps * 2), s.z + 0.0011 * v * Math.sin(this.steps));
     }
 
     // Keepers reach for the ball with their hands, wherever it comes past.

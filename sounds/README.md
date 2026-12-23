@@ -18,6 +18,15 @@ The CC BY 4.0 files stay under that licence: keep the credit if you use them.
 
 Everything else is built from scratch by `make.py`: kicks, touches, bounces, steps, slides, tackles, catches, net, posts, cage fence, whistle, drum, claps and the menu click. So are the voices in `ooh`, `groan` and `boo` (`crowd.py`).
 
+## songs/
+
+The *meme songs* behind a match, made smaller and two of them shortened. All [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- `goofy.mp3`: [Goofy Attitude!](https://opengameart.org/content/goofy-attitude) by SkyleTheFrench
+- `clumsy.mp3`: [8-bit - I am not clumsy!](https://opengameart.org/content/8-bit-i-am-not-clumsy) by HydroGene
+- `comedy.mp3`: [Comedy Funny Background Song](https://opengameart.org/content/comedy-funny-background-song) by Almitory
+- `cat.mp3`: [Catsong](https://opengameart.org/content/catsong) by josepharaoh99
+
 ## memes/
 
 Clips for *Meme sounds*, from myinstants.com, where anyone can upload; their licences are not known. To take them out, delete the files and `BUILT_IN` in `src/memes.js`.

@@ -16,8 +16,8 @@ export function strideRate(v) {
 // a defender's job to tackle, and hardest for the front three, who are made to sprint.
 const COST = { sprint: 0.026, tackle: 0.03, slide: 0.09 };
 const EFFORT = { sprint: { GK: 1, DEF: 1, MID: 0.9, FWD: 0.8 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.1 } };
-/** Out of energy: how much of what their legs have left has to be back before they sprint again with Shift still down. Up to there it also refills faster. */
-const REST = 0.4;
+/** Out of energy: how much of what their legs have left has to be back before they sprint again with Shift still down. */
+const DRY = 0.05, REST = 0.1;
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
@@ -122,7 +122,7 @@ export class Player {
     if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
 
     // Out of energy they jog until a good part of it is back, then run on by themselves: Shift can stay down.
-    if (this.breath <= 0.05) this.winded = true; else if (this.breath > REST * this.fit || !this.input.sprint) this.winded = false;
+    if (this.breath <= DRY) this.winded = true; else if (this.breath > DRY + REST * this.fit * this.pant ** 0.7 || !this.input.sprint) this.winded = false;
 
     const v = this.vel;
     if (this.slide > 0) {
@@ -175,9 +175,10 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // What it costs goes by position. The stamina stat is how much you have and how fast it comes back: slower on the run, and slower the longer the match.
-    if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.spend('sprint', dt * this.pant);
-    else this.stamina += dt * (this.winded ? 0.055 : (sp < 2 ? 0.055 : 0.016 * this.fit) / this.pant) * Math.max(0.3, 1 + 2.5 * (this.attrs.stamina - 0.8));
+    // What it costs goes by position, and it comes back 25% slower than it goes. The stamina stat is how much you have and how fast it comes back, but never as fast as sprinting takes it.
+    const drain = COST.sprint * EFFORT.sprint[this.role] * this.pant;
+    if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.stamina -= dt * drain;
+    else this.stamina += dt * drain * 0.75 * Math.max(0.6, 1 + 1.3 * (this.attrs.stamina - 0.8));
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
 

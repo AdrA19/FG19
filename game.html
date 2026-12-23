@@ -150,7 +150,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row" data-show="match"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row" data-show="cage"><label>Half length</label>
@@ -171,7 +171,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row"><label>Your leagues as a file</label>
@@ -188,7 +188,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything, for good. Win with both on World class and you get another.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="cageHalf"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         </div>
@@ -213,65 +213,89 @@
     <section class="sheet" data-for="settings">
         <div class="head-row"><h2>Settings</h2><button class="secondary" data-go="plan">Tactics</button></div>
         <div id="settings-form">
-        <div class="row menu-only"><label>View</label>
-          <div class="seg" data-opt="view"><button data-v="fps">First person</button><button data-v="broadcast">Broadcast</button></div></div>
-        <div class="row"><label>Player switching</label>
-          <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
-        <p class="note switch-note"><span data-is="smart">You’re always the player closest to the ball.</span><span data-is="manual">You only change player when you press Switch.</span><span data-is="off">Play one position all match and call for the ball.</span></p>
-        <div class="solo-only"><p class="choice-title">Click the player you want to be</p><div id="positions" class="choice"></div></div>
-        <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
-        <div class="row"><label>Auto play</label>
-          <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <p class="note">The computer plays for you. Move or kick and it switches off, so you play yourself. <b>G</b> turns it on and off during a match.</p>
-        <div class="row touch-only"><label>Button size</label>
-          <div class="seg" data-opt="touchSize"><button data-v="small">Small</button><button data-v="normal">Normal</button><button data-v="large">Large</button></div></div>
-        <div class="row"><label>Commentators</label>
-          <div class="seg" data-opt="commentary"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <p class="note">Two fans comment on the match at the side of the screen, one for each club.</p>
-        <div class="row"><label>Theme</label>
-          <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
-        <div class="row"><label>Graphics</label>
-          <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Medium</button><button data-v="round">Low (circles)</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
-        <div class="row"><label>Shaders</label>
-          <div class="seg" data-opt="shaders"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <p class="note">The stands and roof throw real shadows on the pitch by day, with soft shade under players and sunbeams. Turn them off if the game runs slowly.</p>
-        <div class="row"><label>Pixel mode</label>
-          <div class="seg" data-opt="pixel"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div class="row pixel-only"><label>Pixel size</label>
-          <div class="seg" data-opt="pixelSize"><button data-v="auto">Auto</button><button data-v="2">2x</button><button data-v="3">3x</button><button data-v="4">4x</button><button data-v="6">6x</button><button data-v="8">8x</button></div></div>
-        <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
-        <div class="row"><label for="invert">Invert Y</label><input type="checkbox" id="invert"></div>
-        <div class="row"><label for="touchcam">Touch cam (ball at feet)</label><input type="checkbox" id="touchcam"></div>
-        <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
-        <div class="row"><label for="sides">Show whose goal and half is whose</label><input type="checkbox" id="sides"></div>
-        <div class="row own-rules"><label>VAR</label>
-          <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div class="row own-rules"><label>Injuries</label>
-          <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
-        <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
-        <div class="row"><label for="playlist-volume">Playlist</label><input type="range" id="playlist-volume" min="0" max="1" step="0.05"></div>
-        <div class="row"><label>Meme sounds</label>
-          <div class="seg" data-opt="memes"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div id="memes">
-          <div class="row"><label for="meme-volume">Meme sound volume</label><input type="range" id="meme-volume" min="0" max="1" step="0.05"></div>
-          <p class="note">Every moment has a sound. Add your own: a <b>File</b> (MP3, M4A, MP4, WAV; you can also drag it onto a row) or a <b>Link</b>, from myinstants for example. Yours plays instead, and with several a random one. They stay in this browser. Sounds from most links need internet and aren’t in recordings.</p>
-          <ul id="memes-list"></ul>
-          <input type="file" id="memes-file" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.wav,.ogg" multiple hidden>
-          <p class="note" id="memes-note" role="status"></p>
+        <div class="seg" id="settings-tabs" role="tablist" aria-label="Settings"><button role="tab" data-part="game">Game</button><button role="tab" data-part="picture">Picture</button><button role="tab" data-part="sound">Sound</button><button role="tab" data-part="memes">Memes</button></div>
+        <div data-part-of="game">
+          <h3>How you play</h3>
+          <div class="row menu-only"><label>View</label>
+            <div class="seg" data-opt="view"><button data-v="fps">First person</button><button data-v="broadcast">Broadcast</button></div></div>
+          <div class="row"><label>Player switching</label>
+            <div class="seg" data-opt="switching"><button data-v="smart">Smart</button><button data-v="manual">Manual</button><button data-v="off">One player</button></div></div>
+          <p class="note switch-note"><span data-is="smart">You’re always the player closest to the ball.</span><span data-is="manual">You only change player when you press Switch.</span><span data-is="off">Play one position all match and call for the ball.</span></p>
+          <div class="solo-only"><p class="choice-title">Click the player you want to be</p><div id="positions" class="choice"></div></div>
+          <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
+          <div class="row"><label>Auto play</label>
+            <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <p class="note">The computer plays until you move or kick. <b>G</b> turns it on and off.</p>
+          <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
+          <div class="row"><label>Invert up and down</label>
+            <div class="seg" data-opt="invertY"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+          <div class="row touch-only"><label>Button size</label>
+            <div class="seg" data-opt="touchSize"><button data-v="small">Small</button><button data-v="normal">Normal</button><button data-v="large">Large</button></div></div>
+          <h3>On the screen</h3>
+          <div class="row"><label>Commentators</label>
+            <div class="seg" data-opt="commentary"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="row"><label>Goal and VAR replays</label>
+            <div class="seg" data-opt="replays"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+          <div class="row"><label>Camera on your feet</label>
+            <div class="seg" data-opt="touchCam"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+          <div class="row"><label>Labels on the goals and halves</label>
+            <div class="seg" data-opt="sides"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+          <h3 class="own-rules">Rules</h3>
+          <div class="row own-rules"><label>VAR</label>
+            <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="row own-rules"><label>Injuries</label>
+            <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         </div>
-        <div id="playlist" class="empty">
-          <h3>Your playlist</h3>
-          <p class="note">Add MP3, M4A or MP4 files to hear them in place of the game’s music. They stay in this browser.</p>
-          <ul id="songs"></ul>
-          <div class="playlist-buttons"><button id="songs-add" class="secondary">Add songs</button><button id="songs-next" class="secondary">Next song</button><button id="songs-repeat" class="secondary" aria-pressed="false">Repeat this song</button></div>
-          <input type="file" id="songs-file" accept=".mp3,.m4a,.mp4,audio/mpeg,audio/mp4,video/mp4" multiple hidden>
-          <p class="note" id="playlist-note" role="status"></p>
-          <div class="row"><label>Play it in</label>
-            <div class="seg" data-opt="playlist"><button data-v="both">Menus and matches</button><button data-v="home">Menus</button><button data-v="match">Matches</button><button data-v="off">Off</button></div></div>
-          <div class="row"><label for="shuffle">Shuffle</label><input type="checkbox" id="shuffle"></div>
+        <div data-part-of="picture">
+          <h3>Look</h3>
+          <div class="row"><label>Theme</label>
+            <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
+          <div class="row"><label>Pixel mode</label>
+            <div class="seg" data-opt="pixel"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="row pixel-only"><label>Pixel size</label>
+            <div class="seg" data-opt="pixelSize"><button data-v="auto">Auto</button><button data-v="2">2x</button><button data-v="3">3x</button><button data-v="4">4x</button><button data-v="6">6x</button><button data-v="8">8x</button></div></div>
+          <h3>Quality</h3>
+          <div class="row"><label>Graphics</label>
+            <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Medium</button><button data-v="round">Low (circles)</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
+          <div class="row"><label>Shaders</label>
+            <div class="seg" data-opt="shaders"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <p class="note">Real shadows, soft shade and sunbeams. If the game runs slowly, turn shaders off first, then lower the graphics.</p>
         </div>
-        <p class="note">Crowd recordings by Gregor Quendel (CC BY 4.0), edited. Singing voices from the VCTK (CC BY 4.0) and Sharvard (CC BY 3.0) recordings</p>
+        <div data-part-of="sound">
+          <h3>Volume</h3>
+          <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="playlist-volume">Your playlist</label><input type="range" id="playlist-volume" min="0" max="1" step="0.05"></div>
+          <div class="row"><label for="meme-volume">Meme sounds and songs</label><input type="range" id="meme-volume" min="0" max="1" step="0.05"></div>
+          <h3>What plays</h3>
+          <div class="row"><label>In the menus</label>
+            <div class="seg" data-opt="menuMusic"><button data-v="game">Game music</button><button data-v="playlist">Your playlist</button></div></div>
+          <div class="row"><label>In matches</label>
+            <div class="seg" data-opt="matchMusic"><button data-v="meme">Meme songs</button><button data-v="playlist">Your playlist</button><button data-v="game">Stadium only</button></div></div>
+          <div id="playlist" class="empty">
+            <h3>Your playlist</h3>
+            <p class="note">Your own MP3, M4A or MP4 files. They stay in this browser.</p>
+            <ul id="songs"></ul>
+            <div class="playlist-buttons"><button id="songs-add" class="secondary">Add songs</button><button id="songs-next" class="secondary">Next song</button><button id="songs-repeat" class="secondary" aria-pressed="false">Repeat this song</button></div>
+            <input type="file" id="songs-file" accept=".mp3,.m4a,.mp4,audio/mpeg,audio/mp4,video/mp4" multiple hidden>
+            <p class="note" id="playlist-note" role="status"></p>
+            <div class="row"><label>Shuffle</label>
+              <div class="seg" data-opt="shuffle"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+          </div>
+          <p class="note credits">Crowd recordings by Gregor Quendel (CC BY 4.0), edited. Singing voices from the VCTK (CC BY 4.0) and Sharvard (CC BY 3.0) recordings</p>
+        </div>
+        <div data-part-of="memes">
+          <div class="row"><label>Meme sounds</label>
+            <div class="seg" data-opt="memes"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <p class="note">A funny sound on goals, misses, tackles and more. Meme songs during a match and the volume are under Sound.</p>
+          <div id="memes">
+            <h3>Your own sounds</h3>
+            <p class="note">Add a <b>File</b> (or drag it onto a row) or a <b>Link</b>, from myinstants for example. Yours plays instead, and with several a random one. They stay in this browser. Sounds from most links need internet and aren’t in recordings.</p>
+            <ul id="memes-list"></ul>
+            <input type="file" id="memes-file" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.wav,.ogg" multiple hidden>
+            <p class="note" id="memes-note" role="status"></p>
+          </div>
+        </div>
         </div>
     </section>
 
@@ -330,9 +354,9 @@
       <h2>Paused</h2>
       <p id="pause-net" class="net-line"></p>
       <button id="resume" class="primary">Resume</button>
-      <button id="pause-tactics" class="secondary">Tactics</button>
+      <div class="pause-row"><button id="pause-tactics" class="secondary">Tactics</button>
       <button id="pause-lessons" class="secondary hidden">All lessons</button>
-      <button id="quit" class="secondary">Quit to home</button>
+      <button id="quit" class="secondary">Quit to home</button></div>
       <div id="pause-settings"></div>
     </div>
   </div>

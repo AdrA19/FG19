@@ -15,10 +15,10 @@ import { injure, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
-  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.6, tricks: 0.2 },
-  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.69, tricks: 0.35 },
-  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.78, tricks: 0.55 },
-  world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.92, tricks: 0.8 },
+  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.66, tricks: 0.4 },
+  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.75, tricks: 0.6 },
+  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.83, tricks: 0.8 },
+  world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.95, tricks: 1 },
 };
 
 const FLICK = 4.5; // m/s upwards: about waist high, a second in the air
@@ -36,8 +36,6 @@ const LOST = { goal: 0.7, card: 0.5, var: 1.2, squad: 0.3 };
 const LABELS = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
 /** How hard someone is to take the ball off. */
 const onBall = (o) => 0.35 * o.attrs.dribble + 0.65 * o.attrs.control;
-/** How much better `p` is on the ball than `q` at stopping them: about -0.3 to 0.3. */
-const better = (p, q) => 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7);
 /** The angle between a direction and a velocity of `speed`. */
 const turnOf = (x, z, vel, speed) => Math.acos(clamp((x * vel.x + z * vel.z) / (speed || 1), -1, 1));
 const tmpA = new V3();
@@ -45,7 +43,7 @@ const tmpB = new V3();
 const tmpC = new V3(), tmpD = new V3();
 const LEGS = [0.12, 0.13], CHEST = [0.14, 0.15], HEAD = [0, 0.13]; // half the width beyond the thickness, and that
 const LEG = 0.085, LIMBS = [0, 1].map(() => [new V3(), new V3(), new V3()]); // a keeper's legs, see Player.legs
-const CAGE_TIRE = 1.4, CAGE_PANT = 2.4; // short sprints and no throw-ins to get your breath back
+const CAGE_TIRE = 1.4, CAGE_PANT = 6; // short sprints and no throw-ins to get your breath back
 const CAGE_TACKLE = 1 / 3; // there is a tackle every few steps in there: each takes that much of the energy
 const TACKLE = 1.35; // how far a leg gets to the ball
 /** The point of the line a..b nearest to `p`, into `out`; returns how far along it is, 0..1. */
@@ -732,15 +730,15 @@ export class Match {
       // You: standing off keeps you up; running right at them, or a tackle that missed, does not.
       const rush = you ? clamp(-(q.vel.x * (q.pos.x - p.pos.x) + q.vel.z * (q.pos.z - p.pos.z)) / (d || 1) / 6, 0, 1) * 0.35 + (lunged ? 0.3 : 0) - 0.1 : 0;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      if (this.rng() > clamp(0.1 + (angle - 0.7) * 0.25 + better(p, q) + wrong * 0.3 + rush, 0, 0.75)) continue;
+      if ((angle - 0.7) * 0.25 + wrong * 0.3 + rush < (you ? 0.15 : 0.3)) continue; // no luck either
       this.breakAnkles(q, p);
       return;
     }
   }
   /**
    * Yours is down to you: how far you turn (30 degrees at least), how close to
-   * them, how fast you came, and whether you caught them off balance. The
-   * players' own skill counts a little, and luck only decides the close calls.
+   * them, how fast you came, and whether you caught them off balance. No
+   * luck, and it is the same whichever player you are.
    */
   yourCut(p, sp, l) {
     const w = p.swerve, go = p.input.move, steer = go.lenXZ();
@@ -750,10 +748,10 @@ export class Match {
       p.feint = null;
       if (sp < 1.8 || l < 1.8 || this.time < (p.cutAt ?? -9) + 0.35 || turned(w.x / l, w.z / l) < Math.PI / 6) return;
       p.cutAt = this.time;
-      p.feint = { until: this.time + 0.25, x: w.x / l, z: w.z / l, speed: l, luck: (0.5 - this.rng()) * 0.2 }; // a moment to finish the turn
+      p.feint = { until: this.time + 0.25, x: w.x / l, z: w.z / l, speed: l }; // a moment to finish the turn
     }
     const c = p.feint, sharp = clamp((turned(c.x, c.z) - Math.PI / 6) / (Math.PI / 4), 0, 1), pace = clamp((c.speed - 1.8) / 4, 0, 1);
-    let best = null, most = 0.67 - c.luck;
+    let best = null, most = 0.67;
     for (const q of this.opponents(p.team)) {
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > 4 || dx * c.x + dz * c.z < 0.5 * d || this.inView(p, q) < -0.1) continue; // in your way, never behind you
@@ -761,7 +759,7 @@ export class Match {
       if (!lunged && !this.canFall(q)) continue;
       if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = clamp((q.vel.x * c.x + q.vel.z * c.z) / 6, 0, 1); // running along with the feint
-      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + 0.3 * better(p, q);
+      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0);
       if (how > most) { most = how; best = q; }
     }
     if (best) { p.feint = null; this.breakAnkles(best, p); }
@@ -784,7 +782,7 @@ export class Match {
       g.near += dt; g.turn = g.turn * fade + p.turning; g.round = g.round * fade + angleDiff(g.side, side); g.side = side;
       if (g.near < 0.25 || sp < 2 || g.turn < 1.2 * ease || Math.abs(g.round) < ease || this.time - g.front > 0.9 || this.time - g.behind < 1.5 || seen < -0.2) continue;
       q.beaten = null;
-      if (p.isHuman || this.rng() < 0.3) this.breakAnkles(q, p); // yours always works, the computer's now and then
+      this.breakAnkles(q, p);
     }
   }
 
@@ -1240,7 +1238,7 @@ export class Match {
       if (touching && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
         const skill = gk.attrs.keeper; // from close by there is hardly time to react
-        const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.5 + (dh > 0.35 ? 0.06 : 0);
+        const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.32 + (dh > 0.35 ? 0.03 : 0);
         const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98) - late;
         if (this.rng() < pSave) {
           this.touch(gk);

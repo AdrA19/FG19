@@ -217,12 +217,12 @@ export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.18
 function shell(style, small) {
   const { thick, sides = thick } = style, rows = small ? 8 : 18, seg = small ? 20 : 56;
   return grid(rows, seg, (r, u) => {
-    const a = u * Math.PI * 2, f = Math.sin(a), line = hairline({ ...style, ...style.cut }, a) + (style.locks || style.flow ? 0.003 : 0), t = r / (rows - 1);
+    const a = u * Math.PI * 2, f = Math.sin(a), line = hairline({ ...style, ...style.cut }, a) + (style.locks ? 0.003 : 0), t = r / (rows - 1);
     const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9, [rx, rz, cx] = scalpAt(y, f);
     // Grow straight out of the skull, so thick hair stays round.
     const up = Math.max(0, Math.min(1, y / HEAD_TOP)) ** 1.6, out = Math.sqrt(1 - up * up);
     const k = Math.max(0.001, (sides + (thick - sides) * Math.max(0, Math.min(1, (y - 0.02) / 0.07))) * Math.min(1, (1 - t) * 4 + 0.1)); // thin out at the hairline
-    return [cx + boxy(f) * (rx + k * out), y + k * up, boxy(Math.cos(a)) * (rz + k * out), style.locks || style.flow ? 0.12 : 1 - t];
+    return [cx + boxy(f) * (rx + k * out), y + k * up, boxy(Math.cos(a)) * (rz + k * out), style.locks ? 0.12 : 1 - t];
   });
 }
 /** The head under the hair at height y: it follows the head in to the neck. */
@@ -317,66 +317,6 @@ function dreads(style, small) {
   g.setIndex(idx);
   return g;
 }
-/**
- * Long hair, combed back off the forehead from a parting in the middle: over
- * the top, behind the ears and down to the collar, where the ends turn out.
- */
-function flow(style, small) {
-  const { count, width, end } = style.flow, STEPS = small ? 5 : 12, H = 0.007;
-  const pos = [], nor = [], uv = [], idx = [];
-  let seed = 5;
-  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = () => random() * 2 - 1;
-  const v = new THREE.Vector3(), d = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), side = new THREE.Vector3();
-  for (let i = 0; i < count; i++) {
-    const h = 1 - (2 * (i + 0.5)) / count, a = i * 2.39996 + any() * 0.12, r = Math.sqrt(1 - h * h);
-    const p = scalp(v.set(Math.sin(a) * r, h, Math.cos(a) * r));
-    if (p.y < hairline(style, Math.atan2(p.x + 0.01, p.z)) + 0.001) continue;
-    const s = Math.sign(p.z || any()), layer = random(), stop = end + any() * 0.017 + 0.014 * layer, wave = Math.floor(random() * 5) * 1.3 + any() * 0.25, front = step(-0.03, 0.05, p.x), path = [p.clone()];
-    d.set(-0.45, 0.7 * front, s * 0.42 * front + any() * 0.35 * (1 - front)).normalize();
-    for (let k = 0; k < 70 && p.y > stop; k++) {
-      const z = Math.abs(p.z), low = step(0.03, -0.01, p.y), behind = step(-0.02, -0.09, p.x), beside = step(0.045, 0.074, z);
-      w.set(-1 + 0.95 * behind + 0.6 * low, -0.12 - 1.7 * behind - 0.4 * beside - 1.6 * low, s * 0.36 * (1 - beside) * step(-0.01, 0.05, p.x) - 1.6 * p.z * behind * step(0.03, 0.08, p.y) + 0.2 * Math.sin(k * 0.3 + wave)).normalize(); // in soft waves
-      d.lerp(w, 0.3).normalize();
-      const left = p.y - stop; // the ends turn out
-      if (left < 0.03) { d.x -= 0.3 * behind; d.z += s * 0.16; }
-      p.addScaledVector(d, H);
-      if (p.y > 0.02) { // over the head, a little above it
-        v.copy(p).sub(MID); const far = v.length(), skin = scalp(v.normalize()).sub(MID).length() + style.thick + (0.003 + 0.0085 * layer + 0.004 * front * layer * Math.sin(Math.min(1, k / 12) * Math.PI)) * Math.min(1, k / 5);
-        p.copy(MID).addScaledVector(v, far < skin ? skin : far + (skin - far) * 0.4);
-      } else { // down the neck
-        const [rx, rz, cx] = scalpAt(p.y, -1), gap = 0.006 + 0.012 * layer, e = Math.hypot((p.x - cx) / (rx + gap), p.z / (rz + gap)), to = e < 1 ? 1 / e : 1 + (1 / e - 1) * 0.12;
-        p.x = cx + (p.x - cx) * to; p.z *= to;
-      }
-      if (p.y < 0.035 && z > 0.05 && p.x > -0.03) p.x += (-0.03 - p.x) * 0.5; // tucked behind the ear
-      path.push(p.clone());
-    }
-    const u = random() * 0.85, wide = width * (0.7 + random() * 0.6), first = pos.length / 3;
-    for (let k = 0; k <= STEPS; k++) {
-      const t = k / STEPS, at = t * (path.length - 1), j = Math.min(path.length - 2, Math.floor(at));
-      if (j < 0) break;
-      const q = v.copy(path[j]).lerp(path[j + 1], at - j);
-      d.copy(path[Math.min(path.length - 1, j + 2)]).sub(path[Math.max(0, j - 1)]).normalize();
-      n.set(q.x - MID.x, q.y > 0.03 ? (q.y - 0.03) * 1.2 : 0, q.z); n.addScaledVector(d, -d.dot(n)).normalize();
-      side.crossVectors(d, n);
-      const across = wide * Math.min(1, 0.6 + t * 2) * (1 - 0.45 * t ** 4);
-      for (const [c, high] of [[-1, 0], [0, 0.3], [1, 0]]) {
-        pos.push(q.x + (side.x * c + n.x * high) * across, q.y + (side.y * c + n.y * high) * across, q.z + (side.z * c + n.z * high) * across);
-        w.copy(n).addScaledVector(side, c * 0.3).normalize(); nor.push(w.x, w.y, w.z);
-        uv.push(u + (c + 1) * (0.012 + wide * 7), 0.12 + t * 0.84);
-      }
-      if (k) for (const o of [0, 1]) { const b = first + (k - 1) * 3 + o; idx.push(b, b + 1, b + 3, b + 1, b + 4, b + 3); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  g.setIndex(idx);
-  // What is under it at the back, so that no neck shows through.
-  const under = grid(6, small ? 8 : 18, (r, u) => {
-    const edge = 0.14 + 0.12 * (r / 5), a = Math.PI * (1 + edge + (1 - 2 * edge) * u), f = Math.sin(a), y = 0.03 + (end + 0.02 - 0.03) * (r / 5), [rx, rz, cx] = scalpAt(y, -1);
-    return [cx + boxy(f) * (rx + 0.005), y, boxy(Math.cos(a)) * (rz + 0.005), 0.12];
-  });
-  return [g, under];
-}
 /** A small bun at the back of the head, wound from the same strands. */
 function bun() {
   const g = new THREE.TorusGeometry(0.0165, 0.0135, 10, 26), at = g.attributes.uv;
@@ -394,11 +334,10 @@ export const HAIR = [
   { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 1000, length: 0.06, width: 0.0052, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
   { thick: 0.005, sides: 0.003, cut: { front: 0.077, side: 0.034, back: 0.0 }, dreads: { count: 190, length: 0.1, thick: 0.0078 } }, // short dreads over faded sides
   { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, bald: true }, // nothing at all
-  { thick: 0.005, sides: 0.003, front: 0.081, side: 0.012, back: -0.05, flow: { count: 1900, width: 0.0056, end: -0.128 } }, // long and combed back, down to the collar
 ].map((style) => {
-  const grow = (s, small) => merge([shell(s, small), ...(s.locks ? [locks(s)] : []), ...(s.dreads ? [dreads(s, small)] : []), ...(s.bun ? bun() : []), ...(s.flow ? flow(s, small) : [])]);
-  const { locks: l, flow: f } = style;
-  return { ...style, geo: style.bald ? null : grow(style), far: style.bald ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 }, flow: f && { ...f, count: Math.round(f.count / 7), width: f.width * 2.4 } }, true) }; // far: fewer, wider locks, for seen from far away
+  const grow = (s, small) => merge([shell(s, small), ...(s.locks ? [locks(s)] : []), ...(s.dreads ? [dreads(s, small)] : []), ...(s.bun ? bun() : [])]);
+  const { locks: l } = style;
+  return { ...style, geo: style.bald ? null : grow(style), far: style.bald ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true) }; // far: fewer, wider locks, for seen from far away
 });
 
 // ---------------------------------------------------------------- hands

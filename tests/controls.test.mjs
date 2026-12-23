@@ -526,7 +526,17 @@ check(ACTIONS.defend[2] === 'switch', 'switch slot');
   const slow = run();
   let secs = 1; while (run() < slow + 1 && secs < 20) secs += 1 / 60;
   console.log({ sprint: fast.toFixed(1), spent: slow.toFixed(1), againAfter: `${secs.toFixed(1)} s` });
-  check(slow < fast - 1 && secs < 12 && s.h.breath > 0.35, 'holding Shift should sprint again once there is a good part of the energy back');
+  check(slow < fast - 1 && secs < 12 && s.h.breath > 0.13, 'holding Shift should sprint again once there is a good part of the energy back');
+}
+
+// Energy comes back 25% slower than sprinting takes it, standing or jogging, on the grass and in the cage.
+{
+  for (const pant of [1, 3.5]) {
+    const { h } = setup(4); h.pant = pant; h.attrs.stamina = 0.8; h.tire = 0; h.fit = 1; h.stamina = 0.7;
+    const go = (sprint, x) => { h.input.move.set(x, 0, 0); h.input.sprint = sprint; for (let i = 0; i < 120; i++) h.step(1 / 120, false); const was = h.stamina; for (let i = 0; i < 60; i++) h.step(1 / 120, false); return h.stamina - was; };
+    const lost = -go(true, 1), jog = go(false, 1), rest = go(false, 0);
+    check(lost > 0 && Math.abs(jog / lost - 0.75) < 0.01 && Math.abs(rest / lost - 0.75) < 0.01, `energy: ${lost} lost, ${jog} back jogging, ${rest} standing`);
+  }
 }
 
 // Shift held through a replay or a menu still counts afterwards.

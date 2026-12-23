@@ -93,15 +93,15 @@ for (const team of [0, 1]) {
   }
 }
 
-// A tight offside is checked before anyone says it is one; a clear one is given at once.
-for (const over of [0.8, 6]) {
+// An offside is checked before anyone says it is one; one by a mile is given at once.
+for (const over of [0.8, 6, 18]) {
   const m = start(); m.opts.var = true; m.rng = () => 0.99;
   const fwd = m.teams[0].players[9]; m.ball.lastTouch = m.teams[0].players[6]; m.offsideFlags.add(fwd);
   m.nearLine = new Map([[fwd, { over, off: true, time: m.time, line: 10, at: fwd.pos.clone() }]]);
   assert.equal(m.checkOffside(fwd), true);
   const says = (seen) => seen.some((e) => e.type === 'toast' && e.text === 'OFFSIDE'), seen = m.drainEvents();
-  assert.equal(says(seen), over > 2.5); assert.equal(seen.some((e) => e.type === 'var'), over < 2.5);
-  if (over < 2.5) assert.ok(says(run(m, 12)), 'said once it is settled');
+  assert.equal(says(seen), over > 15); assert.equal(seen.some((e) => e.type === 'var'), over < 15);
+  if (over < 15) assert.ok(says(run(m, 12)), 'said once it is settled');
 }
 // A tight offside the flag missed: the goal is taken away. Onside: it stands.
 for (const over of [0.8, -0.5]) {

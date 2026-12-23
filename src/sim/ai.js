@@ -180,7 +180,7 @@ function trick(m, team, p, dt) {
     for (const q of m.opponents(team.id)) {
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
       if (!q.isHuman || d < 2.4 || d > 7 || dx * team.attackDir < -0.2 * d || m.inView(p, q) < 0.4 || !m.canFall(q)) continue;
-      ai.nextTrick = m.time + 1.5 + m.rng();
+      ai.nextTrick = m.time + 0.8 + m.rng() * 0.6;
       if (m.rng() < m.diff.tricks) ai.trick = { q, time: 0, out: null };
       break;
     }
@@ -198,7 +198,7 @@ function trick(m, team, p, dt) {
     t.time = 0; t.out = { ux, uz, side };
   }
   const o = t.out, turn = t.time < 0.35 ? 1.45 : 0.7; // out, then on past you
-  if (t.time > 0.75) { ai.trick = null; ai.nextTrick = m.time + 2; ai.decide = 0; return false; }
+  if (t.time > 0.75) { ai.trick = null; ai.nextTrick = m.time + 1.2; ai.decide = 0; return false; }
   const c = Math.cos(turn), s = Math.sin(turn) * o.side;
   p.input.move.set(o.ux * c - o.uz * s, 0, o.uz * c + o.ux * s);
   ai.target.copy(p.input.move);
@@ -345,6 +345,10 @@ function passing(m, gk) {
     before = ahead;
   }
   t = Math.max(0, t);
+  if (t === 0) { // past them already: the way it went by
+    const { x, z } = m.ball.vel, l = x * x + z * z || 1, k = ((gk.pos.x - m.ball.pos.x) * x + (gk.pos.z - m.ball.pos.z) * z) / l;
+    return { t, side: (m.ball.pos.z + z * k - gk.pos.z) * fx - (m.ball.pos.x + x * k - gk.pos.x) * fz, y: Math.max(0.15, m.ball.pos.y) };
+  }
   m.predictBall(t, tmp2);
   return { t, side: (tmp2.z - gk.pos.z) * fx - (tmp2.x - gk.pos.x) * fz + (gk.ai.missZ || 0), y: Math.max(0.15, tmp2.y + (gk.ai.missY || 0)) };
 }
@@ -398,16 +402,18 @@ function keeperThink(m, team, gk, dt) {
       gk.ai.shot = m.lastKick;
       const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * (m.cage ? 1.1 : 1.4) * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
       gk.ai.missZ = off(); gk.ai.missY = off() * 0.6;
+      gk.ai.set = clamp(gk.pos.distXZ(b.pos) / 13, 0.25, 1); // up close they see it coming and go with the kick
     }
-    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, (m.managed(gk.team) ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
+    if (t > 0 && t < 1.8 && m.time - m.lastKick.time > gk.ai.set * Math.max(0.1, (m.managed(gk.team) ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 0.92) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
       const pr = m.predictBall(Math.max(0, t - 0.05), tmp);
       if (Math.abs(pr.z) < GOAL_W / 2 + 0.6 && pr.y < 3) {
         const meet = passing(m, gk), wide = Math.abs(meet.side);
-        if (wide > 0.55 && meet.t < 0.5 && gk.onGround) { // any sooner and the leap is over before the ball comes
+        if (wide > (gk.ai.set < 0.6 ? 0.4 : 0.55) && meet.t < 0.5 && gk.onGround && (meet.y < 2.7 || meet.t === 0)) { // any sooner and the leap is over before the ball comes
           leapAt(gk, meet);
           m.emit('dive', { player: gk });
           return;
         }
+        if (meet.y > 2.5 || meet.t === 0) { moveTo(gk, gx + dir * 0.3, clamp(pr.z, -GOAL_W / 2, GOAL_W / 2), { sprint: true, arrive: 0.2, rest: 0.1 }); return; } // over them: turn and run back
         // Straight across, rather than back to the line: that is the shortest way.
         const at = m.predictBall(clamp((gk.pos.x - b.pos.x) / b.vel.x, 0, 2), tmp2);
         moveTo(gk, gk.pos.x, clamp(at.z, -GOAL_W / 2, GOAL_W / 2), { sprint: true, arrive: 0.4, rest: 0.15, face: faceToward(gk, b.pos.x, b.pos.z) });
@@ -440,7 +446,10 @@ function keeperThink(m, team, gk, dt) {
   if (foe && ballInBox && range < 16) {
     const t = team.players.some((p) => p !== gk && p.stun <= 0 && p.pos.distXZ(b.pos) < 1.6) ? 0.4 : 0.6;
     moveTo(gk, gx + (b.pos.x - gx) * t, b.pos.z * t, { sprint: true, arrive: 0.6, face: faceToward(gk, b.pos.x, b.pos.z) });
-    if (gk.pos.distXZ(b.pos) < 1.6 && m.rng() < dt * (3 + 6 * gk.attrs.keeper)) m.tackle(gk);
+    if (gk.pos.distXZ(b.pos) < 2 && m.rng() < dt * (4 + 7 * gk.attrs.keeper)) { // at the feet, and down for it if that wasn't enough
+      m.tackle(gk);
+      if (b.owner === foe && gk.onGround && gk.stun <= 0) leapAt(gk, { t: 0.2, side: (b.pos.z - gk.pos.z) * Math.cos(gk.yaw) - (b.pos.x - gk.pos.x) * Math.sin(gk.yaw), y: 0.2 });
+    }
     return;
   }
   // Positioning: where both posts are equally far to either side of the ball's

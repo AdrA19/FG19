@@ -23,7 +23,7 @@ import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, file
 import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm, takersFrom } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp, benchOf } from './squadUI.js';
-import { newCup, nextCup, isCup, myTie, playCupRound } from './sim/cup.js';
+import { newCup, nextCup, isCup, myTie, playCupRound, champion } from './sim/cup.js';
 import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
@@ -32,7 +32,7 @@ import { crest } from './crest.js';
 import { Online } from './net/online.js';
 import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
 import { statRow, bigCard } from './cards.js';
-import { beatTheBest, cleanStars, notYet, starAttrs } from './sim/stars.js';
+import { cleanStars, notYet, starAttrs, starsFor } from './sim/stars.js';
 import { Portraits } from './render/portraits.js';
 import { Customs } from './customs.js';
 import { Chants, hear } from './chants.js';
@@ -52,7 +52,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -62,6 +62,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   delete settings.volume;
 }
 if (!settings.shadersOff) { settings.shaders = 'off'; settings.shadersOff = true; } // they were on by themselves for a while, which is too much for many computers
+if (settings.playlist) { if (!['both', 'home'].includes(settings.playlist)) settings.menuMusic = 'game'; delete settings.playlist; } // one setting for the menus and one for matches since
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
@@ -331,16 +332,18 @@ const showMemes = () => document.body.classList.toggle('memes', settings.memes =
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('button') && !e.target.closest('#hud')) audio.click(); }, true);
-/** Your own songs where you want them. Else the game's tune in the menus and behind practice, samba in the cage, and at the stadium only the crowd. */
+/** Your own songs or the meme songs where you want them. Else the game's tune in the menus and behind practice, samba in the cage, and at the stadium only the crowd. */
 function updateMusic() {
   if (!audio.music) return;
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = pixelMode();
-  const mine = playlist.some && (settings.playlist === 'both' || settings.playlist === (running ? 'match' : 'home')), cage = running && match.cage;
+  const mine = playlist.some && settings[running ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
+  const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
   playlist.setLevel(mine ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
-  audio.samba(mine || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
-  audio.music.setLevel(mine || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
+  audio.memeSongs(jokes ? (menus ? 0.25 : 0.5) : 0);
+  audio.samba(mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
+  audio.music.setLevel(mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
 }
 let lastStep = 0;
@@ -800,16 +803,17 @@ const mine = () => ({ name: settings.profile.name, record: settings.profile.reco
 const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
 /** Full time against a friend: it goes on your profile. */
-/** Every club you have played for has a player who is 99 at everything, a random one; beating a World class side and its World class keeper yourself earns one more. */
-let prize = null;
+/** Every club you have played for has a player who is 99 at everything, a random one. Win a cup or a league yourself and you get more. */
+let prize = null; // { why, won: [players] }
 function winPrize() {
+  if (duel || controller.auto || match.opts.practice) return;
   const club = match.teams[0].club.id, first = !starsOf(club).length;
-  if (duel || controller.auto || match.opts.practice || !(first || beatTheBest(match))) return;
-  const left = notYet(match.teams[0], starsOf(club));
-  if (!left.length) return; // all of them already
-  const p = left[Math.floor(Math.random() * left.length)];
-  settings.stars[club] = [...starsOf(club), p.squad]; saveSettings();
-  prize = { why: beatTheBest(match) ? 'You beat World class' : `You played for ${match.teams[0].club.name}`, name: p.name, number: p.number, squad: p.squad, natural: p.natural, attrs: starAttrs() };
+  const trophy = (cupGame && champion(cup) === cup.club && { full: 'FG Cup', cage: 'Rooftop Cup' }[cup.kind]) || (leagueGame && finished(league) && position(league) === 1 && LEAGUES[CLUBS[league.club].league].name);
+  const left = notYet(match.teams[0], starsOf(club)), won = [];
+  for (let n = Number(first) + (trophy ? starsFor(match.opts.difficulty, Math.random()) : 0); n > 0 && left.length; n--) won.push(...left.splice(Math.floor(Math.random() * left.length), 1));
+  if (!won.length) return;
+  settings.stars[club] = [...starsOf(club), ...won.map((p) => p.squad)]; saveSettings();
+  prize = { why: trophy && won.length > Number(first) ? `You won the ${trophy}` : `You played for ${match.teams[0].club.name}`, won: won.map(({ name, number, squad, natural }) => ({ name, number, squad, natural, attrs: starAttrs() })) };
 }
 function recordFriendly() {
   const [a, b] = match.teams.map((t) => t.score), { record, goals } = settings.profile;
@@ -1004,7 +1008,7 @@ function syncMode() {
 }
 /** The same option can appear in both the menu and the pause screen. */
 function setOption(key, v) {
-  settings[key] = v; saveSettings();
+  settings[key] = { true: true, false: false }[v] ?? v; saveSettings();
   for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === v);
 }
 function initMenu() {
@@ -1072,8 +1076,8 @@ function initMenu() {
   $('result-events').addEventListener('click', (e) => { const b = e.target.closest('[data-clip]'); if (b) watchClip(sheet[b.dataset.clip]); });
   $('result-home').addEventListener('click', () => show('home'));
   $('result-prize').addEventListener('click', (e) => {
-    if (e.target.id !== 'prize-edit') return;
-    const club = match.teams[0].club.id, { squad } = prize;
+    if (!e.target.dataset.prize) return;
+    const club = match.teams[0].club.id, squad = Number(e.target.dataset.prize);
     show('clubs');
     clubAt = club; starAt = squad; drawClubs();
     document.querySelector('#clubs-body .stars')?.scrollIntoView({ block: 'center' });
@@ -1088,7 +1092,7 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume'); bind('shuffle', 'shuffle', 'checked', Boolean);
+  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume');
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   let moment = null;
@@ -1111,7 +1115,7 @@ function initMenu() {
   $('memes-file').addEventListener('change', (e) => { memes.add(moment, [...e.target.files]); e.target.value = ''; });
   $('songs-next').addEventListener('click', () => playlist.next());
   $('songs-repeat').addEventListener('click', () => { settings.repeat = !settings.repeat; saveSettings(); syncSettings(); });
-  bind('invert', 'invertY', 'checked', Boolean); bind('touchcam', 'touchCam', 'checked', Boolean); bind('replays', 'replays', 'checked', Boolean); bind('sides', 'sides', 'checked', Boolean);
+  $('settings-tabs').addEventListener('click', (e) => { const { part } = e.target.dataset; if (part) { settings.settingsTab = part; saveSettings(); syncTabs(); } });
 }
 const drawStats = (el, attrs) => { el.innerHTML = statRow(attrs); };
 /** Your team on the pitch: click who you want to be, for playing one player only. */
@@ -1131,7 +1135,12 @@ function drawPositions() {
     },
   });
 }
-function syncSettings() { drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('shuffle').checked = settings.shuffle; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('invert').checked = settings.invertY; $('touchcam').checked = settings.touchCam; $('replays').checked = settings.replays; $('sides').checked = settings.sides; fillSliders(); }
+function syncTabs() {
+  const parts = [...document.querySelectorAll('[data-part-of]')], on = parts.some((p) => p.dataset.partOf === settings.settingsTab) ? settings.settingsTab : 'game';
+  for (const p of parts) p.hidden = p.dataset.partOf !== on;
+  for (const b of $('settings-tabs').children) { b.classList.toggle('on', b.dataset.part === on); b.setAttribute('aria-selected', String(b.dataset.part === on)); }
+}
+function syncSettings() { syncTabs(); drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); fillSliders(); }
 function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.effects); audio.setJokes(settings.memeVolume); }
 document.body.classList.toggle('pro', settings.switching === 'off');
@@ -1290,7 +1299,7 @@ function showResult() {
   $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}${line(e)}</li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
-  $('result-prize').innerHTML = !prize ? '' : `<h3>${prize.why}: ${prize.name} is now 99 at everything!</h3><div class="bigcard">${bigCard(prize, { at: prize.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button id="prize-edit" class="secondary">Change their name and look</button>`;
+  $('result-prize').innerHTML = !prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`;
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : finished(league)
     ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;

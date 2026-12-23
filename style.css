@@ -551,8 +551,11 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 .choice .tok:not(.me):not(:disabled):hover { box-shadow: 0 0 0 3px var(--light); }
 
 /* Your own songs */
-#playlist { margin: 18px 0; padding-top: 14px; border-top: 1px solid var(--light-gray); }
-#playlist h3 { margin: 0; font-size: 17px; }
+#settings-tabs { margin: 0 0 4px; } #settings-tabs button { flex: 1; padding: 10px 6px; font-size: 15px; text-align: center; }
+#settings-form h3 { margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--light-gray); font-size: 17px; font-weight: 700; } #settings-form [data-part-of] > h3:first-child { margin-top: 18px; }
+#settings-form .row { min-height: 34px; margin: 8px 0; } #settings-form .row label { flex: 1 1 auto; } #settings-form .row > .seg { flex: 0 1 auto; } #settings-form .row > input[type=range] { flex: 0 1 260px; min-width: 0; }
+#settings-form .note { margin: -2px 0 12px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
+.pause-row { display: flex; gap: 8px; } .pause-row button.secondary { flex: 1; }
 #playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row { display: none; }
 #songs { max-height: 220px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--light-gray); border-radius: 8px; }
 #songs li { display: flex; align-items: center; }
@@ -640,6 +643,7 @@ body:not(.memes) #memes { display: none; }
 #replay button[aria-pressed=true] { background: var(--orange); color: var(--light); }
 .tactics-form select { width: 250px; max-width: 100%; }
 #result-prize:empty { display: none; }
+#result-prize .won { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; } #result-prize .won > div { flex: 0 1 260px; }
 #result-prize > h3 { margin: 6px 0 12px; font-size: 19px; text-align: center; color: var(--orange); }
 /* Your 99 players on the Clubs page */
 .stars { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
@@ -678,6 +682,7 @@ body.no-talk #commentary, body:has(.overlay:not(.hidden)) #commentary { display:
   .team-sheet { padding: 12px 18px; } .team-sheet h2 { display: inline; font-size: 20px; } #tactics-score { display: inline; margin-left: 10px; } .team-sheet .sheet-cols { margin-top: 8px; }
   .sheet-end { margin: 8px -18px -12px; padding: 8px 18px; bottom: -12px; } .team-sheet .sheet-end button { padding-top: 8px; padding-bottom: 8px; font-size: 16px; }
   .touch #pause .panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .touch #pause .panel > :is(h2, p, #pause-settings) { grid-column: 1 / -1; } .touch #pause .panel > h2 { margin: 0; } .touch #pause .panel > button { margin: 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .touch #pause .panel > :is(h2, p, #pause-settings) { grid-column: 1 / -1; } .touch #pause .panel > h2 { margin: 0; } .touch #pause .panel > button, .touch #pause .pause-row button { margin: 0; min-width: 0; padding-left: 8px; padding-right: 8px; } .touch #pause .pause-row { grid-column: span 2; }
 }
 @media (max-height: 480px) and (max-width: 760px) and (orientation: landscape) { .tok { width: 60px; } .tok .face { height: 34px; } }
+@media (max-width: 560px) { #settings-form .row:has(> .seg button:nth-child(3)) { flex-wrap: wrap; } #settings-form .row:has(> .seg button:nth-child(3)) > label { flex-basis: 100%; } #settings-form .row > .seg button { white-space: nowrap; padding: 7px 9px; } #settings-tabs button { padding: 10px 4px; } }

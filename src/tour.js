@@ -32,7 +32,7 @@ export const STOPS = [
   ['play', '[data-for=play] [data-opt=mode]', 'Single matches', 'Match is 11v11 with all the rules. Cage is 5v5 on a rooftop: the ball never goes out, so play it off the walls, and there are no offsides, free kicks or injuries. Practice has no clock.'],
   ['play', '.row:has(> .pick #club-home)', 'Choose your club', 'The number next to a club is how good it is overall. Better clubs have quicker, stronger players. Under it you choose who you play, and home or away.'],
   ['play', '[data-for=play] .row:has([data-opt=difficulty])', 'How hard it is', 'There are two levels: one for the opponents and one for their goalkeeper. Start on Amateur, and go up when you win easily.'],
-  ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Every club you play for gets a random player who is 99 at everything, for good. Win with both levels on World class and you get another. You can give them a name and a look of your own.'],
+  ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Every club you play for gets a random player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class. You can give them a name and a look of your own.'],
   ['play', '#start', 'Kick off', 'First you see your line-up and tactics. Change what you like, then start the match.'],
   ['league', '#league-body', 'League', 'Pick a club in one of three leagues and play a whole season, home and away. The table, top scorers, injuries and red cards carry on after every match.'],
   ['league', '.row:has(> .file-buttons #league-save)', 'Keep your season', 'Your seasons stay in this browser. Save them to a file to have a copy, or to carry on somewhere else.'],
@@ -42,14 +42,14 @@ export const STOPS = [
   ['clubs', '#clubs-body .row:has(> #cl-name)', 'Make a club yours', 'Choose any club, then change its name, logo and colours. It looks that way everywhere, and for friends you play online.'],
   ['clubs', '#clubs-body [data-onto=home]', 'Kits', 'Drop in a kit picture here for the home, away or goalkeeper kit, or pick the colours yourself at the bottom of the page.'],
   ['clubs', '#clubs-body [data-onto=chants]', 'Chants', 'Add songs of your own and your fans sing them at home.'],
-  ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win on World class. Change their name, skin, face, hair, eyes and boots.'],
+  ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win a cup or the league. Change their name, skin, face, hair, eyes and boots.'],
   ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. The bench is below.'],
   ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan.'],
   ['clips', '[data-for=clips]', 'Replays', 'Replays you save in a match are here, each with all its views. Watch them and download them all together or one by one.'],
-  ['settings', '#settings-form .row:has([data-opt=view]), #settings-form', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],
+  ['settings', '#settings-form .row:has([data-opt=view])', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],
   ['settings', '#settings-form .row:has([data-opt=switching])', 'Who you play as', 'Smart makes you whoever is closest to the ball. Manual only changes when you press Switch. With One player you keep one position all match and call for the ball.'],
   ['settings', '#settings-form .row:has([data-opt=graphics])', 'If the game is slow', 'Go down to Medium, Low or Ultra low, and turn the shaders off. Light theme is a day match, dark is a night match.'],
-  ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects and your playlist each have their own slider.'],
+  ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects, your playlist and the memes each have their own slider. Below them you choose what plays in the menus and in matches: meme songs, your playlist or only the stadium.'],
   ['settings', '#settings-form .row:has([data-opt=commentary])', 'Commentators', 'Two fans comment on every match at the side of the screen, one for each club. Here you turn them off.'],
   ['settings', '#settings-form .row:has([data-opt=memes])', 'Meme sounds', 'Funny sounds on goals, misses, tackles, broken ankles and more. Turn them on and you can put your own on every moment.'],
   ['settings', '#playlist', 'Your playlist', 'Add your own songs and hear them in the menus, in matches or both.'],
@@ -87,7 +87,12 @@ export class Tour {
     }
     if (to >= STOPS.length) this.end(); else this.go(Math.max(0, to));
   }
-  open(page, at) { this.at = at; if (document.getElementById('menu').dataset.screen !== page) this.show(page); }
+  open(page, at) {
+    this.at = at;
+    if (document.getElementById('menu').dataset.screen !== page) this.show(page);
+    const part = document.querySelector(STOPS[at][1])?.closest('[data-part-of]')?.dataset.partOf; // the right tab of the settings
+    if (part) document.querySelector(`#settings-tabs [data-part=${part}]`).click();
+  }
   go(to) {
     const [page, at, name, text] = STOPS[to], last = to === STOPS.length - 1;
     this.open(page, to);
