@@ -708,10 +708,12 @@ export class Match {
     // In front of you, where you were heading: the one most in the way first. Never someone behind.
     const ahead = (q) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; return (dx * w.x + dz * w.z) / (Math.hypot(dx, dz) * l || 1); };
     for (const q of this.opponents(p.team).filter((o) => ahead(o) > 0.5).sort((a, b) => ahead(b) - ahead(a))) {
-      if (!this.canFall(q) || q.pos.distXZ(p.pos) > (you ? 4 : 2.7) || this.inView(p, q) < 0.15) continue;
+      const lunged = you && this.time - (q.lungedAt ?? -9) < 0.6 && q.trip <= 0 && q.slide <= 0 && q.onGround; // went for the ball and missed: off balance
+      if (!(lunged || this.canFall(q)) || q.pos.distXZ(p.pos) > (you ? 4 : 2.7) || this.inView(p, q) < 0.15) continue;
       if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      const chance = 0.3 + (angle - least) * 0.25 + 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7) + wrong * 0.3 + (you ? 0.5 : -0.2);
+      const skill = 0.9 * (onBall(p) - 0.78) - 0.5 * ((q.role === ROLE.GK ? q.attrs.keeper : q.attrs.defend) - 0.7); // yours counts for less: weak players can do it too
+      const chance = 0.3 + (angle - least) * 0.25 + skill * (you ? 0.6 : 1) + wrong * 0.3 + (you ? 0.35 : -0.2) + (lunged ? 0.2 : 0);
       if (this.rng() > clamp(chance, 0, you ? 0.97 : 0.75)) continue;
       this.breakAnkles(q, p);
       return;
@@ -723,7 +725,7 @@ export class Match {
   }
   /** Someone in front is right on you, you spin and go round them: they can't turn that fast. */
   goRound(p, sp, dt) {
-    const fade = 1 - Math.min(1, dt / 1.1), ease = p.isHuman ? 0.55 : 1;
+    const fade = 1 - Math.min(1, dt / 1.1), ease = p.isHuman ? 0.65 : 1;
     for (const q of this.opponents(p.team)) {
       const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, side = Math.atan2(dz, dx);
       if (Math.hypot(dx, dz) > (p.isHuman ? 3.4 : 2.6) || !this.canFall(q)) { q.beaten = null; continue; }
@@ -1110,6 +1112,7 @@ export class Match {
       if (fromBehind) this.missed = { team: p.team, time: this.time, player: o, at: o.pos.clone(), foul: this.rng() < 0.4 }; // did nobody see that?
       return true;
     }
+    if (!fromBehind) p.lungedAt = this.time;
     p.stun = p.isHuman && p.input.sprint ? 0 : 0.45 * p.getUp; // holding Sprint you run straight on
     if (fromBehind && !this.cage && this.rng() < 0.22) this.foul(p, o, { hadBall: true });
     return false;
