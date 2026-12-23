@@ -28,7 +28,7 @@ import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, forSale, answer, release, renew, upgrade, find, valueOf, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, forSale, answer, release, renew, upgrade, find, boostFor, valueOf, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { COMPETITIONS, LEAGUE_KEYS, addMedal, allMedals, medalLine } from './medals.js';
 import { crest } from './crest.js';
@@ -813,7 +813,8 @@ const drawLeague = () => leagueScreen($('league-body'), league, pick, openLeague
 const careerFace = (p, club) => faceOf(CLUBS[club ?? career.l.club])({ squad: p.id, number: p.k || 9, natural: p.p, name: p.n });
 function drawCareer() {
   const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
-  Object.assign(careerSeen, { formations: Object.keys(FORMATIONS), formation: settings.tactics.formation });
+  $('career-files').hidden = !!career && !careerSeen.fresh && careerSeen.tab !== 'club'; // tidy: where the money is
+  Object.assign(careerSeen, { difficulty: settings.difficulty, keeper: settings.keeper, half: settings.half, formations: Object.keys(FORMATIONS), formation: settings.tactics.formation });
   careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
   if (at) document.querySelector(`#career-body .pcard[data-id="${at}"]`)?.focus({ preventScroll: true });
 }
@@ -828,7 +829,7 @@ function careerAct(act, id, el) {
       if (career && !career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Really replace your career at ${CLUBS[career.l.club].name}? Press again`; return; }
       career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
     case 'play': prepareMatch('career'); return;
-    case 'skip': playCareer(career, myPlaces()); seasonMedal(career.l); break;
+    case 'skip': playCareer(career, myPlaces(), null, Math.min(1, boostFor(settings.difficulty, settings.keeper))); seasonMedal(career.l); break;
     case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
     case 'reset': // sacked
       career = null; careerSeen = careerView(); break;
@@ -837,7 +838,7 @@ function careerAct(act, id, el) {
       break;
     case 'swap': see.swap = id; see.pick = null; break;
     case 'sale': say(forSale(career, id)); break;
-    case 'renew': say(renew(career, id)); break;
+    case 'renew': case 'secure': say(renew(career, id, act === 'secure')); break;
     case 'release':
       if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sure? Press again'; return; }
       say(release(career, id)); see.pick = null; break;
@@ -847,8 +848,8 @@ function careerAct(act, id, el) {
       see.offer = who.club === null ? 0 : Math.round(valueOf(who.p) * 11) / 10;
       break;
     }
-    case 'bid': {
-      const fee = $('ca-fee'), typed = fee ? (fee.value === '' ? NaN : Number(fee.value)) : 0, said = bid(career, id, typed);
+    case 'bid': case 'clause': {
+      const fee = $('ca-fee'), typed = act === 'clause' ? find(career, id).p.x : fee ? (fee.value === '' ? NaN : Number(fee.value)) : 0, said = bid(career, id, typed);
       see.offer = said.ask ?? (fee ? fee.value : 0);
       say(said.ask ? `${said.text} They want ${said.ask} million.` : said.text);
       if (said.done) see.deal = null;
@@ -871,7 +872,7 @@ function initCareer() {
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
     if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
-    else if (set === 'formation') { settings.tactics.formation = to; settings.tactics.shape = null; career.auto = true; saveSettings(); saveCareer(); } else if (set === 'auto') {
+    else if (['difficulty', 'keeper', 'half'].includes(set)) setOption(set, to); else if (set === 'formation') { settings.tactics.formation = to; settings.tactics.shape = null; career.auto = true; saveSettings(); saveCareer(); } else if (set === 'auto') {
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
@@ -1139,7 +1140,7 @@ function recordCareer() {
   playCareer(career, myPlaces(), {
     for: us.score, against: match.teams[1].score, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
     played: ids(there), hurt: ids(all.filter((p) => p.hurt === 'injury')), red: ids(us.off.filter((p) => p.red === true)),
-  });
+  }, boostFor(match.opts.difficulty, match.opts.keeper));
   seasonMedal(career.l);
   saveCareer();
 }

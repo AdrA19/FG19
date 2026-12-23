@@ -5,14 +5,15 @@ import { medalIcon } from './medals.js';
 import { fixture, finished, position, table } from './sim/league.js';
 import { shirt, ordinal, tableHTML, resultsHTML } from './leagueUI.js';
 import {
-  CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, newWage, find,
-  upgradeCost, budget, prizeMoney, careerScorers,
+  CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, newWage, highWage, find,
+  upgradeCost, budget, boostFor, prizeMoney, careerScorers,
 } from './sim/career.js';
 
 const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['deals', 'Transfers'], ['club', 'Club'], ['table', 'Table']];
 const LINES = [['all', 'All'], ['GK', 'Keepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
 const SORTS = { r: 'Best', t: 'Most promising', price: 'Cheapest', a: 'Youngest' };
 const PAGE = 18;
+const LEVELS = [['amateur', 'Amateur'], ['normal', 'Normal'], ['pro', 'Pro'], ['world', 'World class']];
 const seg = (key, list, on) => `<div class="seg">${list.map(([v, name]) => `<button data-set="${key}" data-to="${v}"${String(on) === String(v) ? ' class="on"' : ''}>${name}</button>`).join('')}</div>`;
 const act = (action, id, name, cls = 'secondary') => `<button class="${cls}" data-act="${action}"${id === '' ? '' : ` data-id="${id}"`}>${name}</button>`;
 
@@ -52,6 +53,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const facts = (list) => `<dl>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const button = (p, act, on, cls) => ({ tag: 'button', cls: `${on ? ' on' : ''}${cls || ''}`, attrs: ` data-act="${act}" data-id="${p.id}" aria-expanded="${!!on}"` });
 
+  const boost = boostFor(ui.difficulty, ui.keeper);
   const home = () => {
     if (c.sacked) return `<div class="lg-grid"><div><h3>You’ve been sacked</h3><p class="note">The board wanted: ${goalText(c.goal).toLowerCase()}. That didn’t work out this time.</p>${act('reset', '', 'Start a new career', 'primary')}</div>${news()}</div>`;
     const f = fixture(l), side = (club, where) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${where}, overall ${Math.round(strength(c.squads[club]))}</small></div>`;
@@ -59,7 +61,12 @@ export function careerScreen(el, c, ui, pick, places, face) {
         ${act('play', '', `Play round ${l.round + 1}`, 'primary')}${act('skip', '', 'Skip it, just give me a result')}`
       : `<h3>${position(l) === 1 ? `${CLUBS[us].name} are champions!` : `You finished ${ordinal(position(l))}`}</h3>${position(l) <= 3 ? `<div class="medal-won">${medalIcon(position(l))}</div>` : ''}<p class="note">${CLUBS[table(l)[0].club].name} won the league. Titles so far: ${l.titles}. Players get a year older, contracts of one season run out, and the transfer window opens again.</p>
         <div class="row"><label>Season length</label>${seg('legs', [1, 2].map((v) => [v, `${(LEAGUES[CLUBS[us].league].clubs.length - 1) * v} matches`]), pick.legs)}</div>${act('next', '', `Start season ${l.season + 1}`, 'primary')}`;
-    return `<div class="lg-grid"><div>${main}
+    const win = budget(c, boost), level = `<h3 class="more">Your level</h3>
+      <div class="row"><label>Opponents</label>${seg('difficulty', LEVELS, ui.difficulty)}</div>
+      <div class="row"><label>Opponent keeper</label>${seg('keeper', LEVELS, ui.keeper)}</div>
+      <div class="row"><label>Half length</label>${seg('half', [[120, '2 min'], [240, '4 min'], [360, '6 min']], ui.half)}</div>
+      <p class="note">The harder you play, the more you earn and the sooner stars want to join. At this level a home win brings in <b>${cash(win.tv + win.gate + win.win)}</b>, and stars notice you <b>${boost}x</b> as fast as on Normal.</p>`;
+    return `<div class="lg-grid"><div>${main}${f ? level : ''}
       <h3 class="more">The board</h3><p class="note">They want: <b>${goalText(c.goal)}</b></p><div class="row"><label>How happy they are</label><div class="meter${c.board < 30 ? ' low' : ''}" title="${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></div></div>
       ${c.board < 30 ? '<p class="note">Careful: if this runs out, you’re sacked.</p>' : ''}</div>${news()}</div>`;
   };
@@ -69,9 +76,9 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const { eleven, bench } = lineup(c, places), rest = mine(c).filter((p) => !eleven.includes(p) && !bench.includes(p)).sort((a, b) => b.r - a.r);
     const card = (p, at) => {
       const on = ui.pick === p.id;
-      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `<u title="Energy ${Math.round(p.e)}%"><s style="width:${p.e}%"${p.e < 75 ? ' class="low"' : ''}></s></u>${p.l ? '<small>For sale</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
-        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Energy', `${Math.round(p.e)}%`], ['Matches', p.m], ['Goals', p.g], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)]])}
-        ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('renew', p.id, `New contract (${pay(newWage(p))} a week)`)}${act('release', p.id, 'Let go for free')}</div></div>` : ''}`;
+      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `<u title="Energy ${Math.round(p.e)}%"><s style="width:${p.e}%"${p.e < 75 ? ' class="low"' : ''}></s></u>${p.l ? '<small>For sale</small>' : p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
+        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Energy', `${Math.round(p.e)}%`], ['Matches', p.m], ['Goals', p.g], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
+        ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('renew', p.id, `New contract (${pay(newWage(p))} a week)`)}${act('secure', p.id, `New contract, higher clause (${pay(highWage(p))} a week)`)}${act('release', p.id, 'Let go for free')}</div></div>` : ''}`;
     };
     const group = (title, list) => (list.length ? `<h3 class="more">${title}</h3><div class="pcards">${list.join('')}</div>` : '');
     return `<div class="row"><label>Formation</label>${seg('formation', ui.formations.map((f) => [f, f]), ui.formation)}</div>
@@ -86,13 +93,14 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const price = (x) => (x.club === null ? 0 : valueOf(x.p));
     all.sort((x, y) => (ui.sort === 'price' ? price(x) - price(y) : ui.sort === 'a' ? x.p.a - y.p.a : y.p[ui.sort] - x.p[ui.sort]) || y.p.r - x.p.r);
     const pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(ui.page, pages - 1);
+    const name = (id) => (id === null ? 'Free agent' : CLUBS[id].name);
     const card = ({ p, club }) => {
       const on = ui.deal === p.id;
       return `${playerCard(p, { price: club === null ? 'Free' : cash(valueOf(p)), face: face(p, club), ...button(p, 'deal', on) })}
-        ${on ? `<div class="pinfo">${facts([['Club', club === null ? 'Free agent' : CLUBS[club].name], ['Age', p.a], ['Potential', stars(p)], ['Goals', p.g], ['Wage a week', pay(newWage(p))]])}
-        <div class="file-buttons">${club === null ? act('bid', p.id, 'Sign them') : `<label for="ca-fee">Your offer in millions</label><input id="ca-fee" type="number" min="0" step="0.1" value="${ui.offer}">${act('bid', p.id, 'Make the offer')}`}</div>${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}</div>` : ''}`;
+        ${on ? `<div class="pinfo">${facts([['Club', club === null ? 'Free agent' : CLUBS[club].name], ['Age', p.a], ['Potential', stars(p)], ['Goals', p.g], ['Wage a week', pay(newWage(p))], ...(club === null ? [] : [['Buyout clause', cash(p.x)]])])}
+        <div class="file-buttons">${club === null ? act('bid', p.id, 'Sign them') : `<label for="ca-fee">Your offer in millions</label><input id="ca-fee" type="number" min="0" step="0.1" value="${ui.offer}">${act('bid', p.id, 'Make the offer')}${act('clause', p.id, `Pay the buyout clause (${cash(p.x)})`)}`}</div>${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}</div>` : ''}`;
     };
-    return `<p class="note">${windowText(c)} ${open ? '' : 'Free agents can always join.'}</p><p class="note">You have <b>${cash(c.money)}</b>. Players rated up to <b>${reach(c)}</b> will come to you, and every win raises that.</p>
+    return `<p class="note">${windowText(c)} ${open ? '' : 'Free agents can always join.'} Pay a player’s buyout clause and their club can’t say no. Other clubs can do the same to you.</p><p class="note">You have <b>${cash(c.money)}</b>. Players rated up to <b>${reach(c)}</b> will come to you, and every win raises that.</p>
       ${c.offers.length ? `<h3>Offers for your players</h3><ul class="lg-list offers">${c.offers.map((o) => { const { p } = find(c, o.id); return `<li><span>${CLUBS[o.club].name} offer <b>${cash(o.fee)}</b> for ${p.n} (${p.p}, ${rate(p)})</span><span class="file-buttons">${act('yes', o.id, 'Sell')}${act('no', o.id, 'Turn down')}</span></li>`; }).join('')}</ul>` : ''}
       ${ui.note && ui.deal === null ? `<p class="note" role="status">${ui.note}</p>` : ''}
       <h3 class="more">Find players</h3>
@@ -100,11 +108,12 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <div class="row"><label>Show</label>${seg('who', [['can', 'I can get'], ['free', 'Free agents'], ['all', 'Everyone']], ui.who)}</div>
       <div class="row"><label>Order</label>${seg('sort', Object.entries(SORTS), ui.sort)}</div>
       ${all.length ? `<div class="pcards">${all.slice(page * PAGE, page * PAGE + PAGE).map(card).join('')}</div>` : '<p class="note">Nobody like that right now.</p>'}
-      <div class="pages">${page ? `<button class="secondary" data-set="page" data-to="${page - 1}">Previous</button>` : '<span></span>'}<span>Page ${page + 1} of ${pages}</span>${page < pages - 1 ? `<button class="secondary" data-set="page" data-to="${page + 1}">Next</button>` : '<span></span>'}</div>`;
+      <div class="pages">${page ? `<button class="secondary" data-set="page" data-to="${page - 1}">Previous</button>` : '<span></span>'}<span>Page ${page + 1} of ${pages}</span>${page < pages - 1 ? `<button class="secondary" data-set="page" data-to="${page + 1}">Next</button>` : '<span></span>'}</div>
+      <h3 class="more">Latest transfers</h3><ul class="lg-list">${c.deals.slice(0, 15).map((m) => `<li${m.from === us || m.to === us ? ' class="me"' : ''}><span>${m.n} <small>(${m.p}, ${m.v})</small> ${name(m.from)} → ${name(m.to)}</span><span>${m.fee ? cash(m.fee) : 'Free'}${m.clause ? ' <small>clause</small>' : ''}</span></li>`).join('') || '<li>Nobody has moved yet</li>'}</ul>`;
   };
 
   const club = () => {
-    const b = budget(c), line = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
+    const b = budget(c, boost), line = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
     const about = { ground: 'More fans, so more money from home matches', training: 'Your players get better faster', youth: 'Better youngsters every season' };
     return `<div class="lg-grid"><div><h3>Money</h3><ul class="lg-list">${line('In the bank', `<b>${cash(c.money)}</b>`)}${line('TV, every round', cash(b.tv))}${line('Tickets, home matches', cash(b.gate))}${line('Bonus for a win', cash(b.win))}${line('Wages, every round', `-${cash(b.wages)}`)}${line('Prize for winning the league', cash(prizeMoney(1)))}${line('Prize for 10th place', cash(prizeMoney(10)))}</ul></div>
       <div><h3>Buildings</h3><ul class="lg-list offers">${Object.entries(UPGRADES).map(([k, name]) => { const cost = upgradeCost(c, k); return `<li><span><b>${name}, level ${c[k]}</b><br><small>${about[k]}</small></span><span>${cost === null ? 'Best there is' : `<button class="secondary" data-act="upgrade" data-id="${k}"${cost > c.money ? ' disabled' : ''}>Upgrade, ${cash(cost)}</button>`}</span></li>`; }).join('')}</ul></div>
