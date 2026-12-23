@@ -134,19 +134,19 @@ export function squadNames(clubIndex) {
 // What each position is good at, for a typical player at a club rated 80. The
 // best position at something has 99; the rest follow in order.
 const KEYS = ['pace', 'shot', 'pass', 'curl', 'dribble', 'control', 'defend', 'stamina'];
-const wide = { back: [84, 62, 84, 84, 78, 84, 91, 96], mid: [91, 88, 92, 91, 93, 93, 70, 95], wing: [99, 92, 88, 99, 99, 96, 46, 90] };
+const wide = { back: [90, 89, 95, 93, 92, 94, 96, 98], mid: [94, 95, 98, 95, 97, 96, 92, 98], wing: [99, 97, 97, 99, 99, 98, 88, 97] };
 const SKILLS = {
-  GK: [62, 45, 64, 42, 42, 50, 42, 65],
-  CB: [78, 62, 80, 52, 62, 72, 99, 84], LB: wide.back, RB: wide.back,
-  CDM: [85, 76, 91, 74, 82, 86, 94, 96], CM: [88, 86, 96, 87, 88, 95, 82, 99], CAM: [92, 95, 99, 97, 96, 99, 58, 88],
+  GK: [62, 45, 64, 42, 51, 50, 86, 65],
+  CB: [89, 90, 94, 92, 91, 93, 99, 95], LB: wide.back, RB: wide.back,
+  CDM: [92, 92, 98, 91, 93, 95, 98, 98], CM: [93, 94, 99, 94, 92, 97, 94, 99], CAM: [96, 98, 98, 96, 96, 99, 90, 97],
   LM: wide.mid, RM: wide.mid, LW: wide.wing, RW: wide.wing,
-  ST: [96, 99, 78, 92, 92, 90, 41, 86],
+  ST: [98, 99, 95, 98, 95, 97, 84, 97],
 };
 const BASE = 0.82; // the `quality` those numbers are for
 /** quality: the club's level. Above BASE there is less and less to gain, so that the positions stay as different as they are. */
 export function makeAttrs(position, rng, quality = BASE) {
   const level = (v) => Math.min((v * quality) / BASE, quality > BASE ? v + (0.99 - v) * Math.min(1, 4.5 * (quality - BASE)) : 1);
-  const make = (v, luck) => Math.max(0.3, Math.min(0.99, level(v) + (luck - 0.5) * 0.12));
+  const make = (v, luck) => Math.max(0.3, Math.min(0.99, level(v) + (luck - 0.5) * 0.04)); // little luck, or it would shuffle the positions
   const base = Object.fromEntries(KEYS.map((k, i) => [k, SKILLS[position][i] / 100])), a = {};
   for (const k of ['pace', 'shot', 'pass', 'dribble', 'defend']) a[k] = make(base[k], rng());
   // The luck of these comes from the others, not the dice.

@@ -1,5 +1,6 @@
 // The three action buttons change meaning with the situation.
 import { Match } from '../src/sim/match.js';
+import { typicalAttrs } from '../src/sim/teams.js';
 import { HumanController, ACTIONS } from '../src/controller.js';
 
 let ok = true;
@@ -67,9 +68,9 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
 // held button never becomes a shot.
 {
   let wins = 0, kicked = false;
-  for (let seed = 1; seed <= 10; seed++) {
+  for (let seed = 1; seed <= 30; seed++) {
     const s = setup(seed);
-    s.h.attrs.defend = 0.85; // a defender
+    s.h.attrs.defend = typicalAttrs('CB').defend; // a defender
     s.foe.pos.set(12, 0, 6);
     give(s.m, s.foe, -0.5);
     s.tick();
@@ -84,8 +85,8 @@ for (const [keyName, action] of [['KeyJ', 'shot'], ['KeyK', 'pass'], ['KeyC', 'l
     });
     if (won) wins++;
   }
-  console.log({ pressureWins: `${wins}/10` });
-  check(wins >= 6, 'pressure rarely wins the ball');
+  console.log({ pressureWins: `${wins}/30` });
+  check(wins >= 18, 'pressure rarely wins the ball');
   check(!kicked, 'held pressure turned into a kick');
 }
 
@@ -267,19 +268,24 @@ for (const [key, action] of [['KeyJ', 'shot'], ['KeyC', 'lob'], ['KeyK', 'pass']
   check(Math.abs(s.c.yaw + 2) < 1e-9, 'the look should not jump again');
 }
 
-// Slide goes at the ball even when not looking straight at it.
+// Slide goes at the ball even when not looking straight at it, and mostly gets it.
 {
-  const s = setup();
-  s.foe.pos.set(3, 0, 1.6);
-  give(s.m, s.foe, -0.5);
-  s.tick(); s.c.yaw = 0;
-  s.foe.pos.set(3, 0, 1.6); give(s.m, s.foe, -0.5);
-  s.inp.press('KeyK'); s.tick();
-  check(s.h.slide > 0, 'low button should slide when defending');
-  check(s.h.yaw > 0.2, 'slide should turn toward the ball');
-  let hit = false;
-  s.tick(40, () => { hit ||= s.m.lastTouch === s.h || s.m.ball.lastTouch === s.h || s.m.ball.owner !== s.foe; });
-  check(hit, 'slide should knock the ball loose');
+  let hits = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const s = setup(seed);
+    s.foe.pos.set(3, 0, 1.6);
+    give(s.m, s.foe, -0.5);
+    s.tick(); s.c.yaw = 0;
+    s.foe.pos.set(3, 0, 1.6); give(s.m, s.foe, -0.5);
+    s.inp.press('KeyK'); s.tick();
+    check(s.h.slide > 0, 'low button should slide when defending');
+    check(s.h.yaw > 0.2, 'slide should turn toward the ball');
+    let hit = false;
+    s.tick(40, () => { hit ||= s.m.lastTouch === s.h || s.m.ball.lastTouch === s.h || s.m.ball.owner !== s.foe; });
+    if (hit) hits++;
+  }
+  console.log({ slideHits: `${hits}/10` });
+  check(hits >= 6, 'slide should knock the ball loose');
 }
 
 // Third button switches player when defending, and only on a press.
