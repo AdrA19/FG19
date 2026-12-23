@@ -6,7 +6,12 @@ import {
 } from '../sim/constants.js';
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { skinned, caster } from './body.js';
-import { LIGHT, shadowArea } from './world.js';
+import { plainBall } from './ball.js';
+import { shadowArea } from './world.js';
+import { SNOWBALL, Falling, airAt, setLight, through, tone, useAir } from './air.js';
+import { contacts, darken, lowShade } from './light.js';
+import { CROWD } from './crowd.js';
+import { marksIn } from './wear.js';
 
 // The two simplest kinds of graphics: no textures, small shadows, and the venue
 // in a few draw calls, one for each part of it that is in view. Ultra low is all coloured boxes; in low,
@@ -14,36 +19,83 @@ import { LIGHT, shadowArea } from './world.js';
 const SHAPES = { box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.OctahedronGeometry(0.5, 1), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 8) };
 { const { position, normal } = SHAPES.ball.attributes; for (let i = 0; i < position.count; i++) normal.setXYZ(i, position.getX(i) * 2, position.getY(i) * 2, position.getZ(i) * 2); } // smooth, for all its few faces
 
+/** What a piece is, besides its shape: the ground, somebody in the crowd (home, away, or both at once in the cage), or a flag. */
+const GROUND = -1, HOME = 1, AWAY = 2, BOTH = 3, FLAG = 4;
+/** Fans jump and flags sway in the vertex shader, by the `mood` of each piece. */
+function lively(shader) {
+  Object.assign(shader.uniforms, { crowdTime: CROWD.time, homeUp: CROWD.home, awayUp: CROWD.away, anyUp: CROWD.any });
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float mood; uniform float crowdTime, homeUp, awayUp, anyUp;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (mood > 0.5) {
+        float own = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); // the same for a head and its body
+        if (mood > 3.5) transformed.x += sin(crowdTime * 2.5 + instanceMatrix[3].x) * 0.2 / max(abs(instanceMatrix[0].x), 0.1);
+        else {
+          float up = step(own * 0.99 + 0.01, mood < 1.5 ? homeUp : mood < 2.5 ? awayUp : anyUp);
+          transformed.y += up * abs(sin(crowdTime * (6.0 + 2.5 * own) + own * 40.0)) * 0.45 / max(instanceMatrix[1].y, 0.1);
+        }
+      }`);
+  darken(shader);
+}
+/** Flat ground: squares (or soft patches) a bit lighter and darker, dry in front of the goals, and rain and snow on it. grass: 0 for a court. */
+function floorOf(round, grass) {
+  const mat = new THREE.MeshLambertMaterial(), turf = { value: new THREE.Vector3(HALF_L, round ? 1 : 0, grass) };
+  mat.onBeforeCompile = (shader) => {
+    useAir(shader);
+    shader.uniforms.turf = turf;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vPlace; uniform vec3 turf;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 across = fwidth(vPlace);
+        float clear1 = 1.0 - smoothstep(0.12, 0.4, max(across.x, across.y)); // not where a square is only a few pixels
+        float patch1 = turf.y > 0.5 ? airNoise(vPlace * 0.9) * 0.6 + airNoise(vPlace * 0.23) * 0.4 : airDice(floor(vPlace * 2.0) + 200.0);
+        diffuseColor.rgb *= 1.0 + (patch1 - 0.5) * (turf.y > 0.5 ? 0.22 : 0.11) * clear1;
+        vec2 goal1 = vec2(abs(vPlace.x) - turf.x + 2.0, vPlace.y) / vec2(4.5, 5.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(3.2, 0.95, 1.1), 0.5 * turf.z * exp(-dot(goal1, goal1)) * (0.4 + patch1));
+        weathered(diffuseColor.rgb, vPlace, 0.0);`);
+  };
+  return mat;
+}
+
 /** Collects boxes (and balls and tubes, when round), then draws them all at once. */
 class Blocks {
   list = [];
   constructor(round) { this.round = round; }
   /** Centre, size, colour, turn about y. */
-  add(x, y, z, w, h, d, color, yaw = 0, shape = 'box') { this.list.push([x, y, z, w, h, d, color, yaw, this.round ? shape : 'box']); }
+  add(x, y, z, w, h, d, color, yaw = 0, shape = 'box') { this.list.push([x, y, z, w, h, d, color, yaw, this.round ? shape : 'box', 0]); }
+  /** What the last `n` pieces are, see above. */
+  are(mood, n = 1) { for (const it of this.list.slice(-n)) it[9] = mood; }
   /** Round if it can be: a ball, or a tube standing up or along its longest side. */
   ball(x, y, z, w, h, d, color) { this.add(x, y, z, w, h, d, color, 0, 'ball'); }
   rod(x, y, z, w, h, d, color, up = false) { this.add(x, y, z, w, h, d, color, 0, up || h >= Math.max(w, d) ? 'up' : w > d ? 'x' : 'z'); }
   mesh() {
     const all = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
     // The pitch is always drawn; what stands around it in squares of 30 m, so that those out of sight can be left out.
-    const areas = new Map(), mat = new THREE.MeshLambertMaterial();
+    const areas = new Map(), mat = new THREE.MeshLambertMaterial(), floor = this.list.some((it) => it[9] === GROUND) && floorOf(this.round, ARENA === 'cage' ? 0 : 1);
+    mat.onBeforeCompile = lively;
     for (const it of this.list) {
-      const [x,, z, w,, d,,, s] = it, near = Math.max(w, d) > 45 || (Math.abs(x) < BOARD_X + 1 && Math.abs(z) < BOARD_Z + 1);
-      const key = `${s === 'box' || s === 'ball' ? s : 'rod'} ${near ? '' : `${Math.round(x / 30)} ${Math.round(z / 30)}`}`;
+      const [x,, z, w,, d,,, s, mood] = it, near = Math.max(w, d) > 45 || (Math.abs(x) < BOARD_X + 1 && Math.abs(z) < BOARD_Z + 1);
+      const key = mood === GROUND ? 'box ground' : `${s === 'box' || s === 'ball' ? s : 'rod'} ${near ? '' : `${Math.round(x / 30)} ${Math.round(z / 30)}`}`;
       if (!areas.has(key)) areas.set(key, []);
       areas.get(key).push(it);
     }
     for (const [key, list] of areas) {
-      const m = new THREE.InstancedMesh(SHAPES[key.split(' ')[0]], mat, list.length);
+      const flat = key === 'box ground', geo = SHAPES[key.split(' ')[0]].clone(), m = new THREE.InstancedMesh(geo, flat ? floor : mat, list.length);
+      if (!flat) geo.setAttribute('mood', new THREE.InstancedBufferAttribute(new Float32Array(list.map((it) => it[9])), 1));
       list.forEach(([x, y, z, w, h, d, color, yaw, s], i) => {
         o.position.set(x, y, z); o.rotation.set(s === 'z' ? Math.PI / 2 : 0, yaw, s === 'x' ? Math.PI / 2 : 0);
         if (s === 'x') o.scale.set(h, w, d); else if (s === 'z') o.scale.set(w, d, h); else o.scale.set(w, h, d);
         o.updateMatrix();
         // Further back in the stands, under the roof, it is darker.
         const back = y > 0.3 && y < 40 ? Math.max(Math.abs(x) - BOARD_X, Math.abs(z) - BOARD_Z, 0) : 0;
-        m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color).multiplyScalar(ARENA === 'cage' ? 1 : 1 - Math.min(0.42, back * 0.013)));
+        const own = y > 1 ? 0.97 + Math.random() * 0.05 : 1; // no two quite alike
+        m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color).multiplyScalar((ARENA === 'cage' ? 1 : 1 - Math.min(0.42, back * 0.013)) * own));
       });
       m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
       if (key.endsWith(' ')) m.name = 'near'; // and the long rows and roofs of the stands
       all.add(m);
     }
@@ -51,12 +103,6 @@ class Blocks {
   }
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-/** Colour the faces of a shape by where along x they are. */
-function tint(shape, color) {
-  const g = shape.toNonIndexed(), { position: p } = g.attributes, rgb = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const f = i - (i % 3); c.set(color((p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3)).toArray(rgb, i * 3); }
-  return g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
-}
 const SKINS = ['#f1c7a5', '#d9a47c', '#a86f4c', '#7a4b31'];
 
 function markings(b, color) {
@@ -102,19 +148,25 @@ function goals(b) {
 }
 
 function stadium(b, clubs) {
-  b.add(0, -0.6, 0, 400, 1, 400, '#4c6b41');
-  b.add(0, -0.06, 0, HALF_L * 2 + 20, 0.1, HALF_W * 2 + 16, '#2f8a3a');
+  b.add(0, -0.6, 0, 400, 1, 400, '#4c6b41'); b.are(GROUND);
+  b.add(0, -0.06, 0, HALF_L * 2 + 20, 0.1, HALF_W * 2 + 16, '#2f8a3a'); b.are(GROUND);
   const [{ ground }] = clubs, [home, away] = clubs.map(mainColour), trim = secondColour(clubs[0]), { tiers, roof, bowl, mow } = ground;
   const stripes = mow === 'wide' ? 10 : 18, sw = (HALF_L * 2) / stripes, rows = mow === 'checks' ? 12 : 1, rh = (HALF_W * 2 + 6) / rows;
-  for (let i = 0; i < stripes; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2 === 0) b.add(-HALF_L + (i + 0.5) * sw, -0.045, -HALF_W - 3 + (j + 0.5) * rh, sw, 0.1, rh, '#3c9c46');
+  for (let i = 0; i < stripes; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2 === 0) { b.add(-HALF_L + (i + 0.5) * sw, -0.045, -HALF_W - 3 + (j + 0.5) * rh, sw, 0.1, rh, '#3c9c46'); b.are(GROUND); }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     b.rod(sx * HALF_L, 0.75, sz * HALF_W, 0.07, 1.5, 0.07, '#ffffff');
     b.add(sx * HALF_L + 0.2, 1.35, sz * HALF_W, 0.4, 0.3, 0.05, '#ffcf33');
   }
-  const ads = [home, '#1c1c1c', trim, '#0e6b3a'];
+  const ads = [home, '#1c1c1c', trim, '#0e6b3a'], print = ['#e8e8e4', '#ffd21f', '#33363c', '#e8e8e4']; // boards: with something like words on them, and a dark rim
   let k = 0;
-  for (let x = -HALF_L; x < HALF_L; x += 7.5) for (const s of [-1, 1]) b.add(x + 3.75, 0.45, s * BOARD_Z, 7.4, 0.9, 0.2, ads[k++ >> 1 & 3]);
-  for (let z = -HALF_W; z < HALF_W; z += 8.5) for (const s of [-1, 1]) b.add(s * BOARD_X, 0.45, z + 4.25, 0.2, 0.9, 8.4, ads[k++ >> 1 & 3]);
+  for (let x = -HALF_L; x < HALF_L; x += 7.5) for (const s of [-1, 1]) {
+    const n = k++ >> 1 & 3;
+    b.add(x + 3.75, 0.45, s * BOARD_Z, 7.4, 0.9, 0.2, ads[n]); b.add(x + 3.75, 0.92, s * BOARD_Z, 7.4, 0.05, 0.22, '#22252b'); b.add(x + 3.75 + (n - 1.5) * 0.3, 0.47, s * (BOARD_Z - 0.1), 3.6 + n * 0.5, 0.3, 0.05, print[n]);
+  }
+  for (let z = -HALF_W; z < HALF_W; z += 8.5) for (const s of [-1, 1]) {
+    const n = k++ >> 1 & 3;
+    b.add(s * BOARD_X, 0.45, z + 4.25, 0.2, 0.9, 8.4, ads[n]); b.add(s * BOARD_X, 0.92, z + 4.25, 0.22, 0.05, 8.4, '#22252b'); b.add(s * (BOARD_X - 0.1), 0.47, z + 4.25, 0.05, 0.3, 3.6 + n * 0.5, print[n]);
+  }
 
   // Stepped stands with a boxy crowd, sized like the home club's ground. The
   // camera sits in side 1, the main stand: big and covered everywhere.
@@ -135,9 +187,21 @@ function stadium(b, clubs) {
         const x = u + Math.random() * 0.4;
         // The away fans have a corner of one end.
         const guest = side === 3 && u > len * 0.15;
+        if (side === 3 && Math.abs(u - len * 0.15) < 2) { // an empty strip beside them, with stewards
+          if (r % 2 === 0 && u > len * 0.15 - 0.85 && u <= len * 0.15 + 0.85) { put(u, top + 0.5, out, 0.7, 1, 0.5, '#d8e028'); put(u, top + 1.25, out, 0.5, 0.5, 0.5, SKINS[1], 'ball'); }
+          continue;
+        }
         put(x, top + 0.5, out, 0.95, 1, 0.6, Math.random() < 0.6 ? (guest ? away : home) : pick(shirts), 'ball');
         put(x, top + 1.25, out, 0.5, 0.5, 0.5, pick(SKINS), 'ball');
+        b.are(guest ? AWAY : HOME, 2);
       }
+    }
+    // Flags, but none in the main stand, where the television camera is.
+    for (let i = 0; i < (side === 1 ? 0 : 5); i++) {
+      const u = len * (i * 0.2 - 0.42 + Math.random() * 0.04), r = 1 + Math.floor(Math.random() * 4), y = 1.2 + r * rise, out = r * depth + depth / 2, guest = side === 3 && u > len * 0.15;
+      put(u, y + 1.7, out, 0.08, 3.4, 0.08, '#8f9298');
+      put(u + 1.1, y + 2.9, out, 2.1, 1.3, 0.08, guest ? away : home); put(u + 1.1, y + 2.9, out, 2.12, 0.4, 0.12, guest ? secondColour(clubs[1]) : trim);
+      b.are(FLAG, 2);
     }
     const back = ROWS * depth;
     put(0, (tall + 5) / 2, back + 0.5, len, tall + 5, 1, '#8f9298');
@@ -158,8 +222,8 @@ function stadium(b, clubs) {
 function cage(b) {
   b.add(0, STREET - 0.5, 0, 1000, 1, 1000, '#77756f');
   b.add(0, (STREET - 0.1) / 2, 0, ROOF.x * 2, -0.1 - STREET, ROOF.z * 2, '#8f8b84'); // the tower it stands on
-  b.add(0, -0.06, 0, HALF_L * 2 + 1.2, 0.1, HALF_W * 2 + 1.2, '#4d7ba3');
-  for (const s of [-1, 1]) b.add(s * (HALF_L - BOX_DEPTH / 2), -0.045, 0, BOX_DEPTH, 0.1, BOX_W, '#c96a4a');
+  b.add(0, -0.06, 0, HALF_L * 2 + 1.2, 0.1, HALF_W * 2 + 1.2, '#4d7ba3'); b.are(GROUND);
+  for (const s of [-1, 1]) { b.add(s * (HALF_L - BOX_DEPTH / 2), -0.045, 0, BOX_DEPTH, 0.1, BOX_W, '#c96a4a'); b.are(GROUND); }
   const paint = ['#191919', '#D97757', '#6A9BCC', '#FAF9F5', '#788C5D'], steel = '#4c5257';
   let k = 0;
   const g = GOAL_W / 2 + 0.1;
@@ -199,6 +263,7 @@ function cage(b) {
     b.rod(x, 0.4, z, 0.4, 0.8, 0.3, pick(['#2b3440', '#3d3d3a', '#5a4a3a']));
     b.ball(x, 1.12, z, 0.5, 0.65, 0.32, pick(['#D97757', '#6A9BCC', '#788C5D', '#E8E6DC', '#e0b94f']));
     b.ball(x, 1.6, z, 0.28, 0.3, 0.28, pick(SKINS));
+    b.are(BOTH, 3);
   }
 }
 
@@ -206,16 +271,17 @@ function cage(b) {
 export function buildBlockWorld(clubs, round = false) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog('#000000', 160, 420);
   const isCage = ARENA === 'cage', key = ([home, away]) => [home.id, ...[home, away].flatMap((c) => [mainColour(c), secondColour(c)])].join();
-  let venue = null, dressed = null;
+  let venue = null, lines = null, dressed = null;
   const build = (playing) => {
-    if (venue) { venue.removeFromParent(); for (const m of venue.children) { m.material.dispose(); m.dispose(); } }
+    for (const old of [venue, lines]) if (old) { old.removeFromParent(); for (const m of old.children) { m.material.dispose(); m.geometry.dispose(); m.dispose(); } }
     const b = new Blocks(round);
     if (isCage) cage(b); else stadium(b, playing);
-    markings(b, '#ffffff');
     goals(b);
-    venue = b.mesh();
-    scene.add(venue);
+    const l = new Blocks(round); markings(l, '#ffffff'); // apart from the rest: they turn orange in snow
+    venue = b.mesh(); lines = l.mesh();
+    scene.add(venue, lines);
     dressed = key(playing);
   };
   build(clubs);
@@ -224,7 +290,9 @@ export function buildBlockWorld(clubs, round = false) {
     const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
     sky.ball(Math.cos(a) * r, y, Math.sin(a) * r, 40, round ? 13 : 6, 22, '#ffffff'); sky.ball(Math.cos(a) * r + 6, y + 6, Math.sin(a) * r, 20, round ? 14 : 6, 14, '#ffffff');
   }
+  marksIn(scene, round ? 'round' : 'blocks');
   const clouds = sky.mesh();
+  for (const m of clouds.children) m.material.fog = false;
   scene.add(clouds);
 
   // A strong light with shadows of the players, a weak one from the other side, and the sky.
@@ -232,27 +300,28 @@ export function buildBlockWorld(clubs, round = false) {
   rim.position.set(45, 35, -30);
   sun.castShadow = true;
   shadowArea(sun, false);
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   scene.add(hemi, sun, sun.target, rim);
   // Paler towards the horizon.
   const dome = new THREE.SphereGeometry(450, 16, 12); dome.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dome.attributes.position.count * 3), 3));
-  const air = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }));
+  const air = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
   air.renderOrder = -3;
   scene.add(air);
-  let isDay = false, stands = false;
-  const wide = () => stands && isDay && !isCage;
-  function shadows() { shadowArea(sun, wide()); for (const m of venue.children) m.castShadow = wide() && m.name === 'near'; }
+  const under = contacts(scene, [[45, 35, -30, 0.16]]), falling = new Falling(scene, round ? 700 : 400, !round);
+  let now = airAt(1, 'clear'), stands = false, casts = null;
+  const wide = () => stands && now.isSun && now.over < 0.5 && !isCage;
+  function paintLines() { for (const m of lines.children) m.material.color.set(now.snow ? '#e07a3a' : '#ffffff'); }
+  function shadows() { casts = wide(); shadowArea(sun, casts); for (const m of venue.children) m.castShadow = casts && m.name === 'near'; }
 
-  const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra })); scene.add(m); return m; };
+  const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, fog: false, ...extra })); scene.add(m); return m; };
   const flat = (m) => { m.rotation.x = -Math.PI / 2; return m; };
   /** Square outline, or a circle; `half` is the distance from the centre to an outer edge. */
   const frame = (half, thick) => (round ? new THREE.RingGeometry(half - thick, half, 28) : new THREE.RingGeometry((half - thick) * Math.SQRT2, half * Math.SQRT2, 4, 1, Math.PI / 4));
   const clear = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
 
-  // White, with coloured ends (two faces of the cube) so you see it roll.
+  // White, with coloured panels (or two faces of the cube) so you see it roll.
   const size = BALL_R * 1.7, ends = '#D97757', white = '#ffffff';
   const ballMesh = round
-    ? new THREE.Mesh(tint(new THREE.SphereGeometry(BALL_R, 18, 13).rotateZ(Math.PI / 2), (x) => (Math.abs(x) > BALL_R * 0.72 ? ends : white)), new THREE.MeshLambertMaterial({ vertexColors: true }))
+    ? new THREE.Mesh(plainBall(BALL_R), new THREE.MeshLambertMaterial({ vertexColors: true }))
     : new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [ends, ends, white, white, white, white].map((color) => new THREE.MeshLambertMaterial({ color })));
   ballMesh.castShadow = true;
   scene.add(ballMesh);
@@ -269,22 +338,29 @@ export function buildBlockWorld(clubs, round = false) {
   aimDot.visible = false;
 
   return {
-    scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
-    get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; },
+    scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, skyTime: { value: 0 },
+    get lightFrom() { return now.from; }, get air() { return now; }, falling,
+    /** What a small picture can do without. */
+    get extras() { return [falling.group]; },
     /** Move to the home club's ground, with both sets of fans in their colours. */
-    setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); shadows(); } },
+    setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); paintLines(); shadows(); } },
     setStands(on) { stands = on; shadows(); },
     get wide() { return wide(); },
-    setDay(day) {
-      isDay = day;
-      const low = new THREE.Color(day ? '#cfe6f5' : '#2a3c74'), high = new THREE.Color(day ? '#3f93dd' : '#050a1c'), c = new THREE.Color(), { position: p, color } = dome.attributes;
-      for (let i = 0; i < p.count; i++) { c.lerpColors(low, high, Math.min(1, Math.max(0, p.getY(i) / 330)) ** 0.7); color.setXYZ(i, c.r, c.g, c.b); }
+    /** Between a day match (k = 0) and a night match (1), in this weather. slowly: a small step during a match. */
+    setAir(k, kind = 'clear', slowly = false) {
+      now = airAt(k, kind);
+      const c = new THREE.Color(), { position: p, color } = dome.attributes;
+      for (let i = 0; i < p.count; i++) { const h = Math.max(0, p.getY(i) / 330); c.lerpColors(now.low, now.top, Math.min(1, h) ** 0.7).lerp(now.fog, now.murk * Math.max(0, 1 - h * 2)); color.setXYZ(i, c.r, c.g, c.b); }
       color.needsUpdate = true;
-      hemi.color.set(day ? '#d3e5ff' : '#92a8ea'); hemi.groundColor.set(day ? '#a9b892' : '#3b5a44'); hemi.intensity = day ? 1.35 : 1.05;
-      sun.color.set(day ? '#fff0d0' : '#f4f7ff'); sun.intensity = day ? 3.3 : 2.5;
-      rim.color.set(day ? '#cfe2ff' : '#dfe8ff'); rim.intensity = day ? 0.35 : 1.1;
-      clouds.visible = day;
-      shadows();
+      tone(hemi.color, k, '#d3e5ff', '#cbbccb', '#92a8ea'); tone(hemi.groundColor, k, '#a9b892', '#7f7a62', '#3b5a44'); hemi.intensity = through(k, 1.4, 1.3, 1.05) * now.sky;
+      setLight(now, sun, scene.fog, through(k, 3.3, 3.3, 2.5));
+      rim.color.set('#d7e5ff'); rim.intensity = 0.2 + now.lamps * 0.9;
+      under.night = now.night;
+      clouds.visible = k < 0.7; for (const m of clouds.children) tone(m.material.color, k, '#ffffff', '#d8a68c', '#2a3350').lerp(now.fog, now.cover * 0.6);
+      paintLines();
+      for (const [i, m] of [ballMesh.material].flat().entries()) if (round || i > 1) m.color.set(now.snow ? SNOWBALL : '#ffffff');
+      falling.set(now);
+      if (!slowly || casts !== wide()) shadows();
     },
   };
 }
@@ -398,7 +474,7 @@ const upperOf = (kind, hair) => (kind[3][hair] ||= skinned([...(kind[2][hair].le
 /** One shape for the shadow of everybody in these. */
 export const blockCaster = (round) => (casters[round] ||= caster([upperOf(round ? ROUND : BLOCKS, 0), (round ? ROUND : BLOCKS)[1]], 0.05));
 const casters = {};
-export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const blockMaterial = lowShade(new THREE.MeshLambertMaterial({ vertexColors: true }));
 
 /**
  * Boxy or round body in one player's colours: { upper, lower }, one material

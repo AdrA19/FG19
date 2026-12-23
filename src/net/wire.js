@@ -3,18 +3,23 @@
 import { Player } from '../sim/player.js';
 import { FORMATIONS, MENTALITY, BUILDUP, SET_PIECES } from '../sim/tactics.js';
 
-export const VERSION = 4; // two different ones don't play together
+export const VERSION = 5; // two different ones don't play together
 const KINDS = ['shot', 'pass', 'lob', 'clear', 'touch', 'tackle', 'header', 'volley', 'throw'];
 const HOLDING = [false, true, 'over'];
 // Per player: number, multiplier (as whole numbers they fit in two bytes each).
 const FIELDS = [
   ['x', 200], ['y', 1000], ['z', 200], ['vx', 200], ['vz', 200], ['yaw', 10000], ['dx', 1000], ['dy', 1000], ['dz', 1000],
-  ['slide', 1000], ['dive', 1000], ['stun', 1000], ['trip', 1000], ['kickAnim', 1000], ['celebrate', 1000], ['jumpV', 1000], ['stamina', 10000],
+  ['slide', 1000], ['dive', 1000], ['stun', 1000], ['trip', 1000], ['kickAnim', 1000], ['celebrate', 1000], ['jumpV', 1000], ['stamina', 10000], ['skill', 1000],
 ];
 const BALL = [['x', 200], ['y', 200], ['z', 200], ['vx', 200], ['vy', 200], ['vz', 200], ['sx', 100], ['sy', 100], ['sz', 100]];
 const HEAD = 24, EACH = 2 + FIELDS.length; // bytes, then two-byte numbers
 const turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 const id = (p) => p?.id ?? -1;
+const FAR = 1e6; // no time or angle in a match is more than this
+/** An angle from the other side, within one turn; null if it is none. (Turning the short way round to a huge one would never end.) */
+export const angle = (v) => (Number.isFinite(v) && Math.abs(v) <= FAR ? turn(v) : null);
+/** Your own side of things: these happen there by themselves and are never sent. */
+export const LOCAL = new Set(['switch', 'dribble', 'call', 'reset', 'tactics']);
 
 /** game: which match of the evening; ack: the last input of the friend's that is in here. */
 export function snapshot(m, game, ack) {
@@ -27,25 +32,25 @@ export function snapshot(m, game, ack) {
   for (const [j, v] of [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, spin.x, spin.y, spin.z].entries()) put(v, BALL[j][1]);
   for (const p of m.players) {
     put(p.id, 1);
-    put(Math.max(0, KINDS.indexOf(p.kickKind)) + 16 * HOLDING.indexOf(p.holding) + 64 * (p.kickSide > 0) + 128 * !!p.watch + 256 * p.cheer, 1);
-    const of = { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, yaw: turn(p.yaw), dx: p.diveDir.x, dy: p.diveDir.y, dz: p.diveDir.z, slide: p.slide, dive: p.dive, stun: p.stun, trip: p.trip, kickAnim: p.kickAnim, celebrate: p.celebrate, jumpV: p.jumpV, stamina: p.stamina };
+    put(Math.max(0, KINDS.indexOf(p.kickKind)) + 16 * HOLDING.indexOf(p.holding) + 64 * (p.kickSide > 0) + 128 * !!p.watch + 256 * p.cheer + 8192 * p.skillKind, 1);
+    const of = { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, yaw: turn(p.yaw), dx: p.diveDir.x, dy: p.diveDir.y, dz: p.diveDir.z, slide: p.slide, dive: p.dive, stun: p.stun, trip: p.trip, kickAnim: p.kickAnim, celebrate: p.celebrate, jumpV: p.jumpV, stamina: p.stamina, skill: p.skill };
     for (const [k, by] of FIELDS) put(of[k], by);
   }
   return buf;
 }
 /** Back to numbers, seen from the other end of the pitch if `flip`. Null if it makes no sense. */
 export function readSnapshot(buf, flip) {
-  if (!(buf instanceof ArrayBuffer) || buf.byteLength < HEAD + 2 * (4 + BALL.length)) return null;
+  if (!(buf instanceof ArrayBuffer) || buf.byteLength % 2 || buf.byteLength < HEAD + 2 * (4 + BALL.length)) return null;
   const top = new Float64Array(buf, 0, 3), a = new Int16Array(buf, HEAD), s = flip ? -1 : 1;
   const out = { time: top[0], clock: top[1], ack: top[2], game: a[0], owner: other(a[1], flip), flick: other(a[2], flip), players: [] };
-  if (a.length !== 4 + BALL.length + a[3] * EACH || !Number.isFinite(out.time + out.clock + out.ack)) return null;
+  if (a.length !== 4 + BALL.length + a[3] * EACH || ![out.time, out.clock, out.ack].every((v) => Math.abs(v) < 1e9)) return null;
   let i = 4;
   const ball = out.ball = {};
   for (const [k, by] of BALL) ball[k] = a[i++] / by;
   for (const k of ['x', 'z', 'vx', 'vz', 'sx', 'sz']) ball[k] *= s;
   for (let n = 0; n < a[3]; n++) {
     const p = { id: other(a[i++], flip) }, bits = a[i++];
-    p.kickKind = KINDS[bits & 15] || 'shot'; p.holding = HOLDING[(bits >> 4) & 3] || false; p.kickSide = bits & 64 ? 1 : -1; p.watch = !!(bits & 128); p.cheer = (bits >> 8) & 31;
+    p.kickKind = KINDS[bits & 15] || 'shot'; p.holding = HOLDING[(bits >> 4) & 3] || false; p.kickSide = bits & 64 ? 1 : -1; p.watch = !!(bits & 128); p.cheer = (bits >> 8) & 31; p.skillKind = (bits >> 13) & 3;
     for (const [k, by] of FIELDS) p[k] = a[i++] / by;
     for (const k of ['x', 'z', 'vx', 'vz', 'dx', 'dz']) p[k] *= s;
     if (flip) p.yaw += Math.PI;
@@ -71,10 +76,10 @@ export function unpack(v, find) {
 
 const num = (v, a, b, or = 0) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : or);
 export { num };
-/** What a stranger sends: numbers that are numbers, short words, lists with an end. */
+/** What the other one sends: numbers that are numbers, short words, lists with an end. */
 export function tame(v, deep = 0) {
   if (typeof v === 'number') return num(v, -1e6, 1e6);
-  if (typeof v === 'string') return v.replace(/\p{C}/gu, '').slice(0, 40);
+  if (typeof v === 'string') return v.replace(/\p{C}/gu, '').slice(0, 60);
   if (typeof v !== 'object' || !v) return v;
   if (deep > 9) return null;
   if (Array.isArray(v)) return v.slice(0, 200).map((x) => tame(x, deep + 1));

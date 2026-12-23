@@ -3,9 +3,10 @@ import { G, JOG_SPEED, SPRINT_SPEED, DRIBBLE_FACTOR, RUN_X, RUN_Z } from './cons
 
 export const ROLE = { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
 
+const STRIDES = [[0, 0.8], [1.5, 0.95], [4, 1.4], [7, 1.75], [9.5, 2.15]]; // speed, strides
 /** Strides (left + right) per second at a running speed; drives the leg animation. */
 export function strideRate(v) {
-  const at = [[0, 0.8], [1.5, 0.95], [4, 1.4], [7, 1.75], [9.5, 2.15]];
+  const at = STRIDES;
   let i = 1;
   while (i < at.length - 1 && v > at[i][0]) i++;
   const [a, fa] = at[i - 1], [b, fb] = at[i];
@@ -25,6 +26,8 @@ export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5
 /** Sent the wrong way by a dodge: how long until they are back up, and until they hit the grass. */
 export const TRIP_TIME = 1.7, TRIP_FALL = 0.32;
 export const DIVE_TIME = 0.85, DIVE_BASE = 0.3;
+/** Skill moves, by number: how long a step-over (1), a roulette (2) and a rainbow flick (3) take; the last until the ball is down again. */
+export const SKILL_TIME = [0, 0.45, 0.6, 1.45];
 
 // Keepers' legs from hip to ankle: forward, up, to the side. Standing ready, and in a dive the upper leg and the lower one.
 const SET_LEG = [[0, 0.77, 0.092], [0.2, 0.42, 0.17], [0, 0.07, 0.24]];
@@ -78,6 +81,7 @@ export class Player {
     this.kickAnim = 0; // 0..1 kick animation progress (renderer)
     this.kickSide = 1;
     this.kickKind = 'shot'; // what the leg is doing (renderer)
+    this.skill = 0; this.skillKind = 0; // a skill move: seconds left (minus: to the left), and which
     this.jumpV = 0;
     this.dive = 0; // goalkeeper dive timer
     this.diveDir = new V3(); // x, z: how fast; y: how far over they lean once stretched out (radians from upright)
@@ -99,9 +103,11 @@ export class Player {
 
   maxSpeed(hasBall) {
     const i = this.input;
-    let s = i.sprint && !this.winded ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
+    const skill = this.isHuman && this.skill !== 0 ? this.skillKind : 0; // yours cost a little speed
+    let s = i.sprint && !this.winded && skill !== 2 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
     if (i.closeControl) s = 3.4;
     if (hasBall) s *= DRIBBLE_FACTOR;
+    if (skill === 1 || skill === 2) s *= 0.9;
     // Tired players are slower
     s *= 0.82 + 0.18 * Math.min(1, this.breath * 1.6);
     if (this.hurt) s *= this.hurt === 'injury' ? 0.7 : 0.85;
@@ -119,6 +125,7 @@ export class Player {
     this.kickAnim = Math.max(0, this.kickAnim - dt * 3.2);
     this.celebrate = Math.max(0, this.celebrate - dt);
     this.trip = this.stun > 0 ? Math.max(0, this.trip - dt) : 0;
+    if (this.skill !== 0) this.skill = this.stun > 0 || this.slide > 0 || Math.abs(this.skill) <= dt ? 0 : this.skill - Math.sign(this.skill) * dt;
     if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
 
     // Out of energy they jog until a good part of it is back, then run on by themselves: Shift can stay down.

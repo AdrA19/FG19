@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
 import { drawLines } from './lines.js';
+import { cloudy, grain, numbers } from './grain.js';
+import { CROWD } from './crowd.js';
+import { AIR, lightGround, ramp, through, tone } from './air.js';
 import { HALF_L, HALF_W, GOAL_W, GOAL_H, BOX_DEPTH, BOX_W, CIRCLE_R, CAGE_H } from '../sim/constants.js';
 
 // The cage: a small court fenced in with mesh, on a roof high above the city.
 const PPM = 40;
 const MARGIN = 0.6;
+const white = new THREE.Color('#ffffff');
 
 function tex(c, repeat = false) {
   const t = new THREE.CanvasTexture(c);
@@ -23,7 +27,23 @@ function courtTexture() {
   g.fillStyle = '#c96a4a';
   for (const s of [-1, 1]) g.fillRect(X(s < 0 ? -HALF_L : HALF_L - BOX_DEPTH), Z(-BOX_W / 2), BOX_DEPTH * PPM, BOX_W * PPM);
   g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * PPM, 0, Math.PI * 2); g.fill();
-  // Worn acrylic: speckle, scuffs and a few cracks
+  // Worn thin where the most is played: in front of the goals and in the middle
+  for (const [x, z, rx, rz, n] of [[-HALF_L + 1.5, 0, 2.2, 2.6, 2600], [HALF_L - 1.5, 0, 2.2, 2.6, 2600], [0, 0, 3.4, 3.4, 2200]]) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.3, d = (Math.random() + Math.random()) * 0.8, w = 2 + Math.random() * 7;
+      g.fillStyle = 'rgba(158,156,150,0.13)'; g.fillRect(X(x + Math.cos(a) * d * rx), Z(z + Math.sin(a) * d * rz), w, w * 0.6);
+    }
+  }
+  // Where water has stood, and long cracks filled with tar
+  for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(225,228,225,0.07)'; g.lineWidth = 3 + Math.random() * 4; g.beginPath(); g.ellipse(Math.random() * c.width, Math.random() * c.height, 40 + Math.random() * 60, 25 + Math.random() * 40, Math.random() * 3, 0, 6.3); g.stroke(); }
+  g.lineJoin = 'round';
+  for (let i = 0; i < 5; i++) {
+    let x = Math.random() * c.width, y = i % 2 ? 0 : c.height, a = i % 2 ? 1.57 : -1.57;
+    g.strokeStyle = 'rgba(28,28,30,0.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 16; k++) { a += (Math.random() - 0.5) * 0.9; x += Math.cos(a) * 26; y += Math.sin(a) * 26; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // Speckle, scuffs and marks of shoes
   for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; g.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2); }
   for (let i = 0; i < 110; i++) {
     g.strokeStyle = `rgba(20,20,20,${0.04 + Math.random() * 0.08})`; g.lineWidth = 1 + Math.random() * 3;
@@ -33,11 +53,17 @@ function courtTexture() {
   return tex(c);
 }
 
+/** How dull the court is: smoother where the paint is worn, so that the lamps only catch parts of it. */
+function dullness() {
+  const wide = cloudy(9), fine = cloudy(41);
+  return numbers(256, (u, v) => { const a = 0.62 + 0.36 * Math.min(1, Math.max(0, wide(u, v) * 0.7 + fine(u, v) * 0.6 - 0.1)); return [a, a, a, 1]; });
+}
+/** Wire in diamonds: how much of each spot it covers. The colour is the material's, so that it does not get darker further away. */
 function meshTexture() {
-  const [c, g] = canvas(128, 128);
-  g.strokeStyle = '#c9ced2'; g.lineWidth = 7;
-  for (const [a, b] of [[0, 128], [128, 0]]) for (const o of [-128, 0, 128]) { g.beginPath(); g.moveTo(o, a); g.lineTo(o + 128, b); g.stroke(); }
-  return tex(c, true);
+  return numbers(64, (u, v) => {
+    const off = (t) => Math.abs(t - Math.round(t)) * Math.SQRT1_2, a = Math.min(1, Math.max(0, (0.029 - Math.min(off(u - v), off(u + v))) * 64 + 0.5));
+    return [a, a, a, 1];
+  });
 }
 
 function wallTexture(text, bg, fg) {
@@ -53,18 +79,59 @@ function wallTexture(text, bg, fg) {
 
 // Two canvases with the same window grid: the wall, and which windows are lit.
 function facadeTextures(wall, cols, rows) {
-  const [c, g] = canvas(cols * 32, rows * 40), [e, l] = canvas(cols * 32, rows * 40);
-  g.fillStyle = wall; g.fillRect(0, 0, c.width, c.height);
+  const w = 48, h = 60, [c, g] = canvas(cols * w, rows * h), [e, l] = canvas(cols * 32, rows * 40), any = Math.random;
+  const box = (x, y, a, b, fill) => { g.fillStyle = fill; g.fillRect(x, y, a, b); };
+  box(0, 0, c.width, c.height, wall);
+  for (let i = 0; i < 2600; i++) box(any() * c.width, any() * c.height, 2, 1.5, any() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)');
   l.fillStyle = '#000'; l.fillRect(0, 0, e.width, e.height);
   for (let y = 0; y < rows; y++) {
+    box(0, y * h + h - 5, c.width, 3, 'rgba(255,255,255,0.14)'); box(0, y * h + h - 2, c.width, 3, 'rgba(0,0,0,0.22)'); // a ledge at every floor
     for (let x = 0; x < cols; x++) {
-      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x * 32 + 6, y * 40 + 8, 20, 25);
-      g.fillStyle = Math.random() < 0.5 ? '#46586a' : '#5a6e80'; g.fillRect(x * 32 + 8, y * 40 + 10, 16, 21);
-      if (Math.random() < 0.4) { l.fillStyle = ['#ffd38a', '#ffe7b8', '#f2b56b', '#cfe0ff'][Math.floor(Math.random() * 4)]; l.fillRect(x * 32 + 8, y * 40 + 10, 16, 21); }
+      const X = x * w + 12, Y = y * h + 15, lit = any() < 0.4;
+      box(X - 3, Y - 3, 30, 37, 'rgba(255,255,255,0.28)'); // the frame
+      const glass = g.createLinearGradient(0, Y, 0, Y + 31), tone = any() < 0.5 ? ['#34434f', '#5b7084'] : ['#3d4e5c', '#6f8597'];
+      glass.addColorStop(0, tone[0]); glass.addColorStop(1, tone[1]); box(X, Y, 24, 31, glass);
+      const in1 = any(); // a blind, curtains, or nothing
+      if (in1 < 0.28) box(X, Y, 24, 5 + any() * 18, 'rgba(222,214,196,0.75)'); else if (in1 < 0.5) for (const q of [0, 18]) box(X + q, Y, 6, 31, 'rgba(196,180,160,0.6)');
+      box(X, Y, 24, 4, 'rgba(0,0,0,0.35)'); box(X + 11, Y, 2, 31, 'rgba(235,235,230,0.5)'); // deep in the wall; two halves
+      box(X - 4, Y + 32, 32, 3, 'rgba(235,232,225,0.55)'); box(X - 4, Y + 35, 32, 3, 'rgba(0,0,0,0.25)'); // sill
+      if (any() < 0.12) { box(X + 2, Y + 24, 20, 11, '#b9bcbd'); box(X + 4, Y + 26, 16, 7, '#6f7375'); } // air conditioning
+      if (any() < 0.3) box(X + any() * 24, Y + 38, 2, 14, 'rgba(0,0,0,0.1)'); // where the rain runs down
+      if (!lit) continue;
+      const u = x * 32 + 8, v = y * 40 + 10;
+      l.fillStyle = ['#ffd38a', '#ffe7b8', '#f2b56b', '#cfe0ff'][Math.floor(any() * 4)]; l.fillRect(u, v, 16, 21);
+      l.fillStyle = 'rgba(0,0,0,0.45)'; l.fillRect(u, v, 16, 3); l.fillRect(u + 7, v, 1.5, 21); if (in1 < 0.28) l.fillRect(u, v, 16, 10);
     }
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, y * 40 + 38, c.width, 2);
   }
   return [tex(c, true), tex(e, true)];
+}
+
+/** One block of the city from above, as far as the next one: pavement round the house, and half of the streets on each side. In light greys: its colour is the material's. */
+function streetTexture() {
+  const N = 256, [c, g] = canvas(N, N), any = Math.random, box = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };
+  box(0, 0, N, N, '#a4a4a6');
+  for (let i = 0; i < 2500; i++) box(any() * N, any() * N, 2, 2, any() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)');
+  box(38, 38, N - 76, N - 76, '#8a8a8a'); box(40, 40, N - 80, N - 80, '#e6e3dc'); // kerb and pavement
+  for (const at of [0, N - 1]) for (let i = 4; i < N; i += 16) { box(at, i, 1.5, 8, '#ffffff'); box(i, at, 8, 1.5, '#ffffff'); } // the middle of the road
+  for (let i = 44; i < 90; i += 6) for (const q of [30, N - 38]) { box(q === 30 ? 4 : N - 34, i, 30, 3, 'rgba(255,255,255,0.7)'); box(i, q === 30 ? 4 : N - 34, 3, 30, 'rgba(255,255,255,0.7)'); }
+  const paint = ['#d8d8d8', '#3a3d42', '#8f2f2a', '#2f4a74', '#f0f0ee', '#6f7478'];
+  for (const [x, y, w, h] of [[26, 0, 9, 22], [N - 35, 0, 9, 22], [0, 26, 22, 9], [0, N - 35, 22, 9]]) for (let k = 100; k < N - 40; k += 26) if (any() < 0.6) { // parked cars
+    const X = w < h ? x : k, Y = w < h ? k : y;
+    box(X + 1.5, Y + 1.5, w, h, 'rgba(0,0,0,0.3)'); box(X, Y, w, h, paint[Math.floor(any() * 6)]); box(X + w * 0.2, Y + h * 0.2, w * 0.6, h * 0.6, 'rgba(20,24,30,0.55)');
+  }
+  return tex(c, true);
+}
+/** People at the fence who hop at a goal, whoever scores. */
+function hopping(material) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { crowdTime: CROWD.time, cheer: CROWD.any });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float crowdTime, cheer;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float own = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
+        transformed.y += step(own * 0.99 + 0.01, cheer) * abs(sin(crowdTime * (6.0 + 2.5 * own) + own * 40.0)) * 0.22;`);
+  };
+  return material;
 }
 
 /** Roofing felt, 4 m of it: grit, seams and the odd patch. */
@@ -97,6 +164,7 @@ function boxes(list, tops) {
 }
 
 export function buildCage(scene, glowTex) {
+  const before = scene.children.length;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const add = (geo, mat, x, y, z, shadow = false) => {
     const m = new THREE.Mesh(geo, mat);
@@ -107,8 +175,11 @@ export function buildCage(scene, glowTex) {
   };
 
   // Court, and the roof around it: with a hole where the court is, so the two never fight
-  const floor = std({ map: courtTexture(), roughness: 0.8 });
-  floor.onBeforeCompile = (shader) => drawLines(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, { half: 0.04, colour: [0.9, 0.88, 0.81], full: false });
+  const floor = std({ map: courtTexture(), roughnessMap: dullness(), roughness: 1 });
+  floor.onBeforeCompile = (shader) => {
+    drawLines(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, { half: 0.04, colour: [0.9, 0.88, 0.81], full: false });
+    lightGround(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, '0.0', 0.3); // rain and snow, under the lines
+  };
   const court = add(new THREE.PlaneGeometry((HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2), floor, 0, 0, 0);
   court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
   const square = (Shape, x, z) => new Shape([[-x, -z], [x, -z], [x, z], [-x, z]].map(([u, v]) => new THREE.Vector2(u, v)));
@@ -117,12 +188,13 @@ export function buildCage(scene, glowTex) {
   const felt = feltTexture(); felt.repeat.set(1 / 4, 1 / 4); // the shape's own metres
   const deck = add(new THREE.ShapeGeometry(outline), std({ map: felt, roughness: 1 }), 0, 0, 0);
   deck.rotation.x = -Math.PI / 2; deck.receiveShadow = true;
-  const street = add(new THREE.PlaneGeometry(1000, 1000), std({ color: '#777570', roughness: 1 }), 0, STREET, 0);
+  const street = add(new THREE.PlaneGeometry(1000, 1000), std({ map: streetTexture(), color: '#777570', roughness: 1 }), 0, STREET, 0);
+  { const { map } = street.material; map.repeat.set(1000 / 47, 1000 / 41); map.offset.set(0.5 - (500 / 47) % 1, 0.5 - (500 / 41) % 1); } // a house in the middle of each, see TOWERS
   street.rotation.x = -Math.PI / 2;
 
   // Fence: posts, rails, mesh and a low painted wall
   const steel = std({ color: '#4c5257', roughness: 0.45, metalness: 0.5 });
-  const mesh = meshTexture();
+  const wire = std({ color: '#c9ced2', alphaMap: meshTexture(), transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, roughness: 0.5, metalness: 0.3 });
   const post = new THREE.CylinderGeometry(0.05, 0.05, CAGE_H, 8);
   const WALL_H = 0.9;
   const walls = [['THE CAGE', '#191919', '#D97757'], ['FG 19', '#D97757', '#FAF9F5'], ['FIVE A SIDE', '#6A9BCC', '#FAF9F5'], ['NO TIME WASTING', '#FAF9F5', '#191919'], ['PLAY FAIR', '#788C5D', '#FAF9F5']]
@@ -132,8 +204,9 @@ export function buildCage(scene, glowTex) {
   /** A stretch of fence along x or z, from a to b, between two heights. */
   const fence = (alongX, at, a, b, y0, y1) => {
     const len = b - a, mid = (a + b) / 2;
-    const m = mesh.clone(); m.repeat.set(len / 0.3, (y1 - y0) / 0.3); m.needsUpdate = true;
-    const net = add(new THREE.PlaneGeometry(len, y1 - y0), std({ map: m, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.5, metalness: 0.3 }), alongX ? mid : at, (y0 + y1) / 2, alongX ? at : mid);
+    const geo = new THREE.PlaneGeometry(len, y1 - y0), { uv } = geo.attributes;
+    for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * len / 0.3, uv.getY(i) * (y1 - y0) / 0.3);
+    const net = add(geo, wire, alongX ? mid : at, (y0 + y1) / 2, alongX ? at : mid);
     if (!alongX) net.rotation.y = Math.PI / 2;
     for (const y of [y0, y1]) {
       const rail = add(new THREE.CylinderGeometry(0.035, 0.035, len, 6), steel, alongX ? mid : at, y, alongX ? at : mid);
@@ -188,7 +261,7 @@ export function buildCage(scene, glowTex) {
   // The city: towers all around, ours among them
   const facades = FACADES.map((w) => { const [map, lit] = facadeTextures(w, 12, 8); return std({ map, emissiveMap: lit, emissive: '#ffffff', roughness: 0.95 }); });
   facades.forEach((f, i) => add(boxes([...TOWERS.filter((_, k) => k % facades.length === i), ...(i ? [] : [[0, 0, ROOF.x * 2, ROOF.z * 2, -0.02]])], false), f, 0, 0, 0));
-  add(boxes(TOWERS, true), std({ color: '#5a5854', roughness: 1 }), 0, 0, 0);
+  add(boxes(TOWERS, true), grain(std({ color: '#5a5854', roughness: 1 }), 5, { grit: 0.4 }), 0, 0, 0);
   const beacon = new THREE.SpriteMaterial({ map: glowTex, color: '#ff5a46', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
   for (const [x, z, , , top] of TOWERS) {
     if (top < 14) continue;
@@ -197,7 +270,7 @@ export function buildCage(scene, glowTex) {
   }
 
   // On the roof: a wall round the edge, the stairs, a water tower, air conditioning, plants
-  const brick = std({ color: '#a5583f', roughness: 0.95 }), stone = std({ color: '#cfc8b8', roughness: 0.9 }), metal = std({ color: '#b9bec2', roughness: 0.5, metalness: 0.4 }), dark = std({ color: '#2c2e31', roughness: 0.8 });
+  const brick = grain(std({ color: '#a5583f', roughness: 0.95 }), 2, { grit: 0.2, brick: 0.7 }), stone = grain(std({ color: '#cfc8b8', roughness: 0.9 }), 2, { grit: 0.3 }), metal = grain(std({ color: '#b9bec2', roughness: 0.5, metalness: 0.4 }), 1.6, { grit: 0.15 }), dark = std({ color: '#2c2e31', roughness: 0.8 });
   const box = (w, h, d, mat, x, y, z) => { const m = add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, true); m.receiveShadow = true; return m; };
   for (const s of [-1, 1]) {
     box(ROOF.x * 2, ROOF.wall, 0.35, brick, 0, ROOF.wall / 2, s * (ROOF.z - 0.18)); box(ROOF.x * 2 + 0.1, 0.1, 0.5, stone, 0, ROOF.wall + 0.05, s * (ROOF.z - 0.18));
@@ -208,7 +281,7 @@ export function buildCage(scene, glowTex) {
   add(new THREE.CylinderGeometry(0.03, 0.05, 4, 6), steel, HUT.x - 1.8, HUT.h + 2, HUT.z, true);
   const dish = add(new THREE.SphereGeometry(0.75, 18, 8, 0, Math.PI * 2, 0, 0.9), std({ color: '#dfe2e4', roughness: 0.5, side: THREE.DoubleSide }), HUT.x - 0.4, HUT.h + 1.1, HUT.z, true);
   dish.rotation.x = -2;
-  const wood = std({ color: '#7c5a3f', roughness: 0.95 });
+  const wood = grain(std({ color: '#7c5a3f', roughness: 0.95 }), 1.4, { grit: 0.25, ribs: 0.5 });
   for (const x of [-1, 1]) for (const z of [-1, 1]) add(new THREE.CylinderGeometry(0.09, 0.09, TANK.legs, 6), steel, TANK.x + x * 1.1, TANK.legs / 2, TANK.z + z * 1.1, true);
   add(new THREE.CylinderGeometry(TANK.r, TANK.r, TANK.h, 20), wood, TANK.x, TANK.legs + TANK.h / 2, TANK.z, true);
   for (const y of [0.3, 1.35, 2.4]) add(new THREE.CylinderGeometry(TANK.r + 0.03, TANK.r + 0.03, 0.08, 20, 1, true), steel, TANK.x, TANK.legs + y, TANK.z);
@@ -233,7 +306,7 @@ export function buildCage(scene, glowTex) {
     else spots.push([(side === 2 ? 1 : -1) * (HALF_L + off + 1.4), u * (HALF_W - 1)]);
   }
   const shape = (geo, colors, y) => {
-    const im = new THREE.InstancedMesh(geo, std({ roughness: 0.9 }), spots.length);
+    const im = new THREE.InstancedMesh(geo, hopping(std({ roughness: 0.9 })), spots.length);
     const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => {
       const k = 0.92 + ((i * 37) % 17) / 100;
@@ -249,15 +322,20 @@ export function buildCage(scene, glowTex) {
   shape(torso, ['#D97757', '#6A9BCC', '#788C5D', '#E8E6DC', '#3d3d3a', '#b54a3a', '#e0b94f'], 1.15);
   shape(new THREE.SphereGeometry(0.12, 12, 10), ['#eebf9b', '#a16845', '#74462d', '#d59d75'], 1.66);
 
+  for (const o of scene.children.slice(before)) { o.updateMatrix(); o.matrixAutoUpdate = false; } // nothing here ever moves
+
   return {
-    setDay(day) {
-      lampMat.emissiveIntensity = day ? 0 : 3.5;
-      for (const g of glows) g.visible = !day;
-      beacon.opacity = day ? 0.25 : 1;
-      for (const f of facades) { f.emissiveIntensity = day ? 0 : 0.8; f.color.set(day ? '#ffffff' : '#6d7486'); }
-      street.material.color.set(day ? '#8a8780' : '#3b3d44');
-      deck.material.color.set(day ? '#ffffff' : '#a9adb8');
-      leaves.color.set(day ? '#6d8f4e' : '#33452c');
+    /** k: 0 day to 1 night. */
+    setEvening(k) {
+      const on = ramp(0.45, 0.6, k), { snow, wet } = AIR, lies = (c, much) => c.lerp(white, snow.value * much).multiplyScalar(1 - 0.25 * wet.value);
+      lampMat.emissiveIntensity = 3.5 * on;
+      for (const g of glows) g.visible = on > 0.02;
+      glowMat.opacity = on;
+      beacon.opacity = through(k, 0.25, 0.6, 1);
+      for (const f of facades) { f.emissiveIntensity = 0.8 * ramp(0.35, 0.65, k); tone(f.color, k, '#ffffff', '#b9a6a2', '#6d7486'); }
+      lies(tone(street.material.color, k, '#8a8780', '#6a625f', '#3b3d44'), 0.4);
+      lies(tone(deck.material.color, k, '#ffffff', '#d8ccc6', '#a9adb8'), 0);
+      lies(tone(leaves.color, k, '#6d8f4e', '#56683f', '#33452c'), 0.5);
     },
   };
 }

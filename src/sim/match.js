@@ -1,6 +1,6 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE, TRIP_TIME, DIVE_TIME, fullStamina } from './player.js';
+import { Player, ROLE, TRIP_TIME, DIVE_TIME, SKILL_TIME, fullStamina } from './player.js';
 import { cageSquad, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
@@ -21,6 +21,7 @@ const DIFFICULTY = {
   world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.95, tricks: 1 },
 };
 
+const RAINBOW = 6.6; // m/s upwards: well over a head two steps away
 const FLICK = 4.5; // m/s upwards: about waist high, a second in the air
 // Who takes part in practice (squad indices), by arena. Yours, then theirs.
 const PRACTICE_SQUADS = {
@@ -33,7 +34,7 @@ const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP
 // is put down (seconds).
 const SETTLE = { corner: 2.2, goalkick: 2.2, freekick: 2.2, penalty: 2.6 };
 const LOST = { goal: 0.7, card: 0.5, var: 1.2, squad: 0.3 };
-const LABELS = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
+export const LABELS = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'PENALTY!', kickoff: 'Kick-off' };
 /** How hard someone is to take the ball off. */
 const onBall = (o) => 0.35 * o.attrs.dribble + 0.65 * o.attrs.control;
 /** The angle between a direction and a velocity of `speed`. */
@@ -334,7 +335,7 @@ export class Match {
     this.tight = this.missed = this.onside = null;
     this.ball.reset(at.x, at.z);
     if (type !== 'penalty') aiSubs(this);
-    for (const p of this.players) { p.holding = false; p.slide = 0; p.dive = 0; }
+    for (const p of this.players) { p.holding = false; p.slide = 0; p.dive = 0; p.skill = 0; }
     taker ||= this.pickTaker(type, teamId, at);
     // Stand the taker behind the ball, facing into the pitch.
     const toward = type === 'goalkick' || type === 'kickoff' || type === 'penalty' || type === 'freekick'
@@ -662,7 +663,7 @@ export class Match {
     const b = this.ball, again = this.flick?.p === p && !b.owner; // keepy-uppy, once it is on its way down
     if (this.state !== 'play' || !p.onGround || p.stun > 0 || p.slide > 0) return false;
     if (again ? b.vel.y > 0 || b.pos.y > 0.95 : b.owner !== p || p.holding) return false;
-    b.owner = null;
+    b.owner = null; p.skill = 0;
     b.vel.y = FLICK; b.spin.set(0, 0, 0);
     this.flick = { p, time: this.time };
     this.touch(p);
@@ -670,13 +671,42 @@ export class Match {
     this.emit('dribble', { player: p });
     return true;
   }
+  /**
+   * A skill move with the ball at your feet: 1 step-over, 2 roulette, 3 rainbow
+   * flick; side: -1 left, 1 right. No luck in any of them. A step-over makes
+   * whoever is in front easier to send the wrong way with a cut right after it
+   * (yourCut), a roulette keeps your body between them and the ball, and a
+   * rainbow lifts it over them, for whoever gets there first.
+   */
+  skill(p, kind, side) {
+    const b = this.ball, since = this.time - (p.skillAt ?? -9);
+    if (!SKILL_TIME[kind] || this.state !== 'play' || b.owner !== p || p.holding || p.skill !== 0 || since < 1 || !this.canFall(p)) return false;
+    p.skillKind = kind; p.skill = (side < 0 ? -1 : 1) * SKILL_TIME[kind]; p.skillAt = this.time;
+    p.touchCd = kind === 3 ? 0 : SKILL_TIME[kind];
+    if (p.isHuman) p.spend('tackle');
+    if (kind === 1 && p.isHuman && since > 1.2) { // again and again fools nobody
+      for (const q of this.opponents(p.team)) if (q.pos.distXZ(p.pos) < 4 && this.inView(p, q) > 0.15 && this.canFall(q)) q.sold = { by: p, until: this.time + SKILL_TIME[1] + 0.7 };
+    }
+    if (kind === 3) {
+      const f = dirFromYaw(p.yaw, tmpA), on = clamp(p.vel.x * f.x + p.vel.z * f.z, 4, 8);
+      b.owner = null;
+      b.pos.set(p.pos.x - f.x * 0.15, BALL_R + 0.1, p.pos.z - f.z * 0.15); b.prev.copy(b.pos); // up off the heels
+      b.vel.set(f.x * on, RAINBOW, f.z * on); b.spin.set(0, 0, 0);
+      this.flick = { p, time: this.time };
+      this.touch(p);
+    }
+    this.emit('dribble', { player: p });
+    return true;
+  }
+  /** Is their rainbow flick on its way? */
+  overhead(p) { return p.skillKind === 3 && p.skill !== 0; }
   /** Who has the ball up in the air off their own foot, if anyone. It goes along with them. */
   flicked(dt) {
     const f = this.flick, b = this.ball;
     if (!f) return null;
-    const { p } = f;
-    if (b.owner || b.lastTouch !== p || p.stun > 0 || p.slide > 0 || this.time - f.time > 1.3 || p.pos.distXZ(b.pos) > 1.6) { this.flick = null; return null; }
-    if (dt) {
+    const { p } = f, over = this.overhead(p); // a rainbow flick goes its own way
+    if (b.owner || b.lastTouch !== p || p.stun > 0 || p.slide > 0 || this.time - f.time > (over ? 1.6 : 1.3) || p.pos.distXZ(b.pos) > (over ? 7 : 1.6)) { this.flick = null; return null; }
+    if (dt && !over) {
       const to = dirFromYaw(p.yaw, tmpA);
       b.vel.x = p.vel.x + (p.pos.x + to.x * 0.55 - b.pos.x) * 12; b.vel.z = p.vel.z + (p.pos.z + to.z * 0.55 - b.pos.z) * 12;
     }
@@ -694,6 +724,7 @@ export class Match {
     if (dt) { this.dodge(p, sp, dt); this.goRound(p, sp, dt); }
     // A good touch keeps it close; a poor one lets it run further ahead at speed.
     const loose = clamp(0.9 - p.attrs.control, 0, 0.5), ahead = p.input.closeControl ? 0.42 : 0.48 + Math.min(0.2, sp * 0.025) + loose * Math.min(1, sp / 7) * 0.55;
+    if (p.skillKind === 2 && p.skill !== 0) this.shield(p, f);
     const ex = p.pos.x + f.x * ahead - b.pos.x, ez = p.pos.z + f.z * ahead - b.pos.z;
     const grip = 18 - loose * 14;
     b.vel.x = p.vel.x + ex * grip; b.vel.z = p.vel.z + ez * grip;
@@ -705,6 +736,15 @@ export class Match {
       p.kickAnim = Math.max(p.kickAnim, 0.3);
       p.kickSide = -p.kickSide || 1;
       this.emit('dribble', { player: p });
+    }
+  }
+
+  /** In a roulette the ball goes round on the far side of whoever is nearest: that way, into `out`. */
+  shield(p, out) {
+    let near = 3;
+    for (const q of this.opponents(p.team)) {
+      const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, d = Math.hypot(dx, dz);
+      if (d < near && d > 0.01) { near = d; out.set(dx / d, 0, dz / d); }
     }
   }
 
@@ -771,7 +811,7 @@ export class Match {
       if (!lunged && !this.canFall(q)) continue;
       if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = clamp((q.vel.x * c.x + q.vel.z * c.z) / 6, 0, 1); // running along with the feint
-      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0);
+      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + (q.sold?.by === p && this.time < q.sold.until ? 0.1 : 0);
       if (how > most) { most = how; best = q; }
     }
     if (best) { p.feint = null; this.breakAnkles(best, p); }
@@ -1111,6 +1151,7 @@ export class Match {
     b.owner = null;
     if (b.pos.y < BALL_R) b.pos.y = BALL_R;
 
+    p.skill = 0;
     p.noTouch = 0.28;
     p.kickAnim = 1;
     p.kickKind = header ? 'header' : k.volley && kind === 'shot' ? 'volley' : kind;
@@ -1163,7 +1204,7 @@ export class Match {
     const fromBehind = of.dot(tmpB) < -0.4;
     // Your own tackles get a helping hand.
     const help = p.isHuman ? 0.28 : 0;
-    const chance = clamp(0.52 + help + 0.6 * (p.attrs.defend - onBall(o)) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
+    const chance = clamp(0.52 + help + 0.6 * (p.attrs.defend - onBall(o)) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (o.skillKind === 2 && o.skill !== 0 && !fromBehind ? 0.2 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
     if (this.rng() < chance) {
       if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.tackled(p, o); }
       else this.looseBall(p, 0.7);
@@ -1452,7 +1493,7 @@ export class Match {
   // to be clear for a moment, so control does not flicker between two side by side.
   autoSwitch(seat = this) {
     const h = seat.human, b = this.ball, o = b.owner, taken = this.friend ? this.people : [h];
-    if (!h || seat.opts.playerLock || !seat.opts.autoSwitch || this.state !== 'play') return;
+    if (!h || seat.opts.playerLock || !seat.opts.autoSwitch || this.state !== 'play' || (this.flick?.p === h && this.overhead(h))) return;
     if (o && !taken.includes(o) && o.team === h.team && o.role !== ROLE.GK) {
       // Two of you on one team: it goes to whoever is nearer.
       if (this.friend && this.people.some((q) => q !== h && q.team === h.team && q.pos.distXZ(o.pos) < h.pos.distXZ(o.pos))) return;

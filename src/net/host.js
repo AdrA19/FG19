@@ -1,11 +1,9 @@
 // The match itself runs on one side only, the one that made the game. This
 // sends it to the friend and does what they ask.
-import { snapshot, pack, cleanPlan, cleanSeat, num } from './wire.js';
+import { snapshot, pack, cleanPlan, cleanSeat, num, angle, LOCAL } from './wire.js';
 import { V3 } from '../sim/vec.js';
 
 const RATE = 1 / 30; // seconds between snapshots
-// Their own side of things: it happens there by itself.
-const LOCAL = new Set(['switch', 'dribble', 'call', 'reset', 'tactics']);
 const KICKS = ['shot', 'pass', 'lob'];
 const near = (v) => Math.round(v * 1000) / 1000;
 const who = (p) => ({ squad: p.squad, number: p.number, natural: p.natural, attrs: Object.fromEntries(Object.entries(p.attrs).map(([k, v]) => [k, near(v)])), fit: Math.round(p.fit * 50) / 50, yellow: p.yellow, goals: p.goals, hurt: p.hurt, ...(p.red && { red: p.red }) });
@@ -25,7 +23,7 @@ export class Host {
   steer(a, now) {
     if (!Array.isArray(a) || !Number.isFinite(a[0]) || a[0] <= this.ack) return;
     this.ack = a[0];
-    this.input = { id: a[1], x: num(a[2], -1, 1), z: num(a[3], -1, 1), sprint: !!a[4], close: !!a[5], press: !!a[6], yaw: a[7] === null ? null : num(a[7], -1e6, 1e6), at: now };
+    this.input = { id: a[1], x: num(a[2], -1, 1), z: num(a[3], -1, 1), sprint: !!a[4], close: !!a[5], press: !!a[6], yaw: angle(a[7]), at: now };
   }
   /** Before the match moves on: their player does what they want. */
   before(now) {
@@ -54,8 +52,9 @@ export class Host {
         }
         break;
       case 'tackle': if (mine) m.tackle(h); break;
-      case 'slide': if (mine) { if (Number.isFinite(c.yaw)) h.yaw = c.yaw; m.slideTackle(h); } break;
+      case 'slide': if (mine) { h.yaw = angle(c.yaw) ?? h.yaw; m.slideTackle(h); } break;
       case 'flick': if (mine) m.flickUp(h); break;
+      case 'skill': if (mine && [1, 2, 3].includes(c.kind) && Math.abs(c.side) === 1) m.skill(h, c.kind, c.side); break;
       case 'jump': if (mine && m.state === 'play' && m.ball.owner !== h) m.jump(h); break;
       case 'ask': if (mine) m.requestPass(h); break;
       case 'switch': { const p = team.players.find((q) => q.id === c.to && q.role !== 'GK'); if (mine) m.switchToBest(p || null, friend); break; }
@@ -71,7 +70,7 @@ export class Host {
     }
     if (['flick', 'swap', 'plan', 'seat', 'auto'].includes(c.k)) for (const e of m.events.slice(from)) e.theirs = true; // they know
     if (!['plan', 'swap'].includes(c.k)) return false;
-    this.flush(true);
+    this.checked = -1; // the squads go out with the next frame: once, however many of these came
     return true;
   }
 

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BALL_R } from '../sim/constants.js';
 import { bone, near, melt, skinOver } from './flesh.js';
+import { softSkin } from './light.js';
 
 /** A point near the ball's skin: `turn` round from the side facing you, `up` from its middle. */
 function on(turn, up, off = 0.012) {
@@ -65,7 +66,7 @@ function armGeometry() {
     const fold = 1 - 0.1 * Math.min(1, Math.max(0, (0.005 - flesh(p.addScaledVector(v, 0.007))) / 0.004)), touch = 1 - 0.35 * Math.max(0, 1 - Math.max(0, Math.hypot(x, y, z) - BALL_R) / 0.022);
     p.set(x, y, z);
     const joint = Math.max(...creases.map((c) => Math.exp(-c.distanceToSquared(p) / 9e-5))), nail = nails.some(([c, r]) => c.distanceTo(p) < r);
-    const k = fold * touch;
+    const k = fold * touch * (0.98 + Math.random() * 0.04); // skin is never quite even
     if (nail) col.push(1.3 * k, 1.24 * k, 1.24 * k); else col.push(k * (1 - 0.02 * joint), k * (1 - 0.08 * joint), k * (1 - 0.09 * joint));
   }
   arm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -74,8 +75,8 @@ function armGeometry() {
 
 export class Hands {
   constructor() {
-    this.skin = new THREE.MeshStandardMaterial({ roughness: 0.82 });
-    this.flesh = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
+    this.skin = softSkin(new THREE.MeshStandardMaterial({ roughness: 0.82 }));
+    this.flesh = softSkin(new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }));
     this.root = new THREE.Group();
     this.hold = new THREE.Group(); // turns forward from the shoulders
     this.root.add(this.hold);

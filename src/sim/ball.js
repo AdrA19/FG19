@@ -134,11 +134,10 @@ export class Ball {
     const p = this.pos, q = this.prev, v = this.vel;
     for (const s of [-1, 1]) {
       const gx = s * HALF_L;
+      if (!(s * (p.x - gx) > 0) && !(s * (q.x - gx) > 0)) continue; // in front of the line, as nearly always
       const depthX = gx + s * GOAL_DEPTH;
-      const behindLine = (x) => s * (x - gx) > 0;
       const inDepth = (x) => s * (x - gx) > 0 && s * (x - depthX) < 0;
       const hw = GOAL_W / 2;
-      if (!behindLine(p.x) && !behindLine(q.x)) continue;
 
       // back net
       if (Math.abs(p.z) < hw + 0.2 && p.y < GOAL_H + 0.1 && s * (p.x - (depthX - s * BALL_R)) > 0 && s * (q.x - depthX) < 0) {

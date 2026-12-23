@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
-import { mainColour, CLUBS, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS } from './sim/teams.js';
+import { mainColour, CLUBS, isCasual, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -11,24 +11,30 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Shade } from './render/shade.js';
-import { PlayerView, UNSEEN, lookOf } from './render/players.js';
+import { GRAIN, people } from './render/light.js';
+import { AIR, ramp, weatherOf } from './render/air.js';
+import { calmDown, cheer, liven } from './render/crowd.js';
+import { wearDown } from './render/wear.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
+import { PlayerView, lookOf } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch, wholeScreen } from './touch.js';
 import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
+import { Intro } from './intro.js';
 import { goalShout, missShout, saveShout } from './shouts.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
 import { renderTacticsForm, takersFrom } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp, benchOf } from './squadUI.js';
-import { newCup, nextCup, isCup, myTie, playCupRound, champion, cupPlace } from './sim/cup.js';
+import { newCup, nextCup, isCup, myTie, thirdTie, playCupRound, champion, cupPlace } from './sim/cup.js';
 import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position, topScorers } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, nextMatch, leagueName, cupName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, leagueName, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { COMPETITIONS, LEAGUE_KEYS, addMedal, allMedals, medalLine, awardLine, AWARDS } from './medals.js';
 import { crest } from './crest.js';
@@ -42,6 +48,8 @@ import { Chants, hear } from './chants.js';
 import { Memes, memesList } from './memes.js';
 import { clubsScreen } from './clubsUI.js';
 import { Looks } from './net/looks.js';
+import { RANKS, addPoints, cleanPoints, rankOf, rankChange } from './ranks.js';
+import { cleanPlan } from './net/wire.js';
 import { Tutorial } from './tutorial.js';
 import { Commentary } from './commentary.js';
 import { Pointer, Tour } from './tour.js';
@@ -53,9 +61,11 @@ window.addEventListener('error', (e) => { const el = $('error'); el.textContent 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
+/** Something kept that can't be read (any more): leave the text beside it, before a save goes over it. */
+function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', weather: 'auto', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -69,20 +79,25 @@ if (settings.playlist) { if (!['both', 'home'].includes(settings.playlist)) sett
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
-settings.tactics = Object.assign(defaultTactics(), settings.tactics);
-settings.cageTactics = Object.assign(defaultTactics(), settings.cageTactics || structuredClone(settings.tactics)); // there used to be one plan for both
+settings.tactics = Object.assign(defaultTactics(), cleanPlan(settings.tactics));
+settings.cageTactics = Object.assign(defaultTactics(), cleanPlan(settings.cageTactics || settings.tactics)); // there used to be one plan for both
 settings.stars = cleanStars(settings.stars, CLUBS); // your players who are 99 at everything, by club
 const starsOf = (club) => settings.stars[club] || [];
 /** Your game plan for 11v11, or the one for the cage. */
 const planFor = (cage) => (cage ? settings.cageTactics : settings.tactics);
 settings.online = { arena: 'full', together: false, half: 240, var: true, injuries: true, difficulty: 'pro', keeper: 'pro', ...settings.online };
 settings.profile = { name: '', club: CLUBS[settings.home] ? settings.home : 0, record: [0, 0, 0], goals: [0, 0], ...settings.profile }; // won, drawn, lost; for, against
-if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
+{
+  const { profile } = settings, counts = (v, n) => Array.from({ length: n }, (_, i) => (Number.isInteger(v?.[i]) && v[i] > 0 ? v[i] : 0));
+  Object.assign(profile, { name: String(profile.name ?? '').replace(/[<>"&`]/g, '').slice(0, 14), record: counts(profile.record, 3), goals: counts(profile.goals, 2), points: cleanPoints(profile.points) });
+}
+if (!isCasual(settings.profile.club)) settings.profile.club = 0;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ } };
 
 // Clubs with your own names and kits.
 const chants = new Chants(() => { if ($('menu').dataset.screen === 'clubs') drawClubs(); });
 const customs = new Customs(() => { nameClubs(); if (running) changeKits(); else { drawScreen($('menu').dataset.screen); clearTimeout(demoSoon); demoSoon = setTimeout(() => { if (!running) startDemo(); }, 500); } net?.share(); });
+customs.keepPeople((club, squad) => lookOf(club, squad, null));
 let demoSoon = 0; // several changes in a row: the match behind the menu starts again once
 
 // A season in each league, saved after every match; `league` is the one on show.
@@ -92,13 +107,13 @@ let leagueAt = 0; // the big two are for careers now, but a season you had there
 try {
   const saved = JSON.parse(localStorage.getItem(LEAGUES_KEY));
   if (saved) {
-    LEAGUES.forEach((_, i) => { const l = saved.seasons?.[i]; if (isLeague(l) && CLUBS[l.club].league === i) seasons[i] = l; });
+    LEAGUES.forEach((_, i) => { const l = saved.seasons?.[i]; if (isLeague(l) && CLUBS[l.club].league === i) seasons[i] = l; else if (l) putAside(LEAGUES_KEY); });
     if (LEAGUES[saved.at]) leagueAt = saved.at;
   } else { // from when there was one league
     const old = JSON.parse(localStorage.getItem('fg19.league.v1'));
     if (isLeague(old)) { seasons[0] = old; if (old.round > 0) leagueAt = 0; }
   }
-} catch { /* none */ }
+} catch { putAside(LEAGUES_KEY); }
 if (!seasons[leagueAt]) leagueAt = 0;
 let league = seasons[leagueAt] || null;
 const openLeagues = () => LEAGUE_ORDER.filter((i) => i === 0 || seasons[i]);
@@ -108,15 +123,16 @@ const careers = {}; // by place in LEAGUES
 const careerPick = { league: CAREER_LEAGUES[0], club: LEAGUES[CAREER_LEAGUES[0]].clubs[0], legs: 2 };
 let career = null, careerSeen = careerView();
 function openCareer(i) {
-  career = careers[i] || null; careerSeen = careerView();
+  career = careers[i] || null; careerSeen = careerView(); showFaces(career);
   Object.assign(careerPick, { league: i, club: career ? career.l.club : LEAGUES[i].clubs[0], legs: career ? career.l.legs : 2 });
 }
 try {
   const saved = JSON.parse(localStorage.getItem(CAREER_KEY));
-  for (const i of CAREER_LEAGUES) { const c = readCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; }
+  for (const i of CAREER_LEAGUES) { const c = readCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; else if (saved?.all?.[i]) putAside(CAREER_KEY); }
   openCareer(CAREER_LEAGUES.includes(saved?.at) ? saved.at : CAREER_LEAGUES[0]);
-} catch { /* none */ }
+} catch { putAside(CAREER_KEY); }
 function saveCareer() {
+  showFaces(career);
   if (career) careers[careerPick.league] = career; else delete careers[careerPick.league];
   try { localStorage.setItem(CAREER_KEY, JSON.stringify({ at: careerPick.league, all: careers })); } catch { /* not saved */ }
 }
@@ -170,6 +186,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
+people.shown = () => views; // whose feet touch the grass: see light.js
 const FOV = 82; // first person, before zooming
 // One scene per arena, built the first time it is needed.
 const worlds = {};
@@ -206,9 +223,14 @@ const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const shade = new Shade(); shade.camera = camera;
 composer.addPass(shade);
+// Bloom draws over the picture it is given, and that can't be one with smooth edges (its samples are gone by then): give it a copy.
+const plainCopy = new ShaderPass(CopyShader);
+composer.addPass(plainCopy);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.5, 0.92);
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const output = new OutputPass();
+output.material.fragmentShader = output.material.fragmentShader.replace(/\}\s*$/, `gl_FragColor.rgb += ${GRAIN}; }`); // no bands in the sky
+composer.addPass(output);
 // Pixel mode: a tiny picture scaled up in hard squares, with few colours and a
 // checker pattern between shades.
 const retro = new ShaderPass({
@@ -217,47 +239,80 @@ const retro = new ShaderPass({
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
-      float checker = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) * 0.5 - 0.25;
+      vec2 q = mod(floor(gl_FragCoord.xy), 2.0);
+      float checker = (abs(q.x - q.y) > 0.5 ? 0.25 : -0.25) + (q.y > 0.5 ? 0.125 : -0.125);
       gl_FragColor = vec4(floor(c * 15.0 + 0.5 + checker) / 15.0, 1.0);
     }`,
 });
 composer.addPass(retro);
 const pixelMode = () => settings.pixel === 'on', shaders = () => settings.shaders === 'on';
 /** Draw what the camera sees. */
-function picture() { if (settings.graphics === 'high' || pixelMode() || shaders()) composer.render(); else renderer.render(scene, camera); }
+function picture() {
+  if (settings.graphics !== 'high' && !pixelMode() && !shaders()) { renderer.render(scene, camera); return; }
+  composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; // the scene always goes into the one with smooth edges
+  composer.render();
+}
+let samples = 4; // for smooth edges, where the canvas can't do it by itself
 function applyQuality() {
+  recallPace();
   const high = settings.graphics === 'high';
   bloom.enabled = high;
   shade.enabled = shaders(); shade.sun = world.sun;
   retro.enabled = pixelMode();
-  // Smooth before shrinking to big pixels, or thin pitch lines break up.
-  for (const t of [composer.renderTarget1, composer.renderTarget2]) {
-    t.samples = pixelMode() || (shaders() && (devicePixelRatio < 2 || !high)) ? (pixelMode() ? 4 : 2) : 0;
-    if (!shaders()) { t.depthTexture?.dispose(); t.depthTexture = null; } else t.depthTexture ||= new THREE.DepthTexture(t.width, t.height);
-    t.dispose();
-  }
+  shade.still = pixelMode(); AIR.thick.value = pixelMode() ? 3 : 1;
+  // Smooth before shrinking to big pixels, or thin pitch lines break up. Only the target the scene is drawn in: see picture().
+  const t = composer.renderTarget2;
+  t.samples = pixelMode() ? 4 : high && devicePixelRatio >= 2 ? 0 : samples;
+  if (!shaders()) { t.depthTexture?.dispose(); t.depthTexture = null; } else t.depthTexture ||= new THREE.DepthTexture(t.width, t.height);
+  t.dispose();
+  plainCopy.enabled = high && !shaders() && t.samples > 0;
   document.body.classList.toggle('pixel', pixelMode());
   world.setStands(shaders());
   const map = shaders() ? 4096 : high ? 2048 : settings.graphics === 'low' ? 1536 : 1024;
   world.sun.shadow.mapSize.set(map, map);
   world.setRich?.(high);
-  sharp = 1; tried = null; // see keepUp
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   resize();
 }
 // If the graphics card can't keep up, draw fewer pixels until it can.
-let sharp = 1, tried = null, spell = { n: 0, t: 0 };
+let sharp = 1, tried = null, spell = { n: 0, t: 0 }, usual = 0, odd = 0;
+// What it came to is kept for each kind of graphics, so that the next match, or visit, doesn't
+// begin with finding out again. A new visit tries one step better: it may have been a bad day.
+if (!settings.pace || typeof settings.pace !== 'object') settings.pace = {};
+for (const was of Object.values(settings.pace)) if (was && typeof was === 'object') { if (was.sharp < 1) was.sharp /= 0.84; else was.samples = 4; }
+const paceOf = () => `${settings.graphics}${shaders() ? ' shaders' : ''}`, screenSize = () => innerWidth * innerHeight * devicePixelRatio ** 2;
+function recallPace() {
+  const was = settings.pace[paceOf()], same = !!was && Math.abs(was.size / screenSize() - 1) < 0.2;
+  sharp = same ? clamp(Number(was.sharp) || 1, 0.5, 1) : 1; samples = same && was.samples === 2 ? 2 : 4;
+  tried = null; usual = odd = 0; spell = { n: 0, t: 0 };
+}
+function setPace(to) {
+  ({ sharp, samples } = to);
+  const t = composer.renderTarget2;
+  if (t.samples && t.samples !== samples) { t.samples = samples; t.dispose(); }
+  resize();
+  settings.pace[paceOf()] = { sharp, samples, size: screenSize() }; saveSettings();
+}
 function keepUp(secs) {
-  if (pixelMode() || secs > 0.25) return;
+  if (pixelMode() || secs > 0.25 || match.time < 2) return; // the first seconds of a match are never like the rest
+  if (usual && secs > 3 * usual && ++odd < 10) return; // a hiccup says nothing
+  odd = 0;
   spell.n++; spell.t += secs;
   if (spell.n < 0) { spell.t = 0; return; } // just changed: let it settle
   if (spell.t < 1.5 || spell.n < 20) return;
   const took = spell.t / spell.n;
-  spell = { n: -20, t: 0 };
+  spell = { n: -20, t: 0 }; usual = took;
   if (tried === 'no help') return;
-  if (tried && took > tried.took * 0.94) { sharp = tried.sharp; tried = 'no help'; resize(); return; } // not the pixels, then
+  let before = { sharp, samples };
+  if (tried && took > tried.took * 0.94) {
+    if (!tried.edges) { setPace(tried); tried = 'no help'; return; } // not the pixels, then
+    before = tried; // not the smooth edges, or not they alone
+  }
   if (took < 1 / 48 || sharp < 0.6) return;
-  tried = { sharp, took }; sharp *= 0.84; resize();
+  // First edges a little less smooth, then fewer pixels.
+  const edges = samples > 2 && composer.renderTarget2.samples > 2 && (settings.graphics === 'high' || shaders());
+  tried = { ...before, took, edges };
+  setPace(edges ? { sharp, samples: 2 } : { sharp: sharp * 0.84, samples });
 }
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
@@ -279,10 +334,39 @@ const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
-  world.setDay(!dark);
-  shade.day = !dark;
-  bloom.threshold = dark ? 1.15 : 1.6; // lamps glow, people don't
-  bloom.strength = dark ? 0.32 : 0.06;
+  applyAir();
+}
+// The hour (0 day to 1 night) and the weather in the picture. A match in the light theme starts in the afternoon and ends under floodlights.
+const air = { hour: 0, kind: 'clear', seen: 0, fresh: 0, game: null }; // game: the match they are for, none in the menus, practice and the tutorial
+function hourNow() {
+  if (document.documentElement.dataset.look === 'dark') return 1;
+  if (!air.game) return 0;
+  const { half, clock, opts: { halfSeconds: long } } = air.game;
+  return ramp(0.15, 1, ((half - 1) * long + Math.min(clock, long)) / (2 * long));
+}
+function weatherNow() {
+  if (tutorial) return 'clear';
+  if (settings.weather !== 'auto') return settings.weather;
+  return air.game && !duel ? weatherOf(air.game.opts.seed) : 'clear'; // the other side of an online match doesn't know the seed
+}
+/** Show them. slowly: only a little has changed since the last time. */
+function applyAir(slowly = false) {
+  const hour = hourNow(), kind = weatherNow(), step = slowly && kind === air.kind && Math.abs(hour - air.hour) < 0.1;
+  if (step && Math.abs(hour - air.hour) < 0.001) return;
+  air.hour = hour; air.kind = kind;
+  world.setAir(hour, kind, step);
+  const { night, sunUp } = world.air;
+  shade.day = 1 - night; shade.sunUp = sunUp;
+  bloom.threshold = 1.6 - 0.45 * night; // lamps glow, people don't
+  bloom.strength = 0.06 + 0.26 * night;
+}
+/** Every frame: the evening comes a few small steps a second. */
+function followAir(now, atOnce = false) {
+  if (!atOnce && now - air.seen < 250) return;
+  air.seen = now;
+  air.game = running && match && !tutorial && !match.opts.practice ? match : null;
+  applyAir(true); audio.sky = air.kind;
+  if (now - air.fresh > 60000 && (!running || match.state !== 'play') && world.freshen?.()) air.fresh = now;
 }
 prefersDark.addEventListener('change', applyTheme);
 applyTheme();
@@ -306,10 +390,10 @@ function makeViews() {
   views = m ? m.players.map((p) => newView(p, m)) : [];
 }
 const newView = (p, m) => new PlayerView(p, m.teams[p.team].club, scene, blocky());
-function dropView(v) {
-  scene.remove(v.root);
-  v.root.traverse((o) => { for (const mtl of [o.material].flat()) if (mtl && mtl !== UNSEEN) { mtl.map?.dispose(); mtl.dispose(); } });
-}
+const retired = []; // materials of players who are gone, disposed of a few pictures later: see PlayerView.drop
+let retiredFor = 0;
+function dropView(v) { retired.push(...v.drop()); retiredFor = 0; toLoad = []; }
+function sweep() { if (retired.length && ++retiredFor > 3) for (const m of retired.splice(0)) m.dispose(); }
 function clearViews() {
   hands.hide(); world.ballMesh.visible = true;
   views.forEach(dropView);
@@ -372,7 +456,7 @@ const joke = (e) => {
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
 const showTalk = () => { document.body.classList.toggle('no-talk', settings.commentary === 'off'); document.body.dataset.buttons = settings.touchSize; };
-const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
+const showMemes = () => { if (document.body.classList.toggle('memes', settings.memes === 'on')) memes.wake(); };
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
@@ -398,13 +482,18 @@ function footSounds() {
   const h = match.human;
   for (const p of match.players) {
     if (p.slide <= 0) sliding.delete(p);
-    else if (!sliding.has(p)) { sliding.add(p); audio.slide(heard(p.pos)); }
+    else {
+      if (!sliding.has(p)) { sliding.add(p); audio.slide(heard(p.pos)); splash(p, 14); }
+      splash(p, 1);
+    }
   }
   if (!h) return;
   const n = Math.floor(h.animPhase / Math.PI), sp = h.vel.lenXZ();
-  if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) audio.step(viewMode === 'fps' ? sp : 0);
+  if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) { audio.step(viewMode === 'fps' ? sp : 0); if (sp > 6) splash(h, 2); }
   lastStep = n;
 }
+/** Water or snow flies up from the ground, if there is any. */
+const splash = (p, n) => world.falling.splash(p.pos.x, p.pos.z, p.vel.x, p.vel.z, n);
 initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), view: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
@@ -452,9 +541,9 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
     Object.assign(opts, { position: settings.position, arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
   }
-  prize = medal = null; awarded = []; careerLine = '';
+  prize = medal = ranked = null; awarded = []; careerLine = '';
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
-  running = true; syncCage();
+  running = true; syncCage(); calmDown(); // nobody still cheers for the last match
   world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
@@ -474,19 +563,105 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   $('result').classList.add('hidden');
   $('hud').classList.remove('hidden');
   document.body.dataset.playing = mode;
-  $('quit').textContent = duel ? 'Leave the match' : at ? 'Quit (this match won’t count)' : 'Quit to home';
+  $('quit').textContent = duel ? (net?.matched ? 'Leave the match (counts as a loss)' : 'Leave the match') : at ? 'Quit (this match won’t count)' : 'Quit to home';
   document.body.classList.toggle('pro', settings.switching === 'off');
   running = true; paused = false;
   audio.start(); applySettings();
   // The home end sings the way they do in its league.
   audio.terraces = [['english', 'spanish'], ['english'], ['spanish'], ['english'], ['spanish']][board()[0].club.league];
-  audio.homeChants(match.opts.practice || match.cage ? [] : chants.of(board()[0].club.id).map((c) => hear(c.file).catch(() => null)));
+  audio.homeChants(match.opts.practice || match.cage ? [] : chants.of(board()[0].club.id).map((c) => () => hear(c.file).catch(() => null)));
   audio.fans = match.opts.practice ? 0 : match.cage ? 0.3 : 1;
   camState.cut = true;
+  endIntro(false); // of a match you left
+  const big = plan && !calm.matches && bigMatch();
+  if (big) { intro = new Intro(match, board(), big, !!blocky()); scene.add(intro.stage); }
+  followAir(performance.now(), true);
+  warmUp();
   if (plan) { beforeKickoff = true; toggleTactics(true); return; }
   audio.whistle();
   if (viewMode === 'fps') input.lock();
 }
+
+// ------------------------------------------------------------ before a big match
+let intro = null; // made with the match, and on from the moment you press Kick off
+/** Is this one of those? What it is then, else ''. */
+function bigMatch() {
+  if (duel || tutorial || match.opts.practice) return '';
+  const next = careerGame ? nextMatch(career) : null;
+  if (next && next.kind !== 'league') { const round = roundName(next.kind, next.b.round); if (['Semi-final', 'Final'].includes(round)) return `${cupName(career, next.kind)}: ${round.toLowerCase()}`; }
+  if (careerGame && career.n === 1) return 'The first match of your career';
+  if (cupGame) return cup.round < 2 || myTie(cup) === thirdTie(cup) ? '' : `${COMPETITIONS[cup.kind]}: ${cup.round === 2 ? 'semi-final' : 'final'}`;
+  if (next ? next.kind !== 'league' : !leagueGame) return '';
+  const l = next ? career.l : league, left = l.rounds.length - l.round;
+  return left === 1 ? 'The last match of the season' : left === 2 ? 'The last match but one of the season' : '';
+}
+function startIntro() {
+  intro.start(); shown.intro = '';
+  document.body.classList.add('intro');
+  $('intro-title').textContent = intro.title; $('intro-skip').textContent = input.touch ? 'Tap to skip' : 'Press any key to skip';
+  const { box } = intro;
+  if (box) { AIR.dryAt.value.set(box.x, box.y, box.z); AIR.dryHalf.value.set(box.w, box.h, box.d); }
+  hands.hide(); audio.cheer(); audio.react(0.8);
+}
+/** Over, skipped, or (`play` false) you left. The match begins as it would have without it. */
+function endIntro(play = true) {
+  if (!intro) return;
+  const { pic } = intro;
+  toLoad = toLoad.filter((t) => t !== pic);
+  intro.free(); intro = null;
+  AIR.dryHalf.value.set(0, 0, 0);
+  document.body.classList.remove('intro');
+  $('cut').style.opacity = 0;
+  if (!play) return;
+  input.releaseAll(); input.endFrame(); // the key that skipped it is not a kick
+  camState.cut = true; world.ballMesh.visible = true;
+  audio.whistle();
+  if (viewMode === 'fps' && !input.locked) input.lock(true);
+}
+const skipIntro = () => { if (intro?.on && !paused && intro.t > 0.3) endIntro(); };
+addEventListener('pointerup', skipIntro); // not the press: that would go on into the match
+function introFrame(dt) {
+  if (!paused) {
+    if (!intro.advance(dt)) { endIntro(); $('cut').style.opacity = 1; return; } // black for this picture: the match is drawn from the next one on
+    audio.update(dt, 0.2);
+    sceneTime += dt;
+  }
+  if (intro.stage.parent !== scene) scene.add(intro.stage); // other graphics since
+  for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine, varLine]) o.visible = false;
+  feetCamOn = false;
+  replay.read(replay.live);
+  try {
+    intro.place(); intro.look(camera);
+    for (const v of views) { v.setFirstPerson(false); v.update(camera, false, null, sceneTime, 0); }
+    drawBall(match.ball, 1, 0); aimSun(0, intro.light);
+  } finally { replay.write(replay.live); }
+  $('cut').style.opacity = intro.dark;
+  const { key, team, words } = intro.words, card = $('intro-card');
+  if (!isNew('intro', key)) return;
+  card.replaceChildren();
+  for (const [i, t] of (team ? [team] : intro.teams).entries()) {
+    if (i) { const v = document.createElement('i'); v.textContent = 'v'; card.append(v); }
+    card.insertAdjacentHTML('beforeend', crest(t.club.id)); card.append(t.club.name);
+  }
+  if (words) { const s = document.createElement('small'); s.textContent = words; card.append(s); }
+}
+
+let toLoad = []; // pictures still to go to the graphics card: a few at a time, see loadSome
+/** Have the shader programs and pictures of the match ready before it begins, or it stutters whenever something is seen for the first time. */
+function warmUp() {
+  if (blocky() !== 'blocks') hands.build();
+  for (const v of views) if (v.p.team === 0) v.prepare();
+  scene.add(hands.root, pathLine, varLine);
+  const filmed = settings.graphics === 'high' || pixelMode() || shaders(); // through the composer: other programs than straight to the screen
+  if (filmed && settings.touchCam) { renderer.setRenderTarget(null); renderer.compile(scene, feetCam); }
+  renderer.setRenderTarget(filmed ? composer.renderTarget2 : null);
+  renderer.compile(scene, camera);
+  renderer.setRenderTarget(null);
+  const all = new Set();
+  scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]?.image && !m[k].isRenderTargetTexture) all.add(m[k]); });
+  toLoad = [...all];
+}
+function loadSome(n) { while (n-- > 0 && toLoad.length) renderer.initTexture(toLoad.pop()); }
 
 let dress = null; // what both sides of this match wear
 function nameBoard() { board().forEach((t, i) => { const el = $(i ? 'sb-away' : 'sb-home'); el.textContent = t.club.short; el.style.setProperty('--c', mainColour(t.club)); $(i ? 'sc-away' : 'sc-home').innerHTML = crest(t.club.id); }); }
@@ -561,6 +736,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && liv
 const escape = () => { if (!paused || performance.now() - pausedAt > 250) setPaused(!paused); };
 
 input.onLockChange = (locked) => {
+  if (!locked && intro?.on && !paused && document.hasFocus() && performance.now() - input.lockedAt >= 400) { skipIntro(); return; } // Esc: the browser may keep that press to itself
   if (locked && (paused || tacticsOpen || whistled())) { input.unlock(); return; } // it came too late
   if (!locked && performance.now() - input.lockedAt < 400) return; // it never really had it
   if (!locked && running && viewMode === 'fps' && !paused && !tacticsOpen && !whistled()) setPaused(true);
@@ -577,7 +753,7 @@ function kickOff() {
   beforeKickoff = false;
   for (const e of match.drainEvents()) if (e.type === 'squad') squadChanged(e);
   if (!duel || !net || net.host) match.setupKickoff(match.opts.first);
-  audio.whistle();
+  if (intro && !duel) startIntro(); else audio.whistle();
 }
 const mySeat = () => ({ autoSwitch: settings.switching === 'smart', playerLock: settings.switching === 'off', position: settings.position, spot: settings.spot });
 function applySwitching() {
@@ -647,6 +823,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && !paused && !tacticsOpen && !beforeKickoff && !replay.on && match.state !== 'fulltime') e.preventDefault(); // playing, it locks on to the ball; in menus it still moves between buttons
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
+  if (intro?.on && !paused) { if (!['Alt', 'Control', 'Meta', 'Shift'].includes(e.key)) { if (e.code === 'Tab') e.preventDefault(); skipIntro(); } return; }
   if (lessonsOpen) { if (['Escape', 'KeyM'].includes(e.code)) openLessons(false); return; }
   if (beforeKickoff) { if (e.code === 'Escape' && !live()) show(origin()); return; }
   if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
@@ -697,6 +874,7 @@ function show(screen) {
   $('tactics').classList.add('hidden');
   audio.hush();
   if (replay) replay.on = false;
+  endIntro(false);
   for (const f of filming?.films || []) f.stop();
   filming = null;
   varLine.visible = false;
@@ -955,6 +1133,7 @@ function initLeagueFiles() {
   });
   load.addEventListener('click', () => { if (waiting) take(waiting); else file.click(); });
   file.addEventListener('change', async () => {
+    if (file.files[0]?.size > 5e6) { file.value = ''; say('That file is too big to be a season.'); return; }
     const text = await file.files[0]?.text();
     file.value = '';
     if (!text) return;
@@ -968,11 +1147,10 @@ function initLeagueFiles() {
 let sheetAt = ''; // the state of play when the team sheet was opened
 let netNote = '', netCode = '', wasHeld = false;
 const friendIs = () => match.friend?.human || match.them;
-const mine = () => ({ name: settings.profile.name, record: settings.profile.record, medals: allMedals(settings.profile.medals), club: settings.profile.club, plan: settings.tactics, cagePlan: settings.cageTactics, seat: mySeat() });
+const mine = () => ({ name: settings.profile.name, rank: rankOf(settings.profile.points), record: settings.profile.record, medals: allMedals(settings.profile.medals), club: settings.profile.club, plan: settings.tactics, cagePlan: settings.cageTactics, seat: mySeat() });
 /** Your favourite club, and whom you'd play together. */
-const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
+const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away !== club && isCasual(away) ? away : isCasual(club + 1) ? club + 1 : 0 }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
-/** Full time against a friend: it goes on your profile. */
 /** Every club you have played for has a player who is 99 at everything, a random one. Win a cup or a league yourself and you get more. */
 let prize = null; // { why, won: [players] }
 function winPrize() {
@@ -985,10 +1163,18 @@ function winPrize() {
   settings.stars[club] = [...starsOf(club), ...won.map((p) => p.squad)]; saveSettings();
   prize = { why: trophy && won.length > Number(first) ? `You won the ${trophy}` : `You played for ${match.teams[0].club.name}`, won: won.map(({ name, number, squad, natural }) => ({ name, number, squad, natural, attrs: starAttrs() })) };
 }
+/** Full time online: it goes on your profile. */
 function recordFriendly() {
-  const [a, b] = match.teams.map((t) => t.score), { record, goals } = settings.profile;
-  record[a > b ? 0 : a === b ? 1 : 2]++;
+  const [a, b] = match.teams.map((t) => t.score), { goals } = settings.profile;
   goals[0] += a; goals[1] += b;
+  recordOnline(Math.sign(a - b), net);
+}
+let ranked = null; // { from, to }: your points before and after, for the full-time screen
+/** 1: won, 0: drawn, -1: lost. Against a stranger it moves your rank too. */
+function recordOnline(result, { matched, friend }) {
+  const { profile } = settings, from = profile.points;
+  profile.record[1 - result]++;
+  if (matched) { profile.points = addPoints(from, result, friend?.rank); ranked = { from, to: profile.points }; }
   saveSettings();
 }
 function drawOnline() {
@@ -1005,7 +1191,7 @@ function goOn() {
 /** What you are waiting for, in the pause menu, on the team sheet and at full time. */
 function drawWaiting() {
   const on = live(), sheet = on && (beforeKickoff || (tacticsOpen && sheetAt === 'halftime')), soon = on && net.matched && beforeKickoff, club = on && match.teams[0].club;
-  const line = !on ? '' : soon ? `${club.id === settings.profile.club ? '' : `You both picked the same club, so you play as ${club.name}. `}${net.ready[1 - net.me] ? `${net.name} is ready. ` : ''}The match starts in ${net.startsIn} s, or when you are both ready.` : sheet ? (net.ready[1 - net.me] ? `${net.name} is ready.` : 'The match starts when you are both ready.') : pauseLine(net);
+  const line = !on ? '' : soon ? `${club.id === settings.profile.club ? '' : `You both picked the same club, so you play as ${club.name}. `}You play ${net.name}, ${RANKS[net.friend?.rank ?? 0].name}. ${net.ready[1 - net.me] ? `${net.name} is ready. ` : ''}The match starts in ${net.startsIn} s, or when you are both ready.` : sheet ? (net.ready[1 - net.me] ? `${net.name} is ready.` : 'The match starts when you are both ready.') : pauseLine(net);
   for (const id of ['pause-net', 'tactics-net']) $(id).textContent = line;
   const button = (id, waiting, text) => { const b = $(id); b.disabled = waiting; if (waiting) b.textContent = `Waiting for ${net.them}…`; else if (text) b.textContent = text; };
   button('resume', on && !!net.held?.ok[net.me], 'Resume');
@@ -1022,7 +1208,7 @@ function openNet() {
     me: mine,
     tick: () => { const el = $('on-time'); if (el) el.textContent = passed(net.looking); },
     start: (rules, plans) => { wasHeld = false; if (!net.matched) whoseLooks(); startMatch(false, true, null, { rules, plans }); return match; },
-    kickOff: () => { kickOff(); goOn(); },
+    kickOff: () => { kickOff(); goOn(); if (document.hidden) setPaused(true); }, // found while you were looking at something else
     held: () => {
       const on = !!net.held;
       if (on && !wasHeld && !paused) { if (replay.on) endReplay(); paused = true; input.releaseAll(); $('pause').classList.remove('hidden'); audio.hush(); input.unlock(); $('pause-settings').append($('settings-form')); syncSettings(); }
@@ -1032,13 +1218,14 @@ function openNet() {
     changed: () => { drawOnline(); if (duel) drawWaiting(); },
     redraw: () => { if (tacticsOpen) redrawSheet(); },
     left: (why) => {
-      const playing = !!duel && running, { host, name } = net;
-      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing online needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name);
+      const playing = !!duel && running, { host, name } = net, won = playing && net.walkover();
+      if (won) recordOnline(1, net);
+      net = null; netNote = why === 'service' && !navigator.onLine ? 'You are offline. Playing online needs the internet.' : (WHY[why] || WHY.lost).replace('NAME', () => name) + (won ? ` The win is yours: +${ranked.to - ranked.from} points.` : '');
       if (!playing) { returnLooks(); drawOnline(); return; }
       if (match.state === 'fulltime') { drawWaiting(); return; }
       if (!host) { show('online'); return; }
-      match.dropFriend(); drawWaiting();
-      toast(`${name} is gone. The computer plays for them`, 3);
+      match.dropFriend(); drawWaiting(); $('quit').textContent = 'Leave the match';
+      toast(won ? `${name} is gone: the win is yours. The computer plays on for them` : `${name} is gone. The computer plays for them`, 3);
     },
   });
   looks = new Looks(net.link, customs, (club) => { if (duel && running) { if (match.teams.some((t) => t.club.id === club)) changeKits(); } else { nameClubs(); drawOnline(); } });
@@ -1050,7 +1237,11 @@ function whoseLooks() {
 }
 function returnLooks() { if (looks) looks.over = true; looks = null; if (customs.giveBack()) nameClubs(); }
 addEventListener('pagehide', () => { leaveNet(); drawOnline(); }); // tell them, rather than let them wait
-function leaveNet() { const n = net; net = null; n?.leave(); returnLooks(); }
+function leaveNet() {
+  const n = net;
+  if (n?.forfeits()) { recordOnline(-1, n); netNote = 'You left the match, so it counts as a loss.'; }
+  net = null; n?.leave(); returnLooks();
+}
 function initOnline() {
   const el = $('online-body');
   const join = () => { netCode = ($('on-code').value || '').toUpperCase(); if (!netCode.trim()) { $('on-code').focus(); return; } openNet(); net.join(netCode); drawOnline(); };
@@ -1210,6 +1401,7 @@ function initMenu() {
         if (key === 'commentary') showTalk();
         if (key === 'touchSize') showTalk();
         if (key === 'theme') applyTheme();
+        if (key === 'weather') applyAir();
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
@@ -1371,11 +1563,12 @@ function handleEvents() {
       case 'shot': audio.react(0.5); if (match.lastKick.volley) comment('VOLLEY!', 0.9); break;
       case 'miss':
         comment(missShout(e), 1.3); missAt = match.time;
+        if (e.by < 1.5) cheer(hosts(e.player.team) ? 0 : 1, 0.25);
         if (!hosts(e.player.team)) audio.cheer(0.35); else if (e.by < 1.5) audio.ooh(); else audio.groan();
         break;
       case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); comment(saveShout(e.caught, match.lastKick.speed), 1); break;
       case 'goal': {
-        audio.goal(hosts(e.team));
+        audio.goal(hosts(e.team)); cheer(hosts(e.team) ? 0 : 1);
         const club = match.teams[e.team].club;
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, goal: true, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
@@ -1400,7 +1593,7 @@ function handleEvents() {
         if (cupGame) recordCup();
         winPrize();
         if ((leagueGame || cupGame) && !controller.auto && playerOfTheMatch() && match.teams[0].players.concat(match.teams[0].off).some((p) => p.name === playerOfTheMatch())) { settings.profile.awards.motm++; saveSettings(); }
-        if (live() && !duel.together) recordFriendly();
+        if (live() && net.counts() && !duel.together) recordFriendly();
         const m = match;
         setTimeout(() => { if (running && match === m) showResult(); }, 2500);
         break;
@@ -1439,7 +1632,7 @@ function handleEvents() {
         $('var').classList.add('done');
         audio.notes(e.changed ? [81, 76, 72] : [76, 81], 0.13, 0.14);
         break;
-      case 'disallowed': if (hosts(e.team)) audio.boo(); else audio.goal(true); break;
+      case 'disallowed': calmDown(); if (hosts(e.team)) audio.boo(); else audio.goal(true); break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
     }
@@ -1490,7 +1683,7 @@ function showResult() {
   $('result-events').innerHTML = !events.length ? '' : board().map((t) => `<ul>${events.filter((e) => e.team === t.id).map((e) => `<li><time>${e.when}</time>${e.goal ? '<i class="goal" title="Goal"></i>' : `<i class="bk ${e.color === 'red' ? 'red' : ''}" title="${e.color === 'red' ? 'Red' : 'Yellow'} card"></i>`}${line(e)}</li>`).join('')}</ul>`).join('');
   const best = playerOfTheMatch();
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
-  $('result-prize').innerHTML = (medal ? medalLine(medal) : '') + awarded.map(awardLine).join('') + (!prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`);
+  $('result-prize').innerHTML = (ranked ? rankChange(ranked) : '') + (medal ? medalLine(medal) : '') + awarded.map(awardLine).join('') + (!prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`);
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
   const season = careerGame ? career.l : league;
   $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : careerGame && career.sacked ? 'The board has sacked you.' : careerGame && !finished(season) ? careerLine : finished(season)
@@ -1606,7 +1799,7 @@ function updateCamera(dt) {
 // Drawn over everything, so nothing hides it.
 const PATH_N = 40;
 const pathLine = new THREE.Group();
-const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.65, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+const ribbon = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FF7A3D', transparent: true, opacity: 0.65, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
 ribbon.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_N * 6), 3));
 ribbon.geometry.setIndex(Array.from({ length: PATH_N - 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
 ribbon.frustumCulled = false;
@@ -1635,7 +1828,7 @@ function drawPath(path) {
 }
 
 // The offside line in a VAR replay.
-const varLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: '#D97757', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+const varLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: '#D97757', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false }));
 varLine.rotation.x = -Math.PI / 2;
 function showLine(x) {
   varLine.visible = replay.on && x !== null && x !== undefined;
@@ -1821,7 +2014,7 @@ function replayFrame(dt) {
     if (settings.memes === 'on') for (const clip of replay.due) audio.meme(clip);
   }
   const said = $('replay-word'), { word } = replay;
-  said.classList.toggle('show', !!word); if (word) said.textContent = word;
+  said.classList.toggle('show', !!word); if (word) write('replay-word', word);
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
   for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
@@ -1842,7 +2035,10 @@ function replayFrame(dt) {
     if (f && !paused) {
       f.pace = (f.pace ?? 1 / 60) * 0.9 + dt * 0.1; f.turn++;
       const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 3 : f.pace > 0.019 ? 2 : 1;
-      for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) { look(i); picture(); f.films[i].frame(replay.word); }
+      for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) {
+        look(i); picture(); f.films[i].frame(replay.word);
+        renderer.shadowMap.autoUpdate = false; // the same moment from elsewhere: the shadows are drawn once, until frame() is done
+      }
     }
     look(angle);
   });
@@ -1867,9 +2063,18 @@ function drawBall(b, big, dt) {
   world.blob.scale.setScalar(big * (1 + b.pos.y * 0.25));
   world.blob.material.opacity = 0.35 * hs;
 
-  // Shadow camera follows the action
-  world.sun.target.position.set(b.pos.x * 0.8, 0, b.pos.z * 0.6).multiplyScalar(world.wide ? 0 : 1);
-  world.sun.position.copy(world.sun.target.position).addScaledVector(world.lightFrom, 2.6);
+  aimSun(b.pos.x * 0.8, b.pos.z * 0.6); // the shadows follow the action
+}
+const sunSide = [new THREE.Vector3(), new THREE.Vector3()], sunBack = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** Point the light that throws the shadows at this spot, in steps of whole shadow pixels, or the edges of all shadows would crawl. */
+function aimSun(x, z) {
+  const { sun } = world, at = sun.target.position, { camera: box, mapSize } = sun.shadow, dot = (box.right - box.left) / mapSize.x;
+  sun.shadow.radius = clamp(0.05 / dot, 1, 2.2); // edges about 5 cm soft
+  if (world.wide) at.set(0, 0, 0); else at.set(x, 0, z);
+  sunBack.copy(world.lightFrom).normalize();
+  sunSide[0].crossVectors(UP, sunBack).normalize(); sunSide[1].crossVectors(sunBack, sunSide[0]);
+  for (const side of sunSide) { const d = at.dot(side); at.addScaledVector(side, Math.round(d / dot) * dot - d); }
+  sun.position.copy(at).addScaledVector(world.lightFrom, 2.6);
 }
 function syncScene(dt) {
   const h = match.human;
@@ -1890,16 +2095,12 @@ function syncScene(dt) {
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
   drawBall(match.ball, fps || pixelMode() ? 1 : 0.75, dt);
-  if (match.human === controller.lastHuman) controller.refreshPath();
+  if (match.human === controller.lastHuman) controller.refreshPath(); else controller.path.length = 0;
   drawPath(controller.path);
   // Pass-target ring
   const pc = controller.passCandidate;
   world.ring.visible = !!pc;
   if (pc) { world.ring.position.set(pc.pos.x, 0.02, pc.pos.z); world.ring.rotation.z += dt * 2; }
-  // A high ball: where it comes down, to be there in time.
-  const fall = landing();
-  world.landing.visible = !!fall;
-  if (fall) world.landing.position.set(fall.x, 0.03, fall.z);
   // Controlled player marker (broadcast)
   world.marker.visible = !fps && !!h;
   world.marker.scale.setScalar(1.8);
@@ -1936,7 +2137,8 @@ function landing() {
   return null;
 }
 const feetCam = new THREE.PerspectiveCamera(55, 300 / 170, 0.05, 300);
-let feetCamOn = false;
+let feetCamOn = false, feetRect = null; // where its frame is
+addEventListener('resize', () => { feetRect = null; });
 function updateFeetCam() {
   const h = match.human;
   feetCamOn = false;
@@ -1959,11 +2161,12 @@ function updateActions(h) {
   if (!h) return;
   const up = match.flick?.p === h, flick = up || match.ball.owner === h ? 'Flick' : 'Jump';
   if ($('t-flick').textContent !== flick) $('t-flick').textContent = flick;
+  $('t-skill').classList.toggle('hidden', match.ball.owner !== h || controller.auto);
   if (input.touch) {
     const bend = !controller.auto && (!tutorial || tutorial.finished || tutorial.lesson.name === 'Curve it') && (controller.context === 'attack' || !!controller.charge);
     $('t-curve').classList.toggle('hidden', !bend);
     if (!bend) input.curl = 0;
-    for (const b of $('t-curve').children) b.setAttribute('aria-pressed', String(Number(b.dataset.curl) === input.curl));
+    if (isNew('curl', input.curl)) for (const b of $('t-curve').children) b.setAttribute('aria-pressed', String(Number(b.dataset.curl) === input.curl));
   }
   for (const el of actionBtns) {
     const slot = Number(el.dataset.slot);
@@ -1976,7 +2179,8 @@ function updateActions(h) {
     if (el.children[1].textContent !== label) el.children[1].textContent = label;
     el.classList.toggle('down', !!c || pressing || controller.slotDown(slot));
     el.classList.toggle('off', action === 'switch' && match.opts.playerLock);
-    el.style.setProperty('--p', c ? controller.power : 0);
+    const fill = c ? controller.power : 0;
+    if (isNew(slot, fill)) el.style.setProperty('--p', fill);
   }
 }
 /** A card or an injury, at the top of the screen. */
@@ -1995,43 +2199,49 @@ function updateReferee(dt) {
   if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) { if (waiting.length) notice(waiting.shift()); else $('booking').classList.remove('show'); }
   if (varFor > 0 && (varFor -= dt) <= 0) $('var').classList.remove('show');
 }
+/** Only what is new goes to the page: the same words again can make the browser lay everything out once more. */
+function write(id, text) { const el = $(id), t = String(text); if (el.textContent !== t) el.textContent = t; }
+const shown = {};
+/** Is it another value than the last time? For numbers that end up in a style. */
+const isNew = (what, v) => shown[what] !== v && (shown[what] = v, true);
 function updateHUD(dt) {
   const [a, b] = board();
-  $('sb-score').textContent = `${a.score} - ${b.score}`;
-  $('tactic-tag').textContent = `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`;
-  $('sb-clock').textContent = match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText;
+  write('sb-score', `${a.score} - ${b.score}`);
+  write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`);
+  write('sb-clock', match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
   const h = match.human;
   const fps = viewMode === 'fps';
   if (document.body.dataset.view !== viewMode) document.body.dataset.view = viewMode;
   $('crosshair').classList.toggle('hidden', !fps);
   $('powerbar').classList.toggle('hidden', fps || !controller.charge);
   const pw = controller.power;
-  $('power-ring').style.strokeDashoffset = String(163.4 * (1 - pw));
+  if (isNew('power', pw)) { $('power-ring').style.strokeDashoffset = String(163.4 * (1 - pw)); $('powerfill').style.width = `${pw * 100}%`; }
   $('crosshair').classList.toggle('hot', pw > 0.85 && controller.charge?.action === 'shot');
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
-  $('powerfill').style.width = `${pw * 100}%`;
   const { curl } = controller;
-  $('curl-ind').textContent = [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
+  write('curl-ind', [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n'));
   $('auto-on').classList.toggle('hidden', !controller.auto);
-  $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
-  $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
+  if (isNew('auto', !!controller.auto)) $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
+  if (isNew('lock', !!controller.locked)) $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
   $('pc-hurt').classList.toggle('hidden', off || h?.hurt !== 'injury'); // a knock wears off by itself
-  $('pc-card').className = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
+  const card = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
+  if ($('pc-card').className !== card) $('pc-card').className = card;
   $('player-card').classList.toggle('sent-off', off);
   if (off) {
-    $('pc-num').textContent = booked.number; $('pc-name').textContent = booked.name; $('pc-pos').textContent = 'OFF';
+    write('pc-num', booked.number); write('pc-name', booked.name); write('pc-pos', 'OFF');
     if (statsOf !== booked) { statsOf = booked; drawStats($('pc-stats'), booked.attrs); }
   } else if (h) {
-    $('pc-num').textContent = h.number;
-    $('pc-name').textContent = h.name;
-    $('pc-pos').textContent = positionName(h, match.cage);
+    write('pc-num', h.number);
+    write('pc-name', h.name);
+    write('pc-pos', positionName(h, match.cage));
     if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
-    $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
-    $('stamina').style.setProperty('--fit', `${h.fit * 100}%`); // tired legs: it can't fill beyond here
-    $('stamina-fill').style.width = `${h.breath * 100}%`;
-    $('stamina-fill').style.background = h.breath < 0.25 ? '#D97757' : '#788C5D';
+    if (isNew('bar', h.maxStamina)) $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
+    const fit = Math.round(h.fit * 200) / 2, breath = Math.round(h.breath * 400) / 400, low = h.breath < 0.25;
+    if (isNew('fit', fit)) $('stamina').style.setProperty('--fit', `${fit}%`); // tired legs: it can't fill beyond here
+    if (isNew('breath', breath)) $('stamina-fill').style.transform = `scaleX(${breath})`;
+    if (isNew('low', low)) $('stamina-fill').style.background = low ? '#D97757' : '#788C5D';
   }
 
   toastTimer -= dt;
@@ -2059,7 +2269,7 @@ function updateHUD(dt) {
     } else if (match.opts.practice && match.state === 'play' && h && match.ball.owner !== h) {
       hint = input.touch ? 'New ball brings one to your feet' : 'B: new ball at your feet';
     }
-    $('hint').textContent = hint;
+    write('hint', hint);
   }
 
   // The way to the ball: at the edge of the screen, or over the ball once it is in view.
@@ -2075,14 +2285,14 @@ function updateHUD(dt) {
     if (!off) {
       tmpV.set(bp.x, bp.y + 0.3, bp.z).project(camera);
       arrow.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - tmpV.y * 0.5) * innerHeight - 18}px) rotate(180deg)`;
-      $('ball-dist').textContent = '';
+      write('ball-dist', '');
     } else {
       const ang = Math.atan2(ny, nx);
       const m = Math.max(Math.abs(nx), Math.abs(ny)) || 1;
       const ex = (nx / m) * 0.9, ey = (ny / m) * 0.9;
       arrow.style.transform = `translate(${(ex * 0.5 + 0.5) * innerWidth}px, ${(-ey * 0.5 + 0.5) * innerHeight}px) rotate(${Math.PI / 2 - ang}rad)`;
       $('ball-dist').style.transform = `translateX(-50%) rotate(${ang - Math.PI / 2}rad)`; // the arrow turns, the number stays upright
-      $('ball-dist').textContent = `${Math.round(h.pos.distXZ(bp))}m`;
+      write('ball-dist', `${Math.round(h.pos.distXZ(bp))}m`);
     }
   } else arrow.classList.add('hidden');
 
@@ -2106,28 +2316,39 @@ function updateHUD(dt) {
 }
 const controlsPanel = $('controls-panel');
 
+const court = document.createElement('canvas'); // the lines and words of the map, which stay the same
+let courtOf = '', mapAt = 0;
 function drawMinimap() {
+  const now = performance.now();
+  if (now - mapAt < 25) return; // the dots move a third of a pixel per picture: every other one will do
+  mapAt = now;
   const W = 240, H = 156, pad = 6;
   const sx = (W - pad * 2) / (HALF_L * 2), sz = (H - pad * 2) / (HALF_W * 2);
   // Always draw the human team attacking to the right.
   const flip = match.teams[0].attackDir;
   const X = (x) => pad + (x * flip + HALF_L) * sx;
   const Z = (z) => pad + (z * flip + HALF_W) * sz;
+  const is = `${HALF_L} ${settings.sides} ${pixelMode()}`;
+  if (is !== courtOf) {
+    courtOf = is; court.width = W; court.height = H;
+    const g = court.getContext('2d');
+    // Your half is always the left one: tinted, and named.
+    if (settings.sides) {
+      g.fillStyle = 'rgba(217,119,87,0.4)'; g.fillRect(pad, pad, W / 2 - pad, H - pad * 2);
+      g.font = `700 11px ${pixelMode() ? 'monospace' : 'sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.fillStyle = 'rgba(250,249,245,0.95)'; g.fillText('YOUR HALF', W * 0.27, H - 11); g.fillText('THEIR HALF', W * 0.73, H - 11);
+    }
+    g.strokeStyle = 'rgba(250,249,245,0.7)'; g.lineWidth = 1;
+    g.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
+    g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), H - pad); g.stroke();
+    g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * sx, 0, Math.PI * 2); g.stroke();
+    for (const s of [-1, 1]) {
+      const x0 = Math.min(X(s * HALF_L), X(s * (HALF_L - BOX_DEPTH)));
+      g.strokeRect(x0, Z(-BOX_W / 2 * flip), BOX_DEPTH * sx, BOX_W * sz);
+    }
+  }
   mm.clearRect(0, 0, W, H);
-  // Your half is always the left one: tinted, and named.
-  if (settings.sides) {
-    mm.fillStyle = 'rgba(217,119,87,0.4)'; mm.fillRect(pad, pad, W / 2 - pad, H - pad * 2);
-    mm.font = `700 11px ${pixelMode() ? 'monospace' : 'sans-serif'}`; mm.textAlign = 'center'; mm.textBaseline = 'alphabetic';
-    mm.fillStyle = 'rgba(250,249,245,0.95)'; mm.fillText('YOUR HALF', W * 0.27, H - 11); mm.fillText('THEIR HALF', W * 0.73, H - 11);
-  }
-  mm.strokeStyle = 'rgba(250,249,245,0.7)'; mm.lineWidth = 1;
-  mm.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
-  mm.beginPath(); mm.moveTo(X(0), pad); mm.lineTo(X(0), H - pad); mm.stroke();
-  mm.beginPath(); mm.arc(X(0), Z(0), CIRCLE_R * sx, 0, Math.PI * 2); mm.stroke();
-  for (const s of [-1, 1]) {
-    const x0 = Math.min(X(s * HALF_L), X(s * (HALF_L - BOX_DEPTH)));
-    mm.strokeRect(x0, Z(-BOX_W / 2 * flip), BOX_DEPTH * sx, BOX_W * sz);
-  }
+  mm.drawImage(court, 0, 0);
   for (const p of match.players) {
     const club = match.teams[p.team].club;
     if (p.hurt === 'injury' && p.team === 0) { // a red cross on a white square
@@ -2178,6 +2399,34 @@ function moments() {
     if (live() && !replay.on) { goalAt = null; net.say('seen'); }
   }
 }
+// The match moves in steps of its own, the screen hardly ever in the same ones: at
+// 144 pictures a second some would have no step in them, and everybody would
+// stand still for a moment. So everyone is drawn as far on as they get in the
+// time since the last step, and then put back exactly where they were.
+const stepAt = new Float64Array(3 * 64), exactAt = new Float64Array(3 * 64); // the ball first, then the players
+let stepOf = null, stepCount = 0; // which match stepAt is about, and how many are in it
+const spotOf = (m, i) => (i ? m.players[i - 1] : m.ball).pos;
+/** Where everyone is, right before the last step of this picture. */
+function noteStep(m) {
+  stepOf = m; stepCount = m.players.length + 1;
+  for (let i = 0; i < stepCount; i++) { const p = spotOf(m, i); stepAt[3 * i] = p.x; stepAt[3 * i + 1] = p.y; stepAt[3 * i + 2] = p.z; }
+}
+/** Run `draw` with everyone that little bit ahead. It must not ask predictBall: that keeps its answer for the match. */
+function ahead(m, draw) {
+  const n = m.players.length + 1, k = stepOf === m && stepCount === n ? acc / SIM_DT : 0;
+  for (let i = 0; i < n; i++) { const p = spotOf(m, i); exactAt[3 * i] = p.x; exactAt[3 * i + 1] = p.y; exactAt[3 * i + 2] = p.z; }
+  try {
+    if (k > 0) for (let i = 0; i < n; i++) {
+      const p = spotOf(m, i), x = p.x - stepAt[3 * i], y = p.y - stepAt[3 * i + 1], z = p.z - stepAt[3 * i + 2];
+      if (Math.hypot(x, y, z) > 0.5) continue; // put in place, not moved
+      p.x += x * k; p.z += z * k;
+      if (!i || Math.abs(y) < 0.12) p.y = Math.max(i ? 0 : BALL_R, p.y + y * k); // online the host can put someone a little higher or lower: that is no movement
+    }
+    draw();
+  } finally {
+    for (let i = 0; i < n; i++) spotOf(m, i).set(exactAt[3 * i], exactAt[3 * i + 1], exactAt[3 * i + 2]);
+  }
+}
 /** With a friend the match goes on for both of you, whatever you are looking at. */
 function playOnline(dt) {
   const h = match.human;
@@ -2186,7 +2435,7 @@ function playOnline(dt) {
   speed = 1; slowFor = 9;
   net.before();
   if (net.frozen) acc = 0; else acc += dt;
-  while (acc >= SIM_DT) { match.update(SIM_DT); if (!replay.on) replay.record(); acc -= SIM_DT; }
+  while (acc >= SIM_DT) { if (acc - SIM_DT < SIM_DT) noteStep(match); match.update(SIM_DT); if (!replay.on) replay.record(); acc -= SIM_DT; }
   if (!beforeKickoff) handleEvents();
   net.after();
   if (net.frozen) return;
@@ -2209,12 +2458,13 @@ function frame(now) {
   last = now;
   if (live() && running) playOnline(dt);
   if (running && match && replay.on) replayFrame(dt);
+  else if (running && match && intro?.on) introFrame(dt);
   else if (running && match) {
     if (!paused && !live()) {
       steer(dt);
       speed = pace(dt);
       acc += dt;
-      while (acc >= SIM_DT) { match.update(SIM_DT * speed); replay.record(); acc -= SIM_DT; } // smaller steps when slow, not fewer: smooth
+      while (acc >= SIM_DT) { if (acc - SIM_DT < SIM_DT) noteStep(match); match.update(SIM_DT * speed); replay.record(); acc -= SIM_DT; } // smaller steps when slow, not fewer: smooth
       handleEvents();
       keepClips();
       tutorial?.update(dt, viewMode === 'fps');
@@ -2225,45 +2475,60 @@ function frame(now) {
     // Set pieces: a quick blink as the ball and the taker are put in place.
     const settling = match.settling;
     $('cut').style.opacity = match.state === 'dead' ? Math.max(0, 1 - settling / 0.3) : match.state === 'restart' && !['kickoff', 'throw'].includes(match.restart.type) ? Math.max(0, 1 - match.stateTime / 0.3) : 0;
-    updateCamera(dt);
-    const { position: at, rotation: r } = camera;
-    match.eye = viewMode === 'fps' && match.human ? { p: match.human, x: at.x, y: at.y, z: at.z, rx: r.x, ry: r.y, rz: r.z, fov: camera.fov } : null; // for the replay
-    syncScene(paused ? dt : dt * speed);
+    // A high ball: where it comes down, to be there in time.
+    const fall = landing(), me = match.human, mx = me?.pos.x, my = me?.pos.y, mz = me?.pos.z;
+    world.landing.visible = !!fall;
+    if (fall) world.landing.position.set(fall.x, 0.03, fall.z);
+    ahead(match, () => {
+      updateCamera(dt);
+      const { position: at, rotation: r } = camera;
+      match.eye = viewMode === 'fps' && me ? { p: me, x: at.x - (me.pos.x - mx), y: at.y - (me.pos.y - my), z: at.z - (me.pos.z - mz), rx: r.x, ry: r.y, rz: r.z, fov: camera.fov } : null; // for the replay
+      syncScene(paused ? dt : dt * speed);
+      updateFeetCam();
+    });
     updateHUD(dt); if (!paused) commentary.update(dt);
-    updateFeetCam();
   } else if (demo) {
     if (demo.state === 'fulltime') startDemo();
     if (!calm.matches) {
       acc += dt;
-      while (acc >= SIM_DT) { demo.update(SIM_DT); acc -= SIM_DT; }
+      while (acc >= SIM_DT) { if (acc - SIM_DT < SIM_DT) noteStep(demo); demo.update(SIM_DT); acc -= SIM_DT; }
     }
     demo.events.length = demo.ball.events.length = 0;
-    camState.pos.lerp(demoCamera(), Math.min(1, dt * 1.6));
-    camera.position.copy(camState.pos);
-    camera.lookAt(camState.pos.x - 1.5, 1.4, camState.pos.z - 15);
-    if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
-    sceneTime += dt;
-    for (const v of views) { v.setFirstPerson(false); v.update(camera, false, demo.ball.pos, sceneTime, 0); }
-    drawBall(demo.ball, 1, dt);
+    ahead(demo, () => {
+      camState.pos.lerp(demoCamera(), Math.min(1, dt * 1.6));
+      camera.position.copy(camState.pos);
+      camera.lookAt(camState.pos.x - 1.5, 1.4, camState.pos.z - 15);
+      if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
+      sceneTime += dt;
+      for (const v of views) { v.setFirstPerson(false); v.update(camera, false, demo.ball.pos, sceneTime, 0); }
+      drawBall(demo.ball, 1, dt);
+    });
   }
   updateMusic();
   if (running && match) updateReferee(dt);
   input.endFrame();
   world.skyTime.value = now / 1000;
-  // Crowd bounces when excited
-  const ex = Math.min(1.5, audio.excite) * (running ? 1 : 0);
-  for (const [i, mtl] of world.crowdMats.entries()) mtl.map.offset.y = Math.abs(Math.sin(now / 90 + i)) * 0.012 * ex;
+  followAir(now); world.falling.tick(sceneTime);
+  liven(paused ? 0 : dt, running ? Math.min(1.5, audio.excite) : 0); world.liven?.(); // the crowd
+  wearDown(running ? match : demo, paused || replay?.on ? 0 : dt); // the pitch and the kits
   portraits.work(running && !paused ? 1 : 3);
+  loadSome(paused ? 3 : 1);
   picture();
+  renderer.shadowMap.autoUpdate = true;
+  sweep();
   if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word); }
   if (tutorial && input.touch) feetCamOn = false; // the lesson is there
-  $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
-  if (running && feetCamOn) {
+  const small = running && feetCamOn;
+  if (isNew('feetcam', small)) { $('feetcam-frame').classList.toggle('hidden', !small); feetRect = null; }
+  if (small) {
     const me = views.find((v) => v.p === match.human);
     const armless = me && !me.upper.visible;
     if (me) me.setFirstPerson(false);
     // Fill the frame, wherever the stylesheet puts it (GL counts y from the bottom).
-    const r = $('feetcam-frame').getBoundingClientRect();
+    const r = feetRect ||= $('feetcam-frame').getBoundingClientRect(); // asked once: it makes the browser lay the page out
+    // Who is far away, the fans and the rain can't be made out in it.
+    const away = [...(world.extras || []), ...views.filter((v) => v.root.position.distanceTo(feetCam.position) > 30).map((v) => v.root)].filter((o) => o.visible);
+    for (const o of away) o.visible = false;
     const x = r.left, y = innerHeight - r.bottom, w = r.width, hh = r.height;
     renderer.setScissorTest(true);
     renderer.setScissor(x, y, w, hh);
@@ -2273,6 +2538,7 @@ function frame(now) {
     renderer.shadowMap.autoUpdate = true;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);
+    for (const o of away) o.visible = true;
     if (me) me.setFirstPerson(true, armless);
   }
 }

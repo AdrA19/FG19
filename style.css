@@ -734,3 +734,24 @@ body.no-talk #commentary, body:has(.overlay:not(.hidden)) #commentary { display:
 }
 @media (max-height: 480px) and (max-width: 760px) and (orientation: landscape) { .tok { width: 60px; } .tok .face { height: 34px; } }
 @media (max-width: 560px) { #settings-form .row:has(> .seg button:nth-child(3)) { flex-wrap: wrap; } #settings-form .row:has(> .seg button:nth-child(3)) > label { flex-basis: 100%; } #settings-form .row > .seg button { white-space: nowrap; padding: 7px 9px; } #settings-tabs button { padding: 10px 4px; } }
+
+/* Touch: skill moves, up and left of the flick button, while you have the ball */
+#t-skill { display: none; }
+.touch #t-skill:not(.hidden) { display: block; position: absolute; right: 156px; bottom: 112px; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--slate); box-shadow: inset 0 0 0 3px var(--slate); font: 700 13px var(--font); touch-action: none; }
+
+/* Drawn every frame: moved without laying the page out or painting the rest again */
+#stamina-fill { transform-origin: left; }
+#ball-arrow, .goal-tag { will-change: transform; }
+
+/* Online ranks */
+.rank { width: 32px; height: 40px; flex: none; } .medal-won .rank { width: 40px; height: 50px; }
+.rank-line { display: flex; align-items: center; gap: 12px; } .rank-line > span { display: grid; gap: 4px; min-width: 150px; } .rank-line small { color: var(--text-3); }
+.rank-line u { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--light-gray); text-decoration: none; } .rank-line s { display: block; height: 100%; background: var(--orange); text-decoration: none; }
+
+/* The teams coming out before a big match: the match HUD steps aside */
+#intro { display: none; position: fixed; inset: 0; flex-direction: column; align-items: center; padding: 20px 16px max(24px, env(safe-area-inset-bottom)); pointer-events: none; font-family: var(--font); text-align: center; }
+.intro #intro { display: flex; } .intro #hud, .intro #commentary { visibility: hidden; }
+#intro-title { padding: 6px 16px; border-radius: 8px; background: var(--orange); color: #fff; font-size: 18px; }
+#intro-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin-top: auto; padding: 12px 22px; border-radius: 8px; background: var(--glass); color: var(--slate); font-size: clamp(18px, 3vw, 28px); font-weight: 700; box-shadow: var(--card-shadow); }
+#intro-card .crest { width: 34px; height: 38px; flex: none; } #intro-card i { color: var(--text-3); font-size: 0.7em; font-style: normal; } #intro-card small { flex-basis: 100%; font-size: 15px; font-weight: 400; color: var(--text-2); }
+#intro-skip { margin-top: 10px; color: var(--light); font-size: 13px; text-shadow: 0 1px 3px rgba(25, 25, 25, 0.9); }

@@ -75,9 +75,11 @@ export function distToSegment(px, pz, ax, az, bx, bz) {
 
 function offsideLineX(m, team) {
   if (m.cage || m.opts.practice) return HALF_L; // no offside
-  const dir = team.attackDir;
-  const opp = m.opponents(team.id).map((q) => q.pos.x * dir).sort((a, b) => b - a);
-  return Math.max(opp[1], 0); // in local coordinates
+  const dir = team.attackDir, them = m.opponents(team.id);
+  if (them.length < 2) return NaN;
+  let last = -Infinity, line = -Infinity; // the last of them, and the last but one
+  for (const q of them) { const x = q.pos.x * dir; if (x > last) { line = last; last = x; } else if (x > line) line = x; }
+  return Math.max(line, 0); // in local coordinates
 }
 
 // Formation target for an outfield player.
@@ -190,6 +192,7 @@ function trick(m, team, p, dt) {
   t.time += dt;
   if (!t.out) {
     if (t.time > 1.3 || d > 8 || !m.canFall(t.q)) { ai.trick = null; return false; }
+    if (d < 4.5 && !t.shown) { t.shown = true; m.skill(p, 1, p.pos.z > t.q.pos.z ? 1 : -1); } // a step-over on the way, for the eye
     const closing = (p.vel.x - t.q.vel.x) * ux + (p.vel.z - t.q.vel.z) * uz;
     if (d > 1.5 + Math.max(0, closing) * 0.2) { p.input.move.set(ux, 0, uz); p.input.sprint = true; p.input.closeControl = false; p.input.faceYaw = null; return true; }
     const across = t.q.vel.z * ux - t.q.vel.x * uz; // which way you are running, seen from them

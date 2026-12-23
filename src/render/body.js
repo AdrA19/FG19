@@ -337,7 +337,12 @@ export const HAIR = [
 ].map((style) => {
   const grow = (s, small) => merge([shell(s, small), ...(s.locks ? [locks(s)] : []), ...(s.dreads ? [dreads(s, small)] : []), ...(s.bun ? bun() : [])]);
   const { locks: l } = style;
-  return { ...style, geo: style.bald ? null : grow(style), far: style.bald ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true) }; // far: fewer, wider locks, for seen from far away
+  // Grown when somebody first has it: the simplest graphics never do. Not copied along with the rest of a style.
+  let geo, far;
+  return Object.defineProperties({ ...style }, {
+    geo: { get: () => (style.bald ? null : geo ||= grow(style)) },
+    far: { get: () => (style.bald ? null : far ||= grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true)) }, // fewer, wider locks, for seen from far away
+  });
 });
 
 // ---------------------------------------------------------------- hands
@@ -346,7 +351,8 @@ export const HAIR = [
  * the fingers a little bent. This is the right one; `side` -1 mirrors it.
  */
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const HAND = (() => {
+let HAND = null; // made when it is first needed
+const shapeHand = () => {
   const palm = [], digits = [];
   // Each finger, first finger first: where its knuckle is, how it spreads, how long and how thick.
   for (const [x, y, spread, long, w] of [[0.031, -0.094, 0.1, 0.9, 0.0126], [0.0105, -0.1, 0.02, 0.97, 0.0129], [-0.0105, -0.096, -0.05, 0.92, 0.0124], [-0.03, -0.086, -0.13, 0.76, 0.011]]) {
@@ -370,8 +376,9 @@ const HAND = (() => {
   };
   const { pos, idx } = skinOver(flesh, new THREE.Box3(V(-0.065, -0.23, -0.09), V(0.085, 0.055, 0.035)), 0.0056);
   return { pos, idx };
-})();
+};
 function hand(side) {
+  HAND ||= shapeHand();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(HAND.pos.map((v, i) => (i % 3 === 2 ? v * side : v)), 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(HAND.pos.length / 3 * 2).fill(0), 2));
@@ -602,7 +609,7 @@ const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.
     ['cuff', PARTS.cuff, `arm${i}`, all(`arm${i}`), [0, 0, side * -0.004], SHADE.sleeve(side)],
     ['arm', PARTS.arm, `arm${i}`, (x, y) => blend(`arm${i}`, `elbow${i}`, step(-0.25, -0.35, y)), undefined, SHADE.arm(side)],
     ['strap', PARTS.strap, `hand${i}`, all(`hand${i}`)],
-    ['hand', hand(side), `hand${i}`, all(`hand${i}`), undefined, (x, y, z) => warm(1 - 0.22 * step(0.0, -0.03, z * side), 0.6 * step(-0.07, -0.1, y))],
+    ['hand', () => hand(side), `hand${i}`, all(`hand${i}`), undefined, (x, y, z) => warm(1 - 0.22 * step(0.0, -0.03, z * side), 0.6 * step(-0.07, -0.1, y))],
   );
   lower.push(
     ['shorts', half(PARTS.shorts, i), `leg${i}`, (x, y) => blend('hips', `leg${i}`, step(0.05, -0.12, y)), undefined, SHADE.shorts(side)],
@@ -616,13 +623,13 @@ const lower = [['pelvis', PARTS.pelvis, 'hips', all('hips'), undefined, () => 0.
 export const UPPER_SLOTS = ['shirt', 'sleeve', 'cuff', 'trim', 'arm', 'hand', 'skin', 'face', 'band', 'strap'];
 export const LOWER_SLOTS = ['shorts', 'pelvis', 'skin', 'socks', 'sockTop', 'boots', 'sole'];
 const uppers = [];
-/** The upper body with one of the HEADS on it. */
 /** Everything from the waist up with face `i`; on a bald head there is less skull. */
-export const upperWith = (i, bald = false) => (uppers[i + (bald ? HEADS.length : 0)] ||= skinned([...upper, ['face', head(HEADS[i], bald), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
-export const LOWER = skinned(lower, LOWER_SLOTS);
+export const upperWith = (i, bald = false) => (uppers[i + (bald ? HEADS.length : 0)] ||= skinned([...upper.map(([slot, geo, ...rest]) => [slot, typeof geo === 'function' ? geo() : geo, ...rest]), ['face', head(HEADS[i], bald), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
+let legs;
+export const lowerBody = () => (legs ||= skinned(lower, LOWER_SLOTS));
 // From further away: a tenth of it, and without the smallest parts.
 const smallest = (slots) => ['cuff', 'strap', 'sockTop', 'sole'].map((s) => slots.indexOf(s)).filter((i) => i >= 0), farUppers = [];
 export const farUpper = (i, bald = false) => (farUppers[i + (bald ? HEADS.length : 0)] ||= simpler(upperWith(i, bald), 0.02, smallest(UPPER_SLOTS)));
 let farLowerGeo, bodyCaster;
-export const farLower = () => (farLowerGeo ||= simpler(LOWER, 0.024, smallest(LOWER_SLOTS)));
-export const casterGeo = () => (bodyCaster ||= caster([upperWith(0), LOWER], 0.045));
+export const farLower = () => (farLowerGeo ||= simpler(lowerBody(), 0.024, smallest(LOWER_SLOTS)));
+export const casterGeo = () => (bodyCaster ||= caster([upperWith(0), lowerBody()], 0.045));

@@ -17,6 +17,7 @@ export function shirt(club) {
     hoops: [18, 32, 46].map((y) => bar(0, y, 64, 7)).join(''),
     half: bar(32, 0, 32, 64),
     sash: `<path d="M12 10h12l28 50H40z" fill="${c.trim}"/>`,
+    sleeves: `<path d="M22 6 4 16l7 18 7-5 4-21zM42 6l18 10-7 18-7-5-4-21z" fill="${c.trim}"/>`,
   }[c.pattern] || '';
   const body = 'M22 8 6 16l5 15 7-3v28h28V28l7 3 5-15-16-8c-3 5-17 5-20 0z';
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><clipPath id="${id}"><path d="${body}"/></clipPath><g clip-path="url(#${id})"><rect width="64" height="64" fill="${c.shirt}"/>${art}</g><path d="${body}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;

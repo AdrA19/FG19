@@ -30,7 +30,7 @@ export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0, cl
 /** Is this really a saved league (and not something older or broken)? */
 export const isLeague = (l) => !!l && l.v === 1 && !!CLUBS[l.club] && Array.isArray(l.rounds) && l.rounds.length > 0
   && l.round >= 0 && l.round <= l.rounds.length && !!l.goals
-  && l.rounds.every((ms) => Array.isArray(ms) && ms.every((m) => CLUBS[m.home] && CLUBS[m.away]));
+  && l.rounds.every((ms) => Array.isArray(ms) && ms.every((m) => m && CLUBS[m.home] && CLUBS[m.away]));
 
 const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 /**

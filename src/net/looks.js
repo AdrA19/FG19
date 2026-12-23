@@ -1,12 +1,13 @@
 // Your clubs as your friend sees them: names, colours, logos and kits go over
 // before the match. Pictures travel as plain pixels, squeezed, never as picture files, so
 // all that can come out at the other end is a kit sheet or a logo of the right size.
-import { CLUBS } from '../sim/teams.js';
+import { CLUBS, isCasual } from '../sim/teams.js';
 import { FILES, LOGO } from '../customs.js';
 
 /** How many bytes of pixels. */
 const sizeOf = (name) => (name === 'logo' ? LOGO * LOGO : 512 * 512) * 4;
 const CHUNK = 16000, MOST = 1.6e6; // bytes: of one message; of one squeezed kit
+const OFFERS = 300; // clubs from one friend: more than anybody changes theirs in an evening
 const NAMES = Object.keys(FILES);
 
 const through = (bytes, by) => new Blob([bytes]).stream().pipeThrough(by);
@@ -28,7 +29,7 @@ export async function unsqueeze(bytes, name) {
 
 export class Looks {
   /** customs: yours; got(club): something of theirs has come. */
-  constructor(link, customs, got) { Object.assign(this, { link, customs, got, count: 0, sent: new Map(), coming: null, busy: Promise.resolve() }); }
+  constructor(link, customs, got) { Object.assign(this, { link, customs, got, count: 0, sent: new Map(), coming: null, latest: {}, busy: Promise.resolve(), opening: Promise.resolve() }); }
 
   /** Send these clubs as you have them, unless they know already. */
   offer(ids) {
@@ -51,9 +52,10 @@ export class Looks {
     if (!(data instanceof ArrayBuffer)) {
       const kits = Array.isArray(data?.kits) ? data.kits.slice(0, NAMES.length).map((k) => [k?.[0], k?.[1]]) : [];
       this.coming = null;
-      if (!Number.isInteger(data?.club) || !CLUBS[data.club] || !kits.every(([name, size]) => NAMES.includes(name) && Number.isInteger(size) && size > 0 && size <= MOST)) return;
+      if (!Number.isInteger(data?.club) || !isCasual(data.club) || this.count >= OFFERS || !kits.every(([name, size]) => NAMES.includes(name) && Number.isInteger(size) && size > 0 && size <= MOST)) return;
       this.customs.lend(data.club, data.edit, {});
       this.coming = { club: data.club, edit: data.edit, kits, bytes: kits.length ? new Uint8Array(kits[0][1]) : null, at: 0, ready: {}, no: ++this.count };
+      this.latest[data.club] = this.count; // what is still to come of an older one is no use any more
       this.got(data.club);
       return;
     }
@@ -63,12 +65,14 @@ export class Looks {
     if (c.at < c.bytes.length) return;
     const [name] = c.kits.shift(), whole = c.bytes;
     c.bytes = c.kits.length ? new Uint8Array(c.kits[0][1]) : null; c.at = 0;
-    unsqueeze(whole, name).then((pixels) => {
-      if (!pixels || this.over || (this.latest?.[c.club] ?? 0) > c.no) return;
-      (this.latest ||= {})[c.club] = c.no;
+    // One after the other: unpacked they are big.
+    const old = () => this.over || this.latest[c.club] !== c.no;
+    this.opening = this.opening.then(async () => {
+      const pixels = old() ? null : await unsqueeze(whole, name);
+      if (!pixels || old()) return;
       c.ready[name] = pixels;
       this.customs.lend(c.club, c.edit, c.ready);
       this.got(c.club);
-    });
+    }).catch((e) => console.warn('A kit that can’t be worn:', e));
   }
 }

@@ -10,7 +10,7 @@
 
 import { CHEER, KINDS } from '../sim/celebrate.js';
 import { cheerPose, isWhole } from './cheers.js';
-import { strideRate, DIVE_BASE, TRIP_TIME, TRIP_FALL } from '../sim/player.js';
+import { strideRate, DIVE_BASE, TRIP_TIME, TRIP_FALL, SKILL_TIME } from '../sim/player.js';
 
 export const HIP_Y = 0.95, HIP_DROP = 0.06, THIGH = 0.44, SHIN = 0.41, ANKLE_Y = 0.075;
 const TAU = Math.PI * 2;
@@ -38,7 +38,8 @@ function table(points, x) {
 }
 
 /** Share of a stride that each foot spends on the ground. */
-const duty = (v) => table([[0, 0.64], [1.5, 0.62], [4, 0.37], [7, 0.26], [9.5, 0.22]], v);
+const DUTY = [[0, 0.64], [1.5, 0.62], [4, 0.37], [7, 0.26], [9.5, 0.22]], LIFT = [[0, 0.05], [1.5, 0.07], [4, 0.2], [7, 0.36], [9.5, 0.46]]; // LIFT: how high the feet come (m)
+const duty = (v) => table(DUTY, v);
 
 // Body offset and lean, pelvis, waist and chest, then legs (abduct, twist, hip,
 // knee, ankle, toe) and arms (out, twist, swing, elbow).
@@ -126,7 +127,7 @@ export class Animator {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0 };
+    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0, skill: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -166,6 +167,7 @@ export class Animator {
     mix(out, OVER, this.fade('over', p.holding === 'over', 18, dt));
     this.cheer(this.fade('cheer', p.celebrate > 0 && free, 7, dt), time);
     mix(out, JUMP, this.fade('jump', p.pos.y > 0.04 && free, 16, dt));
+    this.skill(dt, free);
     this.strike(dt, v, charge, near < 2 ? ball : null);
 
     mix(out, SLIDE, this.fade('slide', p.slide > 0, p.slide > 0 ? 16 : 7, dt));
@@ -227,7 +229,7 @@ export class Animator {
     const w = this.fade('move', moving, 14, dt);
     if (w < 0.002) return;
     const run = smooth(1.6, 7, v), sprint = smooth(6.5, 9, v);
-    const g = { d: duty(v), run, lift: table([[0, 0.05], [1.5, 0.07], [4, 0.2], [7, 0.36], [9.5, 0.46]], v) };
+    const g = { d: duty(v), run, lift: table(LIFT, v) };
     g.stride = (v * g.d) / strideRate(v);
     const phase = p.animPhase / TAU;
     const fx = v > 0.05 ? this.gx / v : 1, fz = v > 0.05 ? this.gz / v : 0;
@@ -283,6 +285,36 @@ export class Animator {
     this.whole = whole && this.p.celebrate > 0;
     // Through their own eyes the arms are enough.
     mix(this.pose, cheerPose(whole && this.eyes ? 'pump' : kind, CHEER - this.p.celebrate, time), w);
+  }
+
+  /** A step-over, a roulette or a rainbow flick (see Match.skill). */
+  skill(dt, free) {
+    const p = this.p, out = this.pose, on = free && p.skill !== 0 && p.skillKind > 0;
+    if (on) this.move = { kind: p.skillKind, side: p.skill < 0 ? 0 : 1, t: SKILL_TIME[p.skillKind] - abs(p.skill) };
+    const M = this.move;
+    if (!M) return;
+    const { kind, side: i, t } = M, j = 1 - i, out1 = i ? 1 : -1, u = clamp(t / (kind === 3 ? 0.55 : SKILL_TIME[kind]), 0, 1);
+    const w = this.fade('skill', on && u < 1, on ? 26 : 14, dt);
+    if (kind === 2 && on && !this.eyes) out.bry -= out1 * TAU * smooth(0, 1, u); // once round; a full turn is where it began
+    if (w < 0.002) return;
+    const q = {}, up = sin(PI * u);
+    if (kind === 1) { // the foot goes round the front of the ball, from the inside out, and the body leans along
+      const by = -0.05, floor = ANKLE_Y - (HIP_Y - HIP_DROP + by);
+      q.by = by;
+      solveLeg(q, i, 0.08 + 0.36 * up, floor + 0.16 * up, out1 * lerp(-0.2, 0.2, smooth(0.15, 0.85, u)), -0.15);
+      q.brx = out1 * 0.12 * up; q.sx = out1 * 0.08 * up; q.sz = -0.16; q.cz = -0.1; q.cy = -out1 * 0.2 * up;
+    } else if (kind === 2) { // low, arms out, the sole on the ball
+      q.by = -0.06 * up;
+      q[`l${i}h`] = 0.75 * up; q[`l${i}k`] = -0.95 * up; q[`l${i}f`] = 0.1;
+      q.sz = -0.2 * up; q.cz = -0.12 * up;
+    } else { // the ball rolls up one heel and off the other foot, over the back
+      q[`l${i}h`] = curve([[0, 0.1], [0.35, -0.5], [0.7, -0.75], [1, 0]], u);
+      q[`l${i}k`] = curve([[0, -0.4], [0.35, -1.2], [0.7, -1.9], [1, -0.5]], u);
+      q[`l${i}f`] = -0.4;
+      q.sz = -0.3 * up; q.cz = -0.22 * up;
+    }
+    q[`a${i}o`] = 0.35 + 0.45 * up; q[`a${j}o`] = 0.35 + 0.55 * up; q[`a${i}s`] = -0.15; q[`a${j}s`] = 0.3; q[`a${i}e`] = q[`a${j}e`] = 0.6;
+    mix(out, q, w);
   }
 
   strike(dt, v, charge, ball) {

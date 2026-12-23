@@ -2,8 +2,9 @@
 // models that play. They are drawn a few a frame in a corner of the game's own
 // canvas, just before the match is drawn over it.
 import * as THREE from 'three';
-import { PlayerView, UNSEEN } from './players.js';
+import { PlayerView } from './players.js';
 import { squadNames, squadNumbers } from '../sim/teams.js';
+import { FACES } from '../sim/squads.js';
 
 const SIZE = 192;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -25,7 +26,7 @@ export class Portraits {
 
   /** An <img> of someone (a Player, or an entry of the bench). It fills in by itself. */
   html(p, club, blocks) {
-    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, club.look || '', blocks || ''].join();
+    const keeper = (p.role || p.natural) === 'GK', key = [club.id, p.squad, keeper ? club.gk : club.shirt, club.look || '', blocks || '', ...Object.values(FACES.get(p.squad) || {})].join(); // the look: another career has other people with the same ids
     if (!this.done.has(key) && !this.jobs.has(key)) this.jobs.set(key, { club, blocks, who: { team: 0, index: -1, role: keeper ? 'GK' : 'MID', number: p.number, squad: p.squad, name: p.name, yaw: 0 } });
     return `<img class="face" data-face="${key}" src="${this.done.get(key) || BLANK}" alt="" draggable="false">`;
   }
@@ -77,13 +78,14 @@ export class Portraits {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     c.getContext('2d').drawImage(el, 0, el.height - H, W, H, 0, 0, W, H);
     scene.background = back;
-    for (const v of views) this.drop(v, blocks);
+    this.drop(views);
     return c.toDataURL('image/jpeg', 0.92);
   }
 
-  drop(view, blocks) {
-    this.scene.remove(view.root);
-    view.root.traverse((o) => { if (o.material === UNSEEN) return; if (blocks) o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
+  /** The last picture's materials stay until the next one is taken, and so do the shader programs both need. */
+  drop(views) {
+    for (const m of this.old || []) m.dispose();
+    this.old = views.flatMap((v) => v.drop());
   }
 
   take({ who, club, blocks }) {
@@ -111,7 +113,7 @@ export class Portraits {
     out.imageSmoothingEnabled = px === SIZE;
     out.drawImage(el, 0, el.height - px, px, px, 0, 0, SIZE, SIZE);
 
-    this.drop(view, blocks);
+    this.drop([view]);
     return this.canvas.toDataURL('image/jpeg', 0.9);
   }
 }

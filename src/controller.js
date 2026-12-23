@@ -143,7 +143,7 @@ export class HumanController {
 
   /** Is anything pressed that plays the game? */
   playing(fps) {
-    const inp = this.input, keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', ...(fps ? [] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])];
+    const inp = this.input, keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'Space', ...(fps ? [] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])];
     return !!(inp.stick.x || inp.stick.y) || keys.some((k) => inp.down(k) || inp.hit(k)) || [0, 1, 2].some((i) => this.slotDown(i) || this.slotHit(i));
   }
   /** The computer plays for you while this is on. Start playing yourself and it goes off. True if it is on. */
@@ -229,6 +229,8 @@ export class HumanController {
     // With the ball you don't jump: it goes up instead, ready for a volley.
     if (inp.hit('Space')) { if (m.ball.owner === h || m.flick?.p === h) m.flickUp(h); else if (m.state === 'play') m.jump(h); }
 
+    if (inp.hit('KeyF')) this.skill(h);
+
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.
     const curl = this.curl;
@@ -276,9 +278,9 @@ export class HumanController {
       : this.exact ? this.pointedAt(h, dir, spot, !!cursor, wantLob, this.power) || (spot && this.mateAt(h, spot, wantLob ? 8 : undefined)) || (wantLob && spot ? null : m.findPassTarget(h, dir, 0.2))
         : m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45);
 
-    // The path the ball would take, for the renderer.
+    // The path the ball would take: only how to get it, as working it out is a lot. The renderer asks, see refreshPath.
     this.preview = this.charge && (() => m.previewKick(h, this.kickSpec({ action: this.charge.action, power: this.power, curl }, h, dir, aim, fps), this.path));
-    this.refreshPath();
+    if (!this.charge) this.path.length = 0;
 
     if (this.buffered) {
       if (m.time > this.buffered.until) { this.buffered = null; return; }
@@ -287,9 +289,17 @@ export class HumanController {
     }
   }
 
-  /** Work the path out again from where the ball is now (the renderer asks, once everyone has moved). */
+  /** Work the path out from where the ball is now (the renderer asks, once everyone has moved). */
   refreshPath() {
     if (this.charge && this.preview && this.path) this.preview(); else this.path.length = 0;
+  }
+
+  /** A skill move. Which one goes by where you steer, seen from where you look: on (or nowhere) a step-over, to a side a roulette, back a rainbow flick. */
+  skill(h) {
+    const { move } = h.input, to = move.lenXZ() > 0.3 ? angleDiff(this.yaw, Math.atan2(move.z, move.x)) : 0, far = Math.abs(to);
+    const kind = far > 2.2 ? 3 : far > 0.9 ? 2 : 1;
+    if (kind === 1) this.foot = -this.foot || 1; // left and right in turn
+    this.m.skill(h, kind, kind === 1 ? this.foot : to < 0 ? -1 : 1);
   }
 
   /** What a kick of this power would be, aimed where you are aiming now. */

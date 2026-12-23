@@ -1,6 +1,7 @@
 // Draws the Online page: find someone to play, make a game or join one, the code, and who is playing whom.
 import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
 import { awardRow, medalTable, medalRow } from './medals.js';
+import { RANKS, rankLine } from './ranks.js';
 import { crest } from './crest.js';
 import { WORD } from './cards.js';
 import { FIXED } from './net/online.js';
@@ -23,6 +24,8 @@ const record = ([w, d, l]) => (w + d + l ? `Won ${w}, drawn ${d}, lost ${l}` : '
 const profileForm = (me, position) => `<div class="row"><label for="on-name">Name</label><input id="on-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your name" value="${me.name}"></div>
   ${clubs('Favourite club', 'home', me.club)}
   <div class="row"><label for="on-position">Position</label><select id="on-position">${Object.entries(WORD).filter(([k]) => k !== 'GK').map(([k, t]) => `<option value="${k}"${k === position ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+  <div class="row"><label>Rank</label>${rankLine(me.points)}</div>
+  <p class="note">You climb by winning matches from Find an opponent. Leaving one early is a loss. Your rank is kept in this browser.</p>
   <div class="row"><label>Online matches</label><span class="record">${record(me.record)}${me.record.some(Boolean) ? `<small>Goals ${me.goals[0]} - ${me.goals[1]}</small>` : ''}</span></div>
   ${medalTable(me.medals)}${awardRow(me.awards)}`;
 const side = (club, who) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${who}, overall ${teamOverall(club)}</small></div>`;
@@ -49,7 +52,7 @@ export function onlineScreen(el, { net, me, position, rules, home, away, note, c
   } else if (!net) {
     el.innerHTML = `<h2>Online</h2>${say}<h3>Find a match</h3>
       ${seg('Mode', 'arena', rules.arena, MODES)}<button class="primary" data-do="find">Find an opponent</button>
-      <p class="note">You play someone you don’t know, one against one, ${halves(FIXED[rules.arena === 'cage' ? 'cage' : 'full'].half)}. They see your player name and club, and your two browsers connect directly, so each can see the other’s internet address.</p>
+      <p class="note">You play someone you don’t know, one against one, ${halves(FIXED[rules.arena === 'cage' ? 'cage' : 'full'].half)}. They see your player name, rank and club, and your two browsers connect directly, so each can see the other’s internet address.</p>
       <h3>Join a friend</h3>
       <div class="row join"><label for="on-code">Their code</label><span><input id="on-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${code}"><button class="primary" data-do="join">Join</button></span></div>
       <h3>Make a game</h3>${rulesForm(rules, home, away, false)}<button class="primary" data-do="make">Get a code</button>
@@ -57,7 +60,7 @@ export function onlineScreen(el, { net, me, position, rules, home, away, note, c
       <h3>Your profile</h3>${profileForm(me, position)}`;
   } else if (net.matched) {
     el.innerHTML = net.phase === 'finding' ? `<h2>Looking for an opponent…</h2><p class="looking" id="on-time" role="timer">${passed(net.looking)}</p>
-      <p>${net.arena === 'cage' ? 'Cage 5v5' : 'Match 11v11'}, ${halves(FIXED[net.arena].half)}. The match starts by itself when someone else is looking too. Keep this page open.</p>${stop}` : `<h2>Opponent found</h2><p>Getting the match ready…</p>${stop}`;
+      <p>${net.arena === 'cage' ? 'Cage 5v5' : 'Match 11v11'}, ${halves(FIXED[net.arena].half)}. You look among people of about your rank first, then among everybody. The match starts by itself when someone else is looking too. Keep this page open.</p>${stop}` : `<h2>Opponent found</h2><p>Getting the match ready…</p>${stop}`;
   } else if (net.phase === 'making' || net.phase === 'joining') {
     el.innerHTML = `<h2>${net.host ? 'Making your game…' : `Looking for ${net.code}…`}</h2>${stop}`;
   } else if (net.phase === 'waiting') {
@@ -67,7 +70,7 @@ export function onlineScreen(el, { net, me, position, rules, home, away, note, c
     const mine = net.host || !r?.together ? home : r.home;
     el.innerHTML = !r || !f ? `<h2>Connected</h2>${stop}` : `<h2>${net.name} is here</h2>
       <div class="versus">${r.together ? side(net.host ? home : f.club, 'Both of you') : side(mine, 'You')}<span>v</span>${r.together ? side(net.host ? away : r.away, 'The computer') : side(f.club, net.name)}</div>
-      ${f.record.some(Boolean) ? `<p class="note center">${net.name} online: ${record(f.record).toLowerCase()}</p>` : ''}
+      ${f.record.some(Boolean) ? `<p class="note center">${net.name} online: ${RANKS[f.rank].name}, ${record(f.record).toLowerCase()}</p>` : ''}
       ${f.medals.some(Boolean) ? `<p class="center">${medalRow(f.medals)}</p>` : ''}
       ${net.host ? `${rulesForm(rules, home, away, true)}<button class="primary" data-do="start">Start the match</button>` : `${r.together ? '' : clubs('Your club', 'home', home)}
       <p>${r.arena === 'cage' ? 'Cage 5v5' : '11v11'}, ${r.together ? 'together against the computer' : 'against each other'}, ${r.half / 60} minutes a half. Waiting for ${net.them} to start the match.</p>`}

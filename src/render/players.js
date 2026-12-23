@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS, simpler, farUpper, farLower, casterGeo } from './body.js';
+import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BONES, HEADS, upperWith, lowerBody, UPPER_SLOTS, LOWER_SLOTS, simpler, farUpper, farLower, casterGeo } from './body.js';
 import { blockBody, blockMaterial, blockCaster } from './blocks.js';
 import { Animator } from './animate.js';
+import { lowShade, softSkin } from './light.js';
+import { lookFor } from '../sim/squads.js';
 import { drawCrest } from '../crest.js';
+import { cloudy, numbers } from './grain.js';
+import { useAir } from './air.js';
+import { dirtOf } from './wear.js';
 import { mainColour } from '../sim/teams.js';
 import { positionName } from '../sim/tactics.js';
 import { ARENA } from '../sim/constants.js';
@@ -19,8 +24,8 @@ const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a']
 export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Bald'], face: ['1', '2', '3', '4', '5'] };
 const SKINS = [LIGHT, TAN, BROWN];
 /** What someone looks like: the same in every match, with what you chose for them over it. From 100 on they are people in a career, who keep their face when they change clubs. */
-export function lookOf(club, squad) {
-  const seed = Math.abs(Math.sin((squad >= 100 ? 0 : club.id * 31.7) + squad * 7.31) * 1000), own = club.players?.[squad] || {};
+export function lookOf(club, squad, known = lookFor(club.id, squad)) {
+  const seed = Math.abs(Math.sin((squad >= 100 ? 0 : club.id * 31.7) + squad * 7.31) * 1000), own = { ...known, ...club.players?.[squad] };
   const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
   const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
   const hair = own.hair ?? HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : HAIR_STYLES, 5.3));
@@ -70,9 +75,47 @@ function foldsTexture() {
   folds.wrapS = THREE.RepeatWrapping;
   folds.magFilter = THREE.LinearFilter;
   folds.minFilter = THREE.LinearMipmapLinearFilter;
-  folds.generateMipmaps = true;
+  folds.generateMipmaps = true; folds.anisotropy = 4;
   folds.needsUpdate = true;
   return folds;
+}
+
+let knit = null;
+/** 25 cm of cloth, for all kits: red is where mud sticks first, green the threads. */
+function knitTexture() {
+  if (knit) return knit;
+  const big = cloudy(4), mid = cloudy(11), small = cloudy(37);
+  return knit = numbers(256, (u, v) => {
+    const mud = big(u, v) * 0.45 + mid(u, v) * 0.35 + small(u, v) * 0.2;
+    return [0.5 + (mud - 0.5) * 1.9, 0.5 + 0.4 * Math.sin((u * 64 + (Math.floor(v * 64) % 2) / 2) * Math.PI * 2), 0, 1];
+  });
+}
+/** Threads, mud and rain on a material of a kit. dirt: { value }, from 0 to 1; across, down: how often that piece of cloth fits on it. */
+function sewn(material, dirt, across, down, side) {
+  const uniforms = { knit: { value: knitTexture() }, dirt, cloth1: { value: new THREE.Vector3(across, down, side) } };
+  material.onBeforeCompile = (shader) => {
+    useAir(shader);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D knit; uniform float dirt; uniform vec3 cloth1;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          #if defined( USE_MAP )
+            vec2 on = vMapUv;
+          #elif defined( USE_NORMALMAP )
+            vec2 on = vNormalMapUv;
+          #else
+            vec2 on = vec2(0.5);
+          #endif
+          vec4 thread = texture2D(knit, on * cloth1.xy);
+          diffuseColor.rgb *= (1.0 + (thread.g - 0.5) * 0.15) * (1.0 - 0.22 * wet);
+          // More of it lower down, and on the side they fell on.
+          float much = dirt * clamp(0.95 - 0.5 * on.y + 0.2 * sin(on.x * 6.2832 + cloth1.z), 0.0, 1.0);
+          float mud = smoothstep(1.0 - much, 1.25 - much, thread.r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.07, 0.036), 0.7 * mud);
+        }`);
+  };
+  return material;
 }
 
 // Hair, shared by every head and tinted by its colour: roots at the bottom, tips at the top.
@@ -94,7 +137,7 @@ function strandTexture() {
       hair(x, wide * (0.7 + Math.random() * 0.6), (130 + Math.random() * 70) * dark * bunch, H * 0.72 * Math.random() ** 0.8, (Math.random() - 0.5) * 22);
     }
   }
-  strands = colorTexture(c); strands.wrapS = THREE.RepeatWrapping;
+  strands = colorTexture(c); strands.wrapS = THREE.RepeatWrapping; strands.userData.shared = true;
   return strands;
 }
 /** Matted hair for dreads: short fibres wound round and round, tight in some places, with a little frizz. */
@@ -112,7 +155,7 @@ function ropeTexture() {
     g.strokeStyle = `rgba(${v | 0},${v * 0.97 | 0},${v * 0.92 | 0},0.42)`; g.lineWidth = 0.6 + Math.random() * 1.1;
     g.beginPath(); g.moveTo(x - dx, y - dy); g.quadraticCurveTo(x + (Math.random() - 0.5) * 9, y + (Math.random() - 0.5) * 9, x + dx, y + dy); g.stroke();
   }
-  ropes = colorTexture(c); ropes.wrapS = ropes.wrapT = THREE.RepeatWrapping;
+  ropes = colorTexture(c); ropes.wrapS = ropes.wrapT = THREE.RepeatWrapping; ropes.userData.shared = true;
   return ropes;
 }
 /** Tone-on-tone cloth patterns, a different one for each club: subtle lines in a shade of the shirt. */
@@ -159,9 +202,18 @@ function shirtTexture(club, base, number, name, isGK) {
   for (let y = 0; y < S; y += 4) { g.fillStyle = 'rgba(255,255,255,0.03)'; g.fillRect(0, y, S, 1); } // knit
   g.fillStyle = trim;
   g.fillRect(0, S - 8, S, 8); // hem
+  // Seams: a dark line and stitches beside it, along the panels, over the shoulders and above the hem.
+  for (const [ink, off, dash] of [['rgba(0,0,0,0.16)', 0, []], ['rgba(255,255,255,0.13)', 1.6, [2.5, 2]]]) {
+    g.strokeStyle = ink; g.lineWidth = 1; g.setLineDash(dash);
+    g.beginPath();
+    for (const y of [38, S - 13]) { g.moveTo(0, y + off); g.lineTo(S, y + off); }
+    for (const x of [0, S / 2, S]) for (const a of [-1, 1]) { const e = a * (off + 3); g.moveTo(x + a * 6 + e, S * 0.2); g.quadraticCurveTo(x + a * 8 + e, S * 0.6, x + a * 24 + e, S); }
+    g.stroke();
+  }
+  g.setLineDash([]);
   g.restore();
   // Print on a plain patch when the pattern would swallow it.
-  const busy = !isGK && club.pattern && club.pattern !== 'plain';
+  const busy = !isGK && club.pattern && !['plain', 'sleeves'].includes(club.pattern);
   const ink = busy ? '#FAF9F5' : trim;
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const print = (text, font, x, y, w) => {
@@ -212,6 +264,10 @@ function bootTexture(color, flash) {
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(168, 40, 48, 48); // tongue
   g.strokeStyle = flash; g.lineWidth = 4;
   for (let y = 46; y < 88; y += 9) { g.beginPath(); g.moveTo(172, y); g.lineTo(212, y); g.stroke(); }
+  // A toe cap with stitches, creases where the foot bends, and shade above the sole.
+  g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.moveTo(0, 26); g.lineTo(256, 26); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.3)'; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(0, 28.5); g.lineTo(256, 28.5); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(0,0,0,0.16)'; for (const y of [33, 36.5, 40]) { g.beginPath(); g.moveTo(140, y); g.quadraticCurveTo(192, y + 3, 244, y); g.stroke(); }
   return colorTexture(c);
 }
 
@@ -222,6 +278,9 @@ function shortsTexture(club, base, trim, number) {
   weave(g, W, H, club.id % 5);
   g.fillStyle = trim;
   g.fillRect(0, H - 12, W, 12);
+  g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, H - 17, W, 2); g.fillRect(0, 9, W, 2); // seams above the hem and under the waist
+  for (const x of [0, 256]) g.fillRect(x, 0, 2, H); // and inside the legs
+  g.fillStyle = trim;
   // A stripe down the outside of each leg.
   for (const x of [128, 256, 512]) { g.beginPath(); g.moveTo(x - 7, 0); g.lineTo(x + 7, 0); g.lineTo(x + 14, H); g.lineTo(x - 14, H); g.fill(); }
   drawCrest(g, club.id, 64, 176, 32, 66);
@@ -230,6 +289,8 @@ function shortsTexture(club, base, trim, number) {
   return colorTexture(c);
 }
 
+/** What the sleeves are made of: the shirt's colour, or the second one if the club has them so. */
+const arms = (club, isGK, shirt) => (!isGK && club.pattern === 'sleeves' ? club.trim : shirt);
 /** Both sleeves side by side: the cloth of the shirt, and the league's badge on the outside. */
 function sleeveTexture(club, base, trim, isGK) {
   const W = 512, H = 128, [c, g] = canvas(W, H);
@@ -252,19 +313,24 @@ function sleeveTexture(club, base, trim, isGK) {
 
 /** Socks: plain, or with one, two or three rings. */
 function sockTexture(base, trim, rings) {
-  const [c, g] = canvas(8, 128);
-  g.fillStyle = base; g.fillRect(0, 0, 8, 128);
+  const W = 64, [c, g] = canvas(W, 128);
+  g.fillStyle = base; g.fillRect(0, 0, W, 128);
   g.fillStyle = trim;
-  for (let i = 0; i < rings; i++) g.fillRect(0, 26 + i * 11, 8, 6);
+  for (let i = 0; i < rings; i++) g.fillRect(0, 26 + i * 11, W, 6);
+  g.fillStyle = 'rgba(0,0,0,0.1)'; for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1.6, 128); // ribs
+  g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 20, W, 2); // where the top is turned over
   return colorTexture(c);
 }
 
+const faces = new Map(); // the last ones painted: they take the longest of all, and the same people come back in the match and on their cards
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, k) => { const q = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 /** The face, painted onto the head in millimetres. Its shape is in the model, so there is hardly any shading here. */
 function faceTexture(skin, hair, eye, style, seed) {
-  const W = 1024, H = 512;
+  const W = 1024, H = 512, who = [skin, hair, eye, HAIR_STYLES.indexOf(style), seed].join(), known = faces.get(who);
+  if (known) { faces.delete(who); faces.set(who, known); return colorTexture(known); }
   const [c, g] = canvas(W, H);
+  faces.set(who, c); if (faces.size > 24) faces.delete(faces.keys().next().value); // whoever was last seen the longest ago
   const Y = (y) => ((HEAD_TOP - y / 1000) / (HEAD_TOP - HEAD_BOTTOM)) * H, tall = Y(0) - Y(1);
   const across = (z, y) => paintAcross(faceAngle(z / 1000, y / 1000)) * W;
   const shade = mix(skin, '#4a1408', 0.5), pale = mix(skin, '#ffe9d2', 0.35);
@@ -379,20 +445,20 @@ function labelTexture(text, colour, highlight, hurt) {
 function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
-  const cloth = { roughness: 0.96, normalMap: foldsTexture() };
-  const skin = mat(skinColor, 0.82);
-    const face = std({ map: faceTexture(skinColor, hairColor, eyes, style, seed), roughness: 0.84 });
+  const cloth = { roughness: 0.96, normalMap: foldsTexture() }, dirt = dirtOf(player), sew = (m, across, down) => sewn(m, dirt, across, down, seed);
+  const skin = softSkin(mat(skinColor, 0.82));
+  const face = softSkin(std({ map: faceTexture(skinColor, hairColor, eyes, style, seed), roughness: 0.84 }));
   // Every surface its own: matt hair, soft skin, dull cloth, knitted socks, polished boots, rubber gloves. Only the boots may shine.
   const hair = style.dreads ? mat(mix(hairColor, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
     : mat(mix(hairColor, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
-  const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
-  const plainShirt = mat(shirtColor, 0.96, { normalMap: foldsTexture() });
-  const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
+  const shirt = sew(std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth }), 4, 3);
+  const plainShirt = sew(mat(shirtColor, 0.96, { normalMap: foldsTexture() }), 2, 2);
+  const sleeve = sew(std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, arms(club, isGK, shirtColor), club.trim, isGK), side: THREE.DoubleSide, ...cloth }), 4, 1);
   const edge = (color) => mat(color, 0.8, { side: THREE.DoubleSide }), trim = edge(art ? art.collar : isGK ? '#191919' : club.trim), cuff = art ? edge(art.cuff) : trim;
-  const shorts = std({ map: art ? fileShorts(art, club) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
-  const plainShorts = mat(shortsColor, 0.96, cloth);
+  const shorts = sew(std({ map: art ? fileShorts(art, club) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth }), 4, 2);
+  const plainShorts = sew(mat(shortsColor, 0.96, cloth), 4, 2);
   const second = art ? socksColor : isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
-  const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 1 }), sockTrim = mat(second, 1);
+  const socks = sew(std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 1 }), 3, 2), sockTrim = mat(second, 1);
   const boots = std({ map: bootTexture(bootColor, isDark(bootColor) ? '#f4f4f4' : '#141414'), roughness: 0.38 });
   const dark = mat('#1b1b1b', 0.5);
   const glove = mat('#e9ff3b', 0.72);
@@ -424,9 +490,40 @@ function headless(geo) {
   bodies.set(geo, out);
   return out;
 }
+const joints = new WeakMap(); // shape: { which parts are one: the same shape in fewer pieces }
+/** The same shape, with neighbouring parts of the same material drawn as one: arm, hand and neck are all skin. */
+function joined(geo, mats) {
+  const groups = [];
+  for (const g of geo.groups) {
+    const last = groups[groups.length - 1];
+    if (last && mats[last.materialIndex] === mats[g.materialIndex] && last.start + last.count === g.start) last.count += g.count; else groups.push({ ...g });
+  }
+  if (groups.length === geo.groups.length) return geo;
+  if (!joints.has(geo)) joints.set(geo, {});
+  const known = joints.get(geo), key = groups.map((g) => g.materialIndex).join();
+  if (known[key]) return known[key];
+  const out = known[key] = new THREE.BufferGeometry();
+  for (const name in geo.attributes) out.setAttribute(name, geo.attributes[name]);
+  out.setIndex(geo.index); out.groups = groups;
+  return out;
+}
+const MUD = [0.105, 0.07, 0.036];
+/** Mud on somebody without pictures: in their colours, more of it lower down. k: 0 to 1. */
+function muddy(geo, k) {
+  const { position: p, color: c } = geo.attributes, clean = geo.userData.clean ||= c.array.slice(), n = c.itemSize;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), own = Math.abs(Math.sin(Math.floor(p.getX(i) * 9) * 12.9898 + Math.floor(y * 9) * 78.233 + Math.floor(p.getZ(i) * 9) * 37.719) * 43758.5453) % 1;
+    const a = y > 1.4 ? 0 : k * 0.65 * (0.25 + 0.75 * own) * (1 - y * 0.45);
+    for (let q = 0; q < 3; q++) c.array[i * n + q] = clean[i * n + q] * (1 - a) + MUD[q] * a;
+  }
+  c.needsUpdate = true;
+}
+let muddied = -1; // when that was last done: for one of them per frame
+
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 export const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // seen by the sun only
+UNSEEN.userData.shared = blockMaterial.userData.shared = true; // everybody's: stays when somebody goes
 export class PlayerView {
   /** blocks: 'blocks' for the boxy ultra low model, 'round' for the round low one. */
   constructor(player, club, scene, blocks = false) {
@@ -453,7 +550,8 @@ export class PlayerView {
     }
     this.root = root; this.body = body; this.bones = bones;
     root.updateMatrixWorld(true);
-    const skeleton = new THREE.Skeleton(Object.values(bones));
+    const skeleton = this.skeleton = new THREE.Skeleton(Object.values(bones));
+    this.own = []; // shapes made for this one alone
     const skinnedMesh = (geo, material, unseen = false) => {
       const m = new THREE.SkinnedMesh(geo, material);
       m.castShadow = unseen; m.receiveShadow = !blocks && !unseen;
@@ -465,18 +563,19 @@ export class PlayerView {
     if (blocks) {
       const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
-        shirt: shirtColor, sleeve: shirtColor, pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
+        shirt: shirtColor, sleeve: arms(club, isGK, shirtColor), pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: person.boots,
       }, blocks === 'round', prints, person.hair);
-      const print = (map) => new THREE.MeshLambertMaterial({ map, vertexColors: true });
+      const print = (map) => lowShade(new THREE.MeshLambertMaterial({ map, vertexColors: true }));
       const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
       if (blocks === 'round') this.far = [simpler(geo.upper, 0.045), simpler(geo.lower, 0.045)];
+      this.own.push(geo.upper, geo.lower, ...(this.far || []));
       this.lower = skinnedMesh(geo.lower, cloth);
       this.upper = skinnedMesh(geo.upper, cloth);
       this.hair = new THREE.Group();
     } else {
       const slots = kit(look);
-      this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
+      this.lower = skinnedMesh(lowerBody(), LOWER_SLOTS.map((n) => slots[n]));
       const head = person.face;
       this.upper = skinnedMesh(upperWith(head, !!style.bald), UPPER_SLOTS.map((n) => slots[n]));
       this.far = [farUpper(head, !!style.bald), farLower(), style.far];
@@ -485,6 +584,10 @@ export class PlayerView {
     }
     // Shadows come from one simple shape: it also has a head when you look out of it.
     skinnedMesh(blocks ? blockCaster(blocks === 'round') : casterGeo(), UNSEEN, true);
+    if (!blocks) {
+      const fewer = ([upper, lower, hair]) => [joined(upper, this.upper.material), joined(lower, this.lower.material), hair];
+      this.far = fewer(this.far); [this.upper.geometry, this.lower.geometry] = fewer([this.upper.geometry, this.lower.geometry]);
+    }
     this.full = [this.upper.geometry, this.lower.geometry, this.hair.geometry];
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
@@ -494,10 +597,12 @@ export class PlayerView {
     // Tall faces, some more than others.
     if (blocks) bones.head.scale.y = 1.12; else bones.head.scale.set(1, 1.04 + (seed * 6.7 % 1) * 0.07, 1.02 + (seed * 7.9 % 1) * 0.07);
     this.animator = new Animator(player);
+    this.dirt = blocks ? dirtOf(player) : null; this.stained = 0;
     this.last = null;
 
     this.colour = mainColour(club);
-    this.labelMat = new THREE.SpriteMaterial({ depthTest: false, transparent: true });
+    this.says = { pics: [] }; // what is on the label
+    this.labelMat = new THREE.SpriteMaterial({ depthTest: false, transparent: true, fog: false });
     this.label = new THREE.Sprite(this.labelMat);
     this.label.position.y = 2.25;
     this.label.renderOrder = 5;
@@ -506,11 +611,29 @@ export class PlayerView {
     scene.add(root);
   }
 
+  /**
+   * Out of the scene, and everything made for this one alone is given back. All
+   * but the materials, which you get: dispose of them once the next people are
+   * drawn, or the shader programs go too and have to be compiled again.
+   */
+  drop() {
+    const mats = new Set();
+    this.root.removeFromParent();
+    this.root.traverse((o) => { for (const m of [o.material].flat()) if (m && !m.userData.shared) mats.add(m); });
+    for (const m of mats) if (m.map && !m.map.userData.shared) m.map.dispose();
+    for (const g of this.own) { bodies.get(g)?.dispose(); g.dispose(); }
+    for (const t of this.says.pics) t?.dispose();
+    this.skeleton.dispose();
+    return [...mats];
+  }
+
   /** on: this is whose eyes we look through, so no head in the way; look down and there is the rest of you. `hidden`: nothing above the legs at all. */
   setFirstPerson(on, hidden = false) {
     this.eyes = on; this.hair.visible = !on; this.upper.visible = !(on && hidden);
     this.show(this.small && !on);
   }
+  /** You may be them soon: have the body without a head ready, as it takes a moment to make. */
+  prepare() { headless(this.full[0]); }
   /** In full, or (`small`) the simple version for far away. */
   show(small) {
     this.small = small;
@@ -520,13 +643,19 @@ export class PlayerView {
     if (hair) this.hair.geometry = hair;
   }
 
+  /** After update: who the pass would go to stands out. Both pictures of a label stay, as this changes all the time while you aim. */
   setHighlight(on) {
-    const hurt = this.p.hurt === 'injury', text = `${this.p.number}/${positionName(this.p, ARENA === 'cage')}`, now = `${text}${on}${hurt}`;
-    if (now === this.labelled) return;
-    this.labelled = now; this.lit = on; // who the pass would go to stands out
-    this.labelMat.map?.dispose();
-    this.labelMat.map = labelTexture(text, this.colour, on, hurt);
-    this.labelMat.needsUpdate = true;
+    if (!this.label.visible) return;
+    const { number } = this.p, hurt = this.p.hurt === 'injury', place = positionName(this.p, ARENA === 'cage'), is = this.says;
+    if (is.number !== number || is.place !== place || is.hurt !== hurt) {
+      for (const t of is.pics) t?.dispose();
+      this.says = { number, place, hurt, pics: [null, null] };
+    }
+    this.lit = on;
+    const pic = this.says.pics[on ? 1 : 0] ||= labelTexture(`${number}/${place}`, this.colour, on, hurt), { map } = this.labelMat;
+    if (map === pic) return;
+    this.labelMat.map = pic;
+    if (!map) this.labelMat.needsUpdate = true; // the first one: it was drawn without a picture until now
   }
 
   /** charge: 0..1 while this player winds up a kick. */
@@ -539,6 +668,8 @@ export class PlayerView {
       if (small !== !!this.small) this.show(small);
     }
     r.rotation.y = -p.yaw;
+    const dirty = this.dirt ? Math.ceil(this.dirt.value * 4 - 0.01) : 0;
+    if (dirty !== this.stained && muddied !== time) { muddied = time; this.stained = dirty; for (const g of this.own) muddy(g, dirty / 4); }
     const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, time - this.last));
     this.last = time;
     this.animator.eyes = this.eyes;

@@ -12,7 +12,8 @@ const random = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) 
 export const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 
 // What the other side sends is only ever data, and never markup.
-const parse = (text) => JSON.parse(text, (k, v) => (k === '__proto__' ? undefined : typeof v === 'string' ? v.replace(/[<>"&`]/g, '').slice(0, 200) : v));
+const LONG = 2e5; // characters: more than anything a match has to say
+const parse = (text) => JSON.parse(text.length > LONG ? '' : text, (k, v) => (k === '__proto__' ? undefined : typeof v === 'string' ? v.replace(/[<>"&`]/g, '').slice(0, 200) : v));
 
 /**
  * on: { code(code), open(), message(object), fast(ArrayBuffer | object), file(ArrayBuffer | object), close(why) }.
@@ -90,7 +91,7 @@ export class Link {
       for (const m of early.splice(0)) this.on.message(m);
     };
     this.sure.onclose = () => { if (this.up && pc === this.pc) this.fail('left'); };
-    this.sure.onmessage = ({ data }) => { let m; try { m = parse(data); } catch { return; } if (!m || typeof m !== 'object' || pc !== this.pc) return; if (this.up) this.on.message(m); else early.push(m); };
+    this.sure.onmessage = ({ data }) => { let m; try { m = parse(data); } catch { return; } if (!m || typeof m !== 'object' || pc !== this.pc) return; if (this.up) this.on.message(m); else if (early.length < 50) early.push(m); };
     this.quick.onmessage = ({ data }) => { if (typeof data !== 'string') { this.on.fast(data); return; } let m; try { m = parse(data); } catch { return; } this.on.fast(m); };
     return pc;
   }

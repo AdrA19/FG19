@@ -86,6 +86,8 @@ export function initTouch(input, { pause, tactics, newBall, replay, view: turn, 
   }
   const flick = $('t-flick');
   flick.addEventListener('pointerdown', (e) => { e.preventDefault(); flick.setPointerCapture(e.pointerId); input.virtual('Space', true); buzz(8); });
+  const skill = $('t-skill');
+  skill.addEventListener('pointerdown', (e) => { e.preventDefault(); input.virtual('KeyF', true); input.virtual('KeyF', false); buzz(8); }); // let go at once: the button may be gone before your finger is
   for (const b of $('t-curve').children) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const c = Number(b.dataset.curl); input.curl = input.curl === c ? 0 : c; buzz(8); });
   for (const t of ['pointerup', 'pointercancel']) flick.addEventListener(t, () => input.virtual('Space', false));
   // A click only comes from the first finger on the screen, and the left thumb is nearly always there.

@@ -1,4 +1,5 @@
 import { makeRng } from './vec.js';
+import { peopleOf } from './squads.js';
 
 // Made-up clubs, in three leagues. One line each:
 //   name, short, pattern, shirt, shorts, socks, keeper, trim, rating,
@@ -18,77 +19,77 @@ const LEAGUE_CLUBS = [
     ['Saltmere', 'SLT', 'hoops', '#f59ac0', '#2a2f5b', '#f59ac0', '#d7f25c', '#2a2f5b', 74, '5-3-2', 'direct', 0, 'The Salt Pans', 1, 'main', false, 'wide'],
   ]],
   ['Premier Division', 'british', [
-    ['Highbury Reds', 'HGR', 'plain', '#d8141f', '#ffffff', '#d8141f', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
-    ['Aston Vale', 'ASV', 'plain', '#741b3a', '#ffffff', '#9fd0f0', '#2dd36f', '#9fd0f0', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
-    ['Bourne Bay', 'BNB', 'stripes', '#c81e2b', '#17181b', '#17181b', '#7fd0ff', '#17181b', 81, '4-2-3-1', 'direct', 2, 'Pinecliff Park', 1, 'all', false, 'wide'],
-    ['Brentwick', 'BWK', 'stripes', '#dd2030', '#17181b', '#dd2030', '#f5c518', '#ffffff', 79, '5-3-2', 'direct', 1, 'Honeycomb Park', 1, 'all', true, 'stripes'],
-    ['Brightsea Albion', 'BSA', 'stripes', '#1c5fc4', '#1c5fc4', '#ffffff', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 2, 'The Pier Stadium', 2, 'sides', true, 'checks'],
-    ['Burnmoor', 'BUR', 'plain', '#6d1f3f', '#ffffff', '#6d1f3f', '#f5c518', '#8ec5ea', 74, '4-4-2', 'direct', 0, 'Chimney Moor', 1, 'sides', false, 'stripes'],
-    ['Chelsworth', 'CWH', 'plain', '#1540b8', '#1540b8', '#ffffff', '#ff7a1a', '#ffffff', 86, '4-2-3-1', 'possession', 2, 'Bridge Wharf', 2, 'all', false, 'checks'],
-    ['Crystal Park', 'CRK', 'stripes', '#1b48a0', '#1b48a0', '#1b48a0', '#f5c518', '#c9182c', 82, '3-5-2', 'counter', 1, 'Glasshouse Road', 2, 'sides', false, 'wide'],
-    ['Evertown', 'EVT', 'plain', '#1a3fa0', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 80, '4-2-3-1', 'direct', 1, 'Dockside Arena', 3, 'all', true, 'stripes'],
-    ['Fulbrook', 'FBK', 'plain', '#f4f4f4', '#17181b', '#f4f4f4', '#2dd36f', '#17181b', 80, '4-3-3', 'balanced', 1, 'Brook Cottage', 1, 'all', false, 'checks'],
-    ['Leedham United', 'LDM', 'plain', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff5fa2', '#1d428a', 78, '4-3-3', 'direct', 2, 'Elm Road', 2, 'sides', false, 'wide'],
-    ['Merseypool', 'MSP', 'plain', '#c4101f', '#c4101f', '#c4101f', '#f5c518', '#f4e3b2', 89, '4-3-3', 'balanced', 2, 'Anvil Road', 3, 'all', false, 'stripes'],
-    ['Manford City', 'MFC', 'plain', '#74b6e4', '#ffffff', '#74b6e4', '#ff7a1a', '#ffffff', 90, '4-3-3', 'possession', 2, 'Skyline Stadium', 3, 'all', true, 'rings'],
-    ['Manford United', 'MFU', 'plain', '#d21a26', '#ffffff', '#17181b', '#2dd36f', '#17181b', 84, '4-2-3-1', 'counter', 1, 'The Old Mill', 3, 'all', false, 'checks'],
-    ['Castleton United', 'CSU', 'stripes', '#1b1c20', '#1b1c20', '#1b1c20', '#2dd36f', '#ffffff', 84, '4-3-3', 'counter', 2, 'Kingsmount', 3, 'sides', true, 'wide'],
-    ['Nottingwood', 'NTW', 'plain', '#cf1f2c', '#ffffff', '#cf1f2c', '#7fd0ff', '#ffffff', 81, '4-2-3-1', 'counter', 0, 'Archers Bank', 2, 'sides', false, 'stripes'],
-    ['Sunderfield', 'SDF', 'stripes', '#d9202e', '#17181b', '#17181b', '#f5c518', '#ffffff', 78, '4-4-2', 'direct', 1, 'The Lantern', 2, 'all', true, 'checks'],
-    ['Tottenhall', 'TTH', 'plain', '#f5f6f8', '#152348', '#f5f6f8', '#2dd36f', '#152348', 83, '4-3-3', 'direct', 2, 'High Lane Stadium', 3, 'all', true, 'wide'],
-    ['West Hamlet', 'WHL', 'half', '#7a2140', '#ffffff', '#7a2140', '#2dd36f', '#86bfe6', 79, '4-3-3', 'counter', 0, 'Foundry Stadium', 3, 'all', true, 'stripes'],
-    ['Wolverton', 'WVT', 'plain', '#f4a51c', '#17181b', '#f4a51c', '#9b5cff', '#17181b', 77, '3-5-2', 'counter', 1, 'Packhouse Ground', 2, 'sides', false, 'checks'],
+    ['Arsenel', 'ARS', 'sleeves', '#dc1420', '#ffffff', '#d8141f', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
+    ['Aston Vila', 'AVL', 'sleeves', '#6f1138', '#ffffff', '#95bfe5', '#2dd36f', '#95bfe5', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
+    ['Bournmouth', 'BOU', 'stripes', '#cf1522', '#17181b', '#17181b', '#7fd0ff', '#17181b', 81, '4-2-3-1', 'direct', 2, 'Pinecliff Park', 1, 'all', false, 'wide'],
+    ['Brentfort', 'BRE', 'stripes', '#dd2030', '#17181b', '#dd2030', '#f5c518', '#ffffff', 79, '5-3-2', 'direct', 1, 'Honeycomb Park', 1, 'all', true, 'stripes'],
+    ['Brightan', 'BHA', 'stripes', '#0a57b8', '#0a57b8', '#ffffff', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 2, 'The Pier Stadium', 2, 'sides', true, 'checks'],
+    ['Burnly', 'BUR', 'sleeves', '#6c1d45', '#ffffff', '#6d1f3f', '#f5c518', '#99d6ea', 74, '4-4-2', 'direct', 0, 'Chimney Moor', 1, 'sides', false, 'stripes'],
+    ['Chelsy', 'CHE', 'plain', '#0f46a3', '#0f46a3', '#ffffff', '#ff7a1a', '#ffffff', 86, '4-2-3-1', 'possession', 2, 'Bridge Wharf', 2, 'all', false, 'checks'],
+    ['Crystal Palase', 'CRY', 'stripes', '#1b48a0', '#1b48a0', '#1b48a0', '#f5c518', '#c9182c', 82, '3-5-2', 'counter', 1, 'Glasshouse Road', 2, 'sides', false, 'wide'],
+    ['Evarton', 'EVE', 'plain', '#10409c', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 80, '4-2-3-1', 'direct', 1, 'Dockside Arena', 3, 'all', true, 'stripes'],
+    ['Fullham', 'FUL', 'plain', '#f4f4f4', '#17181b', '#f4f4f4', '#2dd36f', '#17181b', 80, '4-3-3', 'balanced', 1, 'Brook Cottage', 1, 'all', false, 'checks'],
+    ['Leads United', 'LEE', 'plain', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff5fa2', '#1d428a', 78, '4-3-3', 'direct', 2, 'Elm Road', 2, 'sides', false, 'wide'],
+    ['Liverpol', 'LIV', 'plain', '#c8102e', '#c8102e', '#c8102e', '#f5c518', '#f4e3b2', 89, '4-3-3', 'balanced', 2, 'Anvil Road', 3, 'all', false, 'stripes'],
+    ['Manchestar City', 'MCI', 'plain', '#6fb1df', '#ffffff', '#6fb1df', '#ff7a1a', '#ffffff', 90, '4-3-3', 'possession', 2, 'Skyline Stadium', 3, 'all', true, 'rings'],
+    ['Manchestar United', 'MUN', 'plain', '#d3181f', '#ffffff', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'counter', 1, 'The Old Mill', 3, 'all', false, 'checks'],
+    ['Newcastel United', 'NEW', 'stripes', '#1b1c20', '#1b1c20', '#1b1c20', '#2dd36f', '#ffffff', 84, '4-3-3', 'counter', 2, 'Kingsmount', 3, 'sides', true, 'wide'],
+    ['Notingham Forrest', 'NFO', 'plain', '#dd1a26', '#ffffff', '#dd1a26', '#7fd0ff', '#ffffff', 81, '4-2-3-1', 'counter', 0, 'Archers Bank', 2, 'sides', false, 'stripes'],
+    ['Sunderlend', 'SUN', 'stripes', '#d9202e', '#17181b', '#17181b', '#f5c518', '#ffffff', 78, '4-4-2', 'direct', 1, 'The Lantern', 2, 'all', true, 'checks'],
+    ['Tottenhem', 'TOT', 'plain', '#f5f6f8', '#152348', '#f5f6f8', '#2dd36f', '#152348', 83, '4-3-3', 'direct', 2, 'High Lane Stadium', 3, 'all', true, 'wide'],
+    ['West Hamm', 'WHU', 'sleeves', '#7a263a', '#ffffff', '#7a263a', '#2dd36f', '#8ecae6', 79, '4-3-3', 'counter', 0, 'Foundry Stadium', 3, 'all', true, 'stripes'],
+    ['Wolvs', 'WOL', 'plain', '#fdb515', '#17181b', '#fdb515', '#9b5cff', '#17181b', 77, '3-5-2', 'counter', 1, 'Packhouse Ground', 2, 'sides', false, 'checks'],
   ]],
   ['Liga Primera', 'spanish', [
-    ['Real Madria', 'RMD', 'plain', '#fafafa', '#fafafa', '#fafafa', '#2dd36f', '#c9a227', 91, '4-3-3', 'counter', 1, 'Estadio Castellar', 3, 'all', true, 'checks'],
-    ['Barcino', 'BCN', 'stripes', '#1c3f94', '#1c3f94', '#1c3f94', '#2dd36f', '#a4163c', 91, '4-3-3', 'possession', 2, 'Camp Gran', 3, 'main', true, 'rings'],
-    ['Atlético Madria', 'ATM', 'stripes', '#cf2030', '#22409a', '#cf2030', '#f5c518', '#ffffff', 87, '4-4-2', 'counter', 0, 'Estadio Metropol', 3, 'all', true, 'stripes'],
-    ['Bilbara', 'BLB', 'stripes', '#d3202b', '#17181b', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'direct', 2, 'San Telmo', 2, 'all', true, 'checks'],
-    ['Villa Regal', 'VRG', 'plain', '#ffe01f', '#ffe01f', '#ffe01f', '#9b5cff', '#1d428a', 84, '4-4-2', 'counter', 1, 'La Loza', 2, 'all', false, 'wide'],
-    ['Real Baetia', 'RBT', 'stripes', '#0f8a4a', '#ffffff', '#0f8a4a', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 1, 'Estadio Palmera', 3, 'main', false, 'stripes'],
-    ['Celtiga', 'CTG', 'plain', '#8cc5ec', '#ffffff', '#8cc5ec', '#ff7a1a', '#ffffff', 80, '3-5-2', 'possession', 1, 'Campo da Ría', 1, 'all', false, 'checks'],
-    ['Rayo Valleda', 'RVL', 'sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#2dd36f', '#d8202c', 79, '4-2-3-1', 'direct', 2, 'Campo Valleda', 1, 'sides', false, 'wide'],
-    ['Pampalona', 'PPL', 'plain', '#c8172a', '#14264f', '#14264f', '#7fd0ff', '#14264f', 79, '3-5-2', 'direct', 1, 'El Encierro', 2, 'all', true, 'stripes'],
-    ['Mallora', 'MLR', 'plain', '#d6202c', '#17181b', '#17181b', '#2dd36f', '#f5c518', 78, '4-4-2', 'counter', 0, 'Son Mar', 2, 'main', false, 'checks'],
-    ['Real Soledad', 'RSL', 'stripes', '#1f55b5', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 81, '4-3-3', 'possession', 2, 'Estadio Concha', 2, 'all', true, 'wide'],
-    ['Valentia', 'VLT', 'plain', '#f8f8f8', '#17181b', '#f8f8f8', '#ff7a1a', '#ff8a1a', 79, '4-4-2', 'balanced', 1, 'La Mestra', 3, 'sides', false, 'stripes'],
-    ['Getalba', 'GTB', 'plain', '#1b46b0', '#1b46b0', '#1b46b0', '#ff5fa2', '#ffffff', 77, '5-3-2', 'direct', 0, 'Coliseo Alba', 1, 'main', true, 'wide'],
-    ['Espanola', 'EPN', 'stripes', '#2170c9', '#2170c9', '#ffffff', '#2dd36f', '#ffffff', 78, '4-4-2', 'direct', 1, 'Estadio Cornisa', 2, 'all', true, 'checks'],
-    ['Alavar', 'AVR', 'stripes', '#1a4db3', '#17181b', '#1a4db3', '#f5c518', '#ffffff', 77, '4-2-3-1', 'direct', 1, 'Mendizar', 1, 'all', false, 'stripes'],
-    ['Gironda', 'GRD', 'stripes', '#dc2430', '#ffffff', '#dc2430', '#7fd0ff', '#ffffff', 78, '4-3-3', 'possession', 1, 'Monteverde', 1, 'main', false, 'checks'],
-    ['Sevella', 'SVL', 'plain', '#f9f9f9', '#f9f9f9', '#17181b', '#ff7a1a', '#d01f2e', 79, '4-3-3', 'balanced', 1, 'Estadio Nervia', 2, 'main', true, 'stripes'],
-    ['Levanta', 'LVN', 'stripes', '#17489e', '#17489e', '#17489e', '#2dd36f', '#b01838', 75, '5-3-2', 'counter', 0, 'Camp del Mar', 2, 'sides', false, 'wide'],
-    ['Elchea', 'ECA', 'hoops', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
-    ['Real Ovieda', 'ROV', 'plain', '#1d4fc0', '#ffffff', '#1d4fc0', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
+    ['Real Madrit', 'RMA', 'plain', '#fafafa', '#fafafa', '#fafafa', '#2dd36f', '#c9a227', 91, '4-3-3', 'counter', 1, 'Estadio Castellar', 3, 'all', true, 'checks'],
+    ['Barselona', 'BAR', 'stripes', '#0b4a94', '#0b2f6e', '#0b2f6e', '#2dd36f', '#a50044', 91, '4-3-3', 'possession', 2, 'Camp Gran', 3, 'main', true, 'rings'],
+    ['Atletico Madrit', 'ATM', 'stripes', '#cf2030', '#22409a', '#cf2030', '#f5c518', '#ffffff', 87, '4-4-2', 'counter', 0, 'Estadio Metropol', 3, 'all', true, 'stripes'],
+    ['Atletik Bilbau', 'ATH', 'stripes', '#d3202b', '#17181b', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'direct', 2, 'San Telmo', 2, 'all', true, 'checks'],
+    ['Vilareal', 'VIL', 'plain', '#ffe11c', '#ffe01f', '#ffe01f', '#9b5cff', '#1d428a', 84, '4-4-2', 'counter', 1, 'La Loza', 2, 'all', false, 'wide'],
+    ['Real Betiz', 'BET', 'stripes', '#0f8a4a', '#ffffff', '#0f8a4a', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 1, 'Estadio Palmera', 3, 'main', false, 'stripes'],
+    ['Selta Vigo', 'CEL', 'plain', '#8cc5ec', '#ffffff', '#8cc5ec', '#ff7a1a', '#ffffff', 80, '3-5-2', 'possession', 1, 'Campo da Ría', 1, 'all', false, 'checks'],
+    ['Rayo Vayecano', 'RAY', 'sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#2dd36f', '#d8202c', 79, '4-2-3-1', 'direct', 2, 'Campo Valleda', 1, 'sides', false, 'wide'],
+    ['Osasunna', 'OSA', 'plain', '#c8172a', '#14264f', '#14264f', '#7fd0ff', '#14264f', 79, '3-5-2', 'direct', 1, 'El Encierro', 2, 'all', true, 'stripes'],
+    ['Mayorca', 'MLL', 'plain', '#d6202c', '#17181b', '#17181b', '#2dd36f', '#f5c518', 78, '4-4-2', 'counter', 0, 'Son Mar', 2, 'main', false, 'checks'],
+    ['Real Sosiedad', 'RSO', 'stripes', '#1f55b5', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 81, '4-3-3', 'possession', 2, 'Estadio Concha', 2, 'all', true, 'wide'],
+    ['Valensia', 'VAL', 'plain', '#f8f8f8', '#17181b', '#f8f8f8', '#ff7a1a', '#ff8a1a', 79, '4-4-2', 'balanced', 1, 'La Mestra', 3, 'sides', false, 'stripes'],
+    ['Getaffe', 'GET', 'plain', '#1b46b0', '#1b46b0', '#1b46b0', '#ff5fa2', '#ffffff', 77, '5-3-2', 'direct', 0, 'Coliseo Alba', 1, 'main', true, 'wide'],
+    ['Espanyul', 'ESP', 'stripes', '#2170c9', '#2170c9', '#ffffff', '#2dd36f', '#ffffff', 78, '4-4-2', 'direct', 1, 'Estadio Cornisa', 2, 'all', true, 'checks'],
+    ['Alavez', 'ALA', 'stripes', '#1a4db3', '#1a4db3', '#1a4db3', '#f5c518', '#ffffff', 77, '4-2-3-1', 'direct', 1, 'Mendizar', 1, 'all', false, 'stripes'],
+    ['Jirona', 'GIR', 'stripes', '#dc2430', '#ffffff', '#dc2430', '#7fd0ff', '#ffffff', 78, '4-3-3', 'possession', 1, 'Monteverde', 1, 'main', false, 'checks'],
+    ['Sevila', 'SEV', 'plain', '#f9f9f9', '#f9f9f9', '#17181b', '#ff7a1a', '#d01f2e', 79, '4-3-3', 'balanced', 1, 'Estadio Nervia', 2, 'main', true, 'stripes'],
+    ['Levantay', 'LEV', 'stripes', '#17489e', '#17489e', '#17489e', '#2dd36f', '#b01838', 75, '5-3-2', 'counter', 0, 'Camp del Mar', 2, 'sides', false, 'wide'],
+    ['Elchay', 'ELC', 'hoops', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
+    ['Real Ovyedo', 'OVI', 'plain', '#1d4fc0', '#ffffff', '#1d4fc0', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
   ]],
   // Only in careers: you meet them when you go down, or in the cup.
   ['Second Division', 'british', [
-    ['Derwent Town', 'DWT', 'plain', '#f5f5f5', '#17181b', '#f5f5f5', '#2dd36f', '#17181b', 72, '4-2-3-1', 'possession', 1, 'Ram Lane', 2, 'all', true, 'stripes'],
-    ['Norwick', 'NWK', 'plain', '#ffe11a', '#0a7a3c', '#ffe11a', '#9b5cff', '#0a7a3c', 71, '4-3-3', 'possession', 2, 'Canary Road', 1, 'all', false, 'checks'],
-    ['Middlesham', 'MDH', 'plain', '#d3202c', '#d3202c', '#d3202c', '#7fd0ff', '#ffffff', 71, '4-2-3-1', 'balanced', 2, 'Riverbend Stadium', 2, 'all', true, 'wide'],
-    ['Sheffton Blades', 'SHB', 'stripes', '#e0222e', '#17181b', '#17181b', '#2dd36f', '#ffffff', 72, '3-5-2', 'direct', 1, 'Bramley Lane', 2, 'sides', false, 'stripes'],
-    ['Cardale', 'CDL', 'plain', '#1b4fb0', '#ffffff', '#1b4fb0', '#f5c518', '#ffffff', 67, '4-4-2', 'direct', 0, 'The Bluebell', 2, 'all', true, 'checks'],
-    ['Swanmere', 'SWM', 'plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#ff7a1a', '#17181b', 68, '4-3-3', 'possession', 1, 'Lakeside Park', 1, 'all', true, 'wide'],
-    ['Stokeford', 'SKF', 'stripes', '#d8232f', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 68, '4-4-2', 'direct', 1, 'The Pottery', 2, 'sides', true, 'stripes'],
-    ['Hullborough', 'HBR', 'stripes', '#f2991c', '#17181b', '#f2991c', '#7fd0ff', '#17181b', 66, '4-2-3-1', 'counter', 0, 'Harbour Oval', 1, 'all', true, 'checks'],
-    ['Coventham', 'CVM', 'plain', '#79bfe8', '#79bfe8', '#79bfe8', '#ff7a1a', '#ffffff', 70, '4-2-3-1', 'balanced', 2, 'Three Spires Park', 2, 'all', true, 'stripes'],
-    ['Blackbourne', 'BKB', 'half', '#1f57b8', '#ffffff', '#1f57b8', '#f5c518', '#ffffff', 66, '4-3-3', 'counter', 1, 'Mill End', 2, 'sides', false, 'wide'],
-    ['Prestfield', 'PSF', 'plain', '#f4f4f4', '#14264f', '#14264f', '#2dd36f', '#14264f', 65, '5-3-2', 'direct', 0, 'Deepmoor', 1, 'all', false, 'checks'],
-    ['Watley', 'WTL', 'sash', '#ffd11a', '#17181b', '#d8202c', '#9b5cff', '#d8202c', 64, '4-4-2', 'counter', 1, 'Rookery Road', 1, 'main', false, 'stripes'],
+    ['Darby County', 'DER', 'plain', '#f5f5f5', '#17181b', '#f5f5f5', '#2dd36f', '#17181b', 72, '4-2-3-1', 'possession', 1, 'Ram Lane', 2, 'all', true, 'stripes'],
+    ['Norwitch City', 'NOR', 'plain', '#ffe11a', '#0a7a3c', '#ffe11a', '#9b5cff', '#0a7a3c', 71, '4-3-3', 'possession', 2, 'Canary Road', 1, 'all', false, 'checks'],
+    ['Middlesbro', 'MID', 'plain', '#d3202c', '#d3202c', '#d3202c', '#7fd0ff', '#ffffff', 71, '4-2-3-1', 'balanced', 2, 'Riverbend Stadium', 2, 'all', true, 'wide'],
+    ['Shefield United', 'SHU', 'stripes', '#e0222e', '#17181b', '#17181b', '#2dd36f', '#ffffff', 72, '3-5-2', 'direct', 1, 'Bramley Lane', 2, 'sides', false, 'stripes'],
+    ['Cardif City', 'CAR', 'plain', '#1b4fb0', '#ffffff', '#1b4fb0', '#f5c518', '#ffffff', 67, '4-4-2', 'direct', 0, 'The Bluebell', 2, 'all', true, 'checks'],
+    ['Swansey City', 'SWA', 'plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#ff7a1a', '#17181b', 68, '4-3-3', 'possession', 1, 'Lakeside Park', 1, 'all', true, 'wide'],
+    ['Stoke Citty', 'STK', 'stripes', '#d8232f', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 68, '4-4-2', 'direct', 1, 'The Pottery', 2, 'sides', true, 'stripes'],
+    ['Hul City', 'HUL', 'stripes', '#f2991c', '#17181b', '#f2991c', '#7fd0ff', '#17181b', 66, '4-2-3-1', 'counter', 0, 'Harbour Oval', 1, 'all', true, 'checks'],
+    ['Coventri City', 'COV', 'plain', '#79bfe8', '#79bfe8', '#79bfe8', '#ff7a1a', '#ffffff', 70, '4-2-3-1', 'balanced', 2, 'Three Spires Park', 2, 'all', true, 'stripes'],
+    ['Blackbern Rovers', 'BLB', 'half', '#1f57b8', '#ffffff', '#1f57b8', '#f5c518', '#ffffff', 66, '4-3-3', 'counter', 1, 'Mill End', 2, 'sides', false, 'wide'],
+    ['Prestun', 'PNE', 'plain', '#f4f4f4', '#14264f', '#14264f', '#2dd36f', '#14264f', 65, '5-3-2', 'direct', 0, 'Deepmoor', 1, 'all', false, 'checks'],
+    ['Watferd', 'WAT', 'sash', '#ffd11a', '#17181b', '#d8202c', '#9b5cff', '#d8202c', 64, '4-4-2', 'counter', 1, 'Rookery Road', 1, 'main', false, 'stripes'],
   ]],
   ['Liga Segunda', 'spanish', [
-    ['Zaragora', 'ZRG', 'plain', '#f6f6f6', '#1c4ea8', '#f6f6f6', '#2dd36f', '#1c4ea8', 71, '4-2-3-1', 'possession', 1, 'La Ribera', 2, 'main', false, 'stripes'],
-    ['Real Gijora', 'RGJ', 'stripes', '#d6202c', '#1d3f94', '#d6202c', '#7fd0ff', '#ffffff', 70, '4-4-2', 'direct', 1, 'El Molinar', 2, 'sides', false, 'checks'],
-    ['Málacor', 'MLC', 'stripes', '#6db3e6', '#17489e', '#17489e', '#ff7a1a', '#ffffff', 72, '4-3-3', 'balanced', 2, 'La Rosal', 2, 'all', true, 'wide'],
-    ['Las Palmeras', 'LPM', 'plain', '#ffdf1b', '#1b46b0', '#1b46b0', '#2dd36f', '#1b46b0', 71, '4-3-3', 'possession', 2, 'Estadio Canaria', 2, 'main', true, 'stripes'],
-    ['Tenerisa', 'TNS', 'plain', '#f7f7f7', '#1a50b0', '#f7f7f7', '#f5c518', '#1a50b0', 66, '4-4-2', 'counter', 0, 'Campo del Teide', 1, 'main', false, 'checks'],
-    ['Cádera', 'CDR', 'plain', '#ffe01c', '#1f55b5', '#ffe01c', '#ff5fa2', '#1f55b5', 68, '4-2-3-1', 'counter', 0, 'La Bahía', 1, 'sides', true, 'wide'],
-    ['Granara', 'GNR', 'hoops', '#c41e30', '#c41e30', '#c41e30', '#f5c518', '#ffffff', 70, '4-3-3', 'direct', 1, 'Los Jardines', 1, 'main', true, 'stripes'],
-    ['Eibarra', 'EIB', 'stripes', '#1b4aa8', '#1b4aa8', '#1b4aa8', '#ff7a1a', '#a5173a', 68, '4-2-3-1', 'direct', 2, 'Campo Ipura', 1, 'all', false, 'checks'],
-    ['Huescal', 'HSC', 'stripes', '#16489c', '#a5173a', '#16489c', '#2dd36f', '#a5173a', 65, '5-3-2', 'direct', 1, 'El Alcor', 1, 'sides', false, 'wide'],
-    ['Almería Norte', 'ALN', 'stripes', '#d8202c', '#ffffff', '#ffffff', '#7fd0ff', '#ffffff', 70, '4-4-2', 'possession', 1, 'Campo del Sol', 1, 'main', true, 'stripes'],
-    ['Valladora', 'VLD', 'stripes', '#6a2f92', '#f4f4f4', '#6a2f92', '#f5c518', '#ffffff', 69, '4-4-2', 'balanced', 1, 'Estadio Pisuera', 2, 'main', true, 'checks'],
-    ['Córdela', 'CDB', 'stripes', '#0d8a47', '#ffffff', '#0d8a47', '#ff7a1a', '#ffffff', 64, '3-5-2', 'counter', 0, 'El Arcán', 1, 'main', false, 'wide'],
+    ['Real Zaragosa', 'ZAR', 'plain', '#f6f6f6', '#1c4ea8', '#f6f6f6', '#2dd36f', '#1c4ea8', 71, '4-2-3-1', 'possession', 1, 'La Ribera', 2, 'main', false, 'stripes'],
+    ['Sporting Jijon', 'SPG', 'stripes', '#d6202c', '#1d3f94', '#d6202c', '#7fd0ff', '#ffffff', 70, '4-4-2', 'direct', 1, 'El Molinar', 2, 'sides', false, 'checks'],
+    ['Málagga', 'MAL', 'stripes', '#6db3e6', '#17489e', '#17489e', '#ff7a1a', '#ffffff', 72, '4-3-3', 'balanced', 2, 'La Rosal', 2, 'all', true, 'wide'],
+    ['Las Palmaz', 'LPA', 'plain', '#ffdf1b', '#1b46b0', '#1b46b0', '#2dd36f', '#1b46b0', 71, '4-3-3', 'possession', 2, 'Estadio Canaria', 2, 'main', true, 'stripes'],
+    ['Tenerif', 'TEN', 'plain', '#f7f7f7', '#1a50b0', '#f7f7f7', '#f5c518', '#1a50b0', 66, '4-4-2', 'counter', 0, 'Campo del Teide', 1, 'main', false, 'checks'],
+    ['Cádis', 'CAD', 'plain', '#ffe01c', '#1f55b5', '#ffe01c', '#ff5fa2', '#1f55b5', 68, '4-2-3-1', 'counter', 0, 'La Bahía', 1, 'sides', true, 'wide'],
+    ['Granadda', 'GRA', 'hoops', '#c41e30', '#c41e30', '#c41e30', '#f5c518', '#ffffff', 70, '4-3-3', 'direct', 1, 'Los Jardines', 1, 'main', true, 'stripes'],
+    ['Eybar', 'EIB', 'stripes', '#1b4aa8', '#1b4aa8', '#1b4aa8', '#ff7a1a', '#a5173a', 68, '4-2-3-1', 'direct', 2, 'Campo Ipura', 1, 'all', false, 'checks'],
+    ['Uesca', 'HUE', 'stripes', '#16489c', '#a5173a', '#16489c', '#2dd36f', '#a5173a', 65, '5-3-2', 'direct', 1, 'El Alcor', 1, 'sides', false, 'wide'],
+    ['Almeriya', 'ALM', 'stripes', '#d8202c', '#ffffff', '#ffffff', '#7fd0ff', '#ffffff', 70, '4-4-2', 'possession', 1, 'Campo del Sol', 1, 'main', true, 'stripes'],
+    ['Real Valladolit', 'VLL', 'stripes', '#6a2f92', '#f4f4f4', '#6a2f92', '#f5c518', '#ffffff', 69, '4-4-2', 'balanced', 1, 'Estadio Pisuera', 2, 'main', true, 'checks'],
+    ['Córdova', 'COR', 'stripes', '#0d8a47', '#ffffff', '#0d8a47', '#ff7a1a', '#ffffff', 64, '3-5-2', 'counter', 0, 'El Arcán', 1, 'main', false, 'wide'],
   ]],
 ];
 
@@ -145,7 +146,7 @@ export const BENCH = [['GK', 12], ['CB', 13], ['LB', 14], ['CDM', 15], ['CM', 16
 export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
 export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
 /** Where everyone in the squad plays, in the same order. */
-const NATURAL = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW', ...BENCH.map(([pos]) => pos)];
+export const NATURAL = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW', ...BENCH.map(([pos]) => pos)];
 const sort = (squad) => (NATURAL[squad] === 'GK' ? 'GK' : /B$/.test(NATURAL[squad]) ? 'DEF' : /M$/.test(NATURAL[squad]) ? 'MID' : 'FWD');
 /**
  * The five for the cage and their bench, as places in the squad. Your 99
@@ -178,13 +179,13 @@ export function makeName(rng, from = 'mixed') {
 }
 
 /** A club's names, in SQUAD_NUMBERS order (the first eleven start): the same players every match. */
-export function squadNames(clubIndex) {
+export function squadNames(clubIndex, known = peopleOf(clubIndex)) {
   const rng = makeRng((clubIndex + 1) * 7919), from = LEAGUE_CLUBS[CLUBS[clubIndex].league][1];
   for (let i = 0; i < 8; i++) rng(); // small seeds start off alike
   const names = new Map(); // by surname: no two alike in a club
   while (names.size < SQUAD_NUMBERS.length) { const name = makeName(rng, from), last = name.slice(3); if (!names.has(last)) names.set(last, name); }
-  const own = CLUBS[clubIndex].players; // names you gave (customs.js)
-  return [...names.values()].map((name, i) => own?.[i]?.name || name);
+  const own = CLUBS[clubIndex].players; // names you gave (customs.js); known: those that belong there
+  return [...names.values()].map((name, i) => own?.[i]?.name || known?.[i].name || name);
 }
 /** The numbers on a club's shirts, in the same order. Whoever had a number you gave to somebody else gets theirs. */
 export function squadNumbers(clubIndex) {

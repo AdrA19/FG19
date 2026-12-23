@@ -19,7 +19,7 @@ const BUILT_IN = {
   foul: ['foul', 'Money'], penalty: ['foul', 'Money'], yellow: ['yellow', 'Vine boom 2'], red: ['red', 'Vine boom'], injury: ['injury', 'Anime ahh'], var: ['var', 'Oh hell nah man'], disallowed: ['disallowed', 'Yes yes yes, no no no'],
   halftime: ['halftime', 'Huss huss phonk'], win: ['halftime', 'Huss huss phonk'], draw: ['draw', 'Gop gop gop'], loss: ['loss', 'Chicken on a tree'],
 };
-const LONGEST = 20, BIGGEST = 20e6; // seconds that are played; bytes
+const LONGEST = 20, BIGGEST = 5e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
 export function momentOf(e, score = [0, 0]) {
@@ -80,17 +80,26 @@ const loads = ({ tag }) => new Promise((ok, no) => {
 export class Memes {
   /** play: sounds a clip; changed: called when there are others; fetch: a file of the game's. */
   constructor(play, changed, fetch) {
-    Object.assign(this, { play, changed, all: [], built: [], note: '', linking: null }); // all: { id, moment, name, file or url, clip }; linking: { moment, text } being typed in
-    for (const [moment, [file, name]] of Object.entries(BUILT_IN)) {
+    Object.assign(this, { play, changed, all: [], built: [], note: '', linking: null, fetch }); // all: { id, moment, name, file or url, clip }; linking: { moment, text } being typed in
+    for (const [moment, [, name]] of Object.entries(BUILT_IN)) {
       const k = { id: `built-${moment}`, moment, name, built: true };
       this.built.push(k);
-      fetch(`memes/${file}`).then((data) => ready({ arrayBuffer: async () => data })).then((clip) => { k.clip = clip; }).catch(() => { /* this one stays silent */ });
     }
-    this.ready = store('readonly', (s) => s.getAll()).then(async (kept) => {
-      const good = kept.filter((k) => Object.hasOwn(MOMENTS, k.moment));
-      await Promise.all(good.map(async (k) => { k.clip = k.url ? streamed(k.url) : await ready(k.file).catch(() => null); }));
-      this.all = [...good.filter((k) => k.clip), ...this.all];
-      if (this.all.length) changed();
+  }
+  /** Get the sounds, once memes are on. Yours one after the other, since a long file takes a lot of memory to open. Nobody hears of the sites you have links to before that. */
+  wake() {
+    if (this.awake) return;
+    this.awake = true;
+    for (const k of this.built) this.fetch(`memes/${BUILT_IN[k.moment][0]}`).then((data) => ready({ arrayBuffer: async () => data })).then((clip) => { k.clip = clip; }).catch(() => { /* this one stays silent */ });
+    store('readonly', (s) => s.getAll()).then(async (kept) => {
+      const good = [];
+      for (const k of kept) {
+        if (!Object.hasOwn(MOMENTS, k.moment)) continue;
+        k.clip = k.url ? streamed(k.url) : await ready(k.file).catch(() => null);
+        if (k.clip) good.push(k);
+      }
+      this.all = [...good, ...this.all];
+      if (this.all.length) this.changed();
     }).catch(() => { /* nothing kept here */ });
   }
   of(moment) { const own = this.all.filter((k) => k.moment === moment); return own.length ? own : this.built.filter((k) => k.moment === moment); }
@@ -107,7 +116,7 @@ export class Memes {
       } catch { bad.push(file.name); }
     }
     this.all.push(...fresh);
-    if (bad.length) this.note = `Couldn’t use ${bad.join(', ')}. It has to be a sound file with something to hear, up to 20 MB.`;
+    if (bad.length) this.note = `Couldn’t use ${bad.join(', ')}. It has to be a sound file with something to hear, up to 5 MB.`;
     try { if (fresh.length) await store('readwrite', (s) => { for (const { id, name, file } of fresh) s.put({ id, moment, name, file }); }); } catch { this.note = 'This browser couldn’t keep the sounds, so they will be gone when you close the game.'; }
     this.changed();
   }
@@ -121,6 +130,7 @@ export class Memes {
     const k = { id: this.nextId(), moment, name: called(link.url) };
     try {
       const got = await fetch(link.url, { credentials: 'omit', signal: AbortSignal.timeout(12000) });
+      if (Number(got.headers.get('content-length')) > BIGGEST) { got.body?.cancel(); throw new Error('no use'); }
       const file = await got.blob();
       if (!got.ok || file.size > BIGGEST) throw new Error('no use');
       k.clip = await ready(file); k.file = file;

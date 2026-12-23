@@ -129,7 +129,7 @@ export function goalReview(m, teamId, scorer) {
   const look = (text, t, wrong, verdict) => () => review(m, {
     text, time: t.time, player: t.player, line: t.line, changed: wrong, verdict, wait: wrong ? 0 : AFTER,
     finish() {
-      if (!wrong) { m.setupKickoff(m.kickoffTeam); return; }
+      if (!wrong) { if (m.golden) m.blowUp(); else m.setupKickoff(m.kickoffTeam); return; } // the golden goal: that was it
       m.teams[teamId].score--; m.goals.pop();
       if (scorer) scorer.goals--;
       for (const p of m.players) p.celebrate = 0;

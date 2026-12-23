@@ -5,8 +5,8 @@ const SECONDS = 10, RATE = 60; // remembered time, frames per second
 const EVERY = 120 / RATE; // match ticks per frame
 const TAU = Math.PI * 2;
 // Everything the renderer reads. Numbers that glide between frames come first.
-const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate'];
-const JUMP = ['kickSide', 'kickKind', 'holding', 'watch', 'cheer'];
+const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate', 'skill'];
+const JUMP = ['kickSide', 'kickKind', 'holding', 'watch', 'cheer', 'skillKind'];
 const P = 10 + GLIDE.length; // pos, vel, yaw, diveDir, then GLIDE
 const B = 9; // ball pos, vel, spin
 
