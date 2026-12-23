@@ -1094,7 +1094,7 @@ function handleEvents() {
     tutorial?.event(e);
     joke(e);
     switch (e.type) {
-      case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind === 'shot' || e.kind === 'clear'); break;
+      case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind !== 'throw'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
       case 'spill': audio.kick(3, heard(e.player.pos)); break;
       case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); toast(e.player === match.human ? 'They broke your ankles!' : 'ANKLES BROKEN!', 1.4); break;

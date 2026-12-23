@@ -118,17 +118,17 @@ export class Audio {
     return s;
   }
 
-  /** One of your meme sounds. The next one cuts it off. */
+  /** One of your meme sounds. Each plays to its end, over the others. */
   meme(clip) {
-    if (this.joke) try { this.joke.stop(); } catch { /* it was over */ }
     this.clips.meme = [clip];
-    this.joke = this.play('meme', 1, { vary: 0, bus: this.jokes });
+    this.play('meme', 1, { vary: 0, bus: this.jokes });
   }
 
   // ---------------------------------------------------------------- the ball
-  kick(strength = 10, at = HERE, shot = false) {
+  /** struck: hard, low and lofted kicks all sound the same, only louder the harder they are. The rest are touches. */
+  kick(strength = 10, at = HERE, struck = false) {
     const v = Math.min(1, strength / 28);
-    if (shot && strength > 17) { this.play('shot', 0.55 + v * 0.55, { at, rate: 0.94 + v * 0.1 }); if (strength > 20) this.play('whoosh', 0.35, { at, rate: 0.8 + v * 0.5 }); } else this.play('kick', 0.22 + v * 0.75, { at, rate: 0.9 + v * 0.2 });
+    if (struck) { this.play('shot', 0.4 + v * 0.7, { at, rate: 0.94 + v * 0.1 }); if (strength > 20) this.play('whoosh', 0.35, { at, rate: 0.8 + v * 0.5 }); } else this.play('kick', 0.22 + v * 0.75, { at, rate: 0.9 + v * 0.2 });
   }
   tap(at) { this.play('tap', 0.5, { at, vary: 0.09 }); }
   bounce(strength, at) { this.play('bounce', Math.min(0.8, strength * 0.075), { at, vary: 0.08 }); }

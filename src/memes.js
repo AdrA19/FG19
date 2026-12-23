@@ -3,7 +3,7 @@
 import { hear } from './chants.js';
 
 export const MOMENTS = {
-  charge: 'You charge a shot', release: 'You let the shot go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
+  charge: 'You charge a kick', release: 'You let the kick go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled', slid: 'You get slide tackled',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
@@ -54,7 +54,7 @@ const ready = (file) => hear(file, { longest: LONGEST, shortest: 0.08, loud: 0.2
 export class Memes {
   /** play: sounds a clip; changed: called when there are others; fetch: a file of the game's. */
   constructor(play, changed, fetch) {
-    Object.assign(this, { play, changed, all: [], built: [], note: '', until: 0 }); // all: { id, moment, name, file, clip }
+    Object.assign(this, { play, changed, all: [], built: [], note: '' }); // all: { id, moment, name, file, clip }
     for (const [moment, [file, name]] of Object.entries(BUILT_IN)) {
       const k = { id: `built-${moment}`, moment, name, built: true };
       this.built.push(k);
@@ -93,10 +93,9 @@ export class Memes {
   /** Something happened in the match. The clip it plays, or null. */
   event(e, score) {
     if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return null; // the slide has a sound of its own
-    const moment = momentOf(e, score), list = this.of(moment).filter((k) => k.clip), now = performance.now();
-    if (!list.length || (moment === 'foul' && now < this.until)) return null; // what led to the free kick is still to be heard
+    const moment = momentOf(e, score), list = this.of(moment).filter((k) => k.clip);
+    if (!list.length) return null;
     const { clip } = list[Math.floor(Math.random() * list.length)];
-    this.until = now + clip.buffer.duration * 1000;
     this.play(clip);
     return clip;
   }
