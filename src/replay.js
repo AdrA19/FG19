@@ -46,7 +46,16 @@ export class Replay {
     this.live = make(Float64Array); // full precision: the match must get back exactly what it lent
     this.shown = make(Float32Array);
     this.count = clip ? clip.frames.length : 0; // frames ever written
+    this.sounds = clip?.sounds ?? []; // { t, clip } to be heard again
     this.on = false;
+  }
+
+  /** This sound is playing now. */
+  heard(clip) {
+    if (this.kept) return;
+    const { time } = this.m;
+    this.sounds = this.sounds.filter((s) => s.t > time - SECONDS);
+    this.sounds.push({ t: time, clip });
   }
 
   /** Call after every match tick. */
@@ -61,7 +70,7 @@ export class Replay {
       const f = this.at(n);
       if (f.t >= from && f.t <= to) frames.push({ t: f.t, eye: f.eye, num: f.num.slice(), etc: [...f.etc] });
     }
-    return { frames, players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
+    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
   }
 
   read(f) {
@@ -104,7 +113,9 @@ export class Replay {
   /** Move on by `dt` seconds of real time; false once it is over. */
   advance(dt) {
     this.speed = this.time >= this.slowAt && this.time < this.slowTo ? 0.4 : 1;
+    const was = this.time;
     this.time += dt * this.speed;
+    this.due = this.sounds.filter((s) => s.t >= was && s.t < this.time).map((s) => s.clip); // to play in this frame
     if (this.time >= this.end) this.on = false;
     return this.on;
   }

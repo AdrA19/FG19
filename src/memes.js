@@ -87,11 +87,14 @@ export class Memes {
     try { await store('readwrite', (s) => s.delete(id)); } catch { /* it wasn't kept either */ }
   }
   listen(id) { const k = [...this.all, ...this.built].find((q) => String(q.id) === id); if (k?.clip) this.play(k.clip); }
-  /** Something happened in the match. */
+  /** Something happened in the match. The clip it plays, or null. */
   event(e, score) {
-    if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return; // the slide has a sound of its own
+    if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return null; // the slide has a sound of its own
     const list = this.of(momentOf(e, score)).filter((k) => k.clip);
-    if (list.length) this.play(list[Math.floor(Math.random() * list.length)].clip);
+    if (!list.length) return null;
+    const { clip } = list[Math.floor(Math.random() * list.length)];
+    this.play(clip);
+    return clip;
   }
 }
 

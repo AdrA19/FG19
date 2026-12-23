@@ -307,7 +307,10 @@ const playlist = new Playlist(() => {
 playlist.last = settings.song;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
-const joke = (e) => { if (settings.memes === 'on') memes.event(e, [match.teams[0].score, match.teams[1].score]); };
+const joke = (e) => {
+  const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
+  if (clip) replay?.heard(clip); // in the replay too, and so in what you record of it
+};
 const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
@@ -1542,6 +1545,7 @@ function replayFrame(dt) {
     const skip = input.btnHit(0) || input.btnHit(2);
     if (skip || !replay.advance(dt)) { endReplay(); return; }
     audio.update(dt, 0.2);
+    if (settings.memes === 'on') for (const clip of replay.due) audio.meme(clip);
   }
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
