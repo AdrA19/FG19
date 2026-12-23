@@ -3,14 +3,14 @@
 import { hear } from './chants.js';
 
 export const MOMENTS = {
-  charge: 'You charge a shot', release: 'You let the shot go', tackle: 'You win a tackle', slide: 'You slide', tackled: 'You get tackled',
+  charge: 'You charge a shot', release: 'You let the shot go', tackle: 'You win a standing tackle', slide: 'You slide', tackled: 'You get tackled',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
   halftime: 'Half time', win: 'You win', draw: 'Draw', loss: 'You lose',
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
-const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Death sound'], tackled: ['tackle', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
+const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Death sound'], slide: ['tackle', 'Death sound'], tackled: ['tackle', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
