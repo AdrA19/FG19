@@ -389,6 +389,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   makeViews();
   controller = new HumanController(match, input, settings);
   controller.auto = !lesson && settings.autoPlay === 'on';
+  controller.onShot = (type) => joke({ type }); // once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');

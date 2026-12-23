@@ -3,6 +3,7 @@
 import { hear } from './chants.js';
 
 export const MOMENTS = {
+  charge: 'You charge a shot', release: 'You let the shot go',
   goal: 'You score', conceded: 'They score', owngoal: 'Own goal', miss: 'You miss', theirmiss: 'They miss',
   save: 'Your keeper saves', saved: 'Their keeper saves', post: 'Post or bar', ankles: 'You break ankles', broken: 'Your ankles get broken',
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
@@ -22,7 +23,7 @@ export function momentOf(e, score = [0, 0]) {
     case 'card': return e.color === 'red' ? 'red' : 'yellow';
     case 'toast': return e.text === 'HALF TIME' ? 'halftime' : null;
     case 'fulltime': return score[0] > score[1] ? 'win' : score[0] < score[1] ? 'loss' : 'draw';
-    case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
+    case 'charge': case 'release': case 'post': case 'injury': case 'var': case 'disallowed': return e.type;
     default: return null;
   }
 }
