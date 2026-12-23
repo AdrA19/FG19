@@ -83,7 +83,8 @@ Press **Save all views** while a replay runs: the side view, the one behind the 
 In Settings and on the pause screen:
 
 - **High**: glowing lights, sharp shadows and a soft reflection of the sky. **Medium**: faster, without the glow.
-- **Shaders** (on or off, with any of these): sunbeams by day, soft shade under players and in corners, a stronger glow and richer colours. They need a graphics card; turn them off if the game runs slowly.
+- **Shaders** (on or off, with any of these): by day the stands and their roofs throw shadows on the pitch, with sunbeams, soft shade under players and in corners, and deeper colours. They need a graphics card and are off until you turn them on.
+- If the graphics card can't keep up, the game draws fewer pixels by itself until it can.
 - **Low (circles)**: simple round people, a round crowd and plain colours, with simple shadows, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
 - **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
