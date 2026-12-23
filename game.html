@@ -29,6 +29,7 @@
   <div id="var" role="status"><b>VAR</b><span id="var-text"></span></div>
   <div id="cut"></div>
   <div id="intro"><b id="intro-title"></b><div id="intro-card"></div><small id="intro-skip"></small></div>
+  <div id="ref" class="hidden"></div>
   <div id="hud" class="hidden">
     <div id="scoreboard">
       <i id="sc-home"></i><span class="team" id="sb-home">HOME</span>
@@ -139,6 +140,7 @@
           <button data-mode="cup" data-cup="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>FG Cup</b><span>16 clubs, 11v11 knockout</span></button>
           <button data-mode="cup" data-cup="cage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
           <button data-mode="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8"/></svg><b>Practice</b><span>No clock, endless balls</span></button>
+          <button data-mode="ref"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H15L21 6V11H18A6 6 0 1 1 8 11H3ZM13 15A1.5 1.5 0 1 0 13 14.900"/></svg><b>Referee</b><span>You have the whistle</span></button>
           <button data-learn><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5V19C6 18 9 18 12 20C15 18 18 18 21 19V5C18 4 15 4 12 6ZM12 6V20"/></svg><b>Tutorial</b><span>Learn it step by step</span></button>
           </div>
         </div>
@@ -183,6 +185,17 @@
           <input id="career-file" type="file" accept=".json,application/json" hidden></div>
         <p id="career-file-note" class="note" role="status">Careers are saved in this browser after every step.</p>
         </div>
+    </section>
+
+    <section class="sheet" data-for="ref">
+        <h2>Referee</h2>
+        <p>Two computer teams play, and you have the whistle. Nothing is given unless you give it: fouls, penalties, offsides and cards. You get a mark out of 10 at the end.</p>
+        <div id="ref-clubs" class="versus"></div>
+        <button id="ref-go" class="primary">Start the match</button><button id="ref-other" class="secondary">Other teams</button>
+        <div class="row"><label>Half length</label>
+          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        <p class="note">Blow within 5 seconds. A slide from behind is a yellow card, and a red if it takes out someone through on goal. If the fouled team keeps the ball, let them play on: that is a good advantage. The linesman raises the flag for a clear offside, but the close ones are up to you.</p>
+        <p id="ref-best" class="note"></p>
     </section>
 
     <section class="sheet wide" data-for="league">

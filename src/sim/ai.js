@@ -331,10 +331,10 @@ function challenge(m, team, p, owner, dt) {
   const d = p.pos.distXZ(m.ball.pos);
   if (d > 2.6) return;
   const behind = behindOf(p, owner);
-  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (m.cage ? 0.5 : p.yellow ? 0.02 : 0.06) : m.cage ? 1.8 : 1.4);
-  if (d <= 1.3) { if (m.rng() < keen && (d < 0.7 || m.duel(p, owner, d).edge > 0 || m.rng() < 0.08)) m.tackle(p); return; } // they wait for the moment, and now and then go too early
+  const keen = dt * (1 + team.tactics.press * 0.5) / m.diff.decide * (behind ? (m.cage ? 0.5 : p.yellow ? 0.02 : m.opts.referee ? 0.35 : 0.06) : m.cage ? 1.8 : 1.4);
+  if (d <= 1.3) { if (m.rng() < keen && (d < 0.7 || m.duel(p, owner, d).edge > 0 || m.rng() < (m.opts.referee ? 0.4 : 0.08))) m.tackle(p); return; } // they wait for the moment, and now and then go too early
   const facing = Math.cos(p.yaw) * (m.ball.pos.x - p.pos.x) + Math.sin(p.yaw) * (m.ball.pos.z - p.pos.z) > 0.9 * d;
-  if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && d < p.pos.distXZ(owner.pos) - 0.25 && m.rng() < keen * 0.12) m.slideTackle(p);
+  if (!m.cage && !behind && facing && !p.yellow && p.vel.lenXZ() > 5 && d < p.pos.distXZ(owner.pos) - 0.25 && m.rng() < keen * (m.opts.referee ? 0.5 : 0.12)) m.slideTackle(p);
 }
 
 const MISREAD = 2.1; // metres a poor keeper can be out by

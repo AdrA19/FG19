@@ -70,6 +70,7 @@ Kicks are hold-and-release: longer = harder. A button keeps the meaning it had w
 - **FG Cup**: 16 clubs from all the leagues, drawn at random, knock each other out over 11v11 matches with league rules, VAR and injuries. If it is level at full time, the next goal wins. Cards and injuries don't carry over. The losers of the semi-finals play for third place. Saved after every match, next to the Rooftop Cup.
 - **Rooftop Cup**: 16 clubs from all the leagues, drawn at random, knock each other out in the cage. Same rules as Cage 5v5; if it is level at full time, the next goal wins. It has a match for third place too. Saved after every match.
 - **Big matches** (cup semi-finals and finals, the last two rounds of a season, your first career match) open with both teams walking out of the tunnel and lining up. Any key or a tap skips it (`src/intro.js`). Not online, and not with "reduce motion" on.
+- **Referee**: two computer teams play, and you walk the pitch with the whistle. Click or `Space` to blow, then choose: free kick, penalty or offside, with or without a card. You are marked on every decision, on what you miss and on good advantages (`src/refmode.js`).
 - **Practice** on the full pitch or in the cage, with no clock. Face just a keeper, or a keeper and defenders. A fresh ball comes back to you when it goes out, and **B** (or *New ball* on touch) gives you one at any time.
 
 ## Online

@@ -69,6 +69,7 @@ export class Match {
       var: true, // the video referee looks at close calls again
       injuries: true,
       squads: null, // in a career: who plays, for each side (matchSquads in career.js)
+      referee: false, // you have the whistle: the match gives nothing by itself, and is played rougher
       out: [], banned: [], // your players who are injured or suspended (places in the squad)
       practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
     }, opts);
@@ -918,7 +919,7 @@ export class Match {
     this.tackled(tackler, o);
   }
   /** by, off: is that someone you (or a friend) play as? */
-  tackled(p, from, slide = false) { this.emit('tackle', { player: p, from: from || null, by: this.people.includes(p), off: this.people.includes(from), slide }); }
+  tackled(p, from, slide = false) { if (this.opts.referee && from && from.team !== p.team) this.clash = { time: this.time, by: p, on: from, at: from.pos.clone() }; this.emit('tackle', { player: p, from: from || null, by: this.people.includes(p), off: this.people.includes(from), slide }); }
 
   // ---------------------------------------------------------------- offside
   // When a pass is played, flag attackers ahead of both the ball and the
@@ -948,6 +949,7 @@ export class Match {
     const missed = closeCall(this, p, near, this.offsideFlags.has(p));
     if (this.offsideFlags.has(p) && !missed) {
       this.offsideFlags.clear();
+      if (this.opts.referee) { this.incident = { kind: 'offside', time: this.time, on: p, at: near?.at || p.pos.clone(), flag: !near || near.over > 1 }; return false; } // the linesman only sees the clear ones
       this.emit('whistle', {});
       const at = new V3(p.pos.x, 0, clamp(p.pos.z, -HALF_W + 1, HALF_W - 1));
       const give = () => { this.emit('toast', { text: 'OFFSIDE' }); this.award('freekick', 1 - p.team, at); };
@@ -1222,7 +1224,7 @@ export class Match {
     }
     if (!fromBehind) p.lungedAt = this.time;
     p.stun = p.isHuman && p.input.sprint ? 0 : 0.45 * p.getUp; // holding Sprint you run straight on
-    if (fromBehind && !this.cage && rush > 3.5) this.foul(p, o, { hadBall: true });
+    if (!this.cage && (fromBehind ? rush > (this.opts.referee ? 1.2 : 3.5) : this.opts.referee && rush > 5)) this.foul(p, o, { hadBall: true });
     return false;
   }
 

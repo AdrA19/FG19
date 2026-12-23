@@ -34,8 +34,7 @@ function deserves(m, by, on, { slide, hadBall, hurt, rush }, inBox) {
 export function foul(m, by, on, how = {}) {
   if (m.state !== 'play') return;
   if (m.cage) { if (m.ball.owner === on) m.ball.owner = null; return; } // street rules: play on
-  m.emit('whistle', {});
-  m.stats[by.team].fouls++;
+  if (!m.opts.referee) { m.emit('whistle', {}); m.stats[by.team].fouls++; }
   how.rush = Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z); // how fast they met
   how.hurt ??= injure(m, on, impact(by, on, how.slide));
   const at = on.pos.clone();
@@ -48,6 +47,7 @@ export function foul(m, by, on, how = {}) {
   // Going into the goalkeeper is a yellow card, always.
   const keeper = on.role === 'GK';
   let card = strict(m) ? deserves(m, by, on, how, box) || (keeper ? 'yellow' : null) : null;
+  if (m.opts.referee) { m.incident = { kind: 'foul', time: m.time, by, on, at, box, card }; return; } // somebody else has the whistle: refCall
   // Already booked: one last warning, and then you're off.
   const warned = !keeper && card === 'yellow' && !how.hurt && by.yellow > 0 && !by.warned;
   if (warned) { card = null; by.warned = true; }
@@ -74,6 +74,29 @@ export function foul(m, by, on, how = {}) {
     text: boxCheck ? 'Possible penalty' : 'Possible red card', time: m.time, player: on, verdict: said.join(' · '), changed: box !== saidBox || card !== saidCard,
     finish() { book(m, by, card); restart(); },
   });
+}
+
+/**
+ * In referee mode: you blew the whistle. said: 'foul', 'penalty' or 'offside'; card:
+ * 'yellow', 'red' or null. It is given, right or wrong. Returns what it really was:
+ * { truth: 'foul', 'penalty', 'offside' or 'none', needs: the card it deserved, by }.
+ */
+export function refCall(m, said, card) {
+  const i = m.incident, clash = m.clash && m.time - m.clash.time < 5 ? m.clash : null, last = m.ball.owner || m.ball.lastTouch || m.players[0];
+  const { by = null, on, at } = i || clash || { on: last, at: last.pos };
+  const truth = !i ? 'none' : i.kind === 'offside' ? 'offside' : i.box ? 'penalty' : 'foul', spot = new V3(clamp(at.x, -HALF_L + 1, HALF_L - 1), 0, clamp(at.z, -HALF_W + 1, HALF_W - 1));
+  if (m.state === 'goal') { // then it doesn't count
+    const g = m.goals.pop(), scorer = g && m.teams[g.team].players.find((p) => p.squad === g.index);
+    if (g) m.teams[g.team].score--;
+    if (scorer) scorer.goals--;
+    for (const p of m.players) p.celebrate = 0;
+    m.emit('disallowed', { team: g?.team ?? on.team });
+  }
+  m.incident = m.clash = null;
+  if (by && said !== 'offside') { m.stats[by.team].fouls++; book(m, by, card); }
+  if (said === 'offside') m.award('freekick', 1 - (truth === 'offside' ? on : last).team, spot);
+  else if (said === 'penalty') { const gx = m.goalX(1 - on.team); m.award('penalty', on.team, new V3(gx - Math.sign(gx) * PEN_SPOT, 0, 0)); } else m.award('freekick', on.team, spot);
+  return { truth, needs: i?.card ?? null, by };
 }
 
 function book(m, p, card) {

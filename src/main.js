@@ -36,6 +36,7 @@ import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finish
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
 import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, leagueName, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
+import { RefGame } from './refmode.js';
 import { COMPETITIONS, LEAGUE_KEYS, addMedal, allMedals, medalLine, awardLine, AWARDS } from './medals.js';
 import { crest } from './crest.js';
 import { Online } from './net/online.js';
@@ -193,6 +194,7 @@ const worlds = {};
 let leagueGame = false; // the match being played counts for the league
 let careerGame = false; // or for your career: then leagueGame is true too
 let cupGame = false; // or for the cup
+let refGame = null; // referee mode: it has the match in `demo`, and `running` stays off
 let duel = null; // or is played with a friend: its rules, as in net/online.js
 let net = null; // the connection to that friend, also before the match
 /** Playing with a friend who is still there. */
@@ -201,7 +203,7 @@ const live = () => !!(duel && net);
 const origin = () => (duel ? 'online' : careerGame ? 'career' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
 const commentary = new Commentary($('commentary')), marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
-const arenaFor = () => (duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
+const arenaFor = () => (refGame ? 'full' : duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
 // High, medium (saved as 'low', as it was once called), low ('round': balls and tubes) and ultra low ('ultra': boxes).
 const blocky = () => ({ ultra: 'blocks', round: 'round' })[settings.graphics] || false;
 function worldFor(arena) {
@@ -413,6 +415,7 @@ function squadChanged({ changed, gone }) {
 let demo = null;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function startDemo() {
+  if (refGame) return; // you are the referee of the one that is on
   const clubs = nextClubs();
   demo = new Match({ arena: arenaFor(), humanTeam: null, halfSeconds: 300, clubs, tactics: clubs.map((c) => c.plan), seed: (Math.random() * 1e9) | 0 });
   for (let i = 0; i < 8 / SIM_DT; i++) demo.update(SIM_DT); // skip the kick-off
@@ -441,8 +444,8 @@ function demoCamera() {
 
 const input = new Input(canvas);
 /** A half is over: nothing to play until the next one starts, so the mouse is free. */
-const whistled = () => match.state === 'fulltime' || (match.state === 'halftime' && halfTimeOf !== match);
-input.catching = () => running && !paused && !whistled() && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch;
+const whistled = () => !!match && (match.state === 'fulltime' || (match.state === 'halftime' && halfTimeOf !== match));
+input.catching = () => (refGame ? refGame.wantsMouse : running && !paused && !whistled() && !replay?.on && viewMode === 'fps' && !input.locked && !input.touch);
 const audio = new Audio();
 const playlist = new Playlist(() => {
   if (playlist.now && playlist.now.id !== settings.song) { settings.song = playlist.now.id; saveSettings(); } // where to start next time
@@ -465,6 +468,7 @@ document.addEventListener('click', (e) => { if (e.target.closest?.('button') && 
 let varHush = false; // from a VAR check until play goes on: no meme song over its sound
 function updateMusic() {
   if (!audio.music) return;
+  if (refGame) { playlist.setLevel(0, audio.ctx, audio.master); audio.memeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // only the crowd
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = pixelMode();
   const mine = playlist.some && settings[running ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
@@ -738,6 +742,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && liv
 const escape = () => { if (!paused || performance.now() - pausedAt > 250) setPaused(!paused); };
 
 input.onLockChange = (locked) => {
+  if (refGame) { refGame.lockChanged(locked); return; }
   if (!locked && intro?.on && !paused && document.hasFocus() && performance.now() - input.lockedAt >= 400) { skipIntro(); return; } // Esc: the browser may keep that press to itself
   if (locked && (paused || tacticsOpen || whistled())) { input.unlock(); return; } // it came too late
   if (!locked && performance.now() - input.lockedAt < 400) return; // it never really had it
@@ -819,6 +824,7 @@ function toggleTactics(on) {
 }
 
 addEventListener('keydown', (e) => {
+  if (refGame) { refGame.key(e); return; }
   if (!running && tour.on && !/^(INPUT|SELECT)$/.test(e.target.tagName)) { tour.key(e.code); return; }
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
   if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) input.lock(true); // back from a pause: moving takes the mouse again
@@ -870,7 +876,8 @@ canvas.addEventListener('click', () => { if (input.catching()) input.lock(); });
 // -------------------------------------------------------------- menu UI
 /** Leave the match (if any) and open a screen of the menu. */
 function show(screen) {
-  const fresh = running || !demo;
+  const fresh = running || !demo || !!refGame;
+  refGame?.end(); refGame = null;
   if (duel || (net?.matched && screen !== 'online')) leaveNet(); // nobody is looked for behind your back
   running = paused = tacticsOpen = beforeKickoff = false;
   $('tactics').classList.add('hidden');
@@ -910,7 +917,7 @@ function drawHome() {
   if (on && on !== league) $('home-second').textContent = 'Career'; else if (!on) $('home-second').textContent = 'Start a career';
 }
 /** The pages that show clubs. */
-function drawScreen(screen) { ({ home: drawHome, career: drawCareer, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
+function drawScreen(screen) { ({ home: drawHome, ref: () => drawRefPage(false), career: drawCareer, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
 let starAt = null; // the 99 player being changed there
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
@@ -1346,7 +1353,7 @@ function initLeague() {
   for (const b of document.querySelectorAll('.home-modes [data-mode]')) {
     b.addEventListener('click', () => {
       if (b.dataset.cup) chooseCup(b.dataset.cup);
-      if (['career', 'league', 'cup', 'online'].includes(b.dataset.mode)) show(b.dataset.mode);
+      if (['career', 'league', 'cup', 'online', 'ref'].includes(b.dataset.mode)) show(b.dataset.mode);
       else { document.querySelector(`[data-opt=mode] [data-v=${b.dataset.mode}]`).click(); show('play'); }
     });
   }
@@ -2489,7 +2496,8 @@ function frame(now) {
       updateFeetCam();
     });
     updateHUD(dt); if (!paused) commentary.update(dt);
-  } else if (demo) {
+  } else if (refGame && demo) refFrame(dt);
+  else if (demo) {
     if (demo.state === 'fulltime') startDemo();
     if (!calm.matches) {
       acc += dt;
@@ -2544,6 +2552,48 @@ function frame(now) {
     if (me) me.setFirstPerson(true, armless);
   }
 }
+
+// ------------------------------------------------------------ referee mode
+let refPair = null; // the two clubs you'd be refereeing
+function drawRefPage(fresh) {
+  if (!refPair || fresh) { const { clubs } = LEAGUES[Math.random() < 0.5 ? 1 : 2], i = Math.floor(Math.random() * clubs.length); refPair = [clubs[i], clubs[(i + 1 + Math.floor(Math.random() * (clubs.length - 1))) % clubs.length]]; }
+  $('ref-clubs').innerHTML = refPair.map((id, i) => `<div>${crest(id)}<b>${CLUBS[id].name}</b><small>${i ? 'Away' : 'Home'}</small></div>`).join('<span>v</span>');
+  $('ref-best').textContent = settings.refs?.games ? `Matches: ${settings.refs.games}. Your best mark: ${settings.refs.best ?? 'none yet'}.` : '';
+}
+function startReferee() {
+  audio.start(); applySettings();
+  const clubs = kits(CLUBS[refPair[0]], CLUBS[refPair[1]]);
+  const m = new Match({ arena: 'full', humanTeam: null, referee: true, injuries: true, halfSeconds: Number(settings.half), clubs, tactics: clubs.map((c) => c.plan), seed: newSeed() });
+  refGame?.end();
+  refGame = new RefGame({ match: m, input, settings, audio, heard, el: $('ref'), fov: FOV,
+    over: (mark) => { const was = settings.refs || { games: 0, best: null }; settings.refs = { games: was.games + 1, best: mark === null ? was.best : Math.max(was.best ?? 0, mark) }; saveSettings(); return settings.refs.best; },
+    again: () => { drawRefPage(true); startReferee(); }, leave: () => show('ref'), redraw: makeViews, goal: (team) => cheer(team, 1) });
+  setVenue();
+  demo = m; acc = 0;
+  for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
+  world.setClubs?.(clubs); makeViews();
+  $('menu').classList.add('hidden');
+  audio.fans = 1; audio.whistle();
+  refGame.catchMouse();
+}
+function refFrame(dt) {
+  if (!refGame.still) {
+    acc += dt;
+    while (acc >= SIM_DT) { if (acc - SIM_DT < SIM_DT) noteStep(demo); demo.update(SIM_DT); acc -= SIM_DT; }
+    refGame.update(dt);
+    audio.update(dt, 0.3);
+    if (!refGame) return; // left just now
+  }
+  ahead(demo, () => {
+    refGame.look(camera, dt);
+    if (!refGame.still) sceneTime += dt;
+    for (const v of views) { v.setFirstPerson(false); v.update(camera, true, demo.ball.pos, sceneTime, 0); }
+    drawBall(demo.ball, 1, refGame.still ? 0 : dt);
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) refGame?.pause(true); });
+$('ref-go').addEventListener('click', startReferee);
+$('ref-other').addEventListener('click', () => drawRefPage(true));
 requestAnimationFrame(frame);
 
 // Hooks for automated testing / debugging.

@@ -41,6 +41,7 @@ export const STOPS = [
   ['play', '[data-for=play] .row:has([data-opt=difficulty])', 'How hard it is', 'There are two levels: one for the opponents and one for their goalkeeper. Start on Amateur, and go up when you win easily.'],
   ['play', '[data-for=play] .row:has([data-opt=keeper]) + .note', 'The big prize', 'Every club you play for gets a random player who is 99 at everything. Win a casual cup or the FG League and you get more: one on Normal, one or two on Pro, two on World class. You can give them a name and a look of your own. They don’t play in careers.'],
   ['play', '#start', 'Kick off', 'First you see your line-up and tactics. Change what you like, then start the match.'],
+  ['ref', '[data-for=ref] h2', 'Referee', 'Two computer teams play and you have the whistle. Give fouls, penalties, offsides and cards, let good attacks go on, and get a mark out of 10.'],
   ['league', '#league-body', 'League', 'The FG League is a casual season with 8 clubs. The table, top scorers, injuries and red cards carry on after every match. The first three get a medal.'],
   ['league', '.row:has(> .file-buttons #league-save)', 'Keep your season', 'Your seasons stay in this browser. Save them to a file to have a copy, or to carry on somewhere else.'],
   ['cup', '#cup-body', 'Cups', 'The FG Cup is 11v11 and the Rooftop Cup is in the cage. 16 clubs, one match a round, and if you lose you’re out. Lose the semi-final and you play for third place. A draw goes on until someone scores.'],
