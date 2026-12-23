@@ -23,7 +23,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 | G | Auto play: the computer plays for you. Move or kick and it switches off, or press it again. Also in Settings; left on, it is on in your next match too |
 | Tab | First person: lock your view on to the ball, press again to unlock. It stays on when you get the ball: with it at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
-| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves and downloads every view of it once it ends, M downloads only the view you're watching (it plays on), V changes the view and R, Space or a click skips it |
+| R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves it with every view once it ends (it plays on), V changes the view and R, Space or a click skips it |
 | H | Show / hide the controls panel (it lists what the buttons do in your situation) |
 | Esc / P | Pause, and back to the match (settings: sensitivity, invert Y, graphics, shaders, pixel mode and pixel size, touch cam, goal replays, music, effects, your playlist) |
 
@@ -74,9 +74,9 @@ Play with one friend, each on your own device: open **Online**, press *Get a cod
 
 ## Saved replays
 
-Press **Save all views** while a replay runs: the side view, the one behind the goal and the player's eyes are each kept in this browser, on the *Replays* page, and downloaded as `FG-19 recording 1 view-side`, `view-goal` and `view-eye`. The next one is recording 2, and so on. The browser may ask once if the game may download several files. **Download this view** gives you only the one you are watching. The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder there, and every recording goes straight into it.
+Press **Save** (F) while a replay runs and it goes to the *Replays* page when it ends: Replay 1, Replay 2 and so on, kept in this browser. Each one is a folder: open it to watch the side view, the one behind the goal and the player's eyes, and download all of them as one ZIP or each one by itself (`FG-19 replay 1 view-side`, `view-goal`, `view-eye`). The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder on your computer there, and every replay goes straight into it, in a folder of its own.
 
-*Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far.
+*Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far, each in its own folder.
 
 ## Graphics
 
