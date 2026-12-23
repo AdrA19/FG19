@@ -301,6 +301,11 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 .ca-tabs { margin-bottom: 18px; } .ca-tabs button { flex: 1; padding: 10px 6px; font-size: 15px; text-align: center; }
 .ca-body h3.more { margin-top: 22px; } .ca-body .note { margin: 6px 0 10px; }
 .meter { flex: 0 1 260px; height: 10px; border-radius: 5px; background: var(--light-gray); overflow: hidden; } .meter i { display: block; height: 100%; background: #55683d; } .meter.low i { background: #a8472a; }
+/* Career: the press, and the prizes on your profile */
+.press { margin-bottom: 20px; padding: 14px 16px; background: var(--white); border: 1px solid var(--light-gray); border-radius: 9px; } .press p { margin: 6px 0 10px; font-size: 17px; } .press button.secondary { display: block; width: 100%; margin: 6px 0 0; padding: 9px 14px; font-size: 15px; text-align: left; }
+.ca-body h4 { margin: 14px 0 0; font-size: 15px; color: var(--text-3); }
+.awards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; } .awards > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; padding: 10px 12px; background: var(--white); border: 1px solid var(--light-gray); border-radius: 9px; } .awards b { font-size: 20px; } .awards span { grid-column: 1 / -1; font-size: 14px; color: var(--text-3); }
+.award { width: 26px; height: 26px; fill: none; stroke: var(--orange); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .medal-won .award { width: 44px; height: 44px; }
 /* Someone in a career: face, rating, and their name and price at the bottom */
 .pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-flow: dense; gap: 12px; margin: 10px 0; }
 .pcard { container-type: inline-size; position: relative; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; min-width: 0; padding: 0 0 7px; overflow: hidden; font: 13px var(--font); color: #fff; text-align: center; background: linear-gradient(#33332f, #191919 60%); border: 0; border-radius: 9px; box-shadow: 0 0 0 2px var(--tier); }

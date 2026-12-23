@@ -1,6 +1,6 @@
 // Draws the Online page: find someone to play, make a game or join one, the code, and who is playing whom.
 import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
-import { medalTable, medalRow } from './medals.js';
+import { awardRow, medalTable, medalRow } from './medals.js';
 import { crest } from './crest.js';
 import { WORD } from './cards.js';
 import { FIXED } from './net/online.js';
@@ -24,7 +24,7 @@ const profileForm = (me, position) => `<div class="row"><label for="on-name">Nam
   ${clubs('Favourite club', 'home', me.club)}
   <div class="row"><label for="on-position">Position</label><select id="on-position">${Object.entries(WORD).filter(([k]) => k !== 'GK').map(([k, t]) => `<option value="${k}"${k === position ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="row"><label>Online matches</label><span class="record">${record(me.record)}${me.record.some(Boolean) ? `<small>Goals ${me.goals[0]} - ${me.goals[1]}</small>` : ''}</span></div>
-  ${medalTable(me.medals)}`;
+  ${medalTable(me.medals)}${awardRow(me.awards)}`;
 const side = (club, who) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${who}, overall ${teamOverall(club)}</small></div>`;
 const MODES = [['full', 'Match 11v11'], ['cage', 'Cage 5v5']];
 /** Seconds as on a clock. */

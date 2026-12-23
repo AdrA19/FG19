@@ -25,7 +25,7 @@ export const FIXED = { full: { half: 120, var: true, injuries: true }, cage: { h
 /** home, away: clubs. Two of the same: the guest gets the one that is closest in strength. */
 function fixedRules(arena, home, away) {
   const r = cleanRules({ ...FIXED[arena], arena, home, away }), far = (c) => Math.abs(teamOverall(c.id) - teamOverall(r.home));
-  if (r.home === r.away) r.away = CLUBS.filter((c) => c.id !== r.home).reduce((a, b) => (far(b) < far(a) ? b : a)).id;
+  if (r.home === r.away) r.away = CLUBS.filter((c) => c.id !== r.home && c.league < 3).reduce((a, b) => (far(b) < far(a) ? b : a)).id;
   return r;
 }
 

@@ -61,6 +61,35 @@ const LEAGUE_CLUBS = [
     ['Elchea', 'ECA', 'hoops', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
     ['Real Ovieda', 'ROV', 'plain', '#1d4fc0', '#ffffff', '#1d4fc0', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
   ]],
+  // Only in careers: you meet them when you go down, or in the cup.
+  ['Second Division', 'british', [
+    ['Derwent Town', 'DWT', 'plain', '#f5f5f5', '#17181b', '#f5f5f5', '#2dd36f', '#17181b', 72, '4-2-3-1', 'possession', 1, 'Ram Lane', 2, 'all', true, 'stripes'],
+    ['Norwick', 'NWK', 'plain', '#ffe11a', '#0a7a3c', '#ffe11a', '#9b5cff', '#0a7a3c', 71, '4-3-3', 'possession', 2, 'Canary Road', 1, 'all', false, 'checks'],
+    ['Middlesham', 'MDH', 'plain', '#d3202c', '#d3202c', '#d3202c', '#7fd0ff', '#ffffff', 71, '4-2-3-1', 'balanced', 2, 'Riverbend Stadium', 2, 'all', true, 'wide'],
+    ['Sheffton Blades', 'SHB', 'stripes', '#e0222e', '#17181b', '#17181b', '#2dd36f', '#ffffff', 72, '3-5-2', 'direct', 1, 'Bramley Lane', 2, 'sides', false, 'stripes'],
+    ['Cardale', 'CDL', 'plain', '#1b4fb0', '#ffffff', '#1b4fb0', '#f5c518', '#ffffff', 67, '4-4-2', 'direct', 0, 'The Bluebell', 2, 'all', true, 'checks'],
+    ['Swanmere', 'SWM', 'plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#ff7a1a', '#17181b', 68, '4-3-3', 'possession', 1, 'Lakeside Park', 1, 'all', true, 'wide'],
+    ['Stokeford', 'SKF', 'stripes', '#d8232f', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 68, '4-4-2', 'direct', 1, 'The Pottery', 2, 'sides', true, 'stripes'],
+    ['Hullborough', 'HBR', 'stripes', '#f2991c', '#17181b', '#f2991c', '#7fd0ff', '#17181b', 66, '4-2-3-1', 'counter', 0, 'Harbour Oval', 1, 'all', true, 'checks'],
+    ['Coventham', 'CVM', 'plain', '#79bfe8', '#79bfe8', '#79bfe8', '#ff7a1a', '#ffffff', 70, '4-2-3-1', 'balanced', 2, 'Three Spires Park', 2, 'all', true, 'stripes'],
+    ['Blackbourne', 'BKB', 'half', '#1f57b8', '#ffffff', '#1f57b8', '#f5c518', '#ffffff', 66, '4-3-3', 'counter', 1, 'Mill End', 2, 'sides', false, 'wide'],
+    ['Prestfield', 'PSF', 'plain', '#f4f4f4', '#14264f', '#14264f', '#2dd36f', '#14264f', 65, '5-3-2', 'direct', 0, 'Deepmoor', 1, 'all', false, 'checks'],
+    ['Watley', 'WTL', 'sash', '#ffd11a', '#17181b', '#d8202c', '#9b5cff', '#d8202c', 64, '4-4-2', 'counter', 1, 'Rookery Road', 1, 'main', false, 'stripes'],
+  ]],
+  ['Liga Segunda', 'spanish', [
+    ['Zaragora', 'ZRG', 'plain', '#f6f6f6', '#1c4ea8', '#f6f6f6', '#2dd36f', '#1c4ea8', 71, '4-2-3-1', 'possession', 1, 'La Ribera', 2, 'main', false, 'stripes'],
+    ['Real Gijora', 'RGJ', 'stripes', '#d6202c', '#1d3f94', '#d6202c', '#7fd0ff', '#ffffff', 70, '4-4-2', 'direct', 1, 'El Molinar', 2, 'sides', false, 'checks'],
+    ['Málacor', 'MLC', 'stripes', '#6db3e6', '#17489e', '#17489e', '#ff7a1a', '#ffffff', 72, '4-3-3', 'balanced', 2, 'La Rosal', 2, 'all', true, 'wide'],
+    ['Las Palmeras', 'LPM', 'plain', '#ffdf1b', '#1b46b0', '#1b46b0', '#2dd36f', '#1b46b0', 71, '4-3-3', 'possession', 2, 'Estadio Canaria', 2, 'main', true, 'stripes'],
+    ['Tenerisa', 'TNS', 'plain', '#f7f7f7', '#1a50b0', '#f7f7f7', '#f5c518', '#1a50b0', 66, '4-4-2', 'counter', 0, 'Campo del Teide', 1, 'main', false, 'checks'],
+    ['Cádera', 'CDR', 'plain', '#ffe01c', '#1f55b5', '#ffe01c', '#ff5fa2', '#1f55b5', 68, '4-2-3-1', 'counter', 0, 'La Bahía', 1, 'sides', true, 'wide'],
+    ['Granara', 'GNR', 'hoops', '#c41e30', '#c41e30', '#c41e30', '#f5c518', '#ffffff', 70, '4-3-3', 'direct', 1, 'Los Jardines', 1, 'main', true, 'stripes'],
+    ['Eibarra', 'EIB', 'stripes', '#1b4aa8', '#1b4aa8', '#1b4aa8', '#ff7a1a', '#a5173a', 68, '4-2-3-1', 'direct', 2, 'Campo Ipura', 1, 'all', false, 'checks'],
+    ['Huescal', 'HSC', 'stripes', '#16489c', '#a5173a', '#16489c', '#2dd36f', '#a5173a', 65, '5-3-2', 'direct', 1, 'El Alcor', 1, 'sides', false, 'wide'],
+    ['Almería Norte', 'ALN', 'stripes', '#d8202c', '#ffffff', '#ffffff', '#7fd0ff', '#ffffff', 70, '4-4-2', 'possession', 1, 'Campo del Sol', 1, 'main', true, 'stripes'],
+    ['Valladora', 'VLD', 'stripes', '#6a2f92', '#f4f4f4', '#6a2f92', '#f5c518', '#ffffff', 69, '4-4-2', 'balanced', 1, 'Estadio Pisuera', 2, 'main', true, 'checks'],
+    ['Córdela', 'CDB', 'stripes', '#0d8a47', '#ffffff', '#0d8a47', '#ff7a1a', '#ffffff', 64, '3-5-2', 'counter', 0, 'El Arcán', 1, 'main', false, 'wide'],
+  ]],
 ];
 
 export const CLUBS = LEAGUE_CLUBS.flatMap(([, , rows], league) => rows.map((r) => {
@@ -71,6 +100,8 @@ CLUBS.forEach((c, i) => { c.id = i; });
 /** { name, clubs }: clubs are places in CLUBS. */
 export const LEAGUES = LEAGUE_CLUBS.map(([name], i) => ({ name, clubs: CLUBS.filter((c) => c.league === i).map((c) => c.id) }));
 
+/** The clubs everybody can pick or draw: not those of the second divisions. */
+export const isCasual = (club) => CLUBS[club]?.league < 3;
 /** The order leagues are offered in (places in LEAGUES). */
 export const LEAGUE_ORDER = [1, 2, 0];
 

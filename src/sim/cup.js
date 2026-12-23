@@ -2,7 +2,7 @@
 // play each other for third place, in the last round beside the final. `kind` 'cage' is the Rooftop
 // Cup, 5v5 in the cage; 'full' the FG Cup, 11v11. Plain data like a league, so it
 // can be saved as JSON.
-import { CLUBS } from './teams.js';
+import { CLUBS, isCasual } from './teams.js';
 import { makeRng } from './vec.js';
 
 export const ROUNDS = ['Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'];
@@ -15,7 +15,7 @@ const pairs = (clubs) => Array.from({ length: clubs.length / 2 }, (_, i) => ({ h
 export function newCup({ kind = 'cage', club, seed = 1, wins = 0, number = 1 }) {
   const rng = seeded(seed);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const others = shuffle(CLUBS.map((c) => c.id).filter((i) => i !== club)).slice(0, SIZE - 1);
+  const others = shuffle(CLUBS.map((c) => c.id).filter((i) => i !== club && isCasual(i))).slice(0, SIZE - 1);
   return { v: 1, kind, club, seed, wins, number, round: 0, rounds: [pairs(shuffle([club, ...others]))] };
 }
 

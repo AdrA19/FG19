@@ -8,11 +8,11 @@ const SCORER_WEIGHT = [0, 0.3, 0.5, 0.5, 0.3, 1.2, 0.8, 2, 3, 5, 3];
 
 const INJURED = 1, BANNED = 2; // matches missed
 
-/** The club decides which league it is. legs: 1 = play everyone once, 2 = home and away. */
-export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0 }) {
+/** The club decides which league it is, unless you say who is in it. legs: 1 = play everyone once, 2 = home and away. */
+export function newLeague({ club, legs = 1, seed = 1, season = 1, titles = 0, clubs = LEAGUES[CLUBS[club].league].clubs }) {
   const rng = makeRng(seed);
   for (let i = 0; i < 8; i++) rng();
-  const order = [...LEAGUES[CLUBS[club].league].clubs];
+  const order = [...clubs];
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   // Circle method: the first club stays put while the others rotate round it.
   const n = order.length, rounds = [];
@@ -36,10 +36,11 @@ const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 /**
  * A league read from a file, copied field by field so that nothing else in the
  * file gets into the game. Null if it isn't a complete, sensible season.
+ * among: the clubs in it, if not those of the club's own league.
  */
-export function readLeague(l) {
+export function readLeague(l, among = null) {
   if (!l || typeof l !== 'object' || l.v !== 1 || !whole(l.club, 0, CLUBS.length - 1) || !Array.isArray(l.rounds)) return null;
-  const { clubs } = LEAGUES[CLUBS[l.club].league], legs = l.legs === 2 ? 2 : 1;
+  const clubs = among || LEAGUES[CLUBS[l.club].league].clubs, legs = l.legs === 2 ? 2 : 1;
   if (l.rounds.length !== (clubs.length - 1) * legs || !whole(l.round, 0, l.rounds.length) || !whole(l.season, 1, 9999) || !whole(l.titles, 0, 9999) || !whole(l.seed, 0, 1e10)) return null;
   const rounds = [];
   for (const [i, ms] of l.rounds.entries()) {
