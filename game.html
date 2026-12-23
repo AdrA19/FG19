@@ -58,8 +58,8 @@
     <div id="net-trouble" class="hidden" role="status">Connection problem…</div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
-    <div id="auto-on" class="hidden">Auto play</div>
     <div id="actions">
+      <div id="auto-on" class="hidden">Auto play</div>
       <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
       <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
       <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
@@ -152,9 +152,9 @@
         <div class="row" data-show="cage"><label>Half length</label>
           <div class="seg" data-opt="cageHalf"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row" data-show="match"><label>VAR</label>
-          <div class="seg" data-opt="var"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row" data-show="match"><label>Injuries</label>
-          <div class="seg" data-opt="injuries"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <button id="start" class="primary">Kick off</button>
     </section>
 
@@ -215,17 +215,17 @@
         <div class="solo-only"><p class="choice-title">Click the player you want to be</p><div id="positions" class="choice"></div></div>
         <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
         <div class="row"><label>Auto play</label>
-          <div class="seg" data-opt="autoPlay"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-        <p class="note">The computer plays for you. Move or kick to take over; let go and it carries on. <b>G</b> turns it on and off during a match.</p>
+          <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        <p class="note">The computer plays for you. Move or kick and it switches off, so you play yourself. <b>G</b> turns it on and off during a match.</p>
         <div class="row"><label>Theme</label>
           <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
         <div class="row"><label>Graphics</label>
           <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Medium</button><button data-v="round">Low (circles)</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
         <div class="row"><label>Shaders</label>
-          <div class="seg" data-opt="shaders"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="shaders"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <p class="note">The stands and roof throw real shadows on the pitch by day, with soft shade under players and sunbeams. Turn them off if the game runs slowly.</p>
         <div class="row"><label>Pixel mode</label>
-          <div class="seg" data-opt="pixel"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="pixel"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row pixel-only"><label>Pixel size</label>
           <div class="seg" data-opt="pixelSize"><button data-v="auto">Auto</button><button data-v="2">2x</button><button data-v="3">3x</button><button data-v="4">4x</button><button data-v="6">6x</button><button data-v="8">8x</button></div></div>
         <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
@@ -234,14 +234,14 @@
         <div class="row"><label for="replays">Goal replays</label><input type="checkbox" id="replays"></div>
         <div class="row"><label for="sides">Show whose goal and half is whose</label><input type="checkbox" id="sides"></div>
         <div class="row own-rules"><label>VAR</label>
-          <div class="seg" data-opt="var"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="var"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row own-rules"><label>Injuries</label>
-          <div class="seg" data-opt="injuries"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="injuries"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div class="row"><label for="music">Music</label><input type="range" id="music" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="effects">Effects</label><input type="range" id="effects" min="0" max="1" step="0.05"></div>
         <div class="row"><label for="playlist-volume">Playlist</label><input type="range" id="playlist-volume" min="0" max="1" step="0.05"></div>
         <div class="row"><label>Meme sounds</label>
-          <div class="seg" data-opt="memes"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+          <div class="seg" data-opt="memes"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
         <div id="memes">
           <div class="row"><label for="meme-volume">Meme sound volume</label><input type="range" id="meme-volume" min="0" max="1" step="0.05"></div>
           <p class="note">Every moment has a sound. Add your own (MP3, M4A, MP4, WAV) for any of them, or drag a file onto a row: yours plays instead, and with several a random one. They stay in this browser.</p>
@@ -287,7 +287,7 @@
           <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
           <tr><td>T</td><td>Tactics</td></tr>
           <tr><td>V</td><td>First person / broadcast camera</td></tr>
-          <tr><td>G</td><td>Auto play: the computer plays for you. Move or kick and you take over, until you let go for a moment. Again: off</td></tr>
+          <tr><td>G</td><td>Auto play: the computer plays for you. Move or kick and it switches off, or press it again</td></tr>
           <tr><td>Tab</td><td>First person: keep looking at the ball, until you press it again or get the ball</td></tr>
           <tr><td>R</td><td>Replay the last few seconds. During a replay, F saves and downloads every view of it, M downloads only the view you’re watching, V changes the view and R, Space or a click skips it</td></tr>
           <tr><td>B</td><td>New ball (practice)</td></tr>

@@ -2,6 +2,8 @@
 import { Match } from '../src/sim/match.js';
 import { typicalAttrs } from '../src/sim/teams.js';
 import { HumanController, ACTIONS } from '../src/controller.js';
+import { V3 } from '../src/sim/vec.js';
+import { HALF_L, HALF_W } from '../src/sim/constants.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { console.error('FAIL', msg); ok = false; } };
@@ -341,9 +343,18 @@ for (const autoSwitch of [false, true]) for (const keyName of ['KeyJ', 'KeyK', '
   const run = (secs) => { for (let i = 0; i < secs * 60; i++) { c.update(1 / 60, true); inp.pressed.clear(); m.update(1 / 120); m.update(1 / 120); far += Math.min(1, was.distXZ(m.human.pos)); was = m.human.pos.clone(); kicks += m.drainEvents().filter((e) => e.type === 'kick' && e.player.team === 0).length; } };
   run(4); check(far < 1 && m.state === 'restart', 'without it, your kick-off waits for you');
   inp.pressed.add('KeyG'); run(30); check(far > 40 && kicks > 2 && m.auto, `auto play plays (${far.toFixed(0)} m, ${kicks} kicks)`);
-  inp.keys.add('KeyW'); run(0.1); check(!m.auto && m.human.isHuman, 'you take over at once');
-  inp.keys.clear(); run(1); check(!m.auto, 'not back straight away'); run(0.5); check(m.auto && !m.human.isHuman, 'then it carries on');
-  inp.pressed.add('KeyG'); run(0.1); check(!m.auto && m.human.isHuman, 'off again');
+  inp.mouse.dx = 1; run(0.5); inp.mouse.dx = 0; check(m.auto, 'looking around leaves it on');
+  let told = null; c.onAuto = (on) => { told = on; };
+  inp.keys.add('KeyW'); run(0.1); check(!m.auto && !c.auto && m.human.isHuman && told === false, 'start playing and it is off');
+  inp.pressed.add('KeyG'); run(0.5); check(m.auto, 'switched on with a key still held it stays on');
+  inp.keys.clear(); run(0.1); inp.keys.add('KeyW'); run(0.1); inp.keys.clear(); run(3); check(!m.auto && m.human.isHuman, 'and off it stays');
+  inp.pressed.add('KeyG'); run(0.1); check(m.auto, 'G: on'); inp.pressed.add('KeyG'); run(0.1); check(!m.auto && m.human.isHuman, 'G: off');
+}
+// A corner of your team is yours to take, however you switch.
+for (const opts of [{ autoSwitch: true }, { autoSwitch: false }, { playerLock: true, position: 'LB' }]) {
+  const m = new Match({ humanTeam: 0, seed: 4, ...opts }), dir = m.teams[0].attackDir;
+  m.beginRestart('corner', 0, new V3(dir * (HALF_L - 0.4), 0, HALF_W - 0.4));
+  check(m.restart.taker === m.human && m.human.isHuman, `a teammate takes your corner: ${JSON.stringify(opts)}`);
 }
 // Taking over someone who has just jumped for the ball: they come down, you only jump when you say so.
 {
@@ -515,7 +526,7 @@ check(ACTIONS.defend[2] === 'switch', 'switch slot');
   const slow = run();
   let secs = 1; while (run() < slow + 1 && secs < 20) secs += 1 / 60;
   console.log({ sprint: fast.toFixed(1), spent: slow.toFixed(1), againAfter: `${secs.toFixed(1)} s` });
-  check(slow < fast - 1 && secs < 12, 'holding Shift should sprint again once there is energy');
+  check(slow < fast - 1 && secs < 12 && s.h.breath > 0.35, 'holding Shift should sprint again once there is a good part of the energy back');
 }
 
 // Shift held through a replay or a menu still counts afterwards.

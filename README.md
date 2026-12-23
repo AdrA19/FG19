@@ -17,13 +17,13 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them (it is played ahead of them if they are running). Aim just past a post or over the bar and it still goes in under it |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
-| Shift | Sprint (drains stamina; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |
+| Shift | Sprint (drains stamina; run out and you jog until the bar is 40% back, then sprint on by yourself if you still hold it; the see-through end of the bar is tired legs and stays empty; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |
 | X | Close control / shield |
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
-| G | Auto play: the computer plays for you. Move or kick and you take over until you let go for a moment. Also in Settings; it stays on for your next matches |
+| G | Auto play: the computer plays for you. Move or kick and it switches off, or press it again. Also in Settings; left on, it is on in your next match too |
 | Tab | First person: lock your view on to the ball, press again to unlock. It stays on when you get the ball: with it at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves and downloads every view of it once it ends, M downloads only the view you're watching (it plays on), V changes the view and R, Space or a click skips it |

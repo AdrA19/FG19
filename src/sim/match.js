@@ -284,10 +284,10 @@ export class Match {
 
   pickTaker(type, teamId, at) {
     let best = null, bd = 1e9;
-    // Penalties and free kicks you could score from are yours, whoever you are; other free kicks if you are not too far.
+    // Penalties, free kicks you could score from and, playing one player only, corners are yours, whoever you are; other free kicks if you are not too far.
     const seat = this.cage ? null : this.seats.filter((s) => s.human?.team === teamId && s.human.role !== ROLE.GK).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
     const h = seat?.human, yours = !!seat;
-    if (yours && (type === 'penalty' || (type === 'freekick' && Math.hypot(this.attackGoalX(teamId) - at.x, at.z) < 32))) return h;
+    if (yours && (type === 'penalty' || (type === 'corner' && seat.opts.playerLock) || (type === 'freekick' && Math.hypot(this.attackGoalX(teamId) - at.x, at.z) < 32))) return h;
     const favour = yours && type === 'freekick' && !seat.opts.playerLock ? 40 : 12;
     for (const p of this.teams[teamId].players) {
       if ((type === 'goalkick') !== (p.role === ROLE.GK)) continue;
@@ -317,8 +317,8 @@ export class Match {
     toward.normalizeXZ();
     taker.pos.set(clamp(at.x - toward.x * 0.7, -RUN_X, RUN_X), 0, clamp(at.z - toward.z * 0.7, -RUN_Z, RUN_Z));
     taker.vel.set(0, 0, 0); taker.jumpV = 0;
-    // Smart switching: you are the player on the ball, so yours to take.
-    const next = this.seats.filter((s) => s.opts.autoSwitch && !s.opts.playerLock && s.human?.team === teamId).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
+    // You are the player on the ball, so yours to take, unless you play one player only.
+    const next = this.seats.filter((s) => !s.opts.playerLock && s.human?.team === teamId).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
     if (next && taker.role !== ROLE.GK) this.setHuman(taker, next);
     taker.yaw = Math.atan2(toward.z, toward.x);
     this.restart = { type, team: teamId, at: at.clone(), taker };

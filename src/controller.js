@@ -5,7 +5,6 @@ const CHARGE_TIME = 0.55; // seconds to full power
 const BUFFER_TIME = 0.8; // a kick released just before the ball arrives still happens
 const TACKLE_RANGE = 1.45;
 const NEAR_MISS = 2.5; // metres past a post or over the bar that still count as aiming at the goal
-const HANDS_OFF = 1.2; // auto play: seconds after you last touched the controls until it carries on
 
 // Three action buttons whose meaning follows the situation.
 const SLOTS = [
@@ -140,15 +139,17 @@ export class HumanController {
   }
 
   /** Is anything pressed that plays the game? */
-  get playing() {
-    const inp = this.input;
-    return !!(inp.stick.x || inp.stick.y) || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => inp.down(k) || inp.hit(k)) || [0, 1, 2].some((i) => this.slotDown(i) || this.slotHit(i));
+  playing(fps) {
+    const inp = this.input, keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', ...(fps ? [] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])];
+    return !!(inp.stick.x || inp.stick.y) || keys.some((k) => inp.down(k) || inp.hit(k)) || [0, 1, 2].some((i) => this.slotDown(i) || this.slotHit(i));
   }
-  /** The computer plays for you while this is on, except for as long as you do it yourself. True if it does right now. */
+  /** The computer plays for you while this is on. Start playing yourself and it goes off. True if it is on. */
   autoPlay(h, dt, fps) {
-    const m = this.m;
-    this.idle = this.playing || this.charge || this.buffered ? 0 : (this.idle ?? HANDS_OFF) + dt;
-    const on = !!this.auto && this.idle >= HANDS_OFF;
+    const m = this.m, playing = this.playing(fps);
+    if (!this.auto) this.handsOff = false;
+    else if (!playing) this.handsOff = true; // what you still held as it went on doesn't count
+    else if (this.handsOff) { this.auto = this.handsOff = false; this.onAuto?.(false); }
+    const on = !!this.auto;
     if (on !== !!m.auto) m.setAuto(on);
     if (!on) return false;
     this.charge = this.press = this.buffered = this.held = this.passCandidate = null; this.path.length = 0;
@@ -171,7 +172,7 @@ export class HumanController {
     this.context = this.readContext(h);
 
     if (fps && inp.hit('Tab')) this.locked = !this.locked;
-    if (inp.hit('KeyG')) { this.auto = !this.auto; this.idle = HANDS_OFF; this.onAuto?.(this.auto); }
+    if (inp.hit('KeyG')) { this.auto = !this.auto; this.onAuto?.(this.auto); }
     this.follows = fps && this.locked && this.ballToWatch(h);
     if (this.follows) this.watchBall(h, dt);
     else if (fps) {

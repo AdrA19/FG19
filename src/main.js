@@ -1723,7 +1723,7 @@ function updateHUD(dt) {
   $('powerfill').style.width = `${pw * 100}%`;
   const curl = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
   $('curl-ind').textContent = [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n');
-  $('auto-on').classList.toggle('hidden', !controller.auto); $('auto-on').classList.toggle('resting', !match.auto);
+  $('auto-on').classList.toggle('hidden', !controller.auto);
   $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
   $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
@@ -1740,6 +1740,7 @@ function updateHUD(dt) {
     $('pc-pos').textContent = positionName(h, match.cage);
     if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
     $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
+    $('stamina').style.setProperty('--fit', `${h.fit * 100}%`); // tired legs: it can't fill beyond here
     $('stamina-fill').style.width = `${h.breath * 100}%`;
     $('stamina-fill').style.background = h.breath < 0.25 ? '#D97757' : '#788C5D';
   }
