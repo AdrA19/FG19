@@ -15,9 +15,9 @@ import { injure, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
-  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.66, tricks: 0.4 },
-  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.75, tricks: 0.6 },
-  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.83, tricks: 0.8 },
+  amateur: { aiQuality: 0.68, react: 0.38, decide: 0.45, gk: 0.66, tricks: 0.55 },
+  normal: { aiQuality: 0.74, react: 0.32, decide: 0.37, gk: 0.75, tricks: 0.75 },
+  pro: { aiQuality: 0.8, react: 0.26, decide: 0.3, gk: 0.83, tricks: 0.95 },
   world: { aiQuality: 0.92, react: 0.16, decide: 0.18, gk: 0.95, tricks: 1 },
 };
 
@@ -780,7 +780,7 @@ export class Match {
       const lunged = you && this.time - (q.lungedAt ?? -9) < 0.6 && q.trip <= 0 && q.slide <= 0 && q.onGround;
       if (!(lunged || this.canFall(q)) || d > (you ? 3.2 : 2.7) || this.inView(p, q) < (you ? -0.5 : 0.15)) continue;
       // You: standing off keeps you up; running right at them, or a tackle that missed, does not.
-      const rush = you ? clamp(-(q.vel.x * (q.pos.x - p.pos.x) + q.vel.z * (q.pos.z - p.pos.z)) / (d || 1) / 6, 0, 1) * 0.35 + (lunged ? 0.3 : 0) - 0.1 : 0;
+      const rush = you ? clamp(-(q.vel.x * (q.pos.x - p.pos.x) + q.vel.z * (q.pos.z - p.pos.z)) / (d || 1) / 6, 0, 1) * 0.35 + (lunged ? 0.3 : 0) - 0.06 : 0;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
       if ((angle - 0.7) * 0.25 + wrong * 0.3 + rush < (you ? 0.15 : 0.3)) continue; // no luck either
       this.breakAnkles(q, p);

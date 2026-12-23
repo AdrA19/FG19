@@ -178,11 +178,12 @@ function shotTarget(m, team, p) {
 function trick(m, team, p, dt) {
   const { ai } = p;
   if (!ai.trick) {
-    if (m.time < (ai.nextTrick ?? 0) || p.breath < 0.15 || p.vel.lenXZ() < 1.5) return false;
+    if (m.time < (ai.nextTrick ?? 0) || p.breath < 0.1 || p.vel.lenXZ() < 0.8) return false;
+    const atGoal = Math.hypot(team.attackDir * HALF_L - p.pos.x, p.pos.z) < 17; // there a shot comes first, unless you are right in the way
     for (const q of m.opponents(team.id)) {
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
-      if (!q.isHuman || d < 2.4 || d > 7 || dx * team.attackDir < -0.2 * d || m.inView(p, q) < 0.4 || !m.canFall(q)) continue;
-      ai.nextTrick = m.time + 0.8 + m.rng() * 0.6;
+      if (!q.isHuman || d < 1.6 || d > (atGoal ? 4 : 9.5) || dx * team.attackDir < -0.45 * d || m.inView(p, q) < 0.2 || !m.canFall(q)) continue;
+      ai.nextTrick = m.time + 0.4 + m.rng() * 0.4;
       if (m.rng() < m.diff.tricks) ai.trick = { q, time: 0, out: null };
       break;
     }
@@ -191,7 +192,7 @@ function trick(m, team, p, dt) {
   const t = ai.trick, dx = t.q.pos.x - p.pos.x, dz = t.q.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   t.time += dt;
   if (!t.out) {
-    if (t.time > 1.3 || d > 8 || !m.canFall(t.q)) { ai.trick = null; return false; }
+    if (t.time > 1.9 || d > 10.5 || !m.canFall(t.q)) { ai.trick = null; return false; }
     if (d < 4.5 && !t.shown) { t.shown = true; m.skill(p, 1, p.pos.z > t.q.pos.z ? 1 : -1); } // a step-over on the way, for the eye
     const closing = (p.vel.x - t.q.vel.x) * ux + (p.vel.z - t.q.vel.z) * uz;
     if (d > 1.5 + Math.max(0, closing) * 0.2) { p.input.move.set(ux, 0, uz); p.input.sprint = true; p.input.closeControl = false; p.input.faceYaw = null; return true; }
@@ -201,7 +202,7 @@ function trick(m, team, p, dt) {
     t.time = 0; t.out = { ux, uz, side };
   }
   const o = t.out, turn = t.time < 0.35 ? 1.45 : 0.7; // out, then on past you
-  if (t.time > 0.75) { ai.trick = null; ai.nextTrick = m.time + 1.2; ai.decide = 0; return false; }
+  if (t.time > 0.75) { ai.trick = null; ai.nextTrick = m.time + 0.45; ai.decide = 0; return false; }
   const c = Math.cos(turn), s = Math.sin(turn) * o.side;
   p.input.move.set(o.ux * c - o.uz * s, 0, o.uz * c + o.ux * s);
   ai.target.copy(p.input.move);
