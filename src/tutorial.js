@@ -38,7 +38,7 @@ function chapters({ touch, solo, fps }) {
     ['Getting around', [
       fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim. Look down and you see yourself.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
       { name: 'Move', text: `${n.move} to run.`, do: (t) => (t.sum += t.moved) / 10 },
-      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. More stamina means a longer bar that refills faster.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
+      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. It comes back as fast as you used it. More stamina means a bigger bar.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
       !touch && { name: 'Zoom', text: `Turn the ${k('scroll wheel')} to zoom in and out.`, do: saw('zoom') },
       fps && { name: 'Lock on to the ball', text: `Press ${n.lock} and your eyes follow the ball. With the ball at your feet you still look around freely. Press it again to let go.`, tip: 'It says “locked on the ball” under the crosshair while it is on.', start: (t) => t.serve(14, 3), do: (t) => { if ((t.lost += t.dt) > 4) t.serve(14, 3); return twice((q) => q.control.locked)(t); } },
       !touch && { name: 'Camera', text: `Press ${k('V')} for the TV view, and ${k('V')} again to come back.`, do: (t) => twice((q) => q.fps !== q.fpsAtStart)(t) },

@@ -296,6 +296,7 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 
 /* Career */
 .ca-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 6px 0 16px; } .ca-head > svg { width: 58px; height: 58px; } .ca-head h2 { margin: 0; } .ca-head p { margin: 0; color: var(--text-3); }
+.ca-head button.secondary { width: auto; margin: 0; padding: 9px 16px; font-size: 15px; }
 .ca-head dl { display: flex; gap: 26px; margin: 0 0 0 auto; } .ca-head dt { font-size: 13px; color: var(--text-3); } .ca-head dd { margin: 0; font-size: 21px; font-weight: 700; }
 .ca-tabs { margin-bottom: 18px; } .ca-tabs button { flex: 1; padding: 10px 6px; font-size: 15px; text-align: center; }
 .ca-body h3.more { margin-top: 22px; } .ca-body .note { margin: 6px 0 10px; }

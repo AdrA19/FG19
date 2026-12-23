@@ -175,10 +175,10 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // What it costs goes by position, and it comes back 25% slower than it goes. The stamina stat is how much you have and how fast it comes back, but never as fast as sprinting takes it.
+    // What it costs goes by position, and it comes back exactly as fast as it goes. The stamina stat is how much you have.
     const drain = COST.sprint * EFFORT.sprint[this.role] * this.pant;
     if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.stamina -= dt * drain;
-    else this.stamina += dt * drain * 0.75 * Math.max(0.6, 1 + 1.3 * (this.attrs.stamina - 0.8));
+    else this.stamina += dt * drain;
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
 

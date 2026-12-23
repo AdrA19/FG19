@@ -701,6 +701,7 @@ function show(screen) {
   $('menu').scrollTop = 0;
   for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
   if (screen !== 'league') forgetFile();
+  careerSeen.fresh = false;
   chants.stop();
   if (screen === 'clubs') { customs.note = chants.note = ''; clubAt = CLUBS[settings.home] ? settings.home : 0; }
   drawScreen(screen);
@@ -821,12 +822,15 @@ function careerAct(act, id, el) {
   const see = careerSeen, say = (text) => { see.note = text; };
   say('');
   switch (act) {
-    case 'start': career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
+    case 'fresh': see.fresh = true; careerPick.legs = 2; break;
+    case 'back': see.fresh = false; careerPick.club = career.l.club; careerPick.legs = career.l.legs; break;
+    case 'start':
+      if (career && !career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Really replace your career at ${CLUBS[career.l.club].name}? Press again`; return; }
+      career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
     case 'play': prepareMatch('career'); return;
     case 'skip': playCareer(career, myPlaces()); seasonMedal(career.l); break;
     case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
-    case 'reset':
-      if (!career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Really give up? This career will be deleted. Press again to confirm'; return; }
+    case 'reset': // sacked
       career = null; careerSeen = careerView(); break;
     case 'pick':
       if (see.swap && see.swap !== id) { say(trade(career, myPlaces(), see.swap, id)); see.swap = see.pick = null; } else { see.pick = see.pick === id ? null : id; see.swap = null; }
@@ -855,7 +859,7 @@ function careerAct(act, id, el) {
     default: return;
   }
   saveCareer(); drawCareer();
-  if (['start', 'skip', 'next', 'reset'].includes(act)) $('menu').scrollTop = 0;
+  if (['start', 'skip', 'next', 'reset', 'fresh', 'back'].includes(act)) $('menu').scrollTop = 0;
 }
 function initCareer() {
   const el = $('career-body'), note = $('career-file-note'), load = $('career-load'), file = $('career-file');
@@ -866,7 +870,7 @@ function initCareer() {
     const { act, id, set, to } = b.dataset;
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
-    if (set === 'league') { openCareer(Number(to)); saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
+    if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
     else if (set === 'formation') { settings.tactics.formation = to; settings.tactics.shape = null; career.auto = true; saveSettings(); saveCareer(); } else if (set === 'auto') {
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();

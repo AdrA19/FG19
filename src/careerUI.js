@@ -31,20 +31,22 @@ export function careerTile(c, face) {
 }
 
 /** What the screen is showing. */
-export const careerView = () => ({ tab: 'home', line: 'all', sort: 'r', who: 'can', page: 0, pick: null, swap: null, deal: null, offer: '', note: '' });
+export const careerView = () => ({ tab: 'home', line: 'all', sort: 'r', who: 'can', page: 0, pick: null, swap: null, deal: null, offer: '', note: '', fresh: false });
 
-function start(el, pick) {
+/** Choosing a club. now: the career you have in this league already, which a new one replaces. */
+function start(el, pick, now) {
   const { clubs } = LEAGUES[pick.league];
   el.innerHTML = `<div class="lg-head"><h2>Start a career</h2><p>Take a small club to the title.</p></div>
     <p class="note">You run the club and play its matches. Whichever club you pick, you start with the same weak squad and ${START_MONEY} million. Nobody in the league is above ${BASE_MAX} at first. Win matches and better players will want to join you.</p>
     <div class="row league-tabs"><label>League</label>${seg('league', CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]), pick.league)}</div>
     <div class="clubs">${clubs.map((i) => `<button data-set="club" data-to="${i}"${pick.club === i ? ' class="on"' : ''} aria-pressed="${pick.club === i}"><span class="badge">${crest(i)}${shirt(i)}</span><b>${CLUBS[i].name}</b></button>`).join('')}</div>
     <div class="row"><label>Season length</label>${seg('legs', [1, 2].map((v) => [v, `${(clubs.length - 1) * v} matches`]), pick.legs)}</div>
-    <button class="primary" data-act="start">Start your career at ${CLUBS[pick.club].name}</button>`;
+    ${now ? `<p class="note">You have one career in each league. A new one here replaces your career at ${CLUBS[now.l.club].name} (season ${now.l.season}). Your medals stay.</p>` : ''}
+    <div class="cup-buttons"><button class="primary" data-act="start">Start your career at ${CLUBS[pick.club].name}</button>${now ? '<button class="secondary" data-act="back">Keep my career</button>' : ''}</div>`;
 }
 
 export function careerScreen(el, c, ui, pick, places, face) {
-  if (!c) { start(el, pick); return; }
+  if (!c || ui.fresh) { start(el, pick, c); return; }
   const { l } = c, us = l.club, sign = CLUBS[us].league === 2 ? '€' : '£', cash = cashIn(us), pay = (w) => `${sign}${w}K`;
   const rate = (p) => Math.round(p.r), stars = (p) => { const n = Math.max(1, Math.min(5, Math.round((p.t - 60) / 6))); return `<span class="stars5" title="How good they could get">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`; };
   const facts = (list) => `<dl>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -108,8 +110,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <div><h3>Buildings</h3><ul class="lg-list offers">${Object.entries(UPGRADES).map(([k, name]) => { const cost = upgradeCost(c, k); return `<li><span><b>${name}, level ${c[k]}</b><br><small>${about[k]}</small></span><span>${cost === null ? 'Best there is' : `<button class="secondary" data-act="upgrade" data-id="${k}"${cost > c.money ? ' disabled' : ''}>Upgrade, ${cash(cost)}</button>`}</span></li>`; }).join('')}</ul></div>
       <div><h3>Training</h3><p class="note">The group you pick gets better faster. Fitness gives back more energy after a match.</p>${seg('focus', [['all', 'Everyone'], ['GK', 'Keepers'], ['DEF', 'Defence'], ['MID', 'Midfield'], ['FWD', 'Attack'], ['fitness', 'Fitness']], c.focus)}</div>
       <div><h3>Your seasons</h3><ul class="lg-list">${[...c.past].reverse().slice(0, 12).map((s) => line(`Season ${s.s}`, s.place === 1 ? '<b>Champions</b>' : ordinal(s.place))).join('') || '<li>Your first season is still going</li>'}</ul></div></div>
-      ${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}
-      ${act('reset', '', 'Give up this career and start a new one', 'link')}`;
+      ${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}`;
   };
 
   const standings = () => `<div class="lg-grid"><div><h3>Table</h3>${tableHTML(l)}</div><div>${l.round ? `<h3>Round ${l.round} results</h3>${resultsHTML(l)}` : ''}<h3 class="more">Top scorers</h3><ul class="lg-list">${careerScorers(c, 8).map((s) => `<li${s.club === us ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul></div></div>`;
@@ -117,7 +118,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const other = CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]);
   el.innerHTML = `<div class="row league-tabs"><label>League</label>${seg('league', other, pick.league)}</div>
     <div class="ca-head">${crest(us)}<div><h2>${CLUBS[us].name}</h2><p>Season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}${l.round ? `, ${ordinal(position(l))}` : ''}</p></div>
-      <dl><div><dt>Money</dt><dd>${cash(c.money)}</dd></div><div><dt>Overall</dt><dd>${Math.round(strength(mine(c)))}</dd></div><div><dt>Can sign up to</dt><dd>${reach(c)}</dd></div></dl></div>
+      <dl><div><dt>Money</dt><dd>${cash(c.money)}</dd></div><div><dt>Overall</dt><dd>${Math.round(strength(mine(c)))}</dd></div><div><dt>Can sign up to</dt><dd>${reach(c)}</dd></div></dl>${act('fresh', '', 'New career')}</div>
     <div class="seg ca-tabs">${TABS.map(([k, name]) => `<button data-set="tab" data-to="${k}"${ui.tab === k ? ' class="on"' : ''}>${name}${k === 'deals' && c.offers.length ? ` (${c.offers.length})` : ''}</button>`).join('')}</div>
     <div class="ca-body">${({ home, squad, deals, club, table: standings })[ui.tab]()}</div>`;
 }
