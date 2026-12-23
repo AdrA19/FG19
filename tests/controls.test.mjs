@@ -487,6 +487,35 @@ for (const press of [false, true]) {
 
 check(ACTIONS.defend[2] === 'switch', 'switch slot');
 
+// Out of energy with Shift still down: you jog, get some back and sprint on by yourself.
+{
+  const s = setup(4); s.foe.pos.set(-30, 0, 20);
+  s.inp.press('ShiftLeft'); s.inp.press('KeyW');
+  const run = () => { s.h.pos.set(0, 0, 0); s.tick(); return Math.hypot(s.h.vel.x, s.h.vel.z); };
+  for (let i = 0; i < 60; i++) run();
+  const fast = run();
+  s.h.stamina = 0.03 * s.h.maxStamina;
+  for (let i = 0; i < 60; i++) run();
+  const slow = run();
+  let secs = 1; while (run() < slow + 1 && secs < 20) secs += 1 / 60;
+  console.log({ sprint: fast.toFixed(1), spent: slow.toFixed(1), againAfter: `${secs.toFixed(1)} s` });
+  check(slow < fast - 1 && secs < 12, 'holding Shift should sprint again once there is energy');
+}
+
+// Shift held through a replay or a menu still counts afterwards.
+{
+  const { Input } = await import('../src/input.js');
+  const on = {}, add = (type, f) => { on[type] = f; };
+  Object.assign(globalThis, { addEventListener: add, document: { addEventListener() {} } });
+  const input = new Input({ addEventListener() {} });
+  on.keydown({ code: 'ShiftLeft', shiftKey: true, target: {} });
+  input.releaseAll();
+  on.mousemove({ shiftKey: true });
+  check(input.down('ShiftLeft'), 'Shift was forgotten');
+  on.keyup({ code: 'ShiftLeft', shiftKey: false });
+  check(!input.down('ShiftLeft'), 'Shift stuck');
+}
+
 // Good defenders are back on their feet sooner after a slide.
 {
   const down = (defend) => {

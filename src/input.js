@@ -14,11 +14,11 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
       if (!e.repeat && !(e.code === 'Tab' && (e.altKey || e.ctrlKey || e.metaKey))) this.pressed.add(e.code); // Alt+Tab is for leaving
-      this.keys.add(e.code);
+      this.keys.add(e.code); this.shift(e);
       if (e.code === 'Escape') this.esc = true;
     });
     addEventListener('keyup', (e) => {
-      this.keys.delete(e.code); this.released.add(e.code);
+      this.keys.delete(e.code); this.released.add(e.code); this.shift(e);
       if (e.code === 'Escape') { this.esc = false; if (this.later) { this.later = false; this.lock(true); } }
     });
     addEventListener('blur', () => { this.esc = false; this.releaseAll(); });
@@ -30,6 +30,7 @@ export class Input {
     // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
+      this.shift(e);
       if (!this.locked) { if (!this.touch) this.cursor = { x: e.clientX, y: e.clientY }; return; }
       // Some browsers report the jump to the locked position as a movement.
       if (this.justLocked) { this.justLocked = false; return; }
@@ -42,6 +43,12 @@ export class Input {
       if (this.locked) this.noLock = false;
       if (this.onLockChange) this.onLockChange(this.locked);
     });
+  }
+
+  /** Every key and mouse event tells if Shift is down: that puts right what was missed while you were in a menu, a replay or another window. */
+  shift(e) {
+    if (!e.shiftKey) { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); }
+    else if (!this.keys.has('ShiftLeft') && !this.keys.has('ShiftRight')) this.keys.add('ShiftLeft');
   }
 
   /** On-screen buttons act as extra keys. */
