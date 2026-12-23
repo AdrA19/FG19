@@ -18,9 +18,9 @@ const BOOTS = ['#141414', '#f4f4f4', '#ff4f1f', '#18c3ff', '#d8ff2e', '#ff2e8a']
 /** What you can choose for a player of your own; the order is the number that is kept. */
 export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Textured', 'Bun', 'Dreads', 'Bald'], face: ['1', '2', '3', '4', '5'] };
 const SKINS = [LIGHT, TAN, BROWN];
-/** What someone looks like: the same in every match, with what you chose for them over it. */
+/** What someone looks like: the same in every match, with what you chose for them over it. From 100 on they are people in a career, who keep their face when they change clubs. */
 export function lookOf(club, squad) {
-  const seed = Math.abs(Math.sin(club.id * 31.7 + squad * 7.31) * 1000), own = club.players?.[squad] || {};
+  const seed = Math.abs(Math.sin((squad >= 100 ? 0 : club.id * 31.7) + squad * 7.31) * 1000), own = club.players?.[squad] || {};
   const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
   const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
   const hair = own.hair ?? HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : HAIR_STYLES, 5.3));

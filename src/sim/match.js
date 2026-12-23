@@ -67,6 +67,7 @@ export class Match {
       arena: 'full', // 'full' (11-a-side) | 'cage' (5-a-side, walls)
       var: true, // the video referee looks at close calls again
       injuries: true,
+      squads: null, // in a career: who plays, for each side (matchSquads in career.js)
       out: [], banned: [], // your players who are injured or suspended (places in the squad)
       practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
     }, opts);
@@ -116,6 +117,7 @@ export class Match {
       const names = known < 0 ? null : squadNames(known), numbers = squadNumbers(known);
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
+      const people = this.opts.squads?.[team.id].map((q) => ({ ...q, attrs: ours ? q.attrs : this.tuned(q.attrs) }));
       const cage = this.cage && cageSquad(stars);
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
@@ -124,12 +126,15 @@ export class Match {
         if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
         const at = cage ? cage.five[i] : i, name = names ? names[at] : makeName(this.rng);
         const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
+        const who = people?.[i];
+        if (who) { Object.assign(p, { name: who.name, number: who.number, squad: who.id, natural: who.natural, attrs: { ...p.attrs, ...who.attrs }, fit: who.fit }); p.stamina = fullStamina(p.attrs) * who.fit; }
         if (!this.opts.practice) p.tire = (this.cage ? CAGE_TIRE : 0.8) / (2 * this.opts.halfSeconds);
         if (this.cage && !this.opts.practice) p.pant = CAGE_PANT;
         team.players.push(p);
         this.players.push(p);
       });
-      if (!picked) team.bench = makeBench(this, team, quality, names, cage?.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
+      if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, goals: 0, hurt: null, hurtFor: 0 }));
+      else if (!picked) team.bench = makeBench(this, team, quality, names, cage?.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);
@@ -140,6 +145,13 @@ export class Match {
     }
     this.players.forEach((p) => { p.id = p.team * 20 + this.teams[p.team].players.indexOf(p); }); // a name for this place on the pitch, for the network
     this.setupKickoff(this.opts.first); // the other side starts the second half
+  }
+
+  /** What a computer player from a career can do at this level. */
+  tuned(attrs) {
+    const by = this.diff.aiQuality / 0.8, a = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, k === 'rate' ? v : Math.min(0.99, v * by)]));
+    if (attrs.rate) a.keeper = clamp(this.keeperDiff.gk + attrs.rate - 0.72, 0.4, 0.97);
+    return a;
   }
 
   // Slot 9 is the striker in every formation; the cage's is the last slot.

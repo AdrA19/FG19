@@ -194,10 +194,19 @@ export function makeAttrs(position, rng, quality = 0.82) {
 }
 /** One number for how good someone is in a position, 0..1: what matters there counts most. */
 export function overall(attrs, position) {
-  if (position === 'GK') return attrs.keeper;
+  if (position === 'GK') return attrs.rate ?? attrs.keeper;
   let sum = 0, all = 0;
   for (const k of ['pace', 'shot', 'pass', 'dribble', 'defend']) { const w = SKILLS[position][KEYS.indexOf(k)] ** 4; sum += attrs[k] * w; all += w; }
   return (sum / all) ** 1.5; // spread out: most are near the top at what their position is about
+}
+/** Someone with a rating of their own (a career): what they can do so that their overall comes out at it. */
+export function ratedAttrs(position, rating, seed) {
+  const rng = makeRng(seed);
+  for (let i = 0; i < 8; i++) rng();
+  const a = makeAttrs(position, rng, TOP), keeper = position === 'GK', k = keeper ? 0.55 + rating / 250 : (rating / 100 / overall(a, position)) ** (1 / 1.5);
+  for (const key of KEYS) a[key] = Math.max(0.3, Math.min(0.99, a[key] * k));
+  if (keeper) Object.assign(a, { rate: rating / 100, keeper: Math.min(0.97, 0.45 + rating / 200) }); // hands enough to hold their own at any club
+  return a;
 }
 /** A club's overall as you would play with them, like the number on a player's card: the average of its first eleven. */
 export function teamOverall(club) {

@@ -28,6 +28,8 @@ import { cupScreen, cupResult } from './cupUI.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
+import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, forSale, answer, release, renew, upgrade, find, valueOf, CAREER_LEAGUES } from './sim/career.js';
+import { careerScreen, careerView } from './careerUI.js';
 import { crest } from './crest.js';
 import { Online } from './net/online.js';
 import { onlineScreen, pauseLine, WHY } from './onlineUI.js';
@@ -42,7 +44,7 @@ import { Looks } from './net/looks.js';
 import { Tutorial } from './tutorial.js';
 import { Commentary } from './commentary.js';
 import { Pointer, Tour } from './tour.js';
-import { defaultTactics, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
+import { defaultTactics, FORMATIONS, slotsOf, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
@@ -85,7 +87,7 @@ let demoSoon = 0; // several changes in a row: the match behind the menu starts 
 // A season in each league, saved after every match; `league` is the one on show.
 const LEAGUES_KEY = 'fg19.leagues.v1';
 const seasons = {}; // by place in LEAGUES
-let leagueAt = LEAGUE_ORDER[0];
+let leagueAt = 0; // the big two are for careers now, but a season you had there can be finished
 try {
   const saved = JSON.parse(localStorage.getItem(LEAGUES_KEY));
   if (saved) {
@@ -96,7 +98,29 @@ try {
     if (isLeague(old)) { seasons[0] = old; if (old.round > 0) leagueAt = 0; }
   }
 } catch { /* none */ }
+if (!seasons[leagueAt]) leagueAt = 0;
 let league = seasons[leagueAt] || null;
+const openLeagues = () => LEAGUE_ORDER.filter((i) => i === 0 || seasons[i]);
+// Your careers, one in each of the big leagues; `career` is the one on show.
+const CAREER_KEY = 'fg19.career.v1';
+const careers = {}; // by place in LEAGUES
+const careerPick = { league: CAREER_LEAGUES[0], club: LEAGUES[CAREER_LEAGUES[0]].clubs[0], legs: 2 };
+let career = null, careerSeen = careerView();
+function openCareer(i) {
+  career = careers[i] || null; careerSeen = careerView();
+  Object.assign(careerPick, { league: i, club: career ? career.l.club : LEAGUES[i].clubs[0], legs: career ? career.l.legs : 2 });
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(CAREER_KEY));
+  for (const i of CAREER_LEAGUES) { const c = readCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; }
+  openCareer(CAREER_LEAGUES.includes(saved?.at) ? saved.at : CAREER_LEAGUES[0]);
+} catch { /* none */ }
+function saveCareer() {
+  if (career) careers[careerPick.league] = career; else delete careers[careerPick.league];
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify({ at: careerPick.league, all: careers })); } catch { /* not saved */ }
+}
+/** The positions of your 11v11 formation, in order. */
+const myPlaces = () => slotsOf(settings.tactics).map((slot) => positionName({ role: slot.role, home: slot }));
 function saveLeague() {
   if (league) seasons[leagueAt] = league; else delete seasons[leagueAt];
   try { localStorage.setItem(LEAGUES_KEY, JSON.stringify({ at: leagueAt, seasons })); } catch { /* not saved */ }
@@ -130,13 +154,14 @@ const FOV = 82; // first person, before zooming
 // One scene per arena, built the first time it is needed.
 const worlds = {};
 let leagueGame = false; // the match being played counts for the league
+let careerGame = false; // or for your career: then leagueGame is true too
 let cupGame = false; // or for the cup
 let duel = null; // or is played with a friend: its rules, as in net/online.js
 let net = null; // the connection to that friend, also before the match
 /** Playing with a friend who is still there. */
 const live = () => !!(duel && net);
 /** Where you came from, and go back to. */
-const origin = () => (duel ? 'online' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
+const origin = () => (duel ? 'online' : careerGame ? 'career' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
 const commentary = new Commentary($('commentary')), marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
 const arenaFor = () => (duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
@@ -301,7 +326,7 @@ function pickedClubs() {
 function playAway() { return settings.mode === 'match' && settings.venue === 'away'; }
 /** Home and away, as dressed for it: the next league match, or the one on the Play page. */
 function nextClubs() {
-  const f = league && fixture(league), [me, them] = pickedClubs();
+  const l = career && !career.sacked ? career.l : league, f = l && fixture(l), [me, them] = pickedClubs();
   return f ? kits(CLUBS[f.home], CLUBS[f.away]) : playAway() ? kits(them, me) : kits(me, them);
 }
 /** Low by the touchline, with the ball right of centre so the title has room. */
@@ -374,7 +399,7 @@ const ballQuat = new THREE.Quaternion();
 
 /** Pick your side and plan first, then kick off. Practice starts at once. */
 function prepareMatch(forLeague = false) {
-  startMatch(forLeague, forLeague === true || forLeague === 'cup' || settings.mode !== 'practice');
+  startMatch(forLeague, !!forLeague || settings.mode !== 'practice');
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders'. */
 function startMatch(forLeague = false, plan = false, lesson = null, friendly = null) {
@@ -383,11 +408,12 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   duel = friendly?.rules || null;
   if (!lesson) { tutorial = null; marker.to(null); }
   tour.end();
-  const f = forLeague === true && league ? fixture(league) : null;
+  careerGame = forLeague === 'career' && !!career && !career.sacked && !!fixture(career.l);
+  const f = careerGame ? fixture(career.l) : forLeague === true && league ? fixture(league) : null;
   const tie = forLeague === 'cup' && cup ? myTie(cup) : null;
   leagueGame = !!f; cupGame = !!tie;
   const guest = !!duel && !duel.together && !net.host; // you play against the one whose game it is: they are at home
-  const at = f || tie, us = f ? league.club : cup?.club;
+  const at = f || tie, us = careerGame ? career.l.club : f ? league.club : cup?.club;
   const [me, them] = at ? [CLUBS[us], CLUBS[at.home === us ? at.away : at.home]] : duel ? (guest ? [CLUBS[duel.away], CLUBS[duel.home]] : [CLUBS[duel.home], CLUBS[duel.away]]) : pickedClubs();
   const mode = f ? 'league' : duel ? (duel.arena === 'cage' ? 'cage' : 'match') : tie ? (cupKind === 'cage' ? 'cage' : 'league') : lesson ? 'practice' : settings.mode;
   boardFlip = at ? at.away === us : duel ? guest : !lesson && playAway();
@@ -396,9 +422,9 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   clearViews(); demo = null;
   setVenue();
   const opts = {
-    arena: arenaFor(), golden: cupGame, stars: duel ? [] : starsOf(me.id), practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
+    arena: arenaFor(), golden: cupGame, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
-    ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...planFor(arenaFor() === 'cage') }, mode === 'match' || mode === 'league' ? clubs[1].plan : null],
   };
@@ -652,7 +678,7 @@ function show(screen) {
   varLine.visible = false;
   $('var').classList.remove('show');
   document.body.classList.remove('replaying');
-  leagueGame = cupGame = lessonsOpen = false; tutorial = duel = null; marker.to(null);
+  leagueGame = careerGame = cupGame = lessonsOpen = false; tutorial = duel = null; marker.to(null);
   syncCage();
   input.unlock();
   for (const id of ['hud', 'pause', 'result', 'lessons']) $(id).classList.add('hidden');
@@ -671,10 +697,12 @@ function show(screen) {
 }
 function drawHome() {
   $('home-learn').hidden = !!(league || settings.learned?.length); // for who is new here
-  [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
+  const on = career && !career.sacked ? career.l : league; // your career comes first
+  [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), on);
+  if (on && on !== league) $('home-second').textContent = 'Career'; else if (!on) $('home-second').textContent = 'Start a career';
 }
 /** The pages that show clubs. */
-function drawScreen(screen) { ({ home: drawHome, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
+function drawScreen(screen) { ({ home: drawHome, career: drawCareer, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
 let starAt = null; // the 99 player being changed there
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
@@ -764,7 +792,99 @@ function drawPlan() {
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
   renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage, starsOf(club.id));
 }
-const drawLeague = () => leagueScreen($('league-body'), league, pick);
+const drawLeague = () => leagueScreen($('league-body'), league, pick, openLeagues());
+function drawCareer() {
+  const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
+  Object.assign(careerSeen, { formations: Object.keys(FORMATIONS), formation: settings.tactics.formation });
+  careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces());
+  if (at) document.querySelector(`#career-body tr[data-id="${at}"]`)?.focus({ preventScroll: true });
+}
+/** Everything you can press on the Career screen. */
+function careerAct(act, id, el) {
+  const see = careerSeen, say = (text) => { see.note = text; };
+  say('');
+  switch (act) {
+    case 'start': career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
+    case 'play': prepareMatch('career'); return;
+    case 'skip': playCareer(career, myPlaces()); break;
+    case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
+    case 'reset':
+      if (!career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Really give up? This career will be deleted. Press again to confirm'; return; }
+      career = null; careerSeen = careerView(); break;
+    case 'pick':
+      if (see.swap && see.swap !== id) { say(trade(career, myPlaces(), see.swap, id)); see.swap = see.pick = null; } else { see.pick = see.pick === id ? null : id; see.swap = null; }
+      break;
+    case 'swap': see.swap = id; see.pick = null; break;
+    case 'sale': say(forSale(career, id)); break;
+    case 'renew': say(renew(career, id)); break;
+    case 'release':
+      if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sure? Press again'; return; }
+      say(release(career, id)); see.pick = null; break;
+    case 'deal': {
+      see.deal = see.deal === id ? null : id;
+      const who = find(career, id);
+      see.offer = who.club === null ? 0 : Math.round(valueOf(who.p) * 11) / 10;
+      break;
+    }
+    case 'bid': {
+      const fee = $('ca-fee'), typed = fee ? (fee.value === '' ? NaN : Number(fee.value)) : 0, said = bid(career, id, typed);
+      see.offer = said.ask ?? (fee ? fee.value : 0);
+      say(said.ask ? `${said.text} They want ${said.ask} million.` : said.text);
+      if (said.done) see.deal = null;
+      break;
+    }
+    case 'yes': case 'no': say(answer(career, id, act === 'yes')); see.deal = null; break;
+    case 'upgrade': say(upgrade(career, id)); break;
+    default: return;
+  }
+  saveCareer(); drawCareer();
+  if (['start', 'skip', 'next', 'reset'].includes(act)) $('menu').scrollTop = 0;
+}
+function initCareer() {
+  const el = $('career-body'), note = $('career-file-note'), load = $('career-load'), file = $('career-file');
+  let waiting = null;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act], [data-set]');
+    if (!b || b.disabled) return;
+    const { act, id, set, to } = b.dataset;
+    if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
+    careerSeen.note = '';
+    if (set === 'league') { openCareer(Number(to)); saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
+    else if (set === 'formation') { settings.tactics.formation = to; settings.tactics.shape = null; career.auto = true; saveSettings(); saveCareer(); } else if (set === 'auto') {
+      if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
+      saveCareer();
+    } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
+      careerSeen[set] = set === 'page' ? Number(to) : to;
+      if (set === 'tab') Object.assign(careerSeen, { pick: null, swap: null, deal: null });
+      if (['line', 'sort', 'who'].includes(set)) Object.assign(careerSeen, { page: 0, deal: null });
+    }
+    drawCareer();
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.id === 'ca-fee' && e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-act=bid]').click(); } else if (e.target.matches('tr[data-act]')) { e.preventDefault(); e.target.click(); }
+  });
+  const say = (text) => { note.textContent = text; }, ask = (found) => { waiting = found; load.textContent = found ? 'Replace my careers' : 'Load from file'; };
+  const take = (found) => {
+    ask(null); Object.assign(careers, found);
+    openCareer(found[careerPick.league] ? careerPick.league : Number(Object.keys(found)[0])); saveCareer(); drawCareer();
+    say(`Loaded: ${Object.values(found).map((c) => `${CLUBS[c.l.club].name}, season ${c.l.season}`).join('; ')}.`);
+  };
+  $('career-save').addEventListener('click', () => {
+    if (!Object.keys(careers).length) { say('There is nothing to save yet. Start a career first.'); return; }
+    saveFile(new Blob([JSON.stringify({ game: 'FG 19', kind: 'careers', v: 1, all: careers })], { type: 'application/json' }), `fg19-careers-${new Date().toISOString().slice(0, 10)}.json`).then(() => say('Saved. Load the file here or in another browser to carry on.'), () => say('The file was not saved.'));
+  });
+  load.addEventListener('click', () => { if (waiting) take(waiting); else file.click(); });
+  file.addEventListener('change', async () => {
+    const text = await file.files[0]?.text(), found = {};
+    file.value = '';
+    if (!text) return;
+    try { const { all } = JSON.parse(text); for (const i of CAREER_LEAGUES) { const c = readCareer(all?.[i]); if (c && CLUBS[c.l.club].league === i) found[i] = c; } } catch { /* not one of ours */ }
+    if (!Object.keys(found).length) say('That file has no FG 19 career in it.');
+    else if (Object.keys(found).some((i) => careers[i])) { ask(found); say('This will replace the career you have here. Press “Replace my careers” to go ahead.'); } else take(found);
+  });
+}
+const matchTeam = () => { const { eleven, bench } = lineup(career, myPlaces()); return { eleven: eleven.map((p) => p.id), bench: bench.map((p) => p.id) }; };
 /** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
 function initLeagueFiles() {
   const note = $('league-file-note'), load = $('league-load'), file = $('league-file');
@@ -806,7 +926,7 @@ const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
 /** Every club you have played for has a player who is 99 at everything, a random one. Win a cup or a league yourself and you get more. */
 let prize = null; // { why, won: [players] }
 function winPrize() {
-  if (duel || controller.auto || match.opts.practice) return;
+  if (duel || careerGame || controller.auto || match.opts.practice) return;
   const club = match.teams[0].club.id, first = !starsOf(club).length;
   const trophy = (cupGame && champion(cup) === cup.club && { full: 'FG Cup', cage: 'Rooftop Cup' }[cup.kind]) || (leagueGame && finished(league) && position(league) === 1 && LEAGUES[CLUBS[league.club].league].name);
   const left = notYet(match.teams[0], starsOf(club)), won = [];
@@ -945,6 +1065,7 @@ const newSeed = () => (Math.random() * 1e9) | 0;
 function startNextSeason() { league = nextSeason(league, newSeed(), pick.legs); saveLeague(); }
 let forgetFile = () => {};
 function initLeague() {
+  initCareer();
   forgetFile = initLeagueFiles();
   $('league-body').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -960,6 +1081,7 @@ function initLeague() {
     if (action === 'reset') {
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really start again? This table and its results will be deleted. Press again to confirm'; return; }
       league = null; saveLeague();
+      if (leagueAt) { openLeague(0); saveLeague(); } // the big two are for careers
     }
     drawLeague();
     if (action) $('menu').scrollTop = 0;
@@ -974,20 +1096,28 @@ function initLeague() {
   for (const b of document.querySelectorAll('[data-look-round]')) b.addEventListener('click', () => { if (running) show('home'); tour.start(); });
   $('ls-home').addEventListener('click', () => show('home'));
   $('lessons-list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { openLessons(false); tutorial.go(Number(b.dataset.at)); } });
-  for (const b of document.querySelectorAll('.modes [data-mode]')) {
+  for (const b of document.querySelectorAll('.home-modes [data-mode]')) {
     b.addEventListener('click', () => {
       if (b.dataset.cup) chooseCup(b.dataset.cup);
-      if (['league', 'cup', 'online'].includes(b.dataset.mode)) show(b.dataset.mode);
+      if (['career', 'league', 'cup', 'online'].includes(b.dataset.mode)) show(b.dataset.mode);
       else { document.querySelector(`[data-opt=mode] [data-v=${b.dataset.mode}]`).click(); show('play'); }
     });
   }
   $('home-main').addEventListener('click', () => {
-    if (!league) show('play');
+    if (career && !career.sacked) { if (finished(career.l)) show('career'); else prepareMatch('career'); } else if (!league) show('play');
     else if (finished(league)) { startNextSeason(); show('league'); } else prepareMatch(true);
   });
-  $('home-second').addEventListener('click', () => show('league'));
+  $('home-second').addEventListener('click', () => show((career && !career.sacked) || !league ? 'career' : 'league'));
 }
 /** Full time in a league match: it counts from here, even if you close the page. */
+function recordCareer() {
+  const us = match.teams[0], there = [...us.players, ...us.off], all = [...there, ...us.bench], ids = (list) => list.map((p) => p.squad);
+  playCareer(career, myPlaces(), {
+    for: us.score, against: match.teams[1].score, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
+    played: ids(there), hurt: ids(all.filter((p) => p.hurt === 'injury')), red: ids(us.off.filter((p) => p.red === true)),
+  });
+  saveCareer();
+}
 function recordLeague() {
   const [me, them] = match.teams.map((t) => t.club.id);
   const { players, bench, off } = match.teams[0], places = (list) => list.map((p) => p.squad), before = [...match.opts.out, ...match.opts.banned];
@@ -1209,7 +1339,7 @@ function handleEvents() {
       case 'toast': toast(e.text, 2.2); if (e.text === 'HALF TIME') audio.applause(); break;
       case 'fulltime': {
         audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
-        if (leagueGame) recordLeague();
+        if (careerGame) recordCareer(); else if (leagueGame) recordLeague();
         if (cupGame) recordCup();
         winPrize();
         if (live() && !duel.together) recordFriendly();
@@ -1301,9 +1431,10 @@ function showResult() {
   $('result-best').innerHTML = best ? `Player of the match: <b>${best}</b>` : '';
   $('result-prize').innerHTML = !prize ? '' : `<h3>${prize.why}: ${prize.won.map((p) => p.name).join(' and ')} ${prize.won.length > 1 ? 'are' : 'is'} now 99 at everything!</h3><div class="won">${prize.won.map((p) => `<div><div class="bigcard">${bigCard(p, { at: p.natural, club: match.teams[0].club, face: faceOf(match.teams[0].club) })}</div><button data-prize="${p.squad}" class="secondary">Change their name and look</button></div>`).join('')}</div>`;
   $('result-stats').innerHTML = rows.map(([k, x, y]) => `<tr><td>${x}</td><td style="text-align:center">${k}</td><td style="text-align:right">${y}</td></tr>`).join('');
-  $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : finished(league)
-    ? `The season is over. You finished ${ordinal(position(league))}.` : `You’re ${ordinal(position(league))} after ${league.round} of ${league.rounds.length} rounds.`;
-  $('again').textContent = leagueGame ? 'See the table' : cupGame ? 'Back to the cup' : duel && !net ? 'Back to Online' : 'Play again';
+  const season = careerGame ? career.l : league;
+  $('result-league').textContent = cupGame ? cupResult(cup) : !leagueGame ? '' : careerGame && career.sacked ? 'The board has sacked you.' : finished(season)
+    ? `The season is over. You finished ${ordinal(position(season))}.` : `You’re ${ordinal(position(season))} after ${season.round} of ${season.rounds.length} rounds.`;
+  $('again').textContent = careerGame ? 'Back to your career' : leagueGame ? 'See the table' : cupGame ? 'Back to the cup' : duel && !net ? 'Back to Online' : 'Play again';
   drawWaiting();
   $('result').classList.remove('hidden');
 }

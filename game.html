@@ -113,7 +113,7 @@
   <div id="menu" data-screen="home">
     <nav>
       <button class="brand" data-go="home">FG 19</button>
-      <button data-go="home">Home</button><button data-go="play">Play</button><button data-go="league">League</button><button data-go="cup">Cup</button><button data-go="online">Online</button><button data-go="clubs">Clubs</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
+      <button data-go="home">Home</button><button data-go="career">Career</button><button data-go="play">Play</button><button data-go="league">FG League</button><button data-go="cup">Cup</button><button data-go="online">Online</button><button data-go="clubs">Clubs</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
     </nav>
 
     <section class="home" data-for="home">
@@ -122,8 +122,11 @@
         <div class="cta"><button id="home-main" class="primary"></button><button id="home-second" class="secondary"></button><button id="home-learn" class="secondary" data-learn hidden>New here? Learn to play</button><button id="get" class="secondary" hidden>Download the game</button></div>
       </div>
       <aside id="home-league"></aside>
+      <div class="home-modes">
+      <button class="career-tile" data-mode="career"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></button>
+      <h2>Casual</h2>
       <div class="modes">
-        <button data-mode="league"><b>League</b><span>Three leagues, 48 clubs</span></button>
+        <button data-mode="league"><b>FG League</b><span>8 clubs, a quick season</span></button>
         <button data-mode="cup" data-cup="full"><b>FG Cup</b><span>16 clubs, 11v11 knockout</span></button>
         <button data-mode="cup" data-cup="cage"><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
         <button data-mode="online"><b>Online</b><span>With or against a friend</span></button>
@@ -131,6 +134,7 @@
         <button data-mode="cage"><b>Cage</b><span>5v5 on a rooftop, off the walls</span></button>
         <button data-mode="practice"><b>Practice</b><span>No clock, endless balls</span></button>
         <button data-learn><b>Tutorial</b><span>Learn it all, step by step</span></button>
+      </div>
       </div>
     </section>
 
@@ -163,6 +167,23 @@
     </section>
 
     <section class="sheet" data-for="online"><div id="online-body"></div></section>
+
+    <section class="sheet wide" data-for="career">
+        <div id="career-body"></div>
+        <div class="league-set">
+        <div class="row"><label>Opponent level</label>
+          <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <div class="row"><label>Opponent keeper</label>
+          <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
+        <p class="note">On top of how good a club’s players are.</p>
+        <div class="row"><label>Half length</label>
+          <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
+        <div class="row"><label>Your careers as a file</label>
+          <div class="file-buttons"><button id="career-save" class="secondary">Save to file</button><button id="career-load" class="secondary">Load from file</button></div>
+          <input id="career-file" type="file" accept=".json,application/json" hidden></div>
+        <p id="career-file-note" class="note" role="status">Careers are saved in this browser after every step.</p>
+        </div>
+    </section>
 
     <section class="sheet wide" data-for="league">
         <div id="league-body"></div>
