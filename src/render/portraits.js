@@ -2,7 +2,7 @@
 // models that play. They are drawn a few a frame in a corner of the game's own
 // canvas, just before the match is drawn over it.
 import * as THREE from 'three';
-import { PlayerView } from './players.js';
+import { PlayerView, UNSEEN } from './players.js';
 import { SQUAD_NUMBERS, squadNames } from '../sim/teams.js';
 
 const SIZE = 192;
@@ -76,7 +76,7 @@ export class Portraits {
 
   drop(view, blocks) {
     this.scene.remove(view.root);
-    view.root.traverse((o) => { if (blocks) o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
+    view.root.traverse((o) => { if (o.material === UNSEEN) return; if (blocks) o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
   }
 
   take({ who, club, blocks }) {

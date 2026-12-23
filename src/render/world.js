@@ -173,6 +173,13 @@ function buildStadium(scene, renderer, clubs) {
 /** Where the light comes from: the sun by day, the brightest floodlights at night. */
 export const LIGHT = { day: new THREE.Vector3(-42, 47, 30), night: new THREE.Vector3(-30, 60, 25) };
 
+/** Shadows of all that stands on the pitch, the stands around it too (`wide`), or only of what is near the ball. */
+export function shadowArea(sun, wide) {
+  const c = sun.shadow.camera, r = wide ? 72 : 35;
+  Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 360 });
+  c.updateProjectionMatrix();
+}
+
 /** The scene for the current arena (see setArena in constants.js). */
 export function buildWorld(renderer, clubs) {
   const scene = new THREE.Scene();
@@ -228,8 +235,7 @@ export function buildWorld(renderer, clubs) {
   sun.position.copy(LIGHT.night);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = -35; sc.right = 35; sc.top = 35; sc.bottom = -35; sc.near = 10; sc.far = 160;
+  shadowArea(sun, false);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target);
@@ -341,7 +347,13 @@ export function buildWorld(renderer, clubs) {
   // What everything reflects a little of: the sky above and the grass below. Only in high.
   const around = new THREE.Scene(), under = new THREE.Mesh(new THREE.CircleGeometry(400, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
   under.position.y = -20; around.add(new THREE.Mesh(sky.geometry, skyMat), under);
-  let rich = false, isDay = false, seen = null;
+  let rich = false, isDay = false, seen = null, stands = false;
+  const wide = () => stands && isDay && ARENA !== 'cage';
+  /** By day the stands and their roofs can throw their shadow on the pitch. */
+  function shadows() {
+    shadowArea(sun, wide());
+    scene.getObjectByName('ground')?.traverse((o) => { if (o.isMesh) o.castShadow = wide(); });
+  }
   function reflect() {
     seen?.dispose(); seen = null;
     if (rich) { const maker = new THREE.PMREMGenerator(renderer); seen = maker.fromScene(around, 0.03, 0.1, 1000); maker.dispose(); }
@@ -360,13 +372,14 @@ export function buildWorld(renderer, clubs) {
     scene.fog.near = day ? 220 : 160; scene.fog.far = day ? 700 : 420;
     stars.visible = !day;
     hemi.color.set(day ? '#cfe3ff' : '#9fb8f2'); hemi.groundColor.set(day ? '#a09f88' : '#2a3f2a');
-    sun.color.set(day ? '#ffedcb' : '#f6f8ff'); sun.intensity = day ? 4.2 : 2.9;
+    sun.color.set(day ? '#ffedcb' : '#f6f8ff'); sun.intensity = day ? 3.7 : 2.9;
     for (const [l, i] of fills) l.intensity = i * (day ? 0.5 : 1.15);
     under.material.color.set(day ? '#7d8770' : '#1a2a20');
     reflect();
     venue.setDay(day);
+    shadows();
   }
   setDay(false);
 
-  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs, setDay, setRich(on) { if (rich !== on) { rich = on; reflect(); } }, get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; }, skyTime: skyMat.uniforms.time };
+  return { scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, get crowdMats() { return venue.crowdMats || []; }, setClubs: venue.setClubs && ((c) => { venue.setClubs(c); shadows(); }), setStands(on) { stands = on; shadows(); }, get wide() { return wide(); }, setDay, setRich(on) { if (rich !== on) { rich = on; reflect(); } }, get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; }, skyTime: skyMat.uniforms.time };
 }

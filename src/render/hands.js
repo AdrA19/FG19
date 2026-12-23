@@ -74,8 +74,8 @@ function armGeometry() {
 
 export class Hands {
   constructor() {
-    this.skin = new THREE.MeshStandardMaterial({ roughness: 0.62 });
-    this.flesh = new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true });
+    this.skin = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+    this.flesh = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
     this.root = new THREE.Group();
     this.hold = new THREE.Group(); // turns forward from the shoulders
     this.root.add(this.hold);

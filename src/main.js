@@ -11,7 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Shade } from './render/shade.js';
-import { PlayerView } from './render/players.js';
+import { PlayerView, UNSEEN } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch } from './touch.js';
 import { HumanController } from './controller.js';
@@ -57,7 +57,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   settings.effects = was(loadSettings().effects ?? 1);
   delete settings.volume;
 }
-settings.shaders ??= settings.graphics === 'high' ? 'on' : 'off';
+if (!settings.shadersOff) { settings.shaders = 'off'; settings.shadersOff = true; } // they were on by themselves for a while, which is too much for many computers
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
@@ -167,26 +167,42 @@ const pixelMode = () => settings.pixel === 'on', shaders = () => settings.shader
 function picture() { if (settings.graphics === 'high' || pixelMode() || shaders()) composer.render(); else renderer.render(scene, camera); }
 function applyQuality() {
   const high = settings.graphics === 'high';
-  bloom.enabled = high || shaders();
+  bloom.enabled = high;
   shade.enabled = shaders(); shade.sun = world.sun;
   retro.enabled = pixelMode();
   // Smooth before shrinking to big pixels, or thin pitch lines break up.
   for (const t of [composer.renderTarget1, composer.renderTarget2]) {
-    t.samples = pixelMode() || (shaders() && (devicePixelRatio < 2 || !high)) ? 4 : 0;
+    t.samples = pixelMode() || (shaders() && (devicePixelRatio < 2 || !high)) ? (pixelMode() ? 4 : 2) : 0;
     if (!shaders()) { t.depthTexture?.dispose(); t.depthTexture = null; } else t.depthTexture ||= new THREE.DepthTexture(t.width, t.height);
     t.dispose();
   }
   document.body.classList.toggle('pixel', pixelMode());
-  const map = high ? 4096 : settings.graphics === 'low' ? 2048 : 1024;
+  world.setStands(shaders());
+  const map = shaders() ? 4096 : high ? 2048 : settings.graphics === 'low' ? 1536 : 1024;
   world.sun.shadow.mapSize.set(map, map);
   world.setRich?.(high);
+  sharp = 1; tried = null; // see keepUp
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   resize();
+}
+// If the graphics card can't keep up, draw fewer pixels until it can.
+let sharp = 1, tried = null, spell = { n: 0, t: 0 };
+function keepUp(secs) {
+  if (pixelMode() || secs > 0.25) return;
+  spell.n++; spell.t += secs;
+  if (spell.n < 0) { spell.t = 0; return; } // just changed: let it settle
+  if (spell.t < 1.5 || spell.n < 20) return;
+  const took = spell.t / spell.n;
+  spell = { n: -20, t: 0 };
+  if (tried === 'no help') return;
+  if (tried && took > tried.took * 0.94) { sharp = tried.sharp; tried = 'no help'; resize(); return; } // not the pixels, then
+  if (took < 1 / 48 || sharp < 0.6) return;
+  tried = { sharp, took }; sharp *= 0.84; resize();
 }
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
   const square = Number(settings.pixelSize) || Math.max(2, Math.round(innerHeight / 270)); // auto: about 270 rows
-  const ratio = pixelMode() ? 1 / square : settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1;
+  const ratio = pixelMode() ? 1 / square : (settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1) * sharp;
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
   // Same whole-pixel size as the canvas.
@@ -204,7 +220,8 @@ function applyTheme() {
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
   world.setDay(!dark);
   shade.day = !dark;
-  bloom.strength = (dark ? 0.32 : 0.06) * (shaders() ? 1.6 : 1);
+  bloom.threshold = dark ? 1.15 : 1.6; // lamps glow, people don't
+  bloom.strength = dark ? 0.32 : 0.06;
 }
 prefersDark.addEventListener('change', applyTheme);
 applyTheme();
@@ -230,7 +247,7 @@ function makeViews() {
 const newView = (p, m) => new PlayerView(p, m.teams[p.team].club, scene, blocky());
 function dropView(v) {
   scene.remove(v.root);
-  v.root.traverse((o) => { for (const mtl of [o.material].flat()) if (mtl) { mtl.map?.dispose(); mtl.dispose(); } });
+  v.root.traverse((o) => { for (const mtl of [o.material].flat()) if (mtl && mtl !== UNSEEN) { mtl.map?.dispose(); mtl.dispose(); } });
 }
 function clearViews() {
   hands.hide(); world.ballMesh.visible = true;
@@ -1515,7 +1532,7 @@ function replayFrame(dt) {
     const f = filming;
     if (f && !paused) {
       f.pace = (f.pace ?? 1 / 60) * 0.9 + dt * 0.1; f.turn++;
-      const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 2 : 1;
+      const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 3 : f.pace > 0.019 ? 2 : 1;
       for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) { look(i); picture(); f.films[i].frame(); }
     }
     look(angle);
@@ -1542,8 +1559,8 @@ function drawBall(b, big, dt) {
   world.blob.material.opacity = 0.35 * hs;
 
   // Shadow camera follows the action
-  world.sun.target.position.set(b.pos.x * 0.8, 0, b.pos.z * 0.6);
-  world.sun.position.copy(world.sun.target.position).add(world.lightFrom);
+  world.sun.target.position.set(b.pos.x * 0.8, 0, b.pos.z * 0.6).multiplyScalar(world.wide ? 0 : 1);
+  world.sun.position.copy(world.sun.target.position).addScaledVector(world.lightFrom, 2.6);
 }
 function syncScene(dt) {
   const h = match.human;
@@ -1861,6 +1878,7 @@ setInterval(() => {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = clamp((now - last) / 1000, 0, 0.1);
+  if (running && !paused && !replay.on) keepUp((now - last) / 1000);
   last = now;
   if (live() && running) playOnline(dt);
   if (running && match && replay.on) replayFrame(dt);

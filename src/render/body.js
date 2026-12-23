@@ -206,8 +206,8 @@ export function hairline({ front = 0.075, side = 0.0, back = -0.05, nape = [0.18
   return line + 0.008 * Math.exp(-(((f - 0.78) / 0.12) ** 2)) + (Math.sin(a * 31) + Math.sin(a * 47 + 1)) * 0.0011;
 }
 /** Hair close to the head: a shell over the skull down to the hairline. The locks grow on top of it. */
-function shell(style) {
-  const { thick, sides = thick } = style, rows = 18, seg = 56;
+function shell(style, small) {
+  const { thick, sides = thick } = style, rows = small ? 8 : 18, seg = small ? 20 : 56;
   return grid(rows, seg, (r, u) => {
     const a = u * Math.PI * 2, f = Math.sin(a), line = hairline({ ...style, ...style.cut }, a) + (style.locks ? 0.003 : 0), t = r / (rows - 1);
     const y = HEAD_TOP - (HEAD_TOP - line) * t ** 1.9, [rx, rz, cx] = scalpAt(y, f);
@@ -271,8 +271,8 @@ function locks(style) {
   return g;
 }
 /** Dreads: ropes that grow out of the top of the head, fall down over the sides and rest on the head. */
-function dreads(style) {
-  const { count, length, thick } = style.dreads, STEPS = 14, ROUND = 7;
+function dreads(style, small) {
+  const { count, length, thick } = style.dreads, STEPS = 14, ROUND = small ? 3 : 7;
   const pos = [], nor = [], idx = [], uv = [];
   let seed = 11;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = () => random() * 2 - 1;
@@ -326,7 +326,11 @@ export const HAIR = [
   { thick: 0.005, sides: 0.003, back: -0.045, side: -0.002, bun: true, locks: { count: 1000, length: 0.06, width: 0.0052, rise: 0.003, messy: 0.05, comb: (p, d) => d.set(-0.13 - p.x, 0.05 - p.y, -p.z) } }, // tied back
   { thick: 0.005, sides: 0.003, cut: { front: 0.077, side: 0.034, back: 0.0 }, dreads: { count: 190, length: 0.1, thick: 0.0078 } }, // short dreads over faded sides
   { front: 0.08, side: 0.004, back: -0.042, cut: { front: 0.08, side: 0.04, back: 0.02 }, buzz: true }, // buzz cut: only painted on
-].map((style) => ({ ...style, geo: style.buzz ? null : merge([shell(style), ...(style.locks ? [locks(style)] : []), ...(style.dreads ? [dreads(style)] : []), ...(style.bun ? bun() : [])]) }));
+].map((style) => {
+  const grow = (s, small) => merge([shell(s, small), ...(s.locks ? [locks(s)] : []), ...(s.dreads ? [dreads(s, small)] : []), ...(s.bun ? bun() : [])]);
+  const { locks: l } = style;
+  return { ...style, geo: style.buzz ? null : grow(style), far: style.buzz ? null : grow({ ...style, locks: l && { ...l, count: Math.round(l.count / 7), width: l.width * 2.3, steps: 2 } }, true) }; // far: fewer, wider locks, for seen from far away
+});
 
 // ---------------------------------------------------------------- hands
 /**
@@ -508,6 +512,51 @@ export function skinned(parts, slots) {
   return out;
 }
 
+/**
+ * The same skinned shape with far fewer triangles, for people far away: points
+ * within `size` metres of each other become one. `skip`: slots nobody misses from there. `plain`: only the shape matters, no colours.
+ */
+export function simpler(g, size, skip = [], plain = false) {
+  const { position: P, normal: N, uv: U, color: C, skinIndex: I, skinWeight: W } = g.attributes, src = g.index.array;
+  const pts = [], idx = [], out = new THREE.BufferGeometry();
+  const whole = !g.groups.length;
+  for (const { start, count, materialIndex } of whole ? [{ start: 0, count: src.length, materialIndex: 0 }] : g.groups) {
+    if (skip.includes(materialIndex)) continue;
+    const seen = new Map(), first = idx.length;
+    const point = (i) => {
+      const key = [P.getX(i) / size, P.getY(i) / size, P.getZ(i) / size, ...(plain ? [] : [U.getX(i) * 8, C.getX(i) * 6, C.getY(i) * 6]), I.getX(i)].map(Math.round).join();
+      let p = seen.get(key);
+      if (!p) { seen.set(key, p = { i, at: pts.length, n: 0, used: new Set(), v: [0, 0, 0, 0, 0, 0, 0, 0, 0] }); pts.push(p); }
+      if (!p.used.has(i)) { p.used.add(i); p.n++; [P, N, C].forEach((a, k) => { p.v[k * 3] += a.getX(i); p.v[k * 3 + 1] += a.getY(i); p.v[k * 3 + 2] += a.getZ(i); }); }
+      return p.at;
+    };
+    for (let i = start; i < start + count; i += 3) { const [a, b, c] = [src[i], src[i + 1], src[i + 2]].map(point); if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
+    if (!whole) out.addGroup(first, idx.length - first, materialIndex);
+  }
+  const put = (name, size1, of, Type = Float32Array) => { const list = new Type(pts.length * size1); pts.forEach((p, k) => of(p).forEach((v, j) => { list[k * size1 + j] = v; })); out.setAttribute(name, new THREE.BufferAttribute(list, size1)); };
+  put('position', 3, (p) => p.v.slice(0, 3).map((v) => v / p.n));
+  put('normal', 3, (p) => { const l = Math.hypot(p.v[3], p.v[4], p.v[5]); if (l < 0.05) return [N.getX(p.i), N.getY(p.i), N.getZ(p.i)]; return p.v.slice(3, 6).map((v) => v / l); });
+  put('color', 3, (p) => p.v.slice(6).map((v) => v / p.n));
+  put('uv', 2, ({ i }) => [U.getX(i), U.getY(i)]);
+  put('skinIndex', 4, ({ i }) => [I.getX(i), I.getY(i), I.getZ(i), I.getW(i)], Uint16Array);
+  put('skinWeight', 4, ({ i }) => [W.getX(i), W.getY(i), W.getZ(i), W.getW(i)]);
+  out.setIndex(idx);
+  return out;
+}
+/** All of someone in one simple piece, only to throw a shadow. */
+export function caster(parts, size) {
+  const small = parts.map((g) => simpler(g, size, [], true)), out = new THREE.BufferGeometry(), idx = [];
+  let base = 0;
+  for (const g of small) { for (const i of g.index.array) idx.push(base + i); base += g.attributes.position.count; }
+  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight']) {
+    const all = small.map((g) => g.attributes[name]), list = new all[0].array.constructor(all.reduce((n, a) => n + a.array.length, 0));
+    let k = 0; for (const a of all) { list.set(a.array, k); k += a.array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(list, all[0].itemSize));
+  }
+  out.setIndex(idx);
+  return out;
+}
+
 const all = (bone) => () => [[bone, 1]];
 const blend = (a, b, t) => [[a, 1 - t], [b, t]];
 const shirt = (x, y, z) => {
@@ -562,3 +611,9 @@ const uppers = [];
 /** The upper body with one of the HEADS on it. */
 export const upperWith = (i) => (uppers[i] ||= skinned([...upper, ['face', head(HEADS[i]), 'head', all('head'), undefined, SHADE.head]], UPPER_SLOTS));
 export const LOWER = skinned(lower, LOWER_SLOTS);
+// From further away: a tenth of it, and without the smallest parts.
+const smallest = (slots) => ['cuff', 'strap', 'sockTop', 'sole'].map((s) => slots.indexOf(s)).filter((i) => i >= 0), farUppers = [];
+export const farUpper = (i) => (farUppers[i] ||= simpler(upperWith(i), 0.02, smallest(UPPER_SLOTS)));
+let farLowerGeo, bodyCaster;
+export const farLower = () => (farLowerGeo ||= simpler(LOWER, 0.024, smallest(LOWER_SLOTS)));
+export const casterGeo = () => (bodyCaster ||= caster([upperWith(0), LOWER], 0.045));

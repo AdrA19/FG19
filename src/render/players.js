@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { ROLE } from '../sim/player.js';
 
-import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS } from './body.js';
-import { blockBody, blockMaterial } from './blocks.js';
+import { HAIR as HAIR_STYLES, hairline, paintAngle, paintAcross, faceAngle, HEAD_TOP, HEAD_BOTTOM, BONES, HEADS, upperWith, LOWER, UPPER_SLOTS, LOWER_SLOTS, simpler, farUpper, farLower, casterGeo } from './body.js';
+import { blockBody, blockMaterial, blockCaster } from './blocks.js';
 import { Animator } from './animate.js';
 import { drawCrest } from '../crest.js';
 import { mainColour } from '../sim/teams.js';
@@ -367,25 +367,25 @@ function labelTexture(text, colour, highlight, hurt) {
 function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, socksColor, skinColor, hairColor, style }) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const mat = (color, rough = 0.75, extra = {}) => std({ color, roughness: rough, ...extra });
-  const cloth = { roughness: 0.9, normalMap: foldsTexture() };
-  const skin = mat(skinColor, 0.62);
+  const cloth = { roughness: 0.96, normalMap: foldsTexture() };
+  const skin = mat(skinColor, 0.82);
   const hairTint = style.buzz ? mix(hairColor, skinColor, 0.12) : hairColor;
-  const face = std({ map: faceTexture(skinColor, hairTint, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.6 });
-  // Light runs along hair in a band across the strands; dreads are too matted for that.
+  const face = std({ map: faceTexture(skinColor, hairTint, skinColor === DARK_SKIN ? '#4a2f1b' : pick(EYES, 4.3), style, seed), roughness: 0.84 });
+  // Every surface its own: matt hair, soft skin, dull cloth, knitted socks, polished boots, rubber gloves. Only the boots may shine.
   const hair = style.dreads ? mat(mix(hairTint, '#ffffff', 0.03), 0.95, { map: ropeTexture(), vertexColors: false })
-    : new THREE.MeshPhysicalMaterial({ color: mix(hairTint, '#ffffff', 0.1), map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6, anisotropy: 0.8, anisotropyRotation: Math.PI / 2, specularIntensity: 0.4, specularColor: mix(hairTint, '#ffffff', 0.4) });
+    : mat(mix(hairTint, '#ffffff', 0.1), 0.88, { map: strandTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: false });
   const shirt = std({ map: art ? fileShirt(art, club, player.number, player.name) : shirtTexture(club, shirtColor, player.number, player.name, isGK), side: THREE.DoubleSide, ...cloth });
-  const plainShirt = mat(shirtColor, 0.9, { normalMap: foldsTexture() });
+  const plainShirt = mat(shirtColor, 0.96, { normalMap: foldsTexture() });
   const sleeve = std({ map: art ? colorTexture(art.parts.sleeves) : sleeveTexture(club, shirtColor, club.trim, isGK), side: THREE.DoubleSide, ...cloth });
   const edge = (color) => mat(color, 0.8, { side: THREE.DoubleSide }), trim = edge(art ? art.collar : isGK ? '#191919' : club.trim), cuff = art ? edge(art.cuff) : trim;
   const shorts = std({ map: art ? fileShorts(art, club) : shortsTexture(club, shortsColor, isGK ? '#191919' : shortsColor === club.trim ? club.shirt : club.trim, player.number), side: THREE.DoubleSide, ...cloth });
-  const plainShorts = mat(shortsColor, 0.78, cloth);
+  const plainShorts = mat(shortsColor, 0.96, cloth);
   const second = art ? socksColor : isGK ? '#191919' : socksColor === club.trim ? club.shirt : club.trim;
-  const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 0.85 }), sockTrim = mat(second, 0.85);
+  const socks = std({ map: art ? colorTexture(art.parts.socks) : sockTexture(socksColor, second, club.id % 4), roughness: 1 }), sockTrim = mat(second, 1);
   const bootColor = pick(BOOTS, 3.7);
   const boots = std({ map: bootTexture(bootColor, bootColor === '#141414' || bootColor === '#ff4f1f' || bootColor === '#ff2e8a' ? '#f4f4f4' : '#141414'), roughness: 0.38 });
   const dark = mat('#1b1b1b', 0.5);
-  const glove = mat('#e9ff3b', 0.6);
+  const glove = mat('#e9ff3b', 0.72);
   const under = mat(shirtColor, 0.7, { normalMap: foldsTexture(), normalScale: new THREE.Vector2(0.4, 0.4) }); // a few wear a base layer
   const band = mat('#f7d21e', 0.8, { visible: !isGK && player.index === 6, side: THREE.DoubleSide }); // the captain
 
@@ -416,6 +416,7 @@ function headless(geo) {
 }
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
+export const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // seen by the sun only
 export class PlayerView {
   /** blocks: 'blocks' for the boxy ultra low model, 'round' for the round low one. */
   constructor(player, club, scene, blocks = false) {
@@ -446,9 +447,9 @@ export class PlayerView {
     this.root = root; this.body = body; this.bones = bones;
     root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(Object.values(bones));
-    const skinnedMesh = (geo, material) => {
+    const skinnedMesh = (geo, material, unseen = false) => {
       const m = new THREE.SkinnedMesh(geo, material);
-      m.castShadow = true; m.receiveShadow = !blocks;
+      m.castShadow = unseen; m.receiveShadow = !blocks && !unseen;
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.5); // roomy enough for dives
       root.add(m);
       m.bind(skeleton, new THREE.Matrix4());
@@ -462,16 +463,22 @@ export class PlayerView {
       }, blocks === 'round', prints);
       const print = (map) => new THREE.MeshLambertMaterial({ map, vertexColors: true });
       const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
+      if (blocks === 'round') this.far = [simpler(geo.upper, 0.045), simpler(geo.lower, 0.045)];
       this.lower = skinnedMesh(geo.lower, cloth);
       this.upper = skinnedMesh(geo.upper, cloth);
       this.hair = new THREE.Group();
     } else {
       const slots = kit(look);
       this.lower = skinnedMesh(LOWER, LOWER_SLOTS.map((n) => slots[n]));
-      this.upper = skinnedMesh(upperWith(Math.floor((seed * 9.7 % 1) * HEADS.length)), UPPER_SLOTS.map((n) => slots[n]));
+      const head = Math.floor((seed * 9.7 % 1) * HEADS.length);
+      this.upper = skinnedMesh(upperWith(head), UPPER_SLOTS.map((n) => slots[n]));
+      this.far = [farUpper(head), farLower(), style.far];
       this.hair = style.geo ? new THREE.Mesh(style.geo, slots.hair) : new THREE.Group();
-      this.hair.castShadow = this.hair.receiveShadow = true;
+      this.hair.receiveShadow = true;
     }
+    // Shadows come from one simple shape: it also has a head when you look out of it.
+    skinnedMesh(blocks ? blockCaster(blocks === 'round') : casterGeo(), UNSEEN, true);
+    this.full = [this.upper.geometry, this.lower.geometry, this.hair.geometry];
     bones.head.add(this.hair);
     if (isGK) for (const i of [0, 1]) bones[`hand${i}`].scale.set(1.35, 1.25, 1.9);
     // Very small differences in build.
@@ -495,14 +502,15 @@ export class PlayerView {
   /** on: this is whose eyes we look through, so no head in the way; look down and there is the rest of you. `hidden`: nothing above the legs at all. */
   setFirstPerson(on, hidden = false) {
     this.eyes = on; this.hair.visible = !on; this.upper.visible = !(on && hidden);
-    this.whole ||= this.upper.geometry;
-    this.upper.geometry = on ? headless(this.whole) : this.whole;
-    if (on && !this.shade && this.upper.castShadow) { // seen by the sun only: your shadow keeps its head
-      const m = this.shade = new THREE.SkinnedMesh(this.whole, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-      m.castShadow = true; m.boundingSphere = this.upper.boundingSphere;
-      this.root.add(m); m.bind(this.upper.skeleton, this.upper.bindMatrix);
-    }
-    if (this.shade) this.shade.visible = on;
+    this.show(this.small && !on);
+  }
+  /** In full, or (`small`) the simple version for far away. */
+  show(small) {
+    this.small = small;
+    const [upper, lower, hair] = small ? this.far : this.full;
+    this.upper.geometry = this.eyes ? headless(upper) : upper;
+    this.lower.geometry = lower;
+    if (hair) this.hair.geometry = hair;
   }
 
   setHighlight(on) {
@@ -519,6 +527,10 @@ export class PlayerView {
     const p = this.p;
     const r = this.root;
     r.position.set(p.pos.x, p.pos.y, p.pos.z);
+    if (cam && this.far && !this.eyes) { // how big they are on the screen decides
+      const small = cam.position.distanceTo(r.position) * Math.tan(cam.fov * Math.PI / 360) > (this.small ? 8.5 : 9.5);
+      if (small !== !!this.small) this.show(small);
+    }
     r.rotation.y = -p.yaw;
     const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, time - this.last));
     this.last = time;

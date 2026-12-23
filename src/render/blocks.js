@@ -5,11 +5,11 @@ import {
   CIRCLE_R, PEN_SPOT, BOARD_X, BOARD_Z, BALL_R, CAGE_H, ARENA,
 } from '../sim/constants.js';
 import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from './rooftop.js';
-import { skinned } from './body.js';
-import { LIGHT } from './world.js';
+import { skinned, caster } from './body.js';
+import { LIGHT, shadowArea } from './world.js';
 
-// The two simplest kinds of graphics: no textures, small shadows, and the whole
-// venue in one to three draw calls. Ultra low is all coloured boxes; in low,
+// The two simplest kinds of graphics: no textures, small shadows, and the venue
+// in a few draw calls, one for each part of it that is in view. Ultra low is all coloured boxes; in low,
 // whatever isn't flat is round: balls and tubes.
 const SHAPES = { box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.OctahedronGeometry(0.5, 1), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 8) };
 { const { position, normal } = SHAPES.ball.attributes; for (let i = 0; i < position.count; i++) normal.setXYZ(i, position.getX(i) * 2, position.getY(i) * 2, position.getZ(i) * 2); } // smooth, for all its few faces
@@ -25,10 +25,16 @@ class Blocks {
   rod(x, y, z, w, h, d, color, up = false) { this.add(x, y, z, w, h, d, color, 0, up || h >= Math.max(w, d) ? 'up' : w > d ? 'x' : 'z'); }
   mesh() {
     const all = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
-    for (const [kind, geo] of Object.entries(SHAPES)) {
-      const list = this.list.filter(([,,,,,,,, s]) => (s === 'box' || s === 'ball' ? s : 'rod') === kind);
-      if (!list.length) continue;
-      const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), list.length);
+    // The pitch is always drawn; what stands around it in squares of 30 m, so that those out of sight can be left out.
+    const areas = new Map(), mat = new THREE.MeshLambertMaterial();
+    for (const it of this.list) {
+      const [x,, z, w,, d,,, s] = it, near = Math.max(w, d) > 45 || (Math.abs(x) < BOARD_X + 1 && Math.abs(z) < BOARD_Z + 1);
+      const key = `${s === 'box' || s === 'ball' ? s : 'rod'} ${near ? '' : `${Math.round(x / 30)} ${Math.round(z / 30)}`}`;
+      if (!areas.has(key)) areas.set(key, []);
+      areas.get(key).push(it);
+    }
+    for (const [key, list] of areas) {
+      const m = new THREE.InstancedMesh(SHAPES[key.split(' ')[0]], mat, list.length);
       list.forEach(([x, y, z, w, h, d, color, yaw, s], i) => {
         o.position.set(x, y, z); o.rotation.set(s === 'z' ? Math.PI / 2 : 0, yaw, s === 'x' ? Math.PI / 2 : 0);
         if (s === 'x') o.scale.set(h, w, d); else if (s === 'z') o.scale.set(w, d, h); else o.scale.set(w, h, d);
@@ -37,7 +43,8 @@ class Blocks {
         const back = y > 0.3 && y < 40 ? Math.max(Math.abs(x) - BOARD_X, Math.abs(z) - BOARD_Z, 0) : 0;
         m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(color).multiplyScalar(ARENA === 'cage' ? 1 : 1 - Math.min(0.42, back * 0.013)));
       });
-      m.frustumCulled = false; m.receiveShadow = true;
+      m.receiveShadow = true;
+      if (key.endsWith(' ')) m.name = 'near'; // and the long rows and roofs of the stands
       all.add(m);
     }
     return all;
@@ -224,7 +231,7 @@ export function buildBlockWorld(clubs, round = false) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight();
   rim.position.set(45, 35, -30);
   sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 10, far: 160 });
+  shadowArea(sun, false);
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   scene.add(hemi, sun, sun.target, rim);
   // Paler towards the horizon.
@@ -232,7 +239,9 @@ export function buildBlockWorld(clubs, round = false) {
   const air = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false }));
   air.renderOrder = -3;
   scene.add(air);
-  let isDay = false;
+  let isDay = false, stands = false;
+  const wide = () => stands && isDay && !isCage;
+  function shadows() { shadowArea(sun, wide()); for (const m of venue.children) m.castShadow = wide() && m.name === 'near'; }
 
   const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, ...extra })); scene.add(m); return m; };
   const flat = (m) => { m.rotation.x = -Math.PI / 2; return m; };
@@ -261,7 +270,9 @@ export function buildBlockWorld(clubs, round = false) {
     scene, sun, ballMesh, blob, ring, marker, meRing, aimDot, crowdMats: [], skyTime: { value: 0 },
     get lightFrom() { return isDay ? LIGHT.day : LIGHT.night; },
     /** Move to the home club's ground, with both sets of fans in their colours. */
-    setClubs(playing) { if (!isCage && key(playing) !== dressed) build(playing); },
+    setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); shadows(); } },
+    setStands(on) { stands = on; shadows(); },
+    get wide() { return wide(); },
     setDay(day) {
       isDay = day;
       const low = new THREE.Color(day ? '#cfe6f5' : '#2a3c74'), high = new THREE.Color(day ? '#3f93dd' : '#050a1c'), c = new THREE.Color(), { position: p, color } = dome.attributes;
@@ -271,6 +282,7 @@ export function buildBlockWorld(clubs, round = false) {
       sun.color.set(day ? '#fff0d0' : '#f4f7ff'); sun.intensity = day ? 3.3 : 2.5;
       rim.color.set(day ? '#cfe2ff' : '#dfe8ff'); rim.intensity = day ? 0.35 : 1.1;
       clouds.visible = day;
+      shadows();
     },
   };
 }
@@ -359,6 +371,9 @@ const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, 
   );
 });
 const ROUND = [skinned(roundUpper, UPPER_SLOTS), skinned(roundLower, LOWER_SLOTS)];
+/** One shape for the shadow of everybody in these. */
+export const blockCaster = (round) => (casters[round] ||= caster(round ? ROUND : BLOCKS, 0.05));
+const casters = {};
 export const blockMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /**

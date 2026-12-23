@@ -56,7 +56,7 @@ function lettering(text, bg, fg, w = 512, h = 64) {
 /** Returns { group, crowdMats, setDay, dispose }. `glow` is the floodlight halo. */
 export function buildGround(home, away, glow) {
   const { name, tiers, roof, bowl } = home.ground;
-  const group = new THREE.Group(), crowdMats = [], owned = [];
+  const group = Object.assign(new THREE.Group(), { name: 'ground' }), crowdMats = [], owned = [];
   const std = (o) => { const m = new THREE.MeshStandardMaterial(o); owned.push(m); return m; };
   const mesh = (geo, mat, x = 0, y = 0, z = 0, to = group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); to.add(m); return m; };
 
@@ -156,7 +156,9 @@ export function buildGround(home, away, glow) {
     head.position.set(x, y, z);
     head.lookAt(0, 0, 0);
     mesh(new THREE.BoxGeometry(cols * 1.5, rows * 1.25, 0.6), frame, 0, 0, -0.35, head);
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) mesh(bulb, lampMat, (i - (cols - 1) / 2) * 1.45, (j - (rows - 1) / 2) * 1.1, 0, head);
+    const bulbs = new THREE.InstancedMesh(bulb, lampMat, cols * rows), at = new THREE.Matrix4();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) bulbs.setMatrixAt(i * rows + j, at.makeTranslation((i - (cols - 1) / 2) * 1.45, (j - (rows - 1) / 2) * 1.1, 0));
+    head.add(bulbs);
     const s = new THREE.Sprite(halo);
     s.scale.set(rows * 4.5, rows * 4.5, 1);
     s.position.z = 1;
@@ -176,6 +178,7 @@ export function buildGround(home, away, glow) {
   return {
     group, crowdMats,
     setDay(day) {
+      for (const m of crowdMats) m.color.setScalar(day ? 0.7 : 1); // the roof keeps the sun off them
       for (const m of lit) m.emissiveIntensity = day ? 0.05 : 0.35;
       for (const g of glows) g.visible = !day;
       lampMat.emissiveIntensity = day ? 0.1 : 4;

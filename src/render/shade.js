@@ -1,5 +1,5 @@
-// The shaders you can turn on: soft shade where things meet (under players, in
-// corners and folds), sunbeams through the stands by day, and richer colours.
+// The shaders you can turn on, besides the shadows of the stands (world.js): soft
+// shade where things meet (under players, in corners and folds), sunbeams through the stands by day, and richer colours.
 // It works on the finished picture and how far away everything in it is.
 import * as THREE from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -19,33 +19,33 @@ const SHADER = {
         vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
         vec2 reach = min(vec2(0.25), 0.25 / (-p.z * half2));
         float shut = 0.0;
-        for (int i = 0; i < 12; i++) {
-          float k = (float(i) + grain) / 12.0, a = float(i) * 2.39996 + grain * 6.2832;
+        for (int i = 0; i < 10; i++) {
+          float k = (float(i) + grain) / 10.0, a = float(i) * 2.39996 + grain * 6.2832;
           vec3 v = at(vUv + vec2(cos(a), sin(a)) * sqrt(k) * reach) - p;
           float far1 = length(v);
           shut += max(0.0, dot(n, v) / (far1 + 1e-4) - 0.12) * smoothstep(0.9, 0.25, far1);
         }
-        c *= 1.0 - min(0.72, shut * 0.19) * smoothstep(90.0, 45.0, -p.z);
+        c *= 1.0 - min(0.8, shut * 0.23) * smoothstep(90.0, 45.0, -p.z);
       }
       // Sunbeams: light that reaches this spot past everything between it and the sun.
       if (sun.z > 0.0) {
-        vec2 to = (sun.xy - vUv) / 20.0;
+        vec2 to = (sun.xy - vUv) / 12.0;
         float light = 0.0, k = 1.0;
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 12; i++) {
           vec2 q = vUv + to * (float(i) + grain);
-          if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) { light += k * 0.5; k *= 0.93; continue; }
-          light += step(0.99999, texture2D(tDepth, q).x) * k; k *= 0.93;
+          if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) { light += k * 0.5; k *= 0.89; continue; }
+          light += step(0.99999, texture2D(tDepth, q).x) * k; k *= 0.89;
         }
         vec2 off = (vUv - sun.xy) * vec2(half2.x / half2.y, 1.0);
-        c += vec3(1.0, 0.82, 0.55) * max(0.0, light / 11.0 - 0.15) * sun.z * 0.2 * exp(-dot(off, off) * 2.2);
+        c += vec3(1.0, 0.82, 0.55) * max(0.0, light / 6.8 - 0.15) * sun.z * 0.1 * exp(-dot(off, off) * 2.2);
       }
       // Colours: fuller, deeper, warm where it is light and cool where it is dark; darker towards the corners.
       float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = max(vec3(0.0), mix(vec3(g), c, 1.08));
-      c = 0.2 * pow(c / 0.2, vec3(1.13));
+      c = 0.2 * pow(c / 0.2, vec3(1.05));
       c *= mix(mix(vec3(0.9, 0.98, 1.14), vec3(0.94, 0.99, 1.08), day), mix(vec3(1.05, 1.0, 0.95), vec3(1.07, 1.01, 0.92), day), smoothstep(0.02, 0.6, g));
       vec2 e = vUv - 0.5;
-      gl_FragColor = vec4(c * (1.0 - 0.75 * dot(e, e)) * 1.06, 1.0);
+      gl_FragColor = vec4(c * (1.0 - 0.75 * dot(e, e)) * 0.95, 1.0);
     }`,
 };
 
