@@ -437,7 +437,8 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 
 /* Full time: goals and cards */
 #cut { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
-#result-hint { text-align: center; }
+#result h2, #result-hint, #result-league { text-align: center; }
+#result-league:not(:empty) { margin-top: 14px; }
 #result-events { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin-bottom: 12px; }
 #result-events ul { list-style: none; margin: 0; padding: 0; }
 /* time, icon, name in fixed columns so they line up; the right-hand team is mirrored */
