@@ -1450,7 +1450,7 @@ function syncScene(dt) {
   for (const v of views) {
     const isMe = v.p === h;
     // Nobody's head is in the way as the picture leaves one player and reaches the other.
-    v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < (isMe ? 0.9 : 1.5) : isMe));
+    v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < (isMe ? 0.9 : 1.5) : isMe), glide.t < 1 || h?.holding === 'over');
     const showLabel = !isMe && v.p.team === h?.team && (fps || v.p.hurt === 'injury');
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
@@ -1812,6 +1812,7 @@ function frame(now) {
   $('feetcam-frame').classList.toggle('hidden', !(running && feetCamOn));
   if (running && feetCamOn) {
     const me = views.find((v) => v.p === match.human);
+    const armless = me && !me.upper.visible;
     if (me) me.setFirstPerson(false);
     // Fill the frame, wherever the stylesheet puts it (GL counts y from the bottom).
     const r = $('feetcam-frame').getBoundingClientRect();
@@ -1824,7 +1825,7 @@ function frame(now) {
     renderer.shadowMap.autoUpdate = true;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);
-    if (me) me.setFirstPerson(true);
+    if (me) me.setFirstPerson(true, armless);
   }
 }
 requestAnimationFrame(frame);

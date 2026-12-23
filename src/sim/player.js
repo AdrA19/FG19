@@ -43,7 +43,7 @@ export class Player {
     this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
-    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, dribble: 0.75, control: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
+    this.attrs = Object.assign({ pace: 0.8, shot: 0.75, pass: 0.75, curl: 0.75, dribble: 0.75, control: 0.75, defend: 0.7, stamina: 0.8, keeper: 0.3 }, attrs);
 
     this.pos = new V3();
     this.from = new V3(); // where they were a step ago

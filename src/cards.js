@@ -4,7 +4,7 @@ import { overall } from './sim/teams.js';
 import { crest } from './crest.js';
 
 const SAVING = ['SAV', 'keeper', 'Saving'];
-const STATS = [['PAC', 'pace', 'Pace'], ['SHO', 'shot', 'Shooting'], ['PAS', 'pass', 'Passing'], ['DRI', 'dribble', 'Dribbling'], ['CON', 'control', 'Control'], ['DEF', 'defend', 'Defending'], ['STA', 'stamina', 'Stamina']];
+const STATS = [['PAC', 'pace', 'Pace'], ['SHO', 'shot', 'Shooting'], ['PAS', 'pass', 'Passing'], ['CUR', 'curl', 'Curl'], ['DRI', 'dribble', 'Dribbling'], ['CON', 'control', 'Control'], ['DEF', 'defend', 'Defending'], ['STA', 'stamina', 'Stamina']];
 const statsFor = (at) => (at === 'GK' ? [SAVING, ...STATS.filter(([k]) => k !== 'DEF')] : STATS);
 export const WORD = {
   GK: 'Goalkeeper', CB: 'Centre back', LB: 'Left back', RB: 'Right back', CDM: 'Defensive midfielder', CM: 'Midfielder', CAM: 'Attacking midfielder',

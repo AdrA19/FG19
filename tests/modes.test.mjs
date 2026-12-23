@@ -98,6 +98,20 @@ for (const opts of [{}, { arena: 'cage' }, { playerLock: true, position: 'CB' },
   check(m.stats[0].shots === before.shots + 1 && m.stats[0].onTarget === before.onTarget + 1, 'a shot counts on target once');
 }
 
+// The better the curl, the more a curved shot bends; it still goes where you aimed.
+{
+  const bend = (curl) => {
+    const m = new Match({ humanTeam: 0, seed: 3 }), h = m.human, path = [], end = new V3(26, 1, 0);
+    m.state = 'play'; m.restart = null; h.pos.set(0, 0, 0); h.yaw = 0; h.attrs.curl = curl; m.ball.reset(0.5, 0); m.ball.owner = h;
+    m.previewKick(h, { kind: 'shot', power: 0.6, target: end, exact: true, curl: 1 }, path);
+    const there = path.reduce((a, q) => (Math.abs(q.x - end.x) < Math.abs(a.x - end.x) ? q : a));
+    if (Math.abs(there.z) > 0.4) throw new Error(`a curved shot misses by ${there.z.toFixed(2)} m`);
+    return Math.max(...path.filter((q) => q.x < end.x).map((q) => Math.abs(q.z)));
+  };
+  const [poor, good] = [bend(0.46), bend(0.92)];
+  console.log('a curved shot bends', poor.toFixed(2), 'to', good.toFixed(2), 'm');
+  if (!(good > poor * 1.6)) throw new Error('curl makes no difference');
+}
 // Lining up a curled pass must not change how the others read the ball.
 {
   const read = (preview) => {

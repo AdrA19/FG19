@@ -855,7 +855,7 @@ export class Match {
   strike(p, spec, from, reach) {
     const a = p.attrs;
     const power = clamp(spec.power ?? 0.6, 0, 1);
-    const curl = clamp(spec.curl || 0, -1, 1);
+    const curl = clamp(spec.curl || 0, -1, 1), bend = curl * clamp(1 + 1.5 * (a.curl - 0.8), 0.45, 1.3); // bend: how much of it they get out of the ball
     const target = spec.target.clone();
     const dx = target.x - from.x, dz = target.z - from.z;
     let dist = Math.hypot(dx, dz) || 1;
@@ -882,13 +882,12 @@ export class Match {
       elevBias = Math.max(0, power - 0.88) * 0.25 * (1.2 - a.shot);
       const right = new V3(-hz, 0, hx); // +90deg yaw = player's right
       spin.copy(right).scale(-power * 25); // topspin (dips)
-      spin.y = -curl * (p.isHuman ? 130 : 55);
+      spin.y = -bend * (p.isHuman ? 130 : 55);
       elev = solveElevation(from, target, speed, spin);
       if (elev === null) elev = 0.6;
       if (curl && !p.isHuman) {
         // Compensate yaw a little so curl bends back toward the aim point.
-        const bend = curl * 0.02 * Math.min(dist, 30) / 30;
-        const ang = Math.atan2(hz, hx) - bend * 3;
+        const ang = Math.atan2(hz, hx) - bend * 0.06 * Math.min(dist, 30) / 30;
         hx = Math.cos(ang); hz = Math.sin(ang);
       }
     } else if (kind === 'pass') {
@@ -904,7 +903,7 @@ export class Match {
       speed = Math.min(34, Math.sqrt(arrive * arrive + 2 * (BALL_ROLL_DECEL + 0.6) * dist) * 1.04);
       if (spec.exact ? spec.open : !spec.receiver) speed = p.isHuman ? 13 + 20 * power : 7 + 18 * power;
       elev = from.y > 0.3 ? -0.05 : curl && p.isHuman ? 0 : 0.02;
-      spin.y = -curl * (p.isHuman ? 130 : 20);
+      spin.y = -bend * (p.isHuman ? 130 : 20);
       if (curl && p.isHuman) grip = 2.3; // yours bend properly along the ground
     } else {
       // lob / cross / clearance / throw: lofted ball that lands on target
@@ -922,7 +921,7 @@ export class Match {
       speed = Math.min(speed, 32);
       const right = new V3(-hz, 0, hx);
       spin.copy(right).scale(8); // backspin, lets it hang
-      spin.y = -curl * (p.isHuman ? 90 : 30);
+      spin.y = -bend * (p.isHuman ? 90 : 30);
       err *= 1.2;
     }
     let yaw = Math.atan2(hz, hx);

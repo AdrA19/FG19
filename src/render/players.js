@@ -361,6 +361,25 @@ function kit({ player, club, art, isGK, seed, pick, shirtColor, shortsColor, soc
   };
 }
 
+const bodies = new WeakMap(), UPWARDS = Object.keys(BONES).indexOf('neck');
+/** The same upper body without head and neck. */
+function headless(geo) {
+  let out = bodies.get(geo);
+  if (out) return out;
+  const { skinIndex: b, skinWeight: w } = geo.attributes, idx = [];
+  const up = (v) => { let n = 0; for (let k = 0; k < 4; k++) if (b.array[v * 4 + k] >= UPWARDS && b.array[v * 4 + k] <= UPWARDS + 1) n += w.array[v * 4 + k]; return n > 0.5; };
+  out = new THREE.BufferGeometry();
+  for (const name in geo.attributes) out.setAttribute(name, geo.attributes[name]);
+  const parts = geo.groups.length ? geo.groups : [{ start: 0, count: geo.index.count, materialIndex: 0 }];
+  for (const { start, count, materialIndex } of parts) {
+    const from = idx.length;
+    for (let i = start; i < start + count; i += 3) { const t = [0, 1, 2].map((k) => geo.index.array[i + k]); if (!t.some(up)) idx.push(...t); }
+    out.addGroup(from, idx.length - from, materialIndex);
+  }
+  out.setIndex(idx);
+  bodies.set(geo, out);
+  return out;
+}
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 export class PlayerView {
@@ -401,7 +420,6 @@ export class PlayerView {
       m.bind(skeleton, new THREE.Matrix4());
       return m;
     };
-    // `upper` and `hair` are hidden in first person.
     if (blocks) {
       const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
@@ -442,7 +460,18 @@ export class PlayerView {
     scene.add(root);
   }
 
-  setFirstPerson(on) { this.upper.visible = this.hair.visible = !on; }
+  /** on: this is whose eyes we look through, so no head in the way; look down and there is the rest of you. `hidden`: nothing above the legs at all. */
+  setFirstPerson(on, hidden = false) {
+    this.eyes = on; this.hair.visible = !on; this.upper.visible = !(on && hidden);
+    this.whole ||= this.upper.geometry;
+    this.upper.geometry = on ? headless(this.whole) : this.whole;
+    if (on && !this.shade && this.upper.castShadow) { // seen by the sun only: your shadow keeps its head
+      const m = this.shade = new THREE.SkinnedMesh(this.whole, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      m.castShadow = true; m.boundingSphere = this.upper.boundingSphere;
+      this.root.add(m); m.bind(this.upper.skeleton, this.upper.bindMatrix);
+    }
+    if (this.shade) this.shade.visible = on;
+  }
 
   setHighlight(on) {
     const hurt = this.p.hurt === 'injury';
@@ -463,11 +492,15 @@ export class PlayerView {
     this.last = time;
     const q = this.animator.update(dt, time, ball, charge);
     const B = this.bones;
-    this.body.position.set(q.bx, q.by, 0);
+    this.body.position.set(q.bx - (this.eyes ? 0.07 : 0), q.by, 0); // a little behind your eyes
     this.body.rotation.set(q.brx, 0, q.brz);
     B.hips.rotation.set(q.px, q.py, q.pz);
     B.waist.rotation.set(q.sx, q.sy, q.sz);
     B.chest.rotation.set(q.cx, q.cy, q.cz);
+    if (this.eyes) { // your eyes stay over your shoulders, however far you lean
+      const lean = q.brz + q.pz + q.sz + q.cz;
+      if (lean < 0) B.waist.rotation.z -= lean;
+    }
     for (const i of [0, 1]) {
       const side = i ? 1 : -1;
       B[`leg${i}`].rotation.set(q[`l${i}a`], q[`l${i}w`], q[`l${i}h`]);
@@ -480,7 +513,7 @@ export class PlayerView {
     }
 
     // Head and neck track the ball.
-    if (ball && this.upper.visible) {
+    if (ball && !this.eyes) {
       const dx = ball.x - p.pos.x, dz = ball.z - p.pos.z;
       let rel = Math.atan2(dz, dx) - p.yaw;
       rel -= Math.round(rel / (Math.PI * 2)) * Math.PI * 2;
