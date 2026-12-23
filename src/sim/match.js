@@ -813,8 +813,10 @@ export class Match {
     if (o) { o.noTouch = 0.45; o.stun = Math.max(o.stun, 0.25); }
     this.touch(tackler);
     tackler.noTouch = 0.12;
-    this.emit('tackle', { player: tackler });
+    this.tackled(tackler, o);
   }
+  /** by, off: is that someone you (or a friend) play as? */
+  tackled(p, from, slide = false) { this.emit('tackle', { player: p, from: from || null, by: this.people.includes(p), off: this.people.includes(from), slide }); }
 
   // ---------------------------------------------------------------- offside
   // When a pass is played, flag attackers ahead of both the ball and the
@@ -1101,7 +1103,7 @@ export class Match {
     const help = p.isHuman ? 0.28 : 0;
     const chance = clamp(0.52 + help + 0.6 * (p.attrs.defend - onBall(o)) - (fromBehind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (d - 0.8) * 0.3, p.isHuman ? 0.35 : 0.12, 0.9);
     if (this.rng() < chance) {
-      if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.emit('tackle', { player: p }); }
+      if (this.rng() < 0.45) { b.owner = p; this.touch(p); o.stun = 0.4; o.noTouch = 0.5; this.tackled(p, o); }
       else this.looseBall(p, 0.7);
       if (fromBehind) this.missed = { team: p.team, time: this.time, player: o, at: o.pos.clone(), foul: this.rng() < 0.4 }; // did nobody see that?
       return true;
@@ -1135,7 +1137,7 @@ export class Match {
         b.vel.set(f.x * 7 + (this.rng() - 0.5) * 4, 0.8, f.z * 7 + (this.rng() - 0.5) * 4);
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
         if (o && o.team !== p.team) { o.stun = 0.7 * o.getUp; o.noTouch = 0.6; }
-        this.emit('tackle', { player: p, slide: true });
+        this.tackled(p, o, true);
         // Got the ball, but hurt them doing it: that is a foul too.
         const hurt = o && o.team !== p.team && injure(this, o, 0.02);
         if (hurt) { this.foul(p, o, { slide: true, hadBall: true, hurt }); return; }
