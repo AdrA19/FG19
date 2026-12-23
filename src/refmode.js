@@ -23,7 +23,14 @@ export class RefGame {
       <button class="ref-blow primary">Whistle</button><p class="ref-help"></p><div class="ref-panel panel"></div>`;
     this.$ = (s) => el.querySelector(s);
     el.classList.remove('hidden');
-    el.onclick = (e) => { const { ref: act } = e.target.closest('button')?.dataset || {}; if (e.target.closest('.ref-blow')) this.blow(); else if (act) this.act(act); };
+    // A button works as you press it, not when you let go. The click that follows is for keys, which have no press.
+    const press = (e) => {
+      const b = e.target.closest?.('button');
+      if (!b || (e.type === 'pointerdown' ? e.button : performance.now() - (this.pressedAt ?? -1e9) < 600)) return;
+      if (e.type === 'pointerdown') { this.pressedAt = performance.now(); e.preventDefault(); }
+      if (b.classList.contains('ref-blow')) this.blow(); else if (b.dataset.ref) this.act(b.dataset.ref);
+    };
+    el.onpointerdown = el.onclick = press;
     this.say(`${input.touch ? 'Tap Whistle' : 'Click or press Space'} when you see a foul or an offside. You have ${WAIT} seconds.`, 6);
     this.help();
   }
@@ -39,8 +46,11 @@ export class RefGame {
   /** again: it was let go a moment ago, when browsers may say no once. */
   catchMouse(again = false) { if (!this.tv) this.input.lock(again); }
   lockChanged(locked) {
+    const now = performance.now(), held = this.caught ? now - this.caught : 0;
+    this.caught = locked ? now : 0;
     if (locked && this.still) this.input.unlock();
-    else if (!locked && !this.still && !this.tv && performance.now() - this.input.lockedAt > 400) this.pause(true);
+    // Only when you really had it. After a pause browsers may give it late and take it back at once: that is not you asking for another pause.
+    else if (!locked && !this.still && !this.tv && held > 400) this.pause(true);
   }
 
   // ------------------------------------------------------------ decisions
@@ -88,7 +98,7 @@ export class RefGame {
   // ------------------------------------------------------------- the match
   pause(on) {
     if (this.asking || this.done) return;
-    this.paused = on; this.input.releaseAll();
+    this.paused = on; this.pausedAt = performance.now(); this.input.releaseAll();
     if (on) { this.input.unlock(); this.audio.hush(); this.$('.ref-panel').innerHTML = '<h2>Paused</h2><button class="primary" data-ref="resume">Carry on</button><button class="secondary" data-ref="leave">Leave the match</button>'; } else this.catchMouse(true);
     this.el.classList.toggle('asking', on);
     if (on) this.$('.ref-panel button').focus({ preventScroll: true });
@@ -98,7 +108,7 @@ export class RefGame {
     if (this.asking) {
       const pick = { Digit1: 'foul', Digit2: 'penalty', Digit3: 'offside', Digit4: 'on', Escape: 'on', KeyN: 'card-none', KeyY: 'card-yellow', KeyR: 'card-red' }[e.code];
       if (pick) { e.preventDefault(); this.act(pick); }
-    } else if (this.done) { if (e.code === 'Escape') this.leave(); } else if (e.code === 'Escape' || e.code === 'KeyP') this.pause(!this.paused);
+    } else if (this.done) { if (e.code === 'Escape') this.leave(); } else if (e.code === 'Escape' || e.code === 'KeyP') { if (!this.paused || performance.now() - this.pausedAt > 250) this.pause(!this.paused); } // losing the mouse and Esc are one press
     else if (this.paused) { if (['Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); this.pause(false); } }
     else if (e.code === 'Space') this.blow();
     else if (e.code === 'KeyV' && !this.input.touch) { this.input.noLock = false; this.view(!this.tv); }
@@ -169,5 +179,5 @@ export class RefGame {
     const fov = this.tv ? 42 : this.fov;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
-  end() { this.done = true; this.el.classList.remove('asking', 'over'); this.el.classList.add('hidden'); this.el.onclick = null; this.el.innerHTML = ''; }
+  end() { this.done = true; this.el.classList.remove('asking', 'over'); this.el.classList.add('hidden'); this.el.onclick = this.el.onpointerdown = null; this.el.innerHTML = ''; }
 }
