@@ -14,7 +14,7 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 
 | Key | Action |
 | --- | --- |
-| Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them |
+| Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them (it is played ahead of them if they are running). Aim just past a post or over the bar and it still goes in under it |
 | W A S D | Move (strafe in first person) |
 | Scroll wheel | Zoom in and out (each view keeps its own zoom). In broadcast view it zooms in on your player |
 | Shift | Sprint (drains stamina; so do tackles, a slide the most. Sprinting tires defenders most, then midfielders, and strikers and wingers least; tackles tire strikers and wingers most, and tackles take little in the cage) |

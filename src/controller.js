@@ -1,9 +1,10 @@
 import { V3, clamp, dirFromYaw, angleDiff } from './sim/vec.js';
-import { HEAD_H, GOAL_W, HALF_L, HALF_W } from './sim/constants.js';
+import { HEAD_H, GOAL_W, GOAL_H, HALF_L, HALF_W } from './sim/constants.js';
 
 const CHARGE_TIME = 0.55; // seconds to full power
-const BUFFER_TIME = 0.6; // a kick released just before the ball arrives still happens
+const BUFFER_TIME = 0.8; // a kick released just before the ball arrives still happens
 const TACKLE_RANGE = 1.45;
+const NEAR_MISS = 2.5; // metres past a post or over the bar that still count as aiming at the goal
 const HANDS_OFF = 1.2; // auto play: seconds after you last touched the controls until it carries on
 
 // Three action buttons whose meaning follows the situation.
@@ -262,12 +263,12 @@ export class HumanController {
     const cursor = fps ? null : this.cursor;
     const dir = cursor ? new V3(cursor.x - h.pos.x, 0, cursor.z - h.pos.z).normalizeXZ() : fps ? dirFromYaw(this.yaw) : (mv.lenXZ() > 0.1 ? mv.clone().normalizeXZ() : dirFromYaw(h.yaw));
     const wantLob = this.charge?.action === 'lob';
-    // With a mouse the ball goes exactly where you point, and the ring shows who
-    // that would reach. On a touch screen it picks out a teammate for you.
+    // With a mouse the ball goes to the teammate you point at, or exactly where you
+    // point; the ring shows who gets it. On a touch screen it picks out a teammate for you.
     this.exact = !inp.touch && (fps || !!cursor);
     const spot = cursor || (fps && this.aimValid && aim.y === 0 ? aim : null);
     this.passCandidate = !(m.ball.owner === h || this.charge) ? null
-      : this.exact ? (spot && this.mateAt(h, spot, wantLob ? 8 : undefined)) || (wantLob && spot ? null : m.findPassTarget(h, dir, 0.2))
+      : this.exact ? this.pointedAt(h, dir, spot, !!cursor, wantLob, this.power) || (spot && this.mateAt(h, spot, wantLob ? 8 : undefined)) || (wantLob && spot ? null : m.findPassTarget(h, dir, 0.2))
         : m.findPassTarget(h, dir, wantLob ? 0.55 : 0.45);
 
     // The path the ball would take, for the renderer.
@@ -290,20 +291,59 @@ export class HumanController {
   kickSpec({ action, power, curl }, h, dir, aim, fps) {
     const cursor = fps ? null : this.cursor, r = this.passCandidate, exact = this.exact;
     if (action === 'shot') {
-      const target = cursor ? this.cursorShot(aim, power) : aim.clone();
-      // Aiming at the ground near your feet = a driven ball along the floor.
-      if (aim.y === 0) target.y = 0.1;
-      return { kind: 'shot', power, target, curl, exact };
+      const target = this.onGoal(aim, power) || (cursor ? this.cursorShot(aim) : aim.clone());
+      // Aiming at the ground anywhere else = a driven ball along the floor.
+      if (target.y === 0) target.y = 0.1;
+      return { kind: 'shot', power: 0.25 + 0.75 * power, target, curl, exact: true }; // even a tap is a proper shot
     }
     const kind = action;
     if (exact) {
-      const spot = cursor || (fps && aim.y === 0 && this.aimValid ? aim : null);
+      const spot = cursor || (fps && aim.y === 0 && this.aimValid ? aim : null), mate = this.pointedAt(h, dir, spot, !!cursor, kind === 'lob', power);
+      if (mate) return { kind, power, target: this.meet(mate, kind, power), receiver: mate, curl, exact: true };
       return { kind, power, target: spot ? spot.clone() : h.pos.clone().addScaled(dir, kind === 'pass' ? 20 : 12 + 38 * power), receiver: r, curl, exact, open: !spot };
     }
-    if (r) return { kind, power, target: r.pos.clone(), receiver: r, curl };
+    if (r) return { kind, power, target: this.meet(r, kind, power), receiver: r, curl, exact: true };
     if (kind === 'pass') return { kind, power, target: h.pos.clone().addScaled(dir, 20), curl };
     const target = fps && aim.y === 0 && this.aimValid ? aim.clone() : h.pos.clone().addScaled(dir, 12 + 38 * power);
     return { kind, power, target, curl };
+  }
+
+  /**
+   * The teammate you are pointing at, if you are: under the cursor, or in line with
+   * the crosshair. Pointing at the grass short of them, or beside them, is a
+   * ball into space. `spot`: where you point on the grass, if anywhere.
+   */
+  pointedAt(h, dir, spot, cursor, lob, power) {
+    const K = this.m.cage ? 0.7 : 1, aimed = spot ? Math.hypot(spot.x - h.pos.x, spot.z - h.pos.z) : null;
+    let best = null, least = 1e9;
+    for (const p of this.m.teams[h.team].players) {
+      if (p === h) continue;
+      const dx = p.pos.x - h.pos.x, dz = p.pos.z - h.pos.z, d = Math.hypot(dx, dz), at = spot ? p.pos.distXZ(spot) : 99;
+      if (d < 1.5 || d > 60) continue;
+      let score;
+      if (cursor) { if (at > (lob ? 2.6 : 2) * K) continue; score = at; }
+      else {
+        const off = Math.abs(dx * dir.z - dz * dir.x), far = Math.abs(d - 12 - 38 * power);
+        if (dx * dir.x + dz * dir.z < 0 || off > ((lob ? 1.3 : 1) + d * (lob ? 0.07 : 0.05)) * K) continue;
+        if (spot ? aimed < d - Math.max(2, d * 0.15) : lob && far > 15) continue; // looking up, a lofted ball goes as far as you charge it
+        score = off + d * 0.03 + (at < 4 ? -2 : 0) + (lob && !spot ? far * 0.15 : 0);
+      }
+      if (score < least) { least = score; best = p; }
+    }
+    return best;
+  }
+
+  /** Where a teammate will be when the ball gets there: played in front of them if they are running. */
+  meet(p, kind, power) {
+    const b = this.m.ball.pos, at = p.pos.clone();
+    for (let i = 0; i < 2; i++) {
+      const d = at.distXZ(b), arrive = 8 + 11 * power;
+      const t = kind === 'pass' ? (2 * d) / (Math.sqrt(arrive * arrive + 3.4 * d) + arrive) : Math.sqrt((2 * d * Math.tan(0.42 + 0.2 * (1 - power))) / 9.81) * 1.1;
+      const k = Math.min(t, (kind === 'pass' ? 6 : 10) / Math.max(p.vel.lenXZ(), 0.1)); // they may turn before then
+      at.copy(p.pos).addScaled(p.vel, k); at.y = 0;
+      at.x = clamp(at.x, -HALF_L + 1, HALF_L - 1); at.z = clamp(at.z, -HALF_W + 1, HALF_W - 1);
+    }
+    return at;
   }
 
   /** To the teammate under the cursor in broadcast view, else the best placed. */
@@ -322,16 +362,26 @@ export class HumanController {
     return best;
   }
 
-  // Pointing at the goal hits that spot. Pointing at the grass on the way to
-  // goal shoots on through it; anywhere else is a low drive in that direction.
-  cursorShot(aim, power) {
-    if (aim.y > 0) return aim.clone();
-    const from = this.m.ball.pos, gx = this.m.attackGoalX(this.m.human.team);
-    const dx = aim.x - from.x, dz = aim.z - from.z;
-    if (dx * Math.sign(gx) > 0.2) {
-      const z = from.z + dz * ((gx - from.x) / dx);
-      if (Math.abs(z) < GOAL_W / 2 + 1) return new V3(gx, 0.3 + power * 1.3, clamp(z, -GOAL_W / 2 + 0.3, GOAL_W / 2 - 0.3));
+  /**
+   * Pointing at the goal hits that spot, and pointing just past a post or over
+   * the bar goes inside it. Pointing at the grass on the way there shoots on
+   * through it. Null if it is not the goal you are after.
+   */
+  onGoal(aim, power) {
+    const from = this.m.ball.pos, gx = this.m.attackGoalX(this.m.human.team), dx = aim.x - from.x;
+    let { y, z } = aim;
+    if (Math.abs(aim.x - gx) > 0.01 || !y) {
+      if (y || dx * Math.sign(gx) <= 0.2) return null;
+      z = from.z + (aim.z - from.z) * ((gx - from.x) / dx); y = 0.3 + power * 1.3;
     }
+    if (Math.abs(z) > GOAL_W / 2 + NEAR_MISS || y > GOAL_H + NEAR_MISS) return null;
+    return new V3(gx, clamp(y, 0.3, GOAL_H - 0.35), clamp(z, -GOAL_W / 2 + 0.35, GOAL_W / 2 - 0.35));
+  }
+
+  // Anywhere else is a low drive in that direction.
+  cursorShot(aim) {
+    if (aim.y > 0) return aim.clone();
+    const from = this.m.ball.pos, dx = aim.x - from.x, dz = aim.z - from.z;
     const l = Math.hypot(dx, dz) || 1, far = Math.max(l, 15);
     return new V3(from.x + (dx / l) * far, 0.1, from.z + (dz / l) * far);
   }

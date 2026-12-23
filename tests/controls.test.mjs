@@ -481,6 +481,22 @@ for (const press of [false, true]) {
   }
   const mate = cast('KeyK', at(8, 0, -9), (s) => s.m.teams[0].players[5].pos.set(8, 0, -10));
   check(mate.m.passTarget === mate.m.teams[0].players[5], 'pointing at a teammate should pass to them');
+  // Help with your aim. Just past the post or over the bar still goes in.
+  for (const [y, z] of [[1.5, 5.4], [1, -5.6], [4, 0]]) {
+    const { m: { ball: b } } = cast('KeyJ', at(52.5, y, z), (t) => { t.h.pos.set(34, 0, 4); t.m.ball.pos.set(34.4, 0.11, 4); });
+    let i = 0; while (b.pos.x < 52.5 && i++ < 600) b.step(1 / 120);
+    check(Math.abs(b.pos.z) < 3.66 && b.pos.y < 2.44, `a near miss at ${z},${y} should go in, was ${b.pos.z.toFixed(2)},${b.pos.y.toFixed(2)}`);
+  }
+  // First person: the crosshair on a teammate who is running plays it to where they will be; short of them it goes to that spot.
+  for (const [key, action] of [['KeyK', 'pass'], ['KeyC', 'lob']]) for (const pitch of [-0.04, -0.5]) {
+    const s = setup(), mate = s.m.teams[0].players[5];
+    give(s.m, s.h); mate.pos.set(20, 0, 1); mate.vel.set(0, 0, 5); s.c.update(1 / 60, true); s.c.yaw = Math.atan2(1, 20); s.c.pitch = pitch;
+    s.inp.press(key); for (let i = 0; i < 20; i++) { s.c.update(1 / 60, true); s.inp.pressed.clear(); }
+    s.inp.release(key); s.h.noTouch = 0; s.c.update(1 / 60, true);
+    let near = 99; const b = s.m.ball;
+    for (let i = 0; i < 400; i++) { b.step(1 / 120); if (b.pos.y < 1.2) near = Math.min(near, b.pos.distXZ(mate.pos.clone().addScaled(mate.vel, i / 120))); }
+    check(s.m.lastKick.kind === action && (pitch > -0.1 ? near < 1.2 && s.m.passTarget === mate : near > 1.2), `${action} at ${pitch}: ${near.toFixed(1)} m from the runner`);
+  }
   const goal = cast('KeyJ', at(52.5, 1.5, 3));
   check(goal.m.lastKick.kind === 'shot' && Math.abs(angle(goal) - Math.atan2(3, 52)) < 0.1, 'pointing at the goal should shoot there');
 }
