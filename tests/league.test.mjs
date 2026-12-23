@@ -111,6 +111,11 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
     won += c.wins;
   }
   assert.ok(won < 20);
+  // The 11v11 one stays 11v11 from cup to cup, and has fewer goals.
+  const big = newCup({ kind: 'full', club: 3, seed: 9 }), small = newCup({ club: 3, seed: 9 });
+  playCupRound(big); playCupRound(small);
+  const goals = (q) => q.rounds[0].reduce((sum, m) => sum + m.hg + m.ag, 0);
+  assert.ok(isCup(big) && nextCup(big, 2).kind === 'full' && nextCup(small, 2).kind === 'cage' && goals(big) < goals(small));
   const c = newCup({ club: 3, seed: 9 });
   for (let i = 0; i < 4; i++) playCupRound(c, { for: 2, against: 1, golden: i === 3 });
   assert.ok(champion(c) === 3 && c.rounds[3][0].golden && nextCup(c, 5).wins === 1 && nextCup(c, 5).number === 2);

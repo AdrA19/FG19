@@ -20,7 +20,7 @@ const cleanRules = (r) => ({
 });
 
 /**
- * ui: { me() -> { name, record, club, plan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why), share(clubs), file(data) }.
+ * ui: { me() -> { name, record, club, plan, cagePlan, seat }, start(rules, plans), kickOff(), held(), changed(), redraw(), left(why), share(clubs), file(data) }.
  * share: the clubs that look the way you have them, for the friend to see; file: how the friend's look.
  * phase: 'making', 'waiting' (for the friend), 'joining', 'lobby', 'match'.
  */
@@ -57,7 +57,7 @@ export class Online {
     const me = this.ui.me(), r = cleanRules({ ...this.rules, home: me.club, away: this.versus ? this.friend.club : this.rules.away });
     if (r.home === r.away) r.away = (r.home + 1) % CLUBS.length;
     this.rules = r; this.game++;
-    const plans = [me.plan, this.versus ? this.friend.plan : null];
+    const planOf = (who) => (r.arena === 'cage' && who.cagePlan) || who.plan, plans = [planOf(me), this.versus ? planOf(this.friend) : null];
     this.link.send({ t: 'match', g: this.game, rules: r, plans });
     this.begin(r, plans);
   }
@@ -78,7 +78,7 @@ export class Online {
     if (m.t === 'bye') { this.end('left'); return; }
     if (m.t === 'hello' || m.t === 'me') {
       if (m.t === 'hello' && m.v !== VERSION) { this.end('version'); return; }
-      this.friend = { ...cleanWho(m), club: club(m.club, 1), plan: cleanPlan(m.plan), seat: cleanSeat(m.seat) };
+      this.friend = { ...cleanWho(m), club: club(m.club, 1), plan: cleanPlan(m.plan), cagePlan: m.cagePlan ? cleanPlan(m.cagePlan) : null, seat: cleanSeat(m.seat) };
       this.ui.changed();
       return;
     }

@@ -42,7 +42,7 @@ function ballFocus(m, team, p, ours) {
 }
 
 // Earliest point where `p` can meet the loose ball.
-function interceptPoint(m, p, out) {
+export function interceptPoint(m, p, out) {
   const speed = 7.2;
   for (let t = 0; t <= 3; t += 0.15) {
     m.predictBall(t, out);
@@ -352,7 +352,7 @@ function keeperThink(m, team, gk, dt) {
     const t = (gx - b.pos.x) / b.vel.x;
     if (gk.ai.shot !== m.lastKick) { // a new one: the better they are, the better they read it
       gk.ai.shot = m.lastKick;
-      const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * (m.cage ? 1 : 1.13) * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
+      const off = () => (m.rng() + m.rng() + m.rng() - 1.5) * MISREAD * (m.cage ? 1.1 : 1.4) * Math.max(0.08, 1.02 - gk.attrs.keeper) * clamp(b.vel.len() / 22, 0.4, 1.3);
       gk.ai.missZ = off(); gk.ai.missY = off() * 0.6;
     }
     if (t > 0 && t < 1.8 && m.time - m.lastKick.time > Math.max(0.13, (m.managed(gk.team) ? m.diff : m.keeperDiff).react * ((m.time - m.takenAt < 1.5 ? 1.3 : 1.02) - gk.attrs.keeper * 0.5))) { // a penalty is harder to read
@@ -380,7 +380,7 @@ function keeperThink(m, team, gk, dt) {
     const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < (m.cage ? 3.4 : BOX_DEPTH - 0.5) && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
     const first = (list) => list.reduce((s, p) => (p === gk || p.stun > 0 ? s : Math.min(s, interceptPoint(m, p, tmp2))), 9);
     const theirs = first(m.opponents(team.id)), ours = first(team.players);
-    const go = hands && ballInBox ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0) && !(ours < mine - 0.3 && ours < theirs - 0.8)
+    const go = hands && m.headedIn(1 - team.id) ? true : hands && ballInBox ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0) && !(ours < mine - 0.3 && ours < theirs - 0.8)
       : !m.cage && depth < 24 && mine < theirs - 0.8 && mine < ours - 0.3;
     if (go && mine < 3) { moveTo(gk, tmp.x, tmp.z, { sprint: true, arrive: 0.5 }); return; }
   }
@@ -554,6 +554,24 @@ function roam(m, team, p, ours, line, dt, out) {
   out.x = clamp(out.x + ai.roamX, -HALF_L + 2, HALF_L - 2); out.z = clamp(out.z + ai.roamZ, -HALF_W + 1.5, HALF_W - 1.5);
 }
 
+/**
+ * You are close to goal with a shot on: nobody of yours stands in the way of it,
+ * or runs across. Moves `out` clear of everything between `from` and the posts,
+ * on the side `p` is on already. True if `p` has to hurry out of there.
+ */
+function clearShot(p, from, dir, out) {
+  const gap = HALF_L - from.x * dir;
+  if (gap < 0.5 || Math.hypot(gap, from.z) > Math.max(30 * K, 15) || Math.abs(from.z) > gap * 1.6 + GOAL_W / 2) return false; // too far out, or no angle: a cross is more like it
+  const lane = (x) => { const k = clamp((x * dir - from.x * dir) / gap, 0, 1); return { mid: from.z * (1 - k), half: GOAL_W / 2 * k + 1.8 }; };
+  const here = lane(p.pos.x), there = lane(out.x), ahead = p.pos.x * dir > from.x * dir - 0.5;
+  const off = p.pos.z - here.mid, side = Math.sign(off || out.z - there.mid || 1), inIt = ahead && Math.abs(off) < here.half;
+  if (out.x * dir > from.x * dir - 0.5 && (out.z - there.mid) * side < there.half) {
+    out.z = there.mid + side * there.half;
+    if (inIt) out.x = p.pos.x; // straight out of it
+  }
+  return inIt;
+}
+
 export function thinkTeam(m, team, dt) {
   const b = m.ball;
   if (m.state === 'restart' || m.state === 'dead') { restartThink(m, team, dt); return; }
@@ -574,6 +592,7 @@ export function thinkTeam(m, team, dt) {
   const danger = owner?.isHuman && !inPoss && !owner.holding && toGoal < 40 * K && owner.vel.x * dir < -3.5
     && !team.players.some((p) => p.role !== ROLE.GK && p.stun <= 0 && (owner.pos.x - p.pos.x) * dir > 0.5 && p.pos.distXZ(owner.pos) < 5);
 
+  const shot = m.goingIn(team.id) ? b.pos : null; // our own shot, on its way in: leave it alone
   // Chase assignment
   let presser = null, cover = null, presser2 = null;
   if (!inPoss) {
@@ -602,7 +621,9 @@ export function thinkTeam(m, team, dt) {
     if (!rally && owner && T.press === 2 && presser) { presser2 = cover; cover = ai[2]?.p; }
     if (owner && owner.holding) presser = cover = presser2 = null; // give the keeper room
     if (!owner && !rally) cover = null; // loose ball: just the closest goes
+    if (shot) presser = cover = presser2 = null;
   }
+  team.chaser = owner ? null : presser;
   // Whoever you run or pass towards comes out to meet it. One of them, or two
   // at the higher levels, besides the one already on the ball, so the rest keep their shape.
   const stepping = new Map();
@@ -754,6 +775,7 @@ export function thinkTeam(m, team, dt) {
       }
     }
     if (owner && owner.holding && !inPoss) tmp.x = dir * Math.min(tmp.x * dir, HALF_L - BOX_DEPTH - 3 * K);
+    const shooter = inPoss && owner.isHuman ? owner.pos : shot, blocking = shooter && clearShot(p, shooter, dir, tmp);
     const gap = p.pos.distXZ(tmp);
     const focus = ballFocus(m, team, p, ours);
     const checking = p.ai.run > 0 && p.ai.runKind === 'check', behind = p.ai.run > 0 && !checking;
@@ -767,6 +789,6 @@ export function thinkTeam(m, team, dt) {
     }
     // Out of place: sprint until nearly there, sooner when they have the ball.
     p.ai.hurry = gap > (p.ai.hurry ? 2.5 : rally ? 3 : ours ? 5 : 8);
-    moveTo(p, tmp.x, tmp.z, { sprint: p.ai.hurry || behind || (checking && gap > 4), arrive: 2, rest: 1, face });
+    moveTo(p, tmp.x, tmp.z, { sprint: p.ai.hurry || behind || blocking || (checking && gap > 4), arrive: 2, rest: 1, face });
   }
 }

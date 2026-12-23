@@ -60,6 +60,9 @@ settings.cageHalf ||= settings.half; // the cage has shorter halves to choose fr
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
 settings.tactics = Object.assign(defaultTactics(), settings.tactics);
+settings.cageTactics = Object.assign(defaultTactics(), settings.cageTactics || structuredClone(settings.tactics)); // there used to be one plan for both
+/** Your game plan for 11v11, or the one for the cage. */
+const planFor = (cage) => (cage ? settings.cageTactics : settings.tactics);
 settings.online = { arena: 'full', together: false, half: 240, var: true, injuries: true, difficulty: 'pro', keeper: 'pro', ...settings.online };
 settings.profile = { name: '', club: CLUBS[settings.home] ? settings.home : 0, record: [0, 0, 0], goals: [0, 0], ...settings.profile }; // won, drawn, lost; for, against
 if (!CLUBS[settings.profile.club]) settings.profile.club = 0;
@@ -89,11 +92,15 @@ function saveLeague() {
   try { localStorage.setItem(LEAGUES_KEY, JSON.stringify({ at: leagueAt, seasons })); } catch { /* not saved */ }
 }
 
-// The cage cup, saved the same way.
-const CUP_KEY = 'fg19.cup.v1';
-let cup = null;
-try { const c = JSON.parse(localStorage.getItem(CUP_KEY)); if (isCup(c)) cup = c; } catch { /* none */ }
-function saveCup() { try { if (cup) localStorage.setItem(CUP_KEY, JSON.stringify(cup)); else localStorage.removeItem(CUP_KEY); } catch { /* not saved */ } }
+// The cups, one 11v11 and one in the cage, saved the same way. `cup` is the one you are looking at or playing.
+const CUP_KEYS = { full: 'fg19.cup11.v1', cage: 'fg19.cup.v1' };
+let cup = null, cupKind = 'full';
+function openCup(kind) {
+  cup = null; cupKind = kind;
+  try { const c = JSON.parse(localStorage.getItem(CUP_KEYS[kind])); if (isCup(c)) cup = { ...c, kind }; } catch { /* none */ }
+}
+openCup(settings.cup === 'cage' ? 'cage' : 'full');
+function saveCup() { try { localStorage.setItem(CUP_KEYS[cupKind], JSON.stringify(cup)); } catch { /* not saved */ } }
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
@@ -115,7 +122,7 @@ const live = () => !!(duel && net);
 /** Where you came from, and go back to. */
 const origin = () => (duel ? 'online' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
-const arenaFor = () => (duel ? duel.arena : cupGame ? 'cage' : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
+const arenaFor = () => (duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
 // High, medium (saved as 'low', as it was once called), low ('round': balls and tubes) and ultra low ('ultra': boxes).
 const blocky = () => ({ ultra: 'blocks', round: 'round' })[settings.graphics] || false;
 function worldFor(arena) {
@@ -323,7 +330,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   const guest = !!duel && !duel.together && !net.host; // you play against the one whose game it is: they are at home
   const at = f || tie, us = f ? league.club : cup?.club;
   const [me, them] = at ? [CLUBS[us], CLUBS[at.home === us ? at.away : at.home]] : duel ? (guest ? [CLUBS[duel.away], CLUBS[duel.home]] : [CLUBS[duel.home], CLUBS[duel.away]]) : pickedClubs();
-  const mode = f ? 'league' : duel ? (duel.arena === 'cage' ? 'cage' : 'match') : tie ? 'cage' : lesson ? 'practice' : settings.mode;
+  const mode = f ? 'league' : duel ? (duel.arena === 'cage' ? 'cage' : 'match') : tie ? (cupKind === 'cage' ? 'cage' : 'league') : lesson ? 'practice' : settings.mode;
   boardFlip = at ? at.away === us : duel ? guest : !lesson && playAway();
   dress = () => (boardFlip ? kits(them, me).reverse() : kits(me, them));
   const clubs = dress();
@@ -331,10 +338,10 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   setVenue();
   const opts = {
     arena: arenaFor(), golden: cupGame, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
-    var: !!f || settings.var === 'on', injuries: !!f || settings.injuries === 'on', // always in the league
+    var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
     ...(f && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
-    tactics: [{ ...settings.tactics }, mode === 'match' || f ? clubs[1].plan : null],
+    tactics: [{ ...planFor(arenaFor() === 'cage') }, mode === 'match' || mode === 'league' ? clubs[1].plan : null],
   };
   if (duel) {
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
@@ -496,7 +503,7 @@ function toggleTactics(on) {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
       if (patch.formation) redraw();
-      if (!duel?.together || net?.host) { Object.assign(settings.tactics, patch); saveSettings(); }
+      if (!duel?.together || net?.host) { Object.assign(planFor(match.cage), patch); saveSettings(); }
     };
     const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan);
     const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
@@ -662,11 +669,11 @@ function openLeague(i) {
 openLeague(leagueAt);
 let planCage = settings.mode === 'cage'; // which team the Game plan screen shows
 function drawPlan() {
-  const plan = (patch) => { Object.assign(settings.tactics, patch); saveSettings(); drawPlan(); };
-  renderTacticsForm($('menu-tactics'), () => settings.tactics, plan);
+  const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
+  renderTacticsForm($('menu-tactics'), () => mine, plan);
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
-  renderShape($('menu-pitch'), settings.tactics, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]), planCage);
+  renderShape($('menu-pitch'), mine, CLUBS[settings.home] || CLUBS[0], plan, faceOf(CLUBS[settings.home] || CLUBS[0]), planCage);
 }
 const drawLeague = () => leagueScreen($('league-body'), league, pick);
 /** Leagues to a JSON file and back. A season you already have is only replaced after a second press. */
@@ -702,7 +709,7 @@ function initLeagueFiles() {
 let sheetAt = ''; // the state of play when the team sheet was opened
 let netNote = '', netCode = '', wasHeld = false;
 const friendIs = () => match.friend?.human || match.them;
-const mine = () => ({ name: settings.profile.name, record: settings.profile.record, club: settings.profile.club, plan: settings.tactics, seat: mySeat() });
+const mine = () => ({ name: settings.profile.name, record: settings.profile.record, club: settings.profile.club, plan: settings.tactics, cagePlan: settings.cageTactics, seat: mySeat() });
 /** Your favourite club, and whom you'd play together. */
 const onlineClubs = () => { const { club } = settings.profile, away = settings.online.away ?? settings.away; return { home: club, away: away === club || !CLUBS[away] ? (club + 1) % CLUBS.length : away }; };
 const rulesNow = () => ({ ...settings.online, ...onlineClubs() });
@@ -803,18 +810,20 @@ function initOnline() {
   });
 }
 const cupPick = { club: 0, league: 0, open: false };
-function drawCup() { cupScreen($('cup-body'), cup, cupPick); }
+function drawCup() { cupScreen($('cup-body'), cupKind, cup, cupPick); }
+function chooseCup(kind) { openCup(kind); settings.cup = kind; saveSettings(); cupPick.open = false; }
 function initCup() {
   cupPick.club = CLUBS[settings.home] ? settings.home : 0; cupPick.league = CLUBS[cupPick.club].league;
   $('cup-body').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const { club, league: which, do: action } = b.dataset;
+    const { club, league: which, do: action, cup: kind } = b.dataset;
+    if (kind) chooseCup(kind);
     if (which) { cupPick.league = Number(which); if (CLUBS[cupPick.club].league !== cupPick.league) cupPick.club = LEAGUES[cupPick.league].clubs[0]; }
     if (club) cupPick.club = Number(club);
     if (action === 'play') { prepareMatch('cup'); return; }
     if (action === 'choose') { cupPick.club = cup.club; cupPick.league = CLUBS[cup.club].league; }
-    if (action === 'start') cup = cup ? nextCup({ ...cup, club: cupPick.club }, newSeed()) : newCup({ club: cupPick.club, seed: newSeed() });
+    if (action === 'start') cup = cup ? nextCup({ ...cup, club: cupPick.club }, newSeed()) : newCup({ kind: cupKind, club: cupPick.club, seed: newSeed() });
     if (action === 'skip') playCupRound(cup);
     if (action === 'exit') {
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really exit? Press again'; return; }
@@ -865,6 +874,7 @@ function initLeague() {
   $('lessons-list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { openLessons(false); tutorial.go(Number(b.dataset.at)); } });
   for (const b of document.querySelectorAll('.modes [data-mode]')) {
     b.addEventListener('click', () => {
+      if (b.dataset.cup) chooseCup(b.dataset.cup);
       if (['league', 'cup', 'online'].includes(b.dataset.mode)) show(b.dataset.mode);
       else { document.querySelector(`[data-opt=mode] [data-v=${b.dataset.mode}]`).click(); show('play'); }
     });
@@ -888,7 +898,7 @@ function recordLeague() {
   saveLeague();
 }
 /** In the cage, or with it picked in the menu: some settings don't apply. */
-function syncCage() { document.body.classList.toggle('own-match', running && !leagueGame && !duel && !match.cage && !match.opts.practice); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
+function syncCage() { document.body.classList.toggle('own-match', running && !leagueGame && !cupGame && !duel && !match.cage && !match.opts.practice); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
 function syncMode() {
   document.body.dataset.mode = settings.mode;
   syncCage();
@@ -904,8 +914,8 @@ function initMenu() {
         // The same option can appear in both the menu and the pause screen.
         for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
         if (key === 'theme') applyTheme();
-        if (key === 'var' && running && !leagueGame && !duel) match.opts.var = settings.var === 'on';
-        if (key === 'injuries' && running && !leagueGame && !duel) match.opts.injuries = settings.injuries === 'on';
+        if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
+        if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
         if (key === 'graphics' || key === 'pixel') applyQuality();
         if (key === 'pixelSize') resize();
@@ -979,7 +989,7 @@ function drawPositions() {
   if (settings.switching !== 'off') return;
   const cage = running ? match.cage : arenaFor() === 'cage';
   const club = running ? match.teams[0].club : CLUBS[settings.home] || CLUBS[0];
-  const players = running ? match.teams[0].players : lineUp(settings.tactics, club, cage);
+  const players = running ? match.teams[0].players : lineUp(planFor(cage), club, cage);
   const mine = playerAt(players, settings.position, cage, settings.spot);
   if (mine) drawStats($('position-stats'), mine.attrs || typicalAttrs(positionName(mine, cage), club));
   renderChoice($('positions'), players, {

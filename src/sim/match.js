@@ -1,13 +1,13 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
-import { Player, ROLE, TRIP_TIME } from './player.js';
+import { Player, ROLE, TRIP_TIME, DIVE_TIME } from './player.js';
 import { SHIRT_NUMBERS, makeAttrs, makeName, squadNames } from './teams.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
-import { thinkTeam, penaltySpot, distToSegment } from './ai.js';
+import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
 import { makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { injure, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
@@ -467,8 +467,13 @@ export class Match {
 
   /** Is your side's shot on its way in, with nobody on it yet? */
   goingIn(teamId) {
+    const k = this.lastKick;
+    return !this.ball.owner && k.kind === 'shot' && k.player.team === teamId && this.ball.vel.x * this.teams[teamId].attackDir >= 2 && this.headedIn(teamId);
+  }
+  /** Will a loose ball go in where this team attacks, if everyone leaves it, whoever touched it last? */
+  headedIn(teamId) {
     const b = this.ball, dir = this.teams[teamId].attackDir;
-    if (b.owner || this.lastKick.kind !== 'shot' || this.lastKick.player.team !== teamId || b.vel.x * dir < 2) return false;
+    if (b.vel.x * dir < 0.3) return false;
     const t = (HALF_L - b.pos.x * dir) / (b.vel.x * dir);
     if (t < 0) return Math.abs(b.pos.z) < GOAL_W / 2;
     for (let i = 0; i <= 30; i++) { // where it crosses the line, with bend and drag
@@ -1155,6 +1160,13 @@ export class Match {
     const spd = b.vel.len();
     for (const t of this.teams) {
       const gk = t.players[0];
+      // Down on the grass with the ball rolling next to them: they pull it in.
+      if (spd < 4 && b.pos.y < 0.6 && gk.stretch(tmpA, tmpB) && gk.dive < DIVE_TIME - 0.3 && this.inOwnBox(gk) && this.state === 'play' && !(gk.noTouch > 0)
+        && !(this.lastKick.player?.team === gk.team && this.time - this.lastKick.time < 2) && nearest(b.pos, tmpA, tmpB, tmpC) > 0.4 && tmpC.dist(b.pos) < 0.85) {
+        this.touch(gk); b.owner = gk; gk.holding = true; gk.ai.hold = 0;
+        this.emit('save', { player: gk, caught: true });
+        return;
+      }
       if (gk.stun > 0 || (gk.ai.saveCd && this.time < gk.ai.saveCd)) continue;
       if (!this.inOwnBox(gk)) continue;
       if (this.lastKick.player && this.lastKick.player.team === gk.team && this.time - this.lastKick.time < 2) continue;
@@ -1213,11 +1225,16 @@ export class Match {
     b.pos.addScaled(tmpD, min - d); b.pos.y = Math.max(b.pos.y, BALL_R);
     if (vn >= 0) return true;
     b.vel.addScaled(tmpD, -1.4 * vn); b.vel.scale(0.75);
-    const k = this.lastKick, shot = k.kind === 'shot' && k.player && k.player.team !== gk.team && this.time - k.time < 3 && vn < -5;
-    this.touch(gk); gk.ai.saveCd = this.time + 0.3;
-    if (shot) this.countOnTarget(1 - gk.team);
-    this.emit(shot ? 'save' : 'deflect', { player: gk, caught: false, legs: true });
+    gk.ai.saveCd = this.time + 0.3;
+    this.blocked(gk, vn, true);
     return true;
+  }
+  /** It came back off a keeper: a save, if it was a shot. */
+  blocked(gk, vn, legs) {
+    const k = this.lastKick, shot = k.kind === 'shot' && k.player && k.player.team !== gk.team && this.time - k.time < 3 && vn < -5;
+    this.touch(gk);
+    if (shot) this.countOnTarget(1 - gk.team);
+    this.emit(shot ? 'save' : 'deflect', { player: gk, caught: false, legs });
   }
 
   // Ball bouncing off bodies (chests, backs, legs) when not collected.
@@ -1228,7 +1245,6 @@ export class Match {
       if (b.lastTouch === p && p.noTouch > 0) continue;
       if (b.owner === p) continue; // the dribbler's feet are handled by touches
       const legs = p.role === ROLE.GK && this.legSave(p);
-      if (p.dive > 0) continue; // see keeperSaves
       if (this.flick?.p === p) continue; // it goes up past them
       if (p.lying(tmpA, tmpB)) {
         nearest(b.pos, tmpA, tmpB, tmpC);
@@ -1238,7 +1254,7 @@ export class Match {
         tmpC.scale(1 / d);
         const vn = b.vel.dot(tmpC);
         b.pos.addScaled(tmpC, min - d); b.pos.y = Math.max(b.pos.y, BALL_R);
-        if (vn < 0) { b.vel.addScaled(tmpC, -1.3 * vn); this.touch(p); this.emit('deflect', { player: p }); }
+        if (vn < 0) { b.vel.addScaled(tmpC, -1.3 * vn); if (p.role === ROLE.GK) this.blocked(p, vn, false); else { this.touch(p); this.emit('deflect', { player: p }); } }
         continue;
       }
       const y = b.pos.y - p.pos.y;
@@ -1386,6 +1402,15 @@ export class Match {
       const d = p.pos.distXZ(b.pos);
       // Straight back to the last one only for a clear reason.
       if (d < (p === seat.leftPlayer && this.time - seat.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
+    }
+    // A loose ball a teammate is running for and will get to before you: you are them on the way there, not at the touch.
+    if (!o && !best) {
+      const eager = h.vel.x * (b.pos.x - h.pos.x) + h.vel.z * (b.pos.z - h.pos.z) > 0 ? 0 : 0.3, yours = interceptPoint(this, h, tmpA) + eager;
+      for (const p of [this.passTarget, this.teams[h.team].chaser]) {
+        if (!p || p.team !== h.team || taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3 || (p === seat.leftPlayer && this.time - seat.lastSwitch < 1)) continue;
+        const t = interceptPoint(this, p, tmpA);
+        if (t < Math.min(0.75, yours - 0.1)) { best = p; break; }
+      }
     }
     if (best !== seat.nearer) { seat.nearer = best; seat.nearerFrom = this.time; }
     // A player you picked by hand stays yours for a moment.

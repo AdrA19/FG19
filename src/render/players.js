@@ -477,7 +477,7 @@ export class PlayerView {
   }
 
   setHighlight(on) {
-    const hurt = this.p.hurt === 'injury', text = `${this.p.number} ${positionName(this.p, ARENA === 'cage')}`, now = `${text}${on}${hurt}`;
+    const hurt = this.p.hurt === 'injury', text = `${this.p.number}/${positionName(this.p, ARENA === 'cage')}`, now = `${text}${on}${hurt}`;
     if (now === this.labelled) return;
     this.labelled = now; this.lit = on; // who the pass would go to stands out
     this.labelMat.map?.dispose();

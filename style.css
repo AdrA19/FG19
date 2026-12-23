@@ -263,10 +263,10 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #home-league table { margin-top: 14px; }
 .crest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .crest-row svg { width: 34px; height: 34px; }
-.modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 12px; overflow: hidden; background: var(--ivory); box-shadow: 0 16px 48px rgba(25, 25, 25, 0.28); }
-.modes button { text-align: left; min-height: 88px; padding: 16px 20px; background: none; border: 0; border-left: 1px solid var(--light-gray); color: var(--slate); font-family: var(--font); cursor: pointer; }
+.modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-radius: 12px; overflow: hidden; background: var(--ivory); box-shadow: 0 16px 48px rgba(25, 25, 25, 0.28); }
+.modes button { text-align: left; min-height: 88px; padding: 16px 14px; background: none; border: 0; border-left: 1px solid var(--light-gray); color: var(--slate); font-family: var(--font); cursor: pointer; }
 .modes button:first-child { border-left: 0; }
-.modes b { display: block; font-size: 23px; }
+.modes b { display: block; font-size: 20px; }
 .modes span { font-size: 15px; color: var(--text-3); }
 .modes button:hover { background: var(--orange); color: var(--light); }
 .modes button:hover span { color: var(--light); }
@@ -336,7 +336,7 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
   .home { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); padding-block: 12px; gap: 12px; }
   .hero h1 { font-size: 76px; }
   .hero p, .cta { margin-top: 10px; }
-  .modes { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .modes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .modes button { min-height: 60px; padding: 8px 14px; border-top: 0; border-left: 1px solid var(--light-gray) !important; }
   #home-league { padding: 12px 16px; }
   #home-league table { display: none; }

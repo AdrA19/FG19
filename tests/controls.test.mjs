@@ -530,5 +530,33 @@ check(ACTIONS.defend[2] === 'switch', 'switch slot');
   check(good < poor && poor < 400, 'defending should get you up faster');
 }
 
+// Close to goal with the ball: teammates get out of the way of your shot, and leave it alone once it is on its way.
+{
+  const s = setup(), m = s.m, dir = m.teams[0].attackDir, mate = m.teams[0].players[8];
+  for (const p of m.players) if (p !== s.h) p.pos.set(-40 * dir, 0, p.index * 3 - 15);
+  s.h.pos.set(34 * dir, 0, 3); mate.pos.set(44 * dir, 0, 1); give(m, s.h, 0.5 * dir);
+  const off = () => Math.abs(mate.pos.z - 3 * (1 - (mate.pos.x * dir - 34) / 18.5));
+  for (let i = 0; i < 180; i++) m.update(1 / 120);
+  check(off() > 3, `a teammate stands in the way of your shot: ${off().toFixed(1)} m off the line`);
+  // Yours to run for before they touch it, not at the touch.
+  const w = setup(), t = w.m.teams[0].players[8];
+  w.m.opts.autoSwitch = true;
+  for (const p of w.m.players) if (p !== w.h) p.pos.set(-45, 0, p.index * 3 - 30);
+  w.m.time = 100; w.m.lastOwnerTeam = 0; w.h.pos.set(0, 0, 0); t.pos.set(9, 0, 0); w.m.ball.owner = null; w.m.ball.reset(3, 0); w.m.ball.vel.set(8, 0, 0);
+  for (let i = 0; i < 12; i++) w.m.update(1 / 120);
+  check(w.m.human === t && w.m.ball.owner !== t, 'should be the teammate who gets to a loose ball first before they touch it');
+}
+// A keeper is solid, also when the gloves miss it: nothing rolls through a diving one.
+for (const at of [0.25, 0.9, 1.5]) {
+  const { m } = setup(), gk = m.teams[1].players[0], gx = m.goalX(1), out = -Math.sign(gx);
+  for (const p of m.players) if (p !== gk) { p.pos.set(-gx * 0.9, 0, p.index * 3 - 30); p.stun = 9; }
+  gk.pos.set(gx + out * 2, 0, 0); gk.vel.set(0, 0, 0); gk.yaw = out > 0 ? 0 : Math.PI; gk.startDive(0, 0.8, 1.5, 0.3);
+  for (let i = 0; i < 24; i++) m.update(1 / 120);
+  m.rng = () => 0.999; m.lastKick = { time: m.time, player: m.teams[0].players[9], kind: 'shot' };
+  m.ball.owner = null; m.ball.reset(gk.pos.x + out * 1.2, gk.pos.z + at); m.ball.vel.set(-out * 15, 0, 0); m.ball.pos.y = 0.35;
+  let behind = false; for (let i = 0; i < 24; i++) { m.update(1 / 120); behind ||= (m.ball.pos.x - gk.pos.x) * out < -0.6; }
+  check(!behind, `the ball went through a diving keeper ${at} m from the feet`);
+}
+
 if (!ok) process.exit(1);
 console.log('controls ok');

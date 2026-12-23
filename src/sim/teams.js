@@ -156,6 +156,7 @@ export function makeAttrs(position, rng, quality = 0.82) {
   a.control = make(base.control, (a.shot * 7919 + a.pass * 6007) % 1);
   a.curl = make(base.curl, (a.dribble * 7919 + a.pass * 6007) % 1);
   a.keeper = position === 'GK' ? make(0.99, rng()) : 0.1;
+  if (position === 'ST') a.pace = base.pace; // strikers are this fast at every club
   return a;
 }
 /** One number for how good someone is in a position, 0..1: what matters there counts most. */

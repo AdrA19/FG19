@@ -1,5 +1,6 @@
-// The Rooftop Cup: sixteen clubs in the cage, lose once and you're out. Plain
-// data like a league, so it can be saved as JSON.
+// The cups: sixteen clubs, lose once and you're out. `kind` 'cage' is the Rooftop
+// Cup, 5v5 in the cage; 'full' the FG Cup, 11v11. Plain data like a league, so it
+// can be saved as JSON.
 import { CLUBS } from './teams.js';
 import { makeRng } from './vec.js';
 
@@ -10,11 +11,11 @@ function seeded(seed) { const rng = makeRng(seed); for (let i = 0; i < 8; i++) r
 const pairs = (clubs) => Array.from({ length: clubs.length / 2 }, (_, i) => ({ home: clubs[i * 2], away: clubs[i * 2 + 1] }));
 
 /** You and fifteen others from any league, drawn out of a hat. */
-export function newCup({ club, seed = 1, wins = 0, number = 1 }) {
+export function newCup({ kind = 'cage', club, seed = 1, wins = 0, number = 1 }) {
   const rng = seeded(seed);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const others = shuffle(CLUBS.map((c) => c.id).filter((i) => i !== club)).slice(0, SIZE - 1);
-  return { v: 1, club, seed, wins, number, round: 0, rounds: [pairs(shuffle([club, ...others]))] };
+  return { v: 1, kind, club, seed, wins, number, round: 0, rounds: [pairs(shuffle([club, ...others]))] };
 }
 
 /** Is this really a saved cup? */
@@ -40,6 +41,7 @@ export function knockedOut(c) {
 export function playCupRound(c, mine = null) {
   if (cupOver(c)) return;
   const rng = seeded(c.seed + (c.round + 1) * 15485863), my = myTie(c);
+  const usual = c.kind === 'full' ? 1.4 : 3; // goals a side
   const goals = (mean) => { let k = 0; for (let p = rng(), limit = Math.exp(-mean); p > limit; p *= rng()) k++; return k; };
   for (const m of c.rounds[c.round]) {
     if (mine && m === my) {
@@ -49,7 +51,7 @@ export function playCupRound(c, mine = null) {
       continue;
     }
     const gap = (CLUBS[m.home].rating - CLUBS[m.away].rating) * 0.05;
-    m.hg = goals(3 * Math.exp(gap)); m.ag = goals(3 * Math.exp(-gap));
+    m.hg = goals(usual * Math.exp(gap)); m.ag = goals(usual * Math.exp(-gap));
     if (m.hg === m.ag) { m.golden = true; if (rng() < 1 / (1 + Math.exp(-2 * gap))) m.hg++; else m.ag++; } // next goal wins
   }
   const through = c.rounds[c.round].map(winner);
@@ -58,4 +60,4 @@ export function playCupRound(c, mine = null) {
 }
 
 /** Same club, a new draw. */
-export const nextCup = (c, seed) => newCup({ club: c.club, seed, wins: c.wins, number: c.number + 1 });
+export const nextCup = (c, seed) => newCup({ kind: c.kind, club: c.club, seed, wins: c.wins, number: c.number + 1 });
