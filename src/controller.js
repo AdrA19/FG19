@@ -171,7 +171,7 @@ export class HumanController {
     this.context = this.readContext(h);
 
     if (fps && inp.hit('Tab')) this.locked = !this.locked;
-    if (inp.hit('KeyG')) { this.auto = !this.auto; this.idle = HANDS_OFF; }
+    if (inp.hit('KeyG')) { this.auto = !this.auto; this.idle = HANDS_OFF; this.onAuto?.(this.auto); }
     this.follows = fps && this.locked && this.ballToWatch(h);
     if (this.follows) this.watchBall(h, dt);
     else if (fps) {

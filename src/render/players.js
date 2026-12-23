@@ -534,10 +534,12 @@ export class PlayerView {
     r.rotation.y = -p.yaw;
     const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, time - this.last));
     this.last = time;
+    this.animator.eyes = this.eyes;
     const q = this.animator.update(dt, time, ball, charge);
     const B = this.bones;
     this.body.position.set(q.bx - (this.eyes ? 0.07 : 0), q.by, 0); // a little behind your eyes
-    this.body.rotation.set(q.brx, 0, q.brz);
+    this.body.rotation.set(q.brx, q.bry, q.brz);
+    this.body.visible = !(this.eyes && this.animator.whole && dt === 0); // a replay filmed from outside too
     B.hips.rotation.set(q.px, q.py, q.pz);
     B.waist.rotation.set(q.sx, q.sy, q.sz);
     B.chest.rotation.set(q.cx, q.cy, q.cz);

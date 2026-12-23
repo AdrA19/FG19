@@ -70,7 +70,7 @@ function chapters({ touch, solo, fps }) {
       solo && { name: 'Call for the ball', text: `A teammate has it. Press ${n.call} to ask for a pass.`, act: 1, start: (t) => t.give(0, 12), do: (t) => { if (t.match.ball.owner === t.me) t.give(0, 12); return saw('call')(t); } },
       { name: 'Tactics', text: `Press ${n.plan} to change your formation, how you play and who plays. Drag the cards to move players. It also opens before kick-off and at half time, and 11v11 and the cage each keep their own plan. Close it to carry on.`, do: saw('plan') },
       !touch && { name: 'Attack or defend', text: `Keys ${k('1')} to ${k('5')} change it at once: 1 is park the bus, 5 is all-out attack.`, do: saw('tactics', (e) => e.team === 0) },
-      { name: 'Auto play', text: `Press ${n.auto} and the computer plays for you. Press it again to play yourself.`, ...withBall, do: (t) => twice((q) => q.control.auto)(t) },
+      { name: 'Auto play', text: `Press ${n.auto} and the computer plays for you. Press it again to play yourself. It is in Settings too.`, ...withBall, do: (t) => twice((q) => q.control.auto)(t) },
       read('Game plan', 'In Tactics you also choose how you build up (possession, direct, counter), how hard you press, how high and how wide you play. Possession players come to the ball, direct ones run in behind.'),
       read('Substitutions', 'Below the pitch in Tactics is your bench. Pick two players and they trade places. Bring on fresh legs when a green bar is short, or when someone is hurt.'),
       read('Positions and stats', 'Each position is good at something: strikers shoot, wingers are quick, midfielders pass and run all day, centre-backs tackle. Better clubs have better numbers. Above every head you see the number and position, in the team’s colours.'),
@@ -81,7 +81,7 @@ function chapters({ touch, solo, fps }) {
       read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. Change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
       read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.'),
       read('Goalkeepers', 'The computer plays your keeper. How good theirs is has a setting of its own, next to the difficulty. You can even dribble round them or break their ankles.'),
-      read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again.'),
+      read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
     ['Replays', [
       { name: 'Watch again', text: `Press ${n.replay} to see the last few seconds again. While it runs, ${touch ? 'tap the view button' : `press ${k('V')}`} to change the view: from the side, behind the goal or through the player’s eyes. ${touch ? 'Tap' : `Click or press ${k('Space')}`} to come back.`, tip: 'Change the view at least once.', do: (t) => { if (saw('replay')(t)) t.sum = 0.5; return saw('angle')(t) || t.sum; } },

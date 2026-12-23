@@ -114,7 +114,7 @@ export class Replica extends Match {
     for (const q of s.players) {
       const p = this.byId.get(q.id);
       if (!p) continue;
-      p.stamina = q.stamina; p.watch = q.watch;
+      p.stamina = q.stamina; p.watch = q.watch; p.cheer = q.cheer;
       if (p === me) {
         if (!quiet) {
           for (const k of TIMERS) p[k] = q[k];

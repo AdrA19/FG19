@@ -79,7 +79,7 @@ export class Player {
     this.dive = 0; // goalkeeper dive timer
     this.diveDir = new V3(); // x, z: how fast; y: how far over they lean once stretched out (radians from upright)
     this.holding = false; // goalkeeper has the ball in hands
-    this.celebrate = 0;
+    this.celebrate = 0; this.cheer = 0; // seconds of it left, and which (celebrate.js)
     this.animPhase = Math.random() * 10;
     // AI scratch state
     this.ai = { target: new V3(), run: 0, decide: 0 };

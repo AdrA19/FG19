@@ -9,6 +9,7 @@ import {
 } from './constants.js';
 import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
 import { makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
+import { celebrate, revel } from './celebrate.js';
 import { injure, strains } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
@@ -361,7 +362,7 @@ export class Match {
     }
     if (this.state === 'goal') {
       if (this.goalCheck && this.stateTime > 1.6) { const check = this.goalCheck; this.goalCheck = null; check(); return; }
-      if (this.stateTime > (this.opts.practice ? 1.6 : 3.2)) { if (this.golden) { this.blowUp(); return; } this.setupKickoff(this.kickoffTeam); }
+      if (this.stateTime > (this.opts.practice ? 1.6 : 4.4)) { if (this.golden) { this.blowUp(); return; } this.setupKickoff(this.kickoffTeam); }
       this.stepPlayers(dt, true);
       this.ball.step(dt);
       return;
@@ -485,7 +486,7 @@ export class Match {
 
   stepPlayers(dt, frozen) {
     for (const p of this.players) {
-      if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; }
+      if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; if (this.state === 'goal') revel(this, p); }
       const wasSliding = p.slide > 0;
       p.from.copy(p.pos);
       p.step(dt, this.ball.owner === p);
@@ -1333,11 +1334,11 @@ export class Match {
     const last = this.ball.lastTouch, mine = this.touched[teamId];
     const scorer = last?.team === teamId ? last : mine && mine.time > (this.played[1 - teamId] ?? -99) ? mine.player : null;
     this.countOnTarget(teamId);
-    for (const p of t.players) p.celebrate = 3;
     this.kickoffTeam = 1 - teamId;
     const f = this.fedBy, assist = scorer && f && f.player !== scorer && f.player.team === teamId && this.time - f.time < 10 ? f.name : null;
     this.goals.push({ team: teamId, index: scorer ? scorer.squad : null, minute: this.minute, when: this.minuteText, name: (scorer || last)?.name ?? null, assist });
     if (scorer) scorer.goals++;
+    celebrate(this, teamId, scorer);
     this.goalCheck = goalReview(this, teamId, scorer);
     this.emit('goal', { team: teamId, scorer, own: !scorer, by: scorer || last });
   }

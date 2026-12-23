@@ -130,7 +130,7 @@ export class Online {
       this.was = m.state; this.since = clock(); this.seen = [false, false];
       if (m.state === 'halftime') this.ready = [false, false];
     }
-    if (m.state === 'goal' && !this.seen.every(Boolean) && clock() - this.since < GOAL_WAIT) m.stateTime = Math.min(m.stateTime, 3.1);
+    if (m.state === 'goal' && !this.seen.every(Boolean) && clock() - this.since < GOAL_WAIT) m.stateTime = Math.min(m.stateTime, 4.3);
     if (m.state === 'halftime') m.stateTime = this.ready.every(Boolean) || clock() - this.since > HALF_WAIT ? 9 : Math.min(m.stateTime, 2.5);
     this.side?.before(clock());
   }

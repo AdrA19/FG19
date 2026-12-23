@@ -48,7 +48,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 // Storage can be blocked (private windows, embedded pages): play on without it.
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, playlist: 'both', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -383,6 +383,8 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   world.setClubs?.(board().map((t) => t.club));
   makeViews();
   controller = new HumanController(match, input, settings);
+  controller.auto = !lesson && settings.autoPlay === 'on';
+  controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
   document.body.classList.remove('replaying');
@@ -937,15 +939,19 @@ function syncMode() {
   syncCage();
   $('start').textContent = settings.mode === 'practice' ? 'Start practice' : 'Kick off';
 }
+/** The same option can appear in both the menu and the pause screen. */
+function setOption(key, v) {
+  settings[key] = v; saveSettings();
+  for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === v);
+}
 function initMenu() {
   for (const seg of document.querySelectorAll('.seg[data-opt]')) {
     const key = seg.dataset.opt;
     for (const b of seg.querySelectorAll('button')) {
       b.classList.toggle('on', String(settings[key]) === b.dataset.v);
       b.addEventListener('click', () => {
-        settings[key] = b.dataset.v; saveSettings();
-        // The same option can appear in both the menu and the pause screen.
-        for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === b.dataset.v);
+        setOption(key, b.dataset.v);
+        if (key === 'autoPlay' && running && !tutorial) controller.auto = settings.autoPlay === 'on';
         if (key === 'theme') applyTheme();
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
@@ -1355,11 +1361,13 @@ function nextAngle() {
 }
 // Goals and cards, kept to be seen again from the full-time screen.
 const clips = new Map(); // the goal or card: its pictures
+const PARTY = 2.9; // seconds of celebrating before a goal is shown again
 let toKeep = [], foulAt = 0; // { of, time, focus, about } still to be kept, a moment after it happened
 function keepClips(now = false) {
   toKeep = toKeep.filter((k) => {
-    if (!now && match.time < k.time + 0.9) return true;
-    const clip = replay.keep(k.time - 4.5, k.time + 0.9);
+    const to = k.time + (k.goal ? PARTY - 0.1 : 0.9);
+    if (!now && match.time < to) return true;
+    const clip = replay.keep(k.time - 4.5, to);
     if (clip.frames.length > 40) clips.set(k.of, { ...k, ...clip });
     return false;
   });
@@ -1376,12 +1384,13 @@ function watchClip(of) {
   });
   for (const v of old) if (!views.includes(v)) dropView(v);
   replay = new Replay(match, clip);
-  beginReplay({ from: clip.time - 4.5, to: clip.time + 0.9, slowAt: clip.time - 0.9, focus: clip.focus || clip.players[0], goal: clip.goal, about: clip.about, when: of.when });
+  beginReplay({ from: clip.time - 4.5, to: clip.time + (clip.goal ? PARTY - 0.1 : 0.9), slowAt: clip.time - 0.9, party: clip.goal && clip.focus ? clip.time + 0.5 : Infinity, focus: clip.focus || clip.players[0], goal: clip.goal, about: clip.about, when: of.when });
   $('result').classList.toggle('hidden', replay.on);
 }
 function beginReplay(opts) {
   keepClips(true);
-  if (replay.on || !replay.start(opts)) return;
+  if (replay.on || !replay.start({ ...opts, slowTo: opts.party })) return;
+  replay.party = opts.party ?? Infinity;
   if (!opts.goal) tutorial?.event({ type: 'replay' });
   replay.during = match.state;
   replay.when = opts.when;
@@ -1424,7 +1433,7 @@ function varReplay() {
 }
 function goalReplay() {
   const { time, scorer } = goalAt;
-  beginReplay({ from: time - 4, to: time + 0.8, slowAt: time - 0.9, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
+  beginReplay({ from: time - 4, to: time + PARTY - 0.1, slowAt: time - 0.9, party: scorer ? time + 0.5 : Infinity, focus: scorer || match.human, goal: true, about: scorer ? `Goal by ${scorer.name}` : 'Goal' });
   goalAt = null;
 }
 let filming = null; // { films, clip, save, download }: every replay is filmed from every view as it runs, so keeping it never starts it again
@@ -1481,7 +1490,7 @@ function endReplay() {
 }
 /** Put the camera where replay view `angle` has it. */
 function replayCamera(angle) {
-  const p = replay.focus, b = replay.follow ? replay.follow.pos : match.ball.pos;
+  const p = replay.focus, party = replay.time > replay.party, b = party ? p.pos : replay.follow ? replay.follow.pos : match.ball.pos; // party: it is in, now the scorer
   const edge = match.cage ? -0.4 : 1;
   let fov = 40;
   const eye = replay.mine && replay.eye;
@@ -1496,9 +1505,11 @@ function replayCamera(angle) {
   } else {
     if (angle === 1) tmpV.set(replay.goal * (HALF_L + (match.cage ? -0.4 : 9)), match.cage ? 3.7 : 6, // in the cage: over the bar, inside the fence
       b.z * 0.4);
-    else tmpV.set(b.x - replay.goal * 5, match.cage ? 6 : 4.5, clamp(b.z + replay.side * 15, -HALF_W - edge, HALF_W + edge));
-    tmpV2.set(b.x, Math.max(0.8, b.y * 0.7), b.z);
+    else tmpV.set(b.x - replay.goal * 5, party ? 2.4 : match.cage ? 6 : 4.5, clamp(b.z + replay.side * (party ? 9 : 15), -HALF_W - edge, HALF_W + edge));
+    tmpV2.set(b.x, Math.max(party ? 1.1 : 0.8, b.y * 0.7), b.z);
+    if (party && angle === 1) fov = 22;
     const c = replayCams[angle === 1 ? 1 : 0], dt = sceneTime - c.at;
+    if (party !== c.party) { c.party = party; c.cut = true; }
     c.pos.lerp(tmpV, c.cut ? 1 : Math.min(1, dt * 5));
     c.look.lerp(tmpV2, c.cut ? 1 : Math.min(1, dt * 10));
     c.cut = false; c.at = sceneTime;
@@ -1847,7 +1858,7 @@ function moments() {
   if (match.state === 'halftime' && match.stateTime > 1.5 && halfTimeOf !== match) { halfTimeOf = match; toggleTactics(true); }
   if (varAt && match.state !== 'var') varAt = null;
   else if (varAt && settings.replays && match.stateTime > 1.1) varReplay();
-  if (goalAt && !match.opts.practice && match.time - goalAt.time > 1.8) {
+  if (goalAt && !match.opts.practice && match.time - goalAt.time > PARTY) {
     if (settings.replays) goalReplay();
     if (live() && !replay.on) { goalAt = null; net.say('seen'); }
   }

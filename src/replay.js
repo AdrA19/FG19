@@ -6,7 +6,7 @@ const EVERY = 120 / RATE; // match ticks per frame
 const TAU = Math.PI * 2;
 // Everything the renderer reads. Numbers that glide between frames come first.
 const GLIDE = ['animPhase', 'slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate'];
-const JUMP = ['kickSide', 'kickKind', 'holding', 'watch'];
+const JUMP = ['kickSide', 'kickKind', 'holding', 'watch', 'cheer'];
 const P = 10 + GLIDE.length; // pos, vel, yaw, diveDir, then GLIDE
 const B = 9; // ball pos, vel, spin
 
@@ -84,14 +84,14 @@ export class Replay {
   at(n) { return this.frames[n % this.frames.length]; }
   get oldest() { return Math.max(0, this.count - this.frames.length); }
 
-  /** Play match time `from`..`to`, slowing down from `slowAt`. False if there is too little to show. */
-  start({ from, to, slowAt = Infinity, focus = null }) {
+  /** Play match time `from`..`to`, slowing down from `slowAt` until `slowTo`. False if there is too little to show. */
+  start({ from, to, slowAt = Infinity, slowTo = Infinity, focus = null }) {
     if (this.count - this.oldest < RATE / 2) return false;
     this.end = Math.min(to, this.at(this.count - 1).t);
     this.time = Math.max(from, this.at(this.oldest).t);
     this.from = this.time;
     if (this.end - this.time < 0.5) return false;
-    Object.assign(this, { on: true, slowAt, focus, speed: 1 });
+    Object.assign(this, { on: true, slowAt, slowTo, focus, speed: 1 });
     return true;
   }
 
@@ -103,7 +103,7 @@ export class Replay {
 
   /** Move on by `dt` seconds of real time; false once it is over. */
   advance(dt) {
-    this.speed = this.time >= this.slowAt ? 0.4 : 1;
+    this.speed = this.time >= this.slowAt && this.time < this.slowTo ? 0.4 : 1;
     this.time += dt * this.speed;
     if (this.time >= this.end) this.on = false;
     return this.on;

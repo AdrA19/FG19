@@ -1,6 +1,7 @@
 // The run cycle must keep feet planted, and poses must never snap or break.
 import { Animator, HIP_Y, HIP_DROP, THIGH, SHIN, ANKLE_Y } from '../src/render/animate.js';
 import { Match } from '../src/sim/match.js';
+import { CHEER, KINDS, MOVES } from '../src/sim/celebrate.js';
 
 let ok = true;
 const check = (cond, msg) => { if (!cond) { console.error('FAIL', msg); ok = false; } };
@@ -53,7 +54,7 @@ for (const speed of [1.5, 4, 5.4, 8]) {
       const q = v.update(1 / 60, n / 60, m.ball.pos);
       for (const k in q) {
         if (!Number.isFinite(q[k])) { check(false, `${k} is not finite`); return; }
-        const d = prev[i] ? Math.abs(q[k] - prev[i][k]) : 0;
+        const by = prev[i] ? q[k] - prev[i][k] : 0, d = Math.abs(by - Math.round(by / 6.2832) * 6.2832);
         if (d > worst) { worst = d; where = `${k} (${m.players[i].role}, kick ${v.kick?.kind})`; }
       }
       prev[i] = { ...q };
@@ -61,6 +62,32 @@ for (const speed of [1.5, 4, 5.4, 8]) {
   }
   console.log(`largest joint change in one frame: ${worst.toFixed(2)} rad, ${where}`);
   check(worst < 0.7, 'a joint snaps');
+}
+// Celebrations: each one holds together, and the team runs to the scorer.
+{
+  const m = new Match({ humanTeam: 0, seed: 2 }), p = m.teams[0].players[9], seen = new Set();
+  for (const kind of KINDS) {
+    const a = new Animator(p); let prev = null, worst = 0;
+    p.cheer = KINDS.indexOf(kind);
+    for (let n = 0; n < 300; n++) {
+      p.celebrate = Math.max(0, CHEER - n / 60);
+      const q = a.update(1 / 60, n / 60, null);
+      for (const k in q) { const by = prev ? q[k] - prev[k] : 0; worst = Math.max(worst, Number.isFinite(by) ? Math.abs(by - Math.round(by / (2 * Math.PI)) * 2 * Math.PI) : 99); }
+      prev = { ...q };
+    }
+    check(worst < 0.7, `${kind}: a joint snaps (${worst.toFixed(2)})`);
+    check(Math.abs(prev.brz) < 0.2 && Math.abs(prev.bry) < 0.2, `${kind}: not upright again`);
+  }
+  p.celebrate = 0;
+  for (let i = 0; i < MOVES.length; i++) {
+    m.state = 'play'; m.lastKick.player = p; m.ball.lastTouch = p; m.scoreGoal(0); seen.add(p.cheer);
+    if (i) continue;
+    const mates = m.teams[0].players.filter((q) => q !== p && q.role !== 'GK'), far = () => mates.reduce((s, q) => s + q.pos.distXZ(p.pos), 0) / mates.length, was = far();
+    for (let n = 0; n < 300; n++) m.update(dt);
+    console.log(`team mates ${was.toFixed(0)} m from the scorer, ${far().toFixed(0)} m after 2.5 s`);
+    check(far() < was - 5, 'nobody runs to the scorer');
+  }
+  check(seen.size === MOVES.length, `only ${seen.size} different celebrations in ${MOVES.length} goals`);
 }
 if (!ok) process.exit(1);
 console.log('animation ok');

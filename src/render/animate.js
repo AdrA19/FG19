@@ -8,6 +8,8 @@
 //
 // Local axes: +x front, +y up, +z the player's right. Leg/arm 0 is the left one.
 
+import { CHEER, KINDS } from '../sim/celebrate.js';
+import { cheerPose, isWhole } from './cheers.js';
 import { strideRate, DIVE_BASE, TRIP_TIME, TRIP_FALL } from '../sim/player.js';
 
 export const HIP_Y = 0.95, HIP_DROP = 0.06, THIGH = 0.44, SHIN = 0.41, ANKLE_Y = 0.075;
@@ -40,7 +42,7 @@ const duty = (v) => table([[0, 0.64], [1.5, 0.62], [4, 0.37], [7, 0.26], [9.5, 0
 
 // Body offset and lean, pelvis, waist and chest, then legs (abduct, twist, hip,
 // knee, ankle, toe) and arms (out, twist, swing, elbow).
-const TRUNK = ['bx', 'by', 'brx', 'brz', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'cx', 'cy', 'cz'];
+const TRUNK = ['bx', 'by', 'brx', 'bry', 'brz', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'cx', 'cy', 'cz'];
 const LEG = ['a', 'w', 'h', 'k', 'f', 't'], ARM = ['o', 'w', 's', 'e'];
 const legKeys = [0, 1].map((i) => LEG.map((k) => `l${i}${k}`));
 const armKeys = [0, 1].map((i) => ARM.map((k) => `a${i}${k}`));
@@ -170,6 +172,7 @@ export class Animator {
     // No joint turns faster than a real one could, whatever the game does.
     const shown = this.shown ||= { ...out };
     const most = 40 * dt;
+    for (const k of ['bry', 'brz']) if (abs(out[k] - shown[k]) > 4.5) shown[k] += TAU * Math.sign(out[k] - shown[k]); // all the way round is where it began
     for (const k of KEYS) shown[k] += clamp(out[k] - shown[k], -most, most);
     return shown;
   }
@@ -268,11 +271,12 @@ export class Animator {
   }
 
   cheer(w, time) {
+    this.whole = false;
     if (w < 0.002) return;
-    const out = this.pose, style = this.p.index % 3, beat = abs(sin(time * 6.5));
-    if (style === 0) mix(out, { a0o: 1.45, a1o: 1.45, a0s: 0.1, a1s: 0.1, a0e: 0.1, a1e: 0.1, brx: sin(time * 3) * 0.2, cz: -0.12 }, w); // aeroplane
-    else if (style === 1) mix(out, { a0o: 0.3, a1o: 0.35, a0s: 0.4, a1s: 2.1 + beat * 0.7, a0e: 1.2, a1e: 0.5 + beat * 0.6, cz: 0.12, sz: 0.06, by: beat * 0.1 }, w); // fist pump
-    else mix(out, { a0o: 0.4, a1o: 0.4, a0s: 2.75, a1s: 2.75, a0e: 0.25, a1e: 0.25, cz: 0.16, sz: 0.08, by: beat * 0.24 }, w); // arms up, jumping
+    const kind = KINDS[this.p.cheer] || 'pump', whole = isWhole(kind);
+    this.whole = whole && this.p.celebrate > 0;
+    // Through their own eyes the arms are enough.
+    mix(this.pose, cheerPose(whole && this.eyes ? 'pump' : kind, CHEER - this.p.celebrate, time), w);
   }
 
   strike(dt, v, charge, ball) {
