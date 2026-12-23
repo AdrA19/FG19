@@ -306,7 +306,7 @@ const playlist = new Playlist(() => {
 });
 playlist.last = settings.song;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
-const memes = new Memes((clip) => audio.meme(clip), drawMemes);
+const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
 const joke = (e) => { if (settings.memes === 'on') memes.event(e, [match.teams[0].score, match.teams[1].score]); };
 const showMemes = () => document.body.classList.toggle('memes', settings.memes === 'on');
 // Sound needs a click or a key first; from then on there is music in the menus.
@@ -1031,7 +1031,7 @@ function initMenu() {
   $('memes').addEventListener('click', (e) => {
     const { memeAdd, memePlay, memeDrop } = e.target.dataset;
     if (memeAdd) { moment = memeAdd; $('memes-file').click(); }
-    if (memePlay) memes.listen(Number(memePlay));
+    if (memePlay) memes.listen(memePlay);
     if (memeDrop) memes.remove(Number(memeDrop));
   });
   $('memes-file').addEventListener('change', (e) => { memes.add(moment, [...e.target.files]); e.target.value = ''; });

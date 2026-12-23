@@ -17,3 +17,12 @@ The CC BY 4.0 files stay under that licence: keep the credit if you use them.
 - `samba`: the music of the cage, written for this game and played by `samba.py` on the FluidR3 instruments by Frank Wen (MIT licence).
 
 Everything else is built from scratch by `make.py`: kicks, touches, bounces, steps, slides, tackles, catches, net, posts, cage fence, whistle, drum, claps and the menu click. So are the voices in `ooh`, `groan` and `boo` (`crowd.py`).
+
+## memes/
+
+Clips for *Meme sounds*, from myinstants.com, where anyone can upload; their licences are not known. To take them out, delete the files and `BUILT_IN` in `src/memes.js`.
+
+- `charge.mp3`: https://www.myinstants.com/en/instant/reload-gun-sound-21869/
+- `release.mp3`: https://www.myinstants.com/en/instant/pump-shotgun-fortnite-loud-10601/
+- `ankles.mp3`: https://www.myinstants.com/en/instant/faaah-63455/
+- `miss.mp3`: https://www.myinstants.com/en/instant/bark-fart-38489/

@@ -9,6 +9,8 @@ export const MOMENTS = {
   foul: 'Free kick', penalty: 'Penalty', yellow: 'Yellow card', red: 'Red card', injury: 'Injury', var: 'VAR check', disallowed: 'Goal disallowed',
   halftime: 'Half time', win: 'You win', draw: 'Draw', loss: 'You lose',
 };
+/** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
+const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], ankles: ['ankles', 'Faaah'], broken: ['ankles', 'Faaah'] };
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
@@ -45,9 +47,14 @@ async function store(mode, run) {
 const ready = (file) => hear(file, { longest: LONGEST, shortest: 0.08, loud: 0.2 });
 
 export class Memes {
-  /** play: sounds a clip; changed: called when there are others. */
-  constructor(play, changed) {
-    Object.assign(this, { play, changed, all: [], note: '' }); // all: { id, moment, name, file, clip }
+  /** play: sounds a clip; changed: called when there are others; fetch: a file of the game's. */
+  constructor(play, changed, fetch) {
+    Object.assign(this, { play, changed, all: [], built: [], note: '' }); // all: { id, moment, name, file, clip }
+    for (const [moment, [file, name]] of Object.entries(BUILT_IN)) {
+      const k = { id: `built-${moment}`, moment, name, built: true };
+      this.built.push(k);
+      fetch(`memes/${file}`).then((data) => ready({ arrayBuffer: async () => data })).then((clip) => { k.clip = clip; }).catch(() => { /* this one stays silent */ });
+    }
     this.ready = store('readonly', (s) => s.getAll()).then(async (kept) => {
       const good = kept.filter((k) => Object.hasOwn(MOMENTS, k.moment));
       await Promise.all(good.map(async (k) => { k.clip = await ready(k.file).catch(() => null); }));
@@ -55,7 +62,7 @@ export class Memes {
       if (this.all.length) changed();
     }).catch(() => { /* nothing kept here */ });
   }
-  of(moment) { return this.all.filter((k) => k.moment === moment); }
+  of(moment) { const own = this.all.filter((k) => k.moment === moment); return own.length ? own : this.built.filter((k) => k.moment === moment); }
 
   async add(moment, files) {
     this.note = '';
@@ -77,15 +84,15 @@ export class Memes {
     this.changed();
     try { await store('readwrite', (s) => s.delete(id)); } catch { /* it wasn't kept either */ }
   }
-  listen(id) { const k = this.all.find((q) => q.id === id); if (k) this.play(k.clip); }
+  listen(id) { const k = [...this.all, ...this.built].find((q) => String(q.id) === id); if (k?.clip) this.play(k.clip); }
   /** Something happened in the match. */
   event(e, score) {
-    const list = this.of(momentOf(e, score));
+    const list = this.of(momentOf(e, score)).filter((k) => k.clip);
     if (list.length) this.play(list[Math.floor(Math.random() * list.length)].clip);
   }
 }
 
 const plain = (s) => s.replace(/[<>&"]/g, ' ');
 export function memesList(el, memes) {
-  el.innerHTML = Object.entries(MOMENTS).map(([k, name]) => `<li data-meme="${k}"><span>${name}</span><button class="secondary" data-meme-add="${k}" aria-label="Add a sound: ${name}">Add</button>${memes.of(k).map((m) => `<div><i>${plain(m.name)}</i><button class="secondary" data-meme-play="${m.id}">Play</button><button class="secondary" data-meme-drop="${m.id}">Remove</button></div>`).join('')}</li>`).join('');
+  el.innerHTML = Object.entries(MOMENTS).map(([k, name]) => `<li data-meme="${k}"><span>${name}</span><button class="secondary" data-meme-add="${k}" aria-label="Add a sound: ${name}">Add</button>${memes.of(k).map((m) => `<div><i>${plain(m.name)}</i><button class="secondary" data-meme-play="${m.id}">Play</button>${m.built ? '' : `<button class="secondary" data-meme-drop="${m.id}">Remove</button>`}</div>`).join('')}</li>`).join('');
 }
