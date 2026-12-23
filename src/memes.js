@@ -10,7 +10,10 @@ export const MOMENTS = {
   halftime: 'Half time', win: 'You win', draw: 'Draw', loss: 'You lose',
 };
 /** What comes with the game (sounds/memes), until you add your own for that moment: file and name. */
-const BUILT_IN = { charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'] };
+const BUILT_IN = {
+  charge: ['charge', 'Gun reload'], release: ['release', 'Pump shotgun'], miss: ['miss', 'Bark'], tackle: ['tackle', 'Punch'], slide: ['slide', 'Death sound'], tackled: ['tackle', 'Punch'], slid: ['slide', 'Death sound'], goal: ['goal', 'Faaah'], ankles: ['ankles', 'Bone crack'], broken: ['ankles', 'Bone crack'],
+  conceded: ['conceded', 'Bruh'], owngoal: ['owngoal', 'SpongeBob fail'], theirmiss: ['theirmiss', 'Ha-ha!'], save: ['save', 'Nope'], saved: ['saved', 'Oh no no no'], post: ['post', 'Metal pipe'], foul: ['foul', 'Oof'], penalty: ['penalty', 'Dun dun dun'], yellow: ['yellow', 'Windows error'], red: ['red', 'Vine boom'], injury: ['injury', 'Minecraft hurt'], var: ['var', 'Emergency meeting'], disallowed: ['disallowed', 'Wrong buzzer'], halftime: ['halftime', 'Air horn'], win: ['win', 'Mission passed'], draw: ['draw', 'Crickets'], loss: ['loss', 'Wasted'],
+};
 const LONGEST = 15, BIGGEST = 20e6; // seconds that are played; bytes
 
 /** Which moment an event of the match is, or null. You are team 0. */
@@ -51,7 +54,7 @@ const ready = (file) => hear(file, { longest: LONGEST, shortest: 0.08, loud: 0.2
 export class Memes {
   /** play: sounds a clip; changed: called when there are others; fetch: a file of the game's. */
   constructor(play, changed, fetch) {
-    Object.assign(this, { play, changed, all: [], built: [], note: '' }); // all: { id, moment, name, file, clip }
+    Object.assign(this, { play, changed, all: [], built: [], note: '', until: 0 }); // all: { id, moment, name, file, clip }
     for (const [moment, [file, name]] of Object.entries(BUILT_IN)) {
       const k = { id: `built-${moment}`, moment, name, built: true };
       this.built.push(k);
@@ -90,9 +93,10 @@ export class Memes {
   /** Something happened in the match. The clip it plays, or null. */
   event(e, score) {
     if (e.type === 'tackle' && e.slide && e.by && e.player.team === 0 && this.of('slide').length) return null; // the slide has a sound of its own
-    const list = this.of(momentOf(e, score)).filter((k) => k.clip);
-    if (!list.length) return null;
+    const moment = momentOf(e, score), list = this.of(moment).filter((k) => k.clip), now = performance.now();
+    if (!list.length || (moment === 'foul' && now < this.until)) return null; // what led to the free kick is still to be heard
     const { clip } = list[Math.floor(Math.random() * list.length)];
+    this.until = now + clip.buffer.duration * 1000;
     this.play(clip);
     return clip;
   }
