@@ -20,7 +20,7 @@ An original football game (11-a-side, 5-a-side cage and practice) for the browse
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
 | T | Tactics panel (pauses the match) |
-| G | Auto play: the computer plays for you. Move or kick and you take over until you let go for a moment |
+| G | Auto play: the computer plays for you. Move or kick and you take over until you let go for a moment. Also in Settings; it stays on for your next matches |
 | Tab | First person: lock your view on to the ball, press again to unlock. It stays on when you get the ball: with it at your feet, or while you line up a kick, you look around freely |
 | V | Toggle first person / broadcast camera |
 | R | Replay the last few seconds. Goals are replayed by themselves (can be turned off in settings). During a replay, F saves and downloads every view of it once it ends, M downloads only the view you're watching (it plays on), V changes the view and R, Space or a click skips it |
@@ -121,7 +121,7 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
 
 ## Sound and music
 
-Goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. The home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, starting with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
+Whoever scores celebrates, in 16 ways: a knee slide, a backflip, a spin in the air, a dance, the robot, press-ups, a bow and more, a different one each time. Their team runs to them, the other one holds its head, and the replay shows it from close by. Goals, volleys, saves and misses each have their shout across the screen, and in first person the match slows down for a moment when you change players. The home crowd sings English songs in the Premier Division, Spanish ones in Liga Primera and both in the FG League. The cage has a samba. Music, effects and your playlist each have a slider. **Your playlist** in Settings plays your own MP3, M4A and MP4 files in the menus, in matches or both, shuffled or one song on repeat, starting with the one you heard last; drag a song by its handle to change the order; they are kept in your browser and never sent anywhere.
 
 ## Credits
 
