@@ -199,8 +199,8 @@ export function careerScreen(el, c, ui, pick, places, face) {
   };
 
   /** The pitch and the game plan: main.js fills them in. */
-  const tactics = () => `<p class="note" role="status">${ui.note || 'Drag a player to where you want them, or onto a team-mate to swap the two. Bring in others on the Squad page. You use the same plan in your other 11v11 matches.'}</p>
-    <div class="sheet-cols"><div id="career-pitch" class="team-pitch"></div><div id="career-plan" class="tactics-form"></div></div>`;
+  const tactics = () => `<p class="note" role="status">${ui.note || 'Drag a player to where you want them. Drop one on another, or click two, to swap them, subs too. Anyone else is on the Squad page. You use the same plan in your other 11v11 matches.'}</p>
+    <div class="sheet-cols"><div class="pitch-side"><div id="career-pitch" class="team-pitch"></div><div id="career-bench" class="subs"></div></div><div id="career-plan" class="tactics-form"></div></div>`;
 
   /** Where the money comes from and goes to, and what everybody earns. */
   const money = () => {

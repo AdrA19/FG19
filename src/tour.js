@@ -59,7 +59,7 @@ export const STOPS = [
   ['clubs', '#clubs-body [data-onto=home]', 'Kits', 'Drop in a kit picture here for the home, away or goalkeeper kit, or pick the colours yourself at the bottom of the page.'],
   ['clubs', '#clubs-body [data-onto=chants]', 'Chants', 'Add songs of your own and your fans sing them at home.'],
   ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win a casual cup or the FG League. Change their name, skin, face, hair, eyes and boots.'],
-  ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. The bench is below.'],
+  ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. Your subs are next to the pitch.'],
   ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, your captain, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan.'],
   ['clips', '[data-for=clips]', 'Replays', 'Replays you save in a match are here, each with all its views. Watch them and download them all together or one by one.'],
   ['settings', '#settings-form .row:has([data-opt=view])', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],

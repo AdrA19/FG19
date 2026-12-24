@@ -22,6 +22,11 @@ function pitch(el, people, cage) {
   new ResizeObserver(() => spread(el.firstChild)).observe(el.firstChild);
   return el.firstChild;
 }
+/** The bench, beside the pitch: a title, and what to put the cards in. */
+function benchBox(el, subs, left = '') {
+  el.innerHTML = subs.length ? `<h3>Subs${left && ` <small>${left}</small>`}</h3><div class="squad"></div>` : '';
+  return el.lastChild;
+}
 /** Move cards that touch apart, as little as possible, so every one can be read. */
 function spread(board) {
   const W = board.clientWidth, H = board.clientHeight, gap = 8;
@@ -116,12 +121,23 @@ function showSpot(ghost, spot, cage, p) {
 
 /**
  * Just the shape of a game plan, for the menu. people: who plays where, in a career; otherwise the usual eleven.
- * onTrade(a, b): two of those people swap places, when one is dropped on the other.
+ * subs: the bench, for benchEl. onTrade(a, b): two of all those people swap places,
+ * when one is dropped on the other or both are clicked.
  */
-export function renderShape(el, tactics, club, onMove, face, cage = false, stars = [], people = null, onTrade = null) {
+export function renderShape(el, benchEl, tactics, club, onMove, face, { cage = false, stars = [], people = null, subs = [], onTrade = null } = {}) {
+  let picked = null;
+  const cards = () => [...el.querySelectorAll('.tok'), ...benchEl.querySelectorAll('button')], benched = (n) => benchEl.contains(n);
+  const choose = (n) => {
+    if (picked && picked !== n && !(benched(picked) && benched(n))) { onTrade(picked.player, n.player); return; }
+    picked = picked === n ? null : n;
+    for (const o of cards()) o.classList.toggle('on', o === picked);
+  };
+  /** Who a card let go here is dropped on. */
+  const under = (n, x, y, e) => [...el.querySelectorAll('.tok')].find((o) => { const [a, b] = middle(o); return o !== n && Math.hypot(a - x, b - y) < (benched(n) ? 40 : 24); })
+    || (!benched(n) && document.elementFromPoint(e.clientX, e.clientY)?.closest('.subs button')) || null;
   const board = pitch(el, false, cage), names = squadNames(club.id), { five } = startersOf(tactics, cage, stars);
   slotsOf(tactics, cage).forEach((slot, i) => {
-    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), squad = five[i];
+    const n = document.createElement(onTrade ? 'button' : 'div'), at = positionName({ role: slot.role, home: slot }, cage), squad = five[i];
     n.className = 'tok';
     n.innerHTML = smallCard(people?.[i] || { name: names[squad], number: squadNumbers(club.id)[squad], squad, role: slot.role }, { at, role: slot.role, club, face });
     n.title = WORD[at]; n.player = people?.[i];
@@ -130,16 +146,31 @@ export function renderShape(el, tactics, club, onMove, face, cage = false, stars
       draggable(n, {
         make: () => n.cloneNode(true),
         over: (ghost, x, y) => showSpot(ghost, spotAt(board, x, y, cage), cage),
-        drop: (x, y) => {
-          const on = onTrade && [...board.querySelectorAll('.tok')].find((o) => { const [a, b] = middle(o); return o !== n && Math.hypot(a - x, b - y) < 24; });
+        drop: (x, y, e) => {
+          const on = onTrade && under(n, x, y, e);
           if (on) { onTrade(n.player, on.player); return; }
           const spot = i ? spotAt(board, x, y, cage) : null;
           if (spot) onMove(moved(tactics, cage, i, spot));
         },
       });
     }
+    if (onTrade) n.addEventListener('click', () => choose(n));
     board.append(n);
   });
+  const box = benchBox(benchEl, subs);
+  for (const p of subs) {
+    const b = document.createElement('button'), html = smallCard(p, { at: p.natural, role: positionRole(p.natural), club, face });
+    b.innerHTML = html; b.title = `${p.name}, ${WORD[p.natural].toLowerCase()}`; b.player = p; b.disabled = !onTrade;
+    if (onTrade) {
+      draggable(b, {
+        make: () => { const g = document.createElement('div'); g.className = 'tok'; g.innerHTML = html; return g; },
+        over: () => {},
+        drop: (x, y, e) => { const on = under(b, x, y, e); if (on) onTrade(p, on.player); },
+      });
+      b.addEventListener('click', () => choose(b));
+    }
+    box.append(b);
+  }
   resetButton(el, tactics, cage, onMove);
 }
 
@@ -152,7 +183,7 @@ export function lineUp(tactics, club, cage, stars = []) {
   });
 }
 /** And the bench. */
-export const benchOf = (tactics, club, stars = []) => { const names = squadNames(club.id); return startersOf(tactics, false, stars).bench.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number: squadNumbers(club.id)[squad], squad, name: names[squad] }; }); };
+export const benchOf = (tactics, club, stars = [], cage = false) => { const names = squadNames(club.id); return startersOf(tactics, cage, stars).bench.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number: squadNumbers(club.id)[squad], squad, name: names[squad] }; }); };
 /** Who do you want to be? Click them on the pitch. */
 export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
   const board = pitch(el, 'you', cage);
@@ -171,11 +202,12 @@ export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
 }
 
 /**
- * Your side in a match. `onPick` is told when someone is picked, `onMove` gets
+ * Your side in a match: the pitch, the bench beside it, and in `el` all about one
+ * player. `onSwap` is told when two have changed places, `onMove` gets
  * the change to the game plan when someone is moved, `face` gives a picture of
  * someone. Returns a function that draws it all again.
  */
-export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = null }) {
+export function renderSquad(pitchEl, benchEl, el, match, { onSwap, onMove, face, hurt = null }) {
   const team = match.teams[0], cage = match.cage;
   let picked = hurt, said = hurt ? `${hurt.name} is injured. Pick who comes on.` : '', shown = null;
   const slot = (p) => (team.players.includes(p) ? positionName(p, cage) : null);
@@ -183,13 +215,13 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = n
     const names = [a.name, b.name];
     said = match.swapPlayers(0, a, b) || `${names[0]} and ${names[1]} have changed places.`;
     picked = null;
+    onSwap();
   };
   const choose = (p) => {
     said = '';
     if (!picked || picked === p) picked = picked ? null : p;
     else if (!slot(picked) && !slot(p)) picked = p; // two from the bench: changed your mind
     else trade(picked, p);
-    if (picked) onPick();
     draw();
   };
   const roleAt = (p, at) => (slot(p) ? p.role : positionRole(at));
@@ -214,7 +246,7 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = n
     b.innerHTML = html;
     b.addEventListener('pointerenter', () => show(p));
     b.addEventListener('focus', () => show(p));
-    const mark = (n) => { for (const o of [...pitchEl.querySelectorAll('.tok'), ...el.querySelectorAll('.squad button')]) o.classList.toggle('on', o === n); };
+    const mark = (n) => { for (const o of [...pitchEl.querySelectorAll('.tok'), ...benchEl.querySelectorAll('button')]) o.classList.toggle('on', o === n); };
     draggable(b, {
       make: () => {
         if (slot(p)) return b.cloneNode(true);
@@ -256,13 +288,12 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = n
     show(picked || (people.includes(shown) ? shown : match.human) || team.players[0]);
     el.replaceChildren(big);
     const add = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; el.append(n); return n; };
-    if (!team.bench.length && !team.off.length) add('p', 'There is no bench in practice, but you can swap positions.', 'note');
-    else add('p', cage ? 'Change players as often as you like.' : freeChanges(match) ? `Swap as many players as you like now. Once the match starts you get ${team.subs} substitutions.` : `Substitutions left: ${team.subs}`, 'note subs-left');
-    add('p', said || (picked ? `${picked.name} is picked. Now pick the player to swap with.` : 'Drag a player to move them. Drop one on another, or pick two, to swap them.'), 'note squad-say').setAttribute('role', 'status');
-    const list = (title, people, gone = false) => {
-      if (!people.length) return;
-      add('h3', title);
-      const box = document.createElement('div'); box.className = 'squad'; el.append(box);
+    if (team.bench.length || team.off.length) add('p', cage ? 'Change players as often as you like.' : freeChanges(match) ? `Swap as many players as you like now. Once the match starts you get ${team.subs} substitutions.` : `Substitutions left: ${team.subs}`, 'note subs-left');
+    const say = document.createElement('p');
+    say.className = 'note squad-say'; say.setAttribute('role', 'status');
+    say.textContent = said || (picked ? `${picked.name} is picked. Now pick the player to swap with.` : 'Drag a player to move them. Drop one on another, or pick two, to swap them.');
+    pitchEl.append(say);
+    const list = (box, people, gone = false) => {
       for (const p of people) {
         // With someone on the pitch picked, the bench shows how good they'd be there.
         const as = (picked && slot(picked)) || p.natural;
@@ -272,8 +303,8 @@ export function renderSquad(pitchEl, el, match, { onPick, onMove, face, hurt = n
         box.append(b);
       }
     };
-    list('Bench', team.bench);
-    list('Not available', team.off, true);
+    list(benchBox(benchEl, team.bench, cage || freeChanges(match) ? '' : `${team.subs} left`), team.bench);
+    if (team.off.length) { add('h3', 'Not available'); list(add('div', '', 'squad'), team.off, true); }
   }
   draw();
   return draw;

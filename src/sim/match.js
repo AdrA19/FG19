@@ -1348,14 +1348,14 @@ export class Match {
       const f = dirFromYaw(p.yaw, tmpA);
       // The leg along the ground: how far something is from it.
       const off = (at) => distToSegment(at.x, at.z, p.pos.x, p.pos.z, p.pos.x + f.x * 0.85, p.pos.z + f.z * 0.85);
-      if (!p.ai.slideTouched && b.pos.y < 0.6 && off(b.pos) < 0.32 + 0.35 * p.attrs.defend + (p.isHuman ? 0.15 : 0) && !(b.owner && b.owner.holding)) {
+      // A foot on the ball always sends it away, whoever slides. Good defenders reach further; a cut or a
+      // skill move at the right moment takes the ball out of reach, but not off the end of the boot.
+      const o = b.owner, skips = o && o.team !== p.team ? (this.time - (o.cutAt ?? -9) < 0.4 ? 0.25 : 0) + (o.skill !== 0 ? 0.2 : 0) + (o.input.closeControl ? 0.07 : 0) : 0;
+      if (!p.ai.slideTouched && b.pos.y < 0.6 && off(b.pos) < Math.max(0.34, 0.32 + 0.35 * p.attrs.defend + (p.isHuman ? 0.15 : 0) - skips) && !(o && o.holding)) {
         p.ai.slideTouched = true;
-        const o = b.owner;
-        // Good defenders reach further and time it better. Whoever has the ball skips past with a cut or a skill move at the right moment.
-        const skips = o ? (this.time - (o.cutAt ?? -9) < 0.4 ? 0.35 : 0) + (o.skill !== 0 ? 0.3 : 0) + (o.input.closeControl ? 0.1 : 0) : 0;
-        if (o && o.team !== p.team && 0.8 + 0.65 * (p.attrs.defend - onBall(o)) - skips < 0.55) continue;
         b.owner = null;
-        b.vel.set(f.x * 7 + (o ? o.vel.x * 0.25 : 0), 0.8, f.z * 7 + (o ? o.vel.z * 0.25 : 0));
+        const away = Math.max(10, p.vel.lenXZ() + 4); // faster than they slide, or they'd catch up with it and it would seem stuck to them
+        b.vel.set(f.x * away + (o ? o.vel.x * 0.25 : 0), 0.8, f.z * away + (o ? o.vel.z * 0.25 : 0));
         this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
         if (o && o.team !== p.team) { o.stun = 0.7 * o.getUp; o.noTouch = 0.6; }
         this.tackled(p, o, true);

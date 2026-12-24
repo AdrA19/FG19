@@ -521,6 +521,7 @@ const ballQuat = new THREE.Quaternion();
 
 // ------------------------------------------------------- a match you left
 const kept = new Kept();
+const LOCKED = 'Your team stays as it is until this match is over. Finish it or forfeit it, then you can make changes.';
 /** What is being played, as a slot in there. */
 const slotNow = () => (careerGame ? `career${careerPick.league}` : leagueGame ? `league${leagueAt}` : cupGame ? `cup-${cupKind}` : 'match');
 const slotFor = (kind) => ({ career: `career${careerPick.league}`, cup: `cup-${cupKind}` })[kind] || (kind ? `league${leagueAt}` : 'match');
@@ -645,7 +646,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
     Object.assign(opts, { position: settings.position, arena, halfSeconds, difficulty, keeper, var: duel.var, injuries: duel.injuries, friendTeam: together ? 0 : 1, tactics: guest ? [b, a] : [a, b || clubs[1].plan] });
   }
-  if (back) Object.assign(opts, back.opts);
+  if (back) Object.assign(opts, back.opts, { tactics: structuredClone(back.match.teams.map((t) => t.tactics)) }); // as it was: nothing from the menus
   prize = medal = ranked = null; awarded = []; careerLine = ''; keepSoon = false;
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
   if (back) unpack(match, structuredClone(back.match));
@@ -920,7 +921,7 @@ function toggleTactics(on) {
       }
     };
     const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan, takersFrom(match.teams[0].players, match.teams[0].bench, match.cage || match.opts.practice));
-    const redraw = renderSquad($('game-pitch'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onPick: () => tacticsTab('players'), onMove: (patch) => { plan(patch); form(); } });
+    const redraw = renderSquad($('game-pitch'), $('game-bench'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onSwap: () => form(), onMove: (patch) => { plan(patch); form(); } });
     form();
     redrawSheet = () => { form(); redraw(); };
     drawWaiting();
@@ -1122,10 +1123,13 @@ let planCage = settings.mode === 'cage'; // which team the Game plan screen show
 function drawPlan() {
   const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
   const club = CLUBS[settings.home] || CLUBS[0];
-  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, starsOf(club.id)), benchOf(mine, club, starsOf(club.id)), planCage));
+  const stars = starsOf(club.id), subs = benchOf(mine, club, stars, planCage), left = Object.keys(kept.all).find((slot) => (slot === 'match' ? kept.all[slot].picked?.mode === 'cage' : slot === 'cup-cage') === planCage && keptIn(slot));
+  $('plan-kept').innerHTML = left ? keptBox(left, kept.all[left], LOCKED) : '';
+  $('menu-tactics').parentElement.inert = !!left;
+  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, stars), subs, planCage));
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
-  renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage, starsOf(club.id));
+  renderShape($('menu-pitch'), $('menu-bench'), mine, club, plan, faceOf(club), { cage: planCage, stars, subs });
 }
 const drawLeague = () => { leagueScreen($('league-body'), league, pick, openLeagues()); showKept($('league-body'), slotFor(true), '[data-do=play], [data-do=skip]'); };
 /** Someone in a career, in the shirt of their club; without a club, in yours. */
@@ -1133,15 +1137,15 @@ const careerFace = (p, club) => faceOf(CLUBS[club ?? career.l.club])({ squad: p.
 /** The Tactics page of a career: your own people on the pitch, and the plan they follow. */
 function drawCareerPlan() {
   const club = CLUBS[career.l.club], mine = settings.tactics, slots = slotsOf(mine), { eleven, bench } = lineup(career, myPlaces());
-  const card = (p, i) => ({ squad: p.id, number: p.k, name: p.n, natural: p.p, attrs: ratedAttrs(p.p, p.r, p.id), captain: p.id === career.takers.captain, ...(slots[i] && { role: slots[i].role, home: slots[i] }) }), people = eleven.map(card);
+  const card = (p, i) => ({ squad: p.id, number: p.k, name: p.n, natural: p.p, attrs: ratedAttrs(p.p, p.r, p.id), captain: p.id === career.takers.captain, ...(slots[i] && { role: slots[i].role, home: slots[i] }) }), people = eleven.map(card), subs = bench.map((p) => card(p));
   const plan = ({ takers, ...rest }) => {
     if (takers) career.takers = { ...takers };
     if (rest.formation) career.auto = true; // the best eleven for it
     Object.assign(mine, rest); saveSettings(); saveCareer(); drawCareerPlan();
   };
   const trades = (a, b) => { careerSeen.note = trade(career, myPlaces(), a.squad, b.squad) || `${a.name} and ${b.name} have changed places.`; saveCareer(); drawCareer(); };
-  renderTacticsForm($('career-plan'), () => ({ ...mine, takers: career.takers }), plan, takersFrom(people, bench.map((p) => card(p)), false));
-  renderShape($('career-pitch'), mine, club, plan, faceOf(club), false, [], people, trades);
+  renderTacticsForm($('career-plan'), () => ({ ...mine, takers: career.takers }), plan, takersFrom(people, subs, false));
+  renderShape($('career-pitch'), $('career-bench'), mine, club, plan, faceOf(club), { people, subs, onTrade: trades });
 }
 /** The level of your career: chosen once a season, and fixed from its first kick-off. */
 const careerLevel = () => career.level || { difficulty: settings.difficulty, keeper: settings.keeper };
@@ -1152,15 +1156,27 @@ function drawCareer() {
   Object.assign(careerSeen, { difficulty: settings.difficulty, keeper: settings.keeper, half: settings.half });
   careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
   if ($('career-pitch')) drawCareerPlan();
+  const left = !careerSeen.fresh && ['squad', 'tactics', 'deals'].includes(careerSeen.tab) && leftCareer();
+  if (left) {
+    $('career-body').querySelector('.ca-body')?.insertAdjacentHTML('afterbegin', keptBox(slotFor('career'), left, LOCKED));
+    if ($('career-plan')) $('career-plan').parentElement.inert = true;
+  }
   if (!careerSeen.fresh) showKept($('career-body'), slotFor('career'), '[data-act=play], [data-act=skip]');
   if (at) document.querySelector(`#career-body .pcard[data-id="${at}"]`)?.focus({ preventScroll: true });
 }
 /** Sit down with someone: the form starts at what they would like. */
 function openTerms(id) { const t = talkOf(career, id); if (t) Object.assign(careerSeen, { wage: t.w, years: t.y, clause: 'normal' }); }
+/** The career match you left. Until it is over the squad stays as it is: no way round a red card, or a bad start. */
+const leftCareer = () => (career && !career.sacked && keptIn(slotFor('career'))) || null;
+const SQUAD_ACTS = ['swap', 'captain', 'sale', 'release', 'bid', 'take', 'clause', 'sign', 'please', 'yes', 'ask'];
 /** Everything you can press on the Career screen. */
 function careerAct(act, id, el) {
   const see = careerSeen, say = (text) => { see.note = text; };
   say('');
+  if (leftCareer()) {
+    see.swap = null;
+    if (SQUAD_ACTS.includes(act)) { drawCareer(); $('menu').scrollTop = 0; return; } // the box at the top says why
+  }
   switch (act) {
     case 'fresh': see.fresh = true; careerPick.legs = 2; break;
     case 'back': see.fresh = false; careerPick.club = career.l.club; careerPick.legs = career.l.legs; break;
@@ -1231,6 +1247,7 @@ function initCareer() {
     careerSeen.note = '';
     if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
     else if (['difficulty', 'keeper', 'half'].includes(set)) { if (set === 'half' || !career.level) setOption(set, to); } else if (set === 'auto') {
+      if (leftCareer()) { drawCareer(); $('menu').scrollTop = 0; return; }
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
