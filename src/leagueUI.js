@@ -15,7 +15,9 @@ export function shirt(club) {
     stripes: [18, 26, 34, 42].map((x) => bar(x, 0, 4, 64)).join(''),
     hoops: [18, 32, 46].map((y) => bar(0, y, 64, 7)).join(''),
     half: bar(32, 0, 32, 64),
-    sash: `<path d="M12 10h12l28 50H40z" fill="${c.trim}"/>`,
+    pins: [19, 24, 29, 34, 39, 44].map((x) => bar(x, 0, 1.2, 64)).join(''),
+    band: bar(0, 22, 64, 11),
+    sash: `<path d="M12 10h12l28 50H40z" fill="${c.trim}"/>${c.trim2 ? `<path d="M18 10h6l28 50h-6z" fill="${c.trim2}"/>` : ''}`,
     sleeves: `<path d="M22 6 4 16l7 18 7-5 4-21zM42 6l18 10-7 18-7-5-4-21z" fill="${c.trim}"/>`,
   }[c.pattern] || '';
   const body = 'M22 8 6 16l5 15 7-3v28h28V28l7 3 5-15-16-8c-3 5-17 5-20 0z';

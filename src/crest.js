@@ -9,6 +9,7 @@ const SHIELDS = [
   'M8 10Q20 12 32 4Q44 12 56 10V38C56 54 43 63 32 69C21 63 8 54 8 38Z',
   'M6 6H58V44C58 58 46 66 32 66C18 66 6 58 6 44Z',
   'M32 3L60 16V50L32 69L4 50V16Z',
+  'M6 7Q32 11 58 7C61 26 50 50 32 68C14 50 3 26 6 7Z',
 ];
 /** A star, cog or sun: n points between two radii. */
 const spiky = (n, r1, r2, flat = 0) => {
@@ -65,26 +66,35 @@ const EMBLEMS = {
   sword: 'M0 -14L3 -9L1.5 -7V-4H8L11 -6.5L10 -2.5L11 1L8 -1H1.5V6L3 9L0 14L-3 9L-1.5 6V-1H-8L-11 1L-10 -2.5L-11 -6.5L-8 -4H-1.5V-7L-3 -9Z',
   cross: 'M-3 -14H3L2 -3L13 -4V2L2 1L3 14H-3L-2 1L-13 2V-4L-2 -3Z',
   palm: 'M-1 14C0 6 0 2 -1 -4C-5 -8 -10 -6 -13 -2C-12 -8 -6 -11 -2 -8C-4 -12 -8 -13 -10 -12C-6 -15 0 -13 1 -8C3 -13 8 -14 11 -11C7 -12 4 -10 3 -7C8 -9 13 -5 13 0C10 -5 5 -6 2 -4C4 2 4 8 4 14Z',
+  submarine: 'M-2 -12H4V-10H0V-5H5V0H8A6.500 6.500 0 0 1 8 13H-6A6.500 6.500 0 0 1 -9 12L-14 14V-1L-9 1A6.500 6.500 0 0 1 -6 0H-5V-5H-2ZM-3 4.500A2 2 0 1 0 -2.900 4.500ZM3 4.500A2 2 0 1 0 3.100 4.500ZM9 4.500A2 2 0 1 0 9.100 4.500Z',
+  ram: 'M-4 -11H4L6 -2L3 13H-3L-6 -2ZM-4 -11C-12 -16 -18 -9 -16 -2C-14 4 -7 4 -7 -1C-7 -4 -11 -4 -11 -1C-14 -4 -11 -9 -5 -6ZM4 -11C12 -16 18 -9 16 -2C14 4 7 4 7 -1C7 -4 11 -4 11 -1C14 -4 11 -9 5 -6Z',
+  bird: 'M-13 3C-9 -4 -4 -4 -1 -9A5 5 0 0 1 8 -10.500L13 -8L8.500 -6C9 2 5 8 0 9L1 14H-1.500L-2.500 9.300L-5 14H-7.500L-5 9C-8 9 -10 9 -14 11L-10 5ZM4 -10A1 1 0 1 0 4.100 -10Z',
+  swan: 'M-6 -8C-5 -13 2 -15 5 -10C7 -6 3 -3 3 0C3 2 6 2 8 0C10 -2 12 -4 14 -4C15 6 9 12 0 12C-9 12 -13 7 -10 2C-7 -2 0 -3 0 -7C0 -9 -2 -9 -6 -8Z',
   devil: 'M-12 -14C-11 -9 -8 -7 -5 -7H5C8 -7 11 -9 12 -14C14 -8 13 -4 9 -2C9 5 5 10 0 14C-5 10 -9 5 -9 -2C-13 -4 -14 -8 -12 -14ZM-6 -2L-1.5 1L-5.5 2.5ZM6 -2L1.5 1L5.5 2.5ZM-4 6Q0 9 4 6Q0 11 -4 6Z',
 };
 /**
  * The badges of the big leagues' clubs: ours, on what each club is about. By id:
- * [outline, how it is laid out, emblem, colour of the emblem]. Laid out as
- * 'band' (letters on top), 'ring' (a round one with a rim), 'plain' (all emblem),
- * 'bars' (stripes under the letters) or 'half' (two colours).
+ * [outline, how it is laid out, emblem, its colour, then the colours: field, second, rim, panel].
+ * Laid out as 'plain' (letters over the emblem), 'band' (letters on a panel), 'bars'
+ * (stripes, the emblem on a disc), 'belt' (stripes, the emblem on them)
+ * or 'ring' (a round one with a rim).
  */
+const W = '#ffffff', K = '#17181b', GOLD = '#d9a441', SUN = '#f5c62e';
 const BADGES = {
-  8: [2, 'band', 'cannon', '#d9a441'], 9: [0, 'plain', 'lion', '#f2c230'], 10: [4, 'bars', 'ball'], 11: [1, 'ring', 'bee', '#17181b'], 12: [1, 'ring', 'gull'], 13: [3, 'band', 'bee', '#f2c230'],
-  14: [1, 'ring', 'lion', '#d9a441'], 15: [2, 'plain', 'eagle'], 16: [0, 'plain', 'tower'], 17: [3, 'half', 'star', '#c8202c'], 18: [0, 'half', 'rose', '#f2c230'], 19: [2, 'plain', 'eagle', '#f4e3b2'],
-  20: [1, 'ring', 'sail', '#f2c230'], 21: [0, 'band', 'devil', '#f2c230'], 22: [0, 'bars', 'tower'], 23: [2, 'plain', 'tree'], 24: [0, 'half', 'bridge', '#f2c230'], 25: [1, 'plain', 'cock', '#152348'],
-  26: [4, 'plain', 'hammers', '#f2c230'], 27: [4, 'plain', 'wolf', '#17181b'], 28: [1, 'ring', 'crown', '#d9a441'], 29: [2, 'bars', 'ball', '#f2c230'], 30: [0, 'bars', 'tree', '#1f3f94'], 31: [0, 'bars', 'bridge'],
-  32: [0, 'plain', 'tower', '#1d428a'], 33: [4, 'bars', 'crown', '#d9a441'], 34: [2, 'plain', 'sword', '#c8202c'], 35: [0, 'band', 'bolt'], 36: [3, 'band', 'crown', '#f2c230'], 37: [2, 'band', 'crown', '#f2c230'],
-  38: [1, 'ring', 'crown', '#d9a441'], 39: [0, 'bars', 'bat', '#17181b'], 40: [1, 'ring', 'ball'], 41: [0, 'bars', 'crown', '#c8202c'], 42: [0, 'bars', 'tower'], 43: [0, 'bars', 'drop'],
-  44: [2, 'band', 'ball'], 45: [0, 'bars', 'bat', '#f2c230'], 46: [0, 'plain', 'palm', '#138a4c'], 47: [2, 'plain', 'cross', '#f2c230'],
-  48: [1, 'plain', 'gear'], 49: [0, 'plain', 'leaf', '#0a7a3c'], 50: [1, 'ring', 'lion'], 51: [1, 'ring', 'hammers'], 52: [0, 'plain', 'gull'], 53: [1, 'plain', 'gull', '#17181b'], 54: [0, 'bars', 'chimney'], 55: [3, 'plain', 'wolf', '#17181b'],
-  56: [1, 'ring', 'tower'], 57: [1, 'ring', 'rose', '#c8202c'], 58: [0, 'plain', 'sword', '#14264f'], 59: [4, 'half', 'bee', '#17181b'],
-  60: [0, 'plain', 'lion', '#1c4ea8'], 61: [0, 'bars', 'cross', '#f2c230'], 62: [0, 'bars', 'tower'], 63: [1, 'ring', 'crown'], 64: [0, 'band', 'mountain'], 65: [2, 'half', 'anchor'], 66: [1, 'bars', 'leaf', '#f2c230'], 67: [3, 'bars', 'hammer', '#f2c230'],
-  68: [0, 'bars', 'cross', '#f2c230'], 69: [1, 'ring', 'sun', '#f2c230'], 70: [0, 'bars', 'flame', '#f2c230'], 71: [0, 'bars', 'tower', '#f2c230'],
+  8: [2, 'plain', 'cannon', GOLD, '#d3141f', W, W], 9: [1, 'plain', 'lion', SUN, '#6a1136', '#95bfe5', '#95bfe5'], 10: [0, 'belt', 'ball', W, '#cf1522', K, '#cf1522', K], 11: [1, 'ring', 'bee', K, '#dd2030', W, W],
+  12: [1, 'ring', 'gull', W, '#0a57b8', W, W], 13: [3, 'band', 'bee', SUN, '#6c1d45', '#99d6ea', '#99d6ea', '#99d6ea'], 14: [1, 'ring', 'lion', GOLD, '#0f3f9c', W, W], 15: [2, 'belt', 'eagle', W, '#1b48a0', '#c9182c', W, '#1b48a0'],
+  16: [0, 'plain', 'tower', W, '#10409c', W, W], 17: [0, 'band', 'star', '#c8202c', '#fafafa', K, '#fafafa', K], 18: [0, 'band', 'rose', W, '#1d428a', SUN, SUN, SUN], 19: [2, 'plain', 'eagle', '#f4e3b2', '#c01028', '#f4e3b2', '#f4e3b2'],
+  20: [1, 'ring', 'sail', '#1c2c5b', '#6fb1df', W, W], 21: [0, 'plain', 'devil', SUN, '#c9151c', SUN, SUN], 22: [0, 'bars', 'tower', K, K, W, W, K], 23: [2, 'plain', 'tree', W, '#d61823', W, W],
+  24: [0, 'bars', 'bridge', '#d9202e', '#d9202e', W, GOLD, K], 25: [1, 'plain', 'cock', '#152348', '#f7f8fa', '#152348', '#152348'], 26: [4, 'plain', 'hammers', SUN, '#7a263a', '#8ecae6', '#8ecae6'], 27: [4, 'plain', 'wolf', K, '#fdb515', K, K],
+  28: [1, 'ring', 'crown', GOLD, '#fafafa', '#c9a227', '#c9a227'], 29: [2, 'belt', 'ball', SUN, '#0b4a94', '#a50044', SUN, SUN], 30: [0, 'bars', 'tree', '#1f3f94', '#cf2030', W, W, '#1f3f94'], 31: [0, 'bars', 'lion', K, '#d3202b', W, W, K],
+  32: [0, 'plain', 'submarine', '#1d428a', '#ffe11c', '#1d428a', '#1d428a'], 33: [5, 'bars', 'crown', GOLD, '#0f8a4a', W, GOLD, '#0f8a4a'], 34: [2, 'plain', 'sword', '#c8202c', '#8cc5ec', '#c8202c', W], 35: [0, 'band', 'bolt', '#d8202c', '#fafafa', '#d8202c', '#d8202c', '#d8202c'],
+  36: [3, 'band', 'lion', SUN, '#c8172a', '#14264f', W, '#14264f'], 37: [2, 'band', 'crown', SUN, '#d6202c', K, SUN, K], 38: [1, 'ring', 'crown', GOLD, '#1f55b5', W, W], 39: [0, 'bars', 'bat', K, '#d8202c', SUN, W, K],
+  40: [1, 'ring', 'ball', W, '#1b46b0', W, W], 41: [1, 'bars', 'crown', '#c8202c', '#2170c9', W, '#2170c9', '#2170c9'], 42: [3, 'bars', 'tower', '#1a4db3', '#1a4db3', W, W, '#1a4db3'], 43: [0, 'bars', 'drop', '#dc2430', '#dc2430', W, SUN, '#dc2430'],
+  44: [2, 'band', 'ball', '#d01f2e', '#fafafa', '#d01f2e', '#d01f2e', '#d01f2e'], 45: [0, 'belt', 'bat', SUN, '#17489e', '#b01838', W, W], 46: [0, 'plain', 'palm', '#138a4c', '#fafafa', '#138a4c', '#138a4c'], 47: [2, 'plain', 'cross', SUN, '#1d4fc0', W, W],
+  48: [1, 'plain', 'ram', K, '#fafafa', K, W], 49: [0, 'plain', 'bird', '#0a7a3c', '#ffe11a', '#0a7a3c', '#0a7a3c'], 50: [1, 'ring', 'lion', W, '#d3202c', W, W], 51: [1, 'ring', 'hammers', W, '#d3202c', K, W], 52: [0, 'plain', 'gull', W, '#1b4fb0', W, W], 53: [1, 'plain', 'swan', K, '#fafafa', K, W],
+  54: [0, 'bars', 'chimney', '#d8232f', '#d8232f', W, W, '#d8232f'], 55: [3, 'plain', 'wolf', K, '#f2991c', K, K], 56: [1, 'ring', 'tower', W, '#4fa3d8', W, W], 57: [1, 'ring', 'rose', '#c8202c', '#fafafa', '#1f57b8', '#1f57b8'], 58: [0, 'plain', 'sword', '#14264f', '#fafafa', '#14264f', '#14264f'], 59: [4, 'band', 'bee', K, '#ffd11a', '#d8202c', '#d8202c', K],
+  60: [0, 'plain', 'lion', '#1c4ea8', '#fafafa', '#1c4ea8', '#1c4ea8'], 61: [0, 'bars', 'cross', '#d6202c', '#d6202c', W, W, '#d6202c'], 62: [0, 'bars', 'tower', '#17489e', '#6db3e6', W, W, '#17489e'], 63: [1, 'ring', 'crown', '#1b46b0', '#ffdf1b', '#1b46b0', '#1b46b0'], 64: [0, 'band', 'mountain', '#1a50b0', '#fafafa', '#1a50b0', '#1a50b0', '#1a50b0'], 65: [2, 'band', 'anchor', '#1f55b5', '#ffe01c', '#1f55b5', '#1f55b5', '#1f55b5'],
+  66: [1, 'bars', 'leaf', '#0f7a3c', '#c41e30', W, W, '#c41e30'], 67: [0, 'belt', 'hammer', W, '#1b4aa8', '#a5173a', W, '#1b4aa8'], 68: [0, 'belt', 'cross', SUN, '#16489c', '#a5173a', SUN, '#16489c'], 69: [1, 'ring', 'sun', SUN, '#d8202c', W, W], 70: [0, 'bars', 'flame', '#6a2f92', '#6a2f92', W, W, '#6a2f92'], 71: [0, 'bars', 'tower', '#0d8a47', '#0d8a47', W, W, '#0d8a47'],
 };
 // For the others, and for a club you had changed before there were these (customs.js): one a club in CLUBS order.
 const WEARS = [
@@ -94,28 +104,36 @@ const WEARS = [
 ];
 
 const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11; };
-/** What the crest of club `id` is made of, back to front: { d, fill, at: [x, y, scale] } cut out by the shield. Always the club's own colours, whatever it is wearing. */
+// Where the letters stand (their foot) and how big they are, so that they stay clear of the rim: by outline.
+const LETTERS = [[21, 12], [22.5, 11], [22.5, 11], [21, 12], [23.5, 11], [21.5, 12]];
+/** What the crest of club `id` is made of, back to front: { d, fill, at: [x, y, scale] } cut out by the shield. In the club's own colours, whatever it is wearing; in yours if you gave it others. */
 function design(id) {
-  const c = CLUBS[id], field = mainColour(c), second = secondColour(c), [outline, lay, emblem, own] = (c.badge !== 'old' && BADGES[id]) || [(id * 3 + 1) % SHIELDS.length, 'band', WEARS[id]];
-  const ink = Math.abs(light(second) - light(field)) > 60 ? second : light(field) > 130 ? '#17181b' : '#ffffff';
-  // An emblem in a colour of its own has to stand out from what is behind it; if you gave the club other colours it may not.
-  const seen = (on) => (own && Math.abs(light(own) - light(on)) > 40 ? own : Math.abs(light(ink) - light(on)) > 60 ? ink : light(on) > 130 ? '#17181b' : '#ffffff');
-  const shape = EMBLEMS[emblem] || EMBLEMS.star, layers = [], shade = { d: 'M32 0H64V72H32Z', fill: 'rgba(0,0,0,0.12)' }, all = 'M0 0H64V72H0Z', letters = (y, fill, size = 14) => ({ y, fill, size, text: c.short });
-  let text = letters(21.5, field);
+  const c = CLUBS[id], yours = c.main || c.accent, [outline, lay, emblem, own, ...painted] = (c.badge !== 'old' && BADGES[id]) || [(id * 3 + 1) % 5, 'band', WEARS[id]];
+  const field = yours || !painted[0] ? mainColour(c) : painted[0], other = yours || !painted[1] ? secondColour(c) : painted[1];
+  const second = Math.abs(light(other) - light(field)) > 45 || other === painted[1] ? other : light(field) > 130 ? K : W;
+  const rim = (!yours && painted[2]) || second, panel = (!yours && painted[3]) || second;
+  /** The first of these colours that stands out from what is behind it. */
+  const clear = (on, ...list) => list.find((x) => x && Math.abs(light(x) - light(on)) > 75) || (light(on) > 130 ? K : W);
+  const shape = EMBLEMS[emblem] || EMBLEMS.star, layers = [], round = outline === 1, [foot, size] = LETTERS[outline], letters = (on, ...list) => ({ y: foot, fill: clear(on, ...list), size, text: c.short });
+  const disc = (y, r, fill) => ({ d: `M32 ${y - r}A${r} ${r} 0 1 1 31.9 ${y - r}Z`, fill }), top = { d: `M0 0H64V${foot + 4}H0Z`, fill: panel }, line = { d: `M0 ${foot + 4}H64V${foot + 5.5}H0Z`, fill: rim };
+  let text = null;
   if (lay === 'ring') {
-    text = null;
-    layers.push({ d: 'M32 14A22 22 0 1 1 31.9 14Z', fill: ink }, { d: 'M32 16.5A19.5 19.5 0 1 1 31.9 16.5Z', fill: field }, { d: shape, fill: seen(field), at: [32, 36, 1.1] });
-    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; layers.push({ d: 'M0 -1.5A1.5 1.5 0 1 0 .1 -1.5Z', fill: ink, at: [32 + Math.sin(a) * 25.6, 36 - Math.cos(a) * 25.6, 0.8] }); }
+    layers.push(disc(36, 22, rim), disc(36, 19.5, field), { d: shape, fill: clear(field, own, second), at: [32, 36, 1.1] });
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; layers.push({ d: 'M0 -1.5A1.5 1.5 0 1 0 .1 -1.5Z', fill: rim, at: [32 + Math.sin(a) * 25.6, 36 - Math.cos(a) * 25.6, 0.8] }); }
   } else if (lay === 'plain') {
-    text = letters(outline === 1 ? 60 : 17, seen(field) === own ? ink : seen(field), 11);
-    layers.push(shade, { d: shape, fill: seen(field), at: [32, outline === 1 ? 32 : 39, outline === 1 ? 1.25 : 1.4] });
-  } else if (lay === 'bars') {
-    layers.push({ d: 'M13 24H22V72H13ZM31 24H40V72H31ZM49 24H58V72H49Z', fill: ink }, { d: 'M0 0H64V26H0Z', fill: ink }, { d: 'M32 30A17 17 0 1 1 31.9 30Z', fill: field }, { d: shape, fill: seen(field), at: [32, 47, 0.95] });
-  } else if (lay === 'half') {
-    text = null;
-    layers.push({ d: 'M32 0H64V72H32Z', fill: ink }, { d: 'M32 17A19 19 0 1 1 31.9 17Z', fill: light(field) > 130 ? '#17181b' : '#fafafa' }, { d: shape, fill: own && Math.abs(light(own) - (light(field) > 130 ? 24 : 250)) > 40 ? own : light(field) > 130 ? '#fafafa' : field, at: [32, 36, 1.05] });
-  } else layers.push(shade, { d: 'M0 0H64V26H0Z', fill: ink }, { d: shape, fill: seen(field), at: [32, 44, 1] });
-  return { shield: SHIELDS[outline], ink, layers: [{ d: all, fill: field }, ...layers], text };
+    text = { ...letters(field, second, own), ...(round && { y: 58, size: 10 }) };
+    layers.push({ d: 'M32 0H64V72H32Z', fill: 'rgba(0,0,0,0.1)' }, { d: shape, fill: clear(field, own, second), at: [32, round ? 30 : 43, 1.2] });
+  } else if (lay === 'bars' || lay === 'belt') {
+    text = letters(panel, second, field);
+    layers.push({ d: 'M12.5 0H20.3V72H12.5ZM28.1 0H35.9V72H28.1ZM43.7 0H51.5V72H43.7Z', fill: second }, top, line);
+    const y = outline === 5 ? 41 : 43.5;
+    if (lay === 'bars') layers.push(disc(y, 14.4, rim === W ? panel : rim), disc(y, 12.6, light(own || field) > 200 ? field : W), { d: shape, fill: clear(light(own || field) > 200 ? field : W, own, field), at: [32, y, 0.72] });
+    else layers.push({ d: shape, fill: clear(field, own, W), at: [32, 45, 0.95] });
+  } else {
+    text = letters(panel, field, own);
+    layers.push({ d: 'M32 0H64V72H32Z', fill: 'rgba(0,0,0,0.1)' }, top, line, { d: shape, fill: clear(field, own, second), at: [32, 44.5, 1] });
+  }
+  return { shield: SHIELDS[outline], ink: rim, layers: [{ d: 'M0 0H64V72H0Z', fill: field }, ...layers], text };
 }
 
 let clips = 0;

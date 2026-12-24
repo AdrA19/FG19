@@ -133,8 +133,10 @@ const careerPick = { league: CAREER_LEAGUES[0], club: LEAGUES[CAREER_LEAGUES[0]]
 let career = null, careerSeen = careerView();
 /** What a career keeps for itself and shares with no other match: its game plan, the level you are choosing and how long a half is. Older ones start with what you had. */
 function ownWays(c, from = {}) {
+  // Its own from the start: the way the club plays, not a copy of the plan for other matches.
   const level = (k) => (['amateur', 'normal', 'pro', 'world'].includes(from.wish?.[k]) ? from.wish[k] : settings[k]);
-  c.plan = Object.assign(defaultTactics(), cleanPlan(from.plan || settings.tactics), { takers: {} });
+  c.plan = Object.assign(defaultTactics(), cleanPlan(from.plan || CLUBS[c.l.club].plan), { takers: {} });
+  c.split = 1;
   c.wish = { difficulty: level('difficulty'), keeper: level('keeper') };
   c.half = [120, 240, 360].includes(Number(from.half)) ? Number(from.half) : Number(settings.half);
   return c;
@@ -147,6 +149,9 @@ function openCareer(i) {
 }
 try {
   const saved = JSON.parse(localStorage.getItem(CAREER_KEY));
+  const casual = JSON.stringify(cleanPlan(settings.tactics)), same = (d) => !d.plan || JSON.stringify({ ...cleanPlan(d.plan), takers: null }) === JSON.stringify({ ...JSON.parse(casual), takers: null });
+  // Careers from before they had a plan each: the one you played last keeps the shared one, the other gets its own.
+  for (const i of CAREER_LEAGUES) { const d = saved?.all?.[i]; if (d && !d.split && same(d)) d.plan = i === saved.at ? settings.tactics : null; }
   for (const i of CAREER_LEAGUES) { const c = toCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; else if (saved?.all?.[i]) putAside(CAREER_KEY); }
   openCareer(CAREER_LEAGUES.includes(saved?.at) ? saved.at : CAREER_LEAGUES[0]);
 } catch { putAside(CAREER_KEY); }
@@ -930,14 +935,14 @@ function toggleTactics(on) {
     const plan = (patch) => {
       match.setTactics(0, patch);
       if (patch.formation && match.opts.playerLock) applySwitching(); // keep your position
-      if (patch.formation) redraw();
+      if (patch.formation || ('cageShape' in patch && 'press' in patch)) redraw(); // the second: a saved one was loaded
       if (!duel?.together || net?.host) {
         const { takers, ...rest } = patch;
         if (careerGame) { if (takers) career.takers = { ...takers }; Object.assign(career.plan, rest); saveCareer(); } // a plan of its own
         else { Object.assign(planFor(match.cage), patch); saveSettings(); }
       }
     };
-    const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan, takersFrom(match.teams[0].players, match.teams[0].bench, match.cage || match.opts.practice));
+    const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan, takersFrom(match.teams[0].players, match.teams[0].bench, match.cage || match.opts.practice), match.cage);
     const redraw = renderSquad($('game-pitch'), $('game-bench'), $('game-squad'), match, { hurt, face: faceOf(match.teams[0].club), onSwap: () => form(), onMove: (patch) => { plan(patch); form(); } });
     form();
     redrawSheet = () => { form(); redraw(); };
@@ -1143,7 +1148,7 @@ function drawPlan() {
   const stars = starsOf(club.id), subs = benchOf(mine, club, stars, planCage), left = Object.keys(kept.all).find((slot) => !slot.startsWith('career') && (slot === 'match' ? kept.all[slot].picked?.mode === 'cage' : slot === 'cup-cage') === planCage && keptIn(slot));
   $('plan-kept').innerHTML = left ? keptBox(left, kept.all[left], LOCKED) : '';
   $('menu-tactics').parentElement.inert = !!left;
-  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, stars), subs, planCage));
+  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, stars), subs, planCage), planCage);
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
   renderShape($('menu-pitch'), $('menu-bench'), mine, club, plan, faceOf(club), { cage: planCage, stars, subs });
@@ -1195,7 +1200,9 @@ function careerAct(act, id, el) {
     if (SQUAD_ACTS.includes(act)) { drawCareer(); $('menu').scrollTop = 0; return; } // the box at the top says why
   }
   switch (act) {
-    case 'fresh': see.fresh = true; careerPick.legs = 2; break;
+    case 'fresh':
+      if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Are you sure? It would replace your career at ${CLUBS[career.l.club].name}. Press again`; return; }
+      see.fresh = true; careerPick.legs = 2; break;
     case 'back': see.fresh = false; careerPick.club = career.l.club; careerPick.legs = career.l.legs; break;
     case 'start':
       if (career && !career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Really replace your career at ${CLUBS[career.l.club].name}? Press again`; return; }
@@ -1262,7 +1269,7 @@ function initCareer() {
     const { act, id, set, to } = b.dataset;
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
-    if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
+    if (set === 'league') { openCareer(Number(to)); saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
     else if (['difficulty', 'keeper', 'half'].includes(set)) { if (set === 'half') career.half = Number(to); else if (!career.level) career.wish[set] = to; saveCareer(); } else if (set === 'auto') {
       if (leftCareer()) { drawCareer(); $('menu').scrollTop = 0; return; }
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';

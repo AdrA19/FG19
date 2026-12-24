@@ -172,7 +172,38 @@ function weave(g, W, H, kind) {
   g.restore();
 }
 
-// u = 0.25 is the chest, 0.75 the back, 0 / 0.5 the sides.
+/** Stripes, pinstripes, hoops, a band, a sash (it can have a second colour) or two halves, round a shirt S wide and high. u = 0.25 is the chest, 0.75 the back, 0 / 0.5 the sides. */
+const DRAWN = ['stripes', 'pins', 'hoops', 'band', 'sash', 'half'];
+function drawPattern(g, { pattern, trim2 }, S) {
+  if (pattern === 'stripes') for (let i = 0; i < 12; i += 2) g.fillRect((i + 0.5) * S / 12, 0, S / 12, S);
+  else if (pattern === 'hoops') for (let i = 1; i < 6; i += 2) g.fillRect(0, S * (0.12 + i * 0.15), S, S * 0.085);
+  else if (pattern === 'pins') for (let i = 0; i < 24; i++) g.fillRect((i + 0.5) * S / 24, 0, S / 150, S);
+  else if (pattern === 'band') g.fillRect(0, S * 0.28, S, S * 0.2);
+  else if (pattern === 'sash') {
+    const strip = (x, from, to) => { g.beginPath(); g.moveTo(x + S * (0.08 + 0.115 * from), S * 0.12); g.lineTo(x + S * (0.08 + 0.115 * to), S * 0.12); g.lineTo(x + S * (0.32 + 0.14 * to), S); g.lineTo(x + S * (0.32 + 0.14 * from), S); g.fill(); };
+    for (const x of [0, S / 2]) strip(x, 0, 1);
+    if (trim2) { g.fillStyle = trim2; for (const x of [0, S / 2]) strip(x, 0.5, 1); }
+  } else if (pattern === 'half') g.fillRect(S * 0.25, 0, S * 0.5, S);
+}
+const drawn = new Map();
+/** For the simple models: everything in its own colour, but with the club's pattern on the shirt. One small picture for the whole team: the shirt, and beside it white for the rest. */
+function patterned(club) {
+  const key = [club.pattern, club.shirt, club.trim, club.trim2].join();
+  if (drawn.has(key)) return drawn.get(key);
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128);
+  g.beginPath(); g.rect(0, 0, 208, 128); g.clip();
+  for (const x of [0, 192]) { // and a bit more of it, so that the white does not show at the seam
+    g.save(); g.translate(x, 0); g.scale(192 / 128, 1);
+    g.fillStyle = club.shirt; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = club.trim; drawPattern(g, club, 128);
+    g.restore();
+  }
+  const m = lowShade(new THREE.MeshLambertMaterial({ map: colorTexture(c), vertexColors: true }));
+  m.userData.shared = m.map.userData.shared = true;
+  drawn.set(key, m);
+  return m;
+}
 function shirtTexture(club, base, number, name, isGK) {
   const S = 512;
   const [c, g] = canvas(S * 2, S); // twice as wide, so the print is not stretched
@@ -182,11 +213,7 @@ function shirtTexture(club, base, number, name, isGK) {
   if (!isGK) {
     g.fillStyle = trim;
     g.globalAlpha = 0.95;
-    if (club.pattern === 'stripes') for (let i = 0; i < 12; i += 2) g.fillRect((i + 0.5) * S / 12, 0, S / 12, S);
-    else if (club.pattern === 'hoops') for (let i = 1; i < 6; i += 2) g.fillRect(0, S * (0.12 + i * 0.15), S, S * 0.085);
-    else if (club.pattern === 'sash') {
-      for (const x of [0, S / 2]) { g.beginPath(); g.moveTo(x + 40, S * 0.12); g.lineTo(x + 100, S * 0.12); g.lineTo(x + 235, S); g.lineTo(x + 165, S); g.fill(); }
-    } else if (club.pattern === 'half') { g.fillRect(S * 0.25, 0, S * 0.5, S); }
+    drawPattern(g, club, S);
     g.globalAlpha = 1;
   }
   g.save(); g.scale(0.5, 1); weave(g, S * 2, S, club.id % 5); g.restore();
@@ -211,7 +238,7 @@ function shirtTexture(club, base, number, name, isGK) {
   g.setLineDash([]);
   g.restore();
   // Print on a plain patch when the pattern would swallow it.
-  const busy = !isGK && club.pattern && !['plain', 'sleeves'].includes(club.pattern);
+  const busy = !isGK && club.pattern && !['plain', 'sleeves', 'pins'].includes(club.pattern);
   const ink = busy ? '#FAF9F5' : trim;
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const print = (text, font, x, y, w) => {
@@ -296,7 +323,7 @@ function sleeveTexture(club, base, trim, isGK) {
   if (!isGK) {
     g.fillStyle = trim;
     if (club.pattern === 'hoops') g.fillRect(0, 46, W, 30);
-    else if (club.pattern === 'half') g.fillRect(W / 2, 0, W / 2, H); // each half carries on down its arm
+    else if (club.pattern === 'half') g.fillRect(0, 0, W / 2, H); // each half carries on down its arm
   }
   weave(g, W, H, club.id % 5);
   for (const x of [128, 256, 512]) {
@@ -548,17 +575,17 @@ export class PlayerView {
       return m;
     };
     if (blocks) {
-      const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
+      const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [], pattern = !art && !isGK && DRAWN.includes(club.pattern) ? patterned(club) : null;
       const geo = blockBody({
-        shirt: shirtColor, sleeve: arms(club, isGK, shirtColor), trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
+        shirt: shirtColor, sleeve: pattern && club.pattern === 'half' ? club.trim : arms(club, isGK, shirtColor), sleeve2: arms(club, isGK, shirtColor), trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: person.boots,
-      }, blocks === 'round', prints, person.hair);
+      }, blocks === 'round', prints, person.hair, !!pattern);
       const print = (map) => lowShade(new THREE.MeshLambertMaterial({ map, vertexColors: true }));
       const cloth = prints.length ? [blockMaterial, print(fileShirt(art, club, player.number, player.name)), print(colorTexture(art.parts.sleeves)), print(fileShorts(art, club)), print(colorTexture(art.parts.socks))] : blockMaterial;
       if (blocks === 'round') this.far = [simpler(geo.upper, 0.045), simpler(geo.lower, 0.045)];
       this.own.push(geo.upper, geo.lower, ...(this.far || []));
       this.lower = skinnedMesh(geo.lower, cloth);
-      this.upper = skinnedMesh(geo.upper, cloth);
+      this.upper = skinnedMesh(geo.upper, pattern || cloth);
       this.hair = new THREE.Group();
       this.armband = new THREE.Mesh(BANDS[blocks] || BANDS.blocks, BAND_MAT);
       this.armband.position.set(0, -0.11, blocks === 'round' ? -0.05 : -0.06);

@@ -107,7 +107,7 @@ In Settings and on the pause screen:
 - **High**: glowing lights, sharp shadows and a soft reflection of the sky. **Medium**: faster, without the glow.
 - **Shaders** (on or off, with any of these): by day the stands and their roofs throw shadows on the pitch, with sunbeams, soft shade under players and in corners, and deeper colours. They need a graphics card and are off until you turn them on.
 - If the graphics card can't keep up, the game draws fewer pixels by itself until it can.
-- **Pitch and shirts**: slides leave marks, grass gets trodden where most is played, and shirts get muddy when you slide, dive or fall (medium and high).
+- **Pitch and shirts**: on medium and high slides leave marks, grass gets trodden where most is played, and shirts get muddy when you slide, dive or fall.
 - **Crowd**: the fans of whoever scores jump up, with flags and scarves, smoke from flares after a goal (medium and high), and the away fans in a corner of their own.
 - **Time of day**: in the light theme a match starts in the afternoon and goes on into the evening, when the floodlights come on. The dark theme is night from the start.
 - If your computer can't keep up, the game first smooths edges a little less and then draws fewer pixels, and remembers that for each graphics level.
@@ -127,7 +127,7 @@ The **touch cam** (a small over-the-shoulder view) pops up when the ball is at y
 
 ## Game plan & tactics
 
-Set before kick-off under Team > Game plan (a career has its own, on its Tactics page), or mid-match with **T** (or quick mentality keys **1–5**). Your AI teammates follow it:
+Set before kick-off under Team > Game plan (a career has its own, on its Tactics page), or mid-match with **T** (or quick mentality keys **1–5**). Your AI teammates follow it. Save tactics under a name at the top of that page and load them anywhere: in matches, leagues, cups and careers (who takes set pieces is not part of it; cage tactics have a list of their own).
 
 - **Formation:** 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2 (changes roles and positions live)
 - **Mentality:** how high the whole block sits, how often players make runs, how keen they are to shoot from range
@@ -162,8 +162,8 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `player.js`: acceleration/braking, turning, sprint and stamina, jumps, slides, keeper dives
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
   - `shootout.js`: the penalty shoot-out, in matches and for ties nobody plays
-  - `squads.js`: the players of the two big leagues, their names, hair and skin
-  - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
+  - `squads.js`: the players of the big leagues and the two below them (December 2026), their names, hair and skin
+  - `teams.js`: the clubs, one line each, their grounds, their home and away kits, and who changes when the colours are alike
   - `league.js`: fixtures, results, table and scorers for a season; `headlines.js`: what the papers write about it
   - `places.js`: who plays where in each formation
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans

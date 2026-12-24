@@ -6,14 +6,14 @@ import { clearAround, filled } from './cutout.js';
 import { readSheet, SIZES } from './render/kitsheet.js';
 
 const KEY = 'fg19.clubs.v1';
-export const PATTERNS = { plain: 'Plain', stripes: 'Stripes', hoops: 'Hoops', half: 'Half', sash: 'Sash', sleeves: 'Sleeves' };
+export const PATTERNS = { plain: 'Plain', stripes: 'Stripes', hoops: 'Hoops', half: 'Half', sash: 'Sash', sleeves: 'Sleeves', band: 'Chest band', pins: 'Pinstripes' };
 export const COLOURS = { shirt: 'Shirt', trim: 'Second colour', shorts: 'Shorts', socks: 'Socks', gk: 'Goalkeeper' };
 export const TEAM = { main: 'Main colour', accent: 'Second colour' };
 export const KITS = { home: 'Home kit', away: 'Away kit', gk: 'Goalkeeper kit' };
 export const FILES = { logo: 'Logo', ...KITS };
 export const LOGO = 128; // pixels, square
 const BIGGEST = 20e6, WIDEST = 8192; // of a file you pick: bytes, and pixels a side
-const original = CLUBS.map(({ name, short, pattern, shirt, trim, shorts, socks, gk }) => ({ name, short, pattern, shirt, trim, shorts, socks, gk }));
+const original = CLUBS.map(({ name, short, pattern, shirt, trim, trim2, shorts, socks, gk }) => ({ name, short, pattern, shirt, trim, trim2, shorts, socks, gk }));
 
 // What the clubs were called and wore before they got the names they have now.
 // Clubs you had already changed stay as you know them: see keepOld.
@@ -244,8 +244,9 @@ export class Customs {
   /** Dress the club in what it has now. */
   apply(id) {
     const c = CLUBS[id], theirs = this.own(Number(id)) ? null : this.lent.get(Number(id)), kit = (k) => (theirs ? theirs.kits[k] : this.kits.get(`${id}.${k}`)), home = kit('home'), away = kit('away'), gk = kit('gk');
-    Object.assign(c, { main: null, accent: null, players: null, badge: null }, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, logo: kit('logo') || null, look: ++this.looks });
+    Object.assign(c, { main: null, accent: null, players: null, badge: null }, original[id], theirs ? theirs.edit : this.edits[id], home?.colours, { art: home || null, away: away ? { ...away.colours, art: away } : null, gkArt: gk || null, trim2: null, logo: kit('logo') || null, look: ++this.looks });
     if (gk) c.gk = gk.colours.shirt;
+    if (c.trim === original[id].trim && c.pattern === original[id].pattern) c.trim2 = original[id].trim2;
   }
 
   /** Change one player's name or look; `patch` null: back to how they came. */

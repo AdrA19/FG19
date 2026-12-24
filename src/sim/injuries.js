@@ -5,16 +5,19 @@ import { ROLE } from './player.js';
 
 const KNOCK = 40; // seconds
 const HURTS = 0.8, BAD = 0.95; // how hard it has to be for a knock, and for an injury
-const WORN = 3; // times in a row that somebody was seen sprinting on nothing
+const AGAIN = 0.25; // and how much harder for each one there has been in the match: more than one or two is no fun
+const WORN = 4; // times in a row that somebody was seen sprinting on nothing
 
 /** How hard `by` hits `on`, about 0 to 1: how fast they meet, worse from behind and with a slide. */
 export function impact(by, on, slide) {
   const dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z, behind = Math.cos(on.yaw) * dx + Math.sin(on.yaw) * dz < -0.4 * Math.hypot(dx, dz);
-  return (Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z) - 4.5) / 9 + (behind ? 0.12 : 0) - (slide ? 0 : 0.35);
+  return (Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z) - 5) / 9 + (behind ? 0.12 : 0) - (slide ? 0 : 0.35);
 }
 /** `force`: how hard it was; see impact. No luck in it. */
 export function injure(m, p, force) {
+  force -= AGAIN * (m.hurts || 0);
   if (!m.opts.injuries || m.cage || m.opts.practice || p.hurt === 'injury' || force < HURTS) return null;
+  m.hurts = (m.hurts || 0) + 1;
   p.hurt = force >= BAD ? 'injury' : 'knock';
   p.hurtFor = KNOCK;
   p.halve(true);

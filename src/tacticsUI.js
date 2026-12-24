@@ -1,11 +1,17 @@
 import { FORMATIONS, MENTALITY, BUILDUP, PRESS, LINE, WIDTH, positionName } from './sim/tactics.js';
+import { dropPlan, planCalled, plansFor, savePlan } from './plans.js';
 
 // Builds the tactics form (used pre-match and in the mid-match panel).
 // `get()` returns the current tactics object; `set(patch)` applies a change.
 // `squad`: who can be captain and take set pieces, { on, bench } (see takersFrom); none in the cage.
-export function renderTacticsForm(container, get, set, squad = null) {
+export function renderTacticsForm(container, get, set, squad = null, cage = false) {
   container.innerHTML = '';
   const t = get();
+  container.append(savedPlans(container, get, (plan) => {
+    const was = container.firstChild;
+    set(plan);
+    if (container.firstChild === was) renderTacticsForm(container, get, set, squad, cage); // some pages draw it again themselves
+  }, cage));
   const row = (label, el, note) => {
     const r = document.createElement('div');
     r.className = 'row';
@@ -55,6 +61,34 @@ export function renderTacticsForm(container, get, set, squad = null) {
   const n = document.createElement('div'); n.className = 'note';
   n.textContent = 'Automatic takers: you, or whoever is nearest. Free kicks in your own half are always automatic.';
   container.append(n);
+}
+const told = new WeakMap(); // by form: what it said last and which plan is picked, since a form is made anew after each change
+/** The plans you saved: pick one and load it, or save what is set now under a name. */
+function savedPlans(container, get, load, cage) {
+  const box = document.createElement('div'), say = told.get(container) || {}, names = plansFor(cage);
+  told.delete(container);
+  box.className = 'saved-plans';
+  const again = (what) => { told.set(container, what); box.replaceWith(savedPlans(container, get, load, cage)); };
+  const button = (text, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary'; b.textContent = text; b.addEventListener('click', () => run(b)); return b; };
+  if (names.length) {
+    const row = document.createElement('div'), pick = document.createElement('select');
+    pick.setAttribute('aria-label', 'Saved tactics');
+    pick.append(...names.map((n) => new Option(n, n)));
+    if (names.includes(say.name)) pick.value = say.name;
+    row.append(pick,
+      button('Load', () => { const plan = planCalled(pick.value, cage); if (plan) { told.set(container, { name: pick.value, text: `${pick.value} is loaded.` }); load(plan); } }),
+      button('Delete', (b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } dropPlan(pick.value, cage); again({ text: `${pick.value} is deleted.` }); }));
+    box.append(row);
+  }
+  const row = document.createElement('div'), name = document.createElement('input');
+  Object.assign(name, { type: 'text', maxLength: 24, placeholder: 'Name for these tactics', value: say.name || '' });
+  name.setAttribute('aria-label', 'Name for these tactics');
+  const save = () => { const done = savePlan(name.value, get(), cage); again({ name: done.name || name.value, text: done.text }); };
+  name.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') save(); }); // letters are not controls here
+  row.append(name, button('Save', save));
+  box.append(row);
+  if (say.text) { const n = document.createElement('p'); n.className = 'note'; n.setAttribute('role', 'status'); n.textContent = say.text; box.append(n); }
+  return box;
 }
 /** Everyone who could be captain or take a set piece. `cage`: nobody. */
 export const takersFrom = (players, bench, cage) => {

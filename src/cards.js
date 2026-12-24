@@ -35,5 +35,5 @@ export function smallCard(p, { at, role, club, face }) {
 export function bigCard(p, { at, club, face }) {
   const bars = statsFor(at).map(([, key, word]) => { const v = pct(p.attrs[key]); return `<div><span>${word}</span><u><s class="${grade(v)}" style="width:${v}%"></s></u><b>${v}</b></div>`; }).join('');
   const facts = [p.captain ? 'Captain' : '', p.fit === undefined ? '' : `Energy ${pct(p.fit)}%`, p.goals ? `${p.goals} goal${p.goals > 1 ? 's' : ''}` : '', p.red === 'banned' ? 'Suspended' : p.red ? 'Sent off' : p.yellow ? 'Booked' : '', p.hurt === 'injury' ? 'injured, half as good' : p.hurt ? 'hurt, half as good for a moment' : '', p.natural && p.natural !== at ? `Best as ${p.natural}` : ''].filter(Boolean);
-  return `<div class="photo ${tier(p, at)}">${face(p)}<em>${label(at, p)}</em>${crest(club.id)}<b>${p.name}</b><span>${p.number}</span></div><div class="bars"><h3>${WORD[at]}</h3>${bars}<p class="note">${facts.join(', ')}</p></div>`;
+  return `<div class="photo ${tier(p, at)}">${face(p)}<em>${label(at, p)}</em>${crest(club.id)}<b style="--n:${p.name.length}">${p.name}</b><span>${p.number}</span></div><div class="bars"><h3>${WORD[at]}</h3>${bars}<p class="note">${facts.join(', ')}</p></div>`;
 }

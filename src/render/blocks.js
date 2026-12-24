@@ -11,7 +11,6 @@ import { shadowArea } from './world.js';
 import { airAt, setLight, through, tone } from './air.js';
 import { contacts, darken, lowShade } from './light.js';
 import { CROWD } from './crowd.js';
-import { marksIn } from './wear.js';
 
 // The two simplest kinds of graphics: no textures, small shadows, and the venue
 // in a few draw calls, one for each part of it that is in view. Ultra low is all coloured boxes; in low,
@@ -291,7 +290,6 @@ export function buildBlockWorld(clubs, round = false) {
     const a = (i / 16) * Math.PI * 2, r = 190 + (i % 3) * 40, y = 75 + (i % 4) * 16;
     sky.ball(Math.cos(a) * r, y, Math.sin(a) * r, 40, round ? 13 : 6, 22, '#ffffff'); sky.ball(Math.cos(a) * r + 6, y + 6, Math.sin(a) * r, 20, round ? 14 : 6, 14, '#ffffff');
   }
-  marksIn(scene, round ? 'round' : 'blocks');
   const clouds = sky.mesh();
   for (const m of clouds.children) m.material.fog = false;
   scene.add(clouds);
@@ -397,7 +395,7 @@ const lower = [];
 [-1, 1].forEach((side, i) => {
   upper.push(
     ['dark', box(0.02, 0.05, 0.05), 'head', all('head'), [0.125, 0.03, side * 0.06]],
-    ['sleeve', crate(0.15, 0.24, 0.14, -0.06, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.06, side * 0.06]],
+    [i ? 'sleeve2' : 'sleeve', crate(0.15, 0.24, 0.14, -0.06, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.06, side * 0.06]],
     ['arm', box(0.11, 0.16, 0.1), `arm${i}`, all(`arm${i}`), [0, -0.24, side * 0.06]],
     ['arm', box(0.1, 0.25, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
     ['hand', box(0.11, 0.11, 0.11), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
@@ -411,7 +409,7 @@ const lower = [];
     ['boots', box(0.1, 0.08, 0.13), `toe${i}`, all(`toe${i}`), [0.06, 0.015, 0]],
   );
 });
-const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
+const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve', 'sleeve2'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
 const tufts = (make, list) => list.map(([x, y, z]) => ['hair', make(), 'head', all('head'), [x, y, z]]);
 const flatTop = [['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]], ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]]];
 /** Crop, textured, bun, dreads, bald: the order of HAIR in body.js. */
@@ -440,7 +438,7 @@ const roundLower = [];
 [-1, 1].forEach((side, i) => {
   roundUpper.push(
     ['dark', oval(0.025, 0.045, 0.04), 'head', all('head'), [0.127, 0.03, side * 0.05]],
-    ['sleeve', printed(0.16, 0.3, 0.16, -0.07, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.07, side * 0.05]],
+    [i ? 'sleeve2' : 'sleeve', printed(0.16, 0.3, 0.16, -0.07, ...SLEEVE, i), `arm${i}`, all(`arm${i}`), [0, -0.07, side * 0.05]],
     ['arm', bean(0.11, 0.28, 0.11), `arm${i}`, all(`arm${i}`), [0, -0.2, side * 0.055]],
     ['arm', bean(0.1, 0.32, 0.1), `elbow${i}`, all(`elbow${i}`), [0, -0.11, side * 0.06]],
     ['hand', oval(0.13, 0.14, 0.12), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
@@ -478,19 +476,21 @@ export const blockMaterial = lowShade(new THREE.MeshLambertMaterial({ vertexColo
 /**
  * Boxy or round body in one player's colours: { upper, lower }, one material
  * each. `prints` are the slots with a picture on them: they are left white, as groups 1, 2... in that order.
+ * drawn: the shirt has a pattern, from the picture in players.js that has white on its right for all the rest.
  */
-export function blockBody(colors, round, prints = [], hair = 0) {
+export function blockBody(colors, round, prints = [], hair = 0, drawn = false) {
   const paint = (geo, slots) => {
-    const g = geo.clone(), c = new THREE.Color(), rgb = new Float32Array(g.attributes.position.count * 3);
+    const g = geo.clone(), c = new THREE.Color(), rgb = new Float32Array(g.attributes.position.count * 3), { uv } = g.attributes, onShirt = new Set();
     g.clearGroups();
     for (const { start, count, materialIndex } of geo.groups) {
-      const slot = slots[materialIndex], print = prints.indexOf(slot) + 1;
+      const slot = slots[materialIndex], print = prints.indexOf(slot.replace('2', '')) + 1, shirt = drawn && slot === 'shirt'; // both sleeves are one picture
       const last = g.groups[g.groups.length - 1];
       if (last?.materialIndex === print) last.count += count; else if (prints.length) g.addGroup(start, count, print); // as few draws as can be
-      c.set(print ? '#ffffff' : colors[slot]);
-      for (let i = start; i < start + count; i++) c.toArray(rgb, g.index.array[i] * 3);
+      c.set(print || shirt ? '#ffffff' : colors[slot]);
+      for (let i = start; i < start + count; i++) { c.toArray(rgb, g.index.array[i] * 3); if (shirt) onShirt.add(g.index.array[i]); }
     }
     g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    if (drawn) for (let i = 0; i < uv.count; i++) if (onShirt.has(i)) uv.setX(i, uv.getX(i) * 0.75); else uv.setXY(i, 0.91, 0.5);
     return g;
   };
   const kind = round ? ROUND : BLOCKS;

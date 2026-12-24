@@ -33,17 +33,17 @@ function lay(bed, i) {
   bed.setMatrixAt(i, o.matrix); bed.setColorAt(i, tone);
   bed.count = marks.length; bed.instanceMatrix.needsUpdate = bed.instanceColor.needsUpdate = true;
 }
-/** Put the marks into a scene. kind: 'grass', 'court' (only scuffs), or 'blocks' and 'round' without a picture. */
+/** Put the marks into a scene. kind: 'grass' or 'court' (only scuffs). Not on the simple pitches, where they would be brown slabs. */
 export function marksIn(scene, kind) {
-  const plain = kind === 'blocks' || kind === 'round', rough = cloudy(9), fine = cloudy(23);
-  const alphaMap = plain ? null : numbers(64, (u, v) => { // streaks along it, thin at the edges
+  const rough = cloudy(9), fine = cloudy(23);
+  const alphaMap = numbers(64, (u, v) => { // streaks along it, thin at the edges
     const a = Math.min(1, 2.6 * Math.min(u * 1.6, (1 - u) * 1.6, v, 1 - v)) * (0.35 + 0.9 * fine(u * 0.13, v) - 0.35 * rough(u, v));
     return [a, a, a, 1];
   });
-  const mat = new THREE.MeshLambertMaterial({ alphaMap, transparent: true, opacity: ARENA === 'cage' ? 0.2 : plain ? 0.5 : 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const bed = new THREE.InstancedMesh((kind === 'round' ? new THREE.CircleGeometry(0.5, 12) : new THREE.PlaneGeometry(1, 1)).rotateX(-Math.PI / 2), mat, MOST);
+  const mat = new THREE.MeshLambertMaterial({ alphaMap, transparent: true, opacity: kind === 'court' ? 0.2 : 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const bed = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, MOST);
   bed.setColorAt(0, c.set('#ffffff')); // so that it has colours from the start
-  bed.userData = { high: plain ? 0.012 : 0.006, arena: ARENA };
+  bed.userData = { high: 0.006, arena: ARENA };
   bed.count = 0; bed.frustumCulled = false; bed.receiveShadow = true; bed.renderOrder = -2; // under everything else that is see-through
   scene.add(bed); beds.add(bed);
   if (bed.userData.arena === where) marks.forEach((_, i) => lay(bed, i));

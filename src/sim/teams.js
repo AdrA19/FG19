@@ -6,7 +6,8 @@ import { peopleOf } from './squads.js';
 //   formation, build-up, press, ground, stands (tiers), roof, bowl, mowing
 // `rating` (80 is average) is how good their players are, the next three
 // are how they line up when the computer runs them, and the rest is their
-// ground (see render/ground.js): roof 'all' | 'sides' | 'main'.
+// ground (see render/ground.js): roof 'all' | 'sides' | 'main'. After it, if the
+// sash is in two colours, the other one.
 const LEAGUE_CLUBS = [
   ['FG League', 'mixed', [
     ['Harbor City', 'HBC', 'sash', '#1f5fd6', '#ffffff', '#1f5fd6', '#2dd36f', '#ffffff', 82, '4-3-3', 'balanced', 1, 'Harbor Lights', 2, 'all', true, 'stripes'],
@@ -19,83 +20,108 @@ const LEAGUE_CLUBS = [
     ['Saltmere', 'SLT', 'hoops', '#f59ac0', '#2a2f5b', '#f59ac0', '#d7f25c', '#2a2f5b', 74, '5-3-2', 'direct', 0, 'The Salt Pans', 1, 'main', false, 'wide'],
   ]],
   ['Premier Division', 'british', [
-    ['Arsenel', 'ARS', 'sleeves', '#dc1420', '#ffffff', '#d8141f', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
-    ['Aston Vila', 'AVL', 'sleeves', '#6f1138', '#ffffff', '#95bfe5', '#2dd36f', '#95bfe5', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
+    ['Arsenel', 'ARS', 'sleeves', '#dc1420', '#ffffff', '#dc1420', '#2dd36f', '#ffffff', 90, '4-3-3', 'possession', 2, 'Cannon Park', 3, 'all', true, 'checks'],
+    ['Aston Vila', 'AVL', 'plain', '#6f1138', '#bbd5f2', '#bbd5f2', '#2dd36f', '#95bfe5', 84, '4-2-3-1', 'counter', 1, 'Vale Lane', 2, 'all', false, 'stripes'],
     ['Bournmouth', 'BOU', 'stripes', '#cf1522', '#17181b', '#17181b', '#7fd0ff', '#17181b', 81, '4-2-3-1', 'direct', 2, 'Pinecliff Park', 1, 'all', false, 'wide'],
-    ['Brentfort', 'BRE', 'stripes', '#dd2030', '#17181b', '#dd2030', '#f5c518', '#ffffff', 79, '5-3-2', 'direct', 1, 'Honeycomb Park', 1, 'all', true, 'stripes'],
-    ['Brightan', 'BHA', 'stripes', '#0a57b8', '#0a57b8', '#ffffff', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 2, 'The Pier Stadium', 2, 'sides', true, 'checks'],
-    ['Burnly', 'BUR', 'sleeves', '#6c1d45', '#ffffff', '#6d1f3f', '#f5c518', '#99d6ea', 74, '4-4-2', 'direct', 0, 'Chimney Moor', 1, 'sides', false, 'stripes'],
-    ['Chelsy', 'CHE', 'plain', '#0f46a3', '#0f46a3', '#ffffff', '#ff7a1a', '#ffffff', 86, '4-2-3-1', 'possession', 2, 'Bridge Wharf', 2, 'all', false, 'checks'],
-    ['Crystal Palase', 'CRY', 'stripes', '#1b48a0', '#1b48a0', '#1b48a0', '#f5c518', '#c9182c', 82, '3-5-2', 'counter', 1, 'Glasshouse Road', 2, 'sides', false, 'wide'],
-    ['Evarton', 'EVE', 'plain', '#10409c', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 80, '4-2-3-1', 'direct', 1, 'Dockside Arena', 3, 'all', true, 'stripes'],
+    ['Brentfort', 'BRE', 'stripes', '#dd2030', '#17181b', '#17181b', '#f5c518', '#ffffff', 79, '5-3-2', 'direct', 1, 'Honeycomb Park', 1, 'all', true, 'stripes'],
+    ['Brightan', 'BHA', 'pins', '#0f50c8', '#0f50c8', '#0f50c8', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 2, 'The Pier Stadium', 2, 'sides', true, 'checks'],
+    ['Burnly', 'BUR', 'plain', '#6c1d45', '#ffffff', '#ffffff', '#f5c518', '#99d6ea', 74, '4-4-2', 'direct', 0, 'Chimney Moor', 1, 'sides', false, 'stripes'],
+    ['Chelsy', 'CHE', 'plain', '#14409f', '#14409f', '#ffffff', '#ff7a1a', '#ffffff', 86, '4-2-3-1', 'possession', 2, 'Bridge Wharf', 2, 'all', false, 'checks'],
+    ['Crystal Palase', 'CRY', 'sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#f5c518', '#1b48a0', 82, '3-5-2', 'counter', 1, 'Glasshouse Road', 2, 'sides', false, 'wide', '#d3202c'],
+    ['Evarton', 'EVE', 'plain', '#0b3fae', '#ffffff', '#0b3fae', '#2dd36f', '#ffffff', 80, '4-2-3-1', 'direct', 1, 'Dockside Arena', 3, 'all', true, 'stripes'],
     ['Fullham', 'FUL', 'plain', '#f4f4f4', '#17181b', '#f4f4f4', '#2dd36f', '#17181b', 80, '4-3-3', 'balanced', 1, 'Brook Cottage', 1, 'all', false, 'checks'],
     ['Leads United', 'LEE', 'plain', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff5fa2', '#1d428a', 78, '4-3-3', 'direct', 2, 'Elm Road', 2, 'sides', false, 'wide'],
-    ['Liverpol', 'LIV', 'plain', '#c8102e', '#c8102e', '#c8102e', '#f5c518', '#f4e3b2', 89, '4-3-3', 'balanced', 2, 'Anvil Road', 3, 'all', false, 'stripes'],
-    ['Manchestar City', 'MCI', 'plain', '#6fb1df', '#ffffff', '#6fb1df', '#ff7a1a', '#ffffff', 90, '4-3-3', 'possession', 2, 'Skyline Stadium', 3, 'all', true, 'rings'],
-    ['Manchestar United', 'MUN', 'plain', '#d3181f', '#ffffff', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'counter', 1, 'The Old Mill', 3, 'all', false, 'checks'],
+    ['Liverpol', 'LIV', 'plain', '#c8102e', '#c8102e', '#c8102e', '#f5c518', '#ffffff', 89, '4-3-3', 'balanced', 2, 'Anvil Road', 3, 'all', false, 'stripes'],
+    ['Manchestar City', 'MCI', 'plain', '#98c6eb', '#ffffff', '#1c214f', '#ff7a1a', '#1c214f', 90, '4-3-3', 'possession', 2, 'Skyline Stadium', 3, 'all', true, 'rings'],
+    ['Manchestar United', 'MUN', 'plain', '#d8141c', '#ffffff', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'counter', 1, 'The Old Mill', 3, 'all', false, 'checks'],
     ['Newcastel United', 'NEW', 'stripes', '#1b1c20', '#1b1c20', '#1b1c20', '#2dd36f', '#ffffff', 84, '4-3-3', 'counter', 2, 'Kingsmount', 3, 'sides', true, 'wide'],
-    ['Notingham Forrest', 'NFO', 'plain', '#dd1a26', '#ffffff', '#dd1a26', '#7fd0ff', '#ffffff', 81, '4-2-3-1', 'counter', 0, 'Archers Bank', 2, 'sides', false, 'stripes'],
+    ['Notingham Forrest', 'NFO', 'plain', '#d70926', '#ffffff', '#d70926', '#7fd0ff', '#ffffff', 81, '4-2-3-1', 'counter', 0, 'Archers Bank', 2, 'sides', false, 'stripes'],
     ['Sunderlend', 'SUN', 'stripes', '#d9202e', '#17181b', '#17181b', '#f5c518', '#ffffff', 78, '4-4-2', 'direct', 1, 'The Lantern', 2, 'all', true, 'checks'],
-    ['Tottenhem', 'TOT', 'plain', '#f5f6f8', '#152348', '#f5f6f8', '#2dd36f', '#152348', 83, '4-3-3', 'direct', 2, 'High Lane Stadium', 3, 'all', true, 'wide'],
+    ['Tottenhem', 'TOT', 'plain', '#f5f6f8', '#f5f6f8', '#f5f6f8', '#2dd36f', '#152348', 83, '4-3-3', 'direct', 2, 'High Lane Stadium', 3, 'all', true, 'wide'],
     ['West Hamm', 'WHU', 'sleeves', '#7a263a', '#ffffff', '#7a263a', '#2dd36f', '#8ecae6', 79, '4-3-3', 'counter', 0, 'Foundry Stadium', 3, 'all', true, 'stripes'],
-    ['Wolvs', 'WOL', 'plain', '#fdb515', '#17181b', '#fdb515', '#9b5cff', '#17181b', 77, '3-5-2', 'counter', 1, 'Packhouse Ground', 2, 'sides', false, 'checks'],
+    ['Wolvs', 'WOL', 'plain', '#f7a81b', '#17181b', '#f7a81b', '#9b5cff', '#17181b', 77, '3-5-2', 'counter', 1, 'Packhouse Ground', 2, 'sides', false, 'checks'],
   ]],
   ['Liga Primera', 'spanish', [
-    ['Real Madrit', 'RMA', 'plain', '#fafafa', '#fafafa', '#fafafa', '#2dd36f', '#c9a227', 91, '4-3-3', 'counter', 1, 'Estadio Castellar', 3, 'all', true, 'checks'],
-    ['Barselona', 'BAR', 'stripes', '#0b4a94', '#0b2f6e', '#0b2f6e', '#2dd36f', '#a50044', 91, '4-3-3', 'possession', 2, 'Camp Gran', 3, 'main', true, 'rings'],
-    ['Atletico Madrit', 'ATM', 'stripes', '#cf2030', '#22409a', '#cf2030', '#f5c518', '#ffffff', 87, '4-4-2', 'counter', 0, 'Estadio Metropol', 3, 'all', true, 'stripes'],
-    ['Atletik Bilbau', 'ATH', 'stripes', '#d3202b', '#17181b', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'direct', 2, 'San Telmo', 2, 'all', true, 'checks'],
-    ['Vilareal', 'VIL', 'plain', '#ffe11c', '#ffe01f', '#ffe01f', '#9b5cff', '#1d428a', 84, '4-4-2', 'counter', 1, 'La Loza', 2, 'all', false, 'wide'],
-    ['Real Betiz', 'BET', 'stripes', '#0f8a4a', '#ffffff', '#0f8a4a', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 1, 'Estadio Palmera', 3, 'main', false, 'stripes'],
-    ['Selta Vigo', 'CEL', 'plain', '#8cc5ec', '#ffffff', '#8cc5ec', '#ff7a1a', '#ffffff', 80, '3-5-2', 'possession', 1, 'Campo da Ría', 1, 'all', false, 'checks'],
+    ['Real Madrit', 'RMA', 'plain', '#fafafa', '#fafafa', '#fafafa', '#2dd36f', '#162e32', 91, '4-3-3', 'counter', 1, 'Estadio Castellar', 3, 'all', true, 'checks'],
+    ['Barselona', 'BAR', 'stripes', '#143a8c', '#0b1350', '#0b1350', '#2dd36f', '#b0123f', 91, '4-3-3', 'possession', 2, 'Camp Gran', 3, 'main', true, 'rings'],
+    ['Atletico Madrit', 'ATM', 'stripes', '#d8202c', '#1f40b0', '#1f40b0', '#f5c518', '#ffffff', 87, '4-4-2', 'counter', 0, 'Estadio Metropol', 3, 'all', true, 'stripes'],
+    ['Atletik Bilbau', 'ATH', 'stripes', '#d8202c', '#17181b', '#17181b', '#2dd36f', '#ffffff', 84, '4-2-3-1', 'direct', 2, 'San Telmo', 2, 'all', true, 'checks'],
+    ['Vilareal', 'VIL', 'plain', '#ffe51c', '#ffe51c', '#ffe51c', '#9b5cff', '#1d3a8a', 84, '4-4-2', 'counter', 1, 'La Loza', 2, 'all', false, 'wide'],
+    ['Real Betiz', 'BET', 'stripes', '#2a9a57', '#17181b', '#2a9a57', '#ff7a1a', '#ffffff', 82, '4-2-3-1', 'possession', 1, 'Estadio Palmera', 3, 'main', false, 'stripes'],
+    ['Selta Vigo', 'CEL', 'plain', '#8cc8f4', '#f4efe8', '#8cc8f4', '#ff7a1a', '#b3203a', 80, '3-5-2', 'possession', 1, 'Campo da Ría', 1, 'all', false, 'checks'],
     ['Rayo Vayecano', 'RAY', 'sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#2dd36f', '#d8202c', 79, '4-2-3-1', 'direct', 2, 'Campo Valleda', 1, 'sides', false, 'wide'],
-    ['Osasunna', 'OSA', 'plain', '#c8172a', '#14264f', '#14264f', '#7fd0ff', '#14264f', 79, '3-5-2', 'direct', 1, 'El Encierro', 2, 'all', true, 'stripes'],
-    ['Mayorca', 'MLL', 'plain', '#d6202c', '#17181b', '#17181b', '#2dd36f', '#f5c518', 78, '4-4-2', 'counter', 0, 'Son Mar', 2, 'main', false, 'checks'],
-    ['Real Sosiedad', 'RSO', 'stripes', '#1f55b5', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 81, '4-3-3', 'possession', 2, 'Estadio Concha', 2, 'all', true, 'wide'],
-    ['Valensia', 'VAL', 'plain', '#f8f8f8', '#17181b', '#f8f8f8', '#ff7a1a', '#ff8a1a', 79, '4-4-2', 'balanced', 1, 'La Mestra', 3, 'sides', false, 'stripes'],
-    ['Getaffe', 'GET', 'plain', '#1b46b0', '#1b46b0', '#1b46b0', '#ff5fa2', '#ffffff', 77, '5-3-2', 'direct', 0, 'Coliseo Alba', 1, 'main', true, 'wide'],
-    ['Espanyul', 'ESP', 'stripes', '#2170c9', '#2170c9', '#ffffff', '#2dd36f', '#ffffff', 78, '4-4-2', 'direct', 1, 'Estadio Cornisa', 2, 'all', true, 'checks'],
-    ['Alavez', 'ALA', 'stripes', '#1a4db3', '#1a4db3', '#1a4db3', '#f5c518', '#ffffff', 77, '4-2-3-1', 'direct', 1, 'Mendizar', 1, 'all', false, 'stripes'],
-    ['Jirona', 'GIR', 'stripes', '#dc2430', '#ffffff', '#dc2430', '#7fd0ff', '#ffffff', 78, '4-3-3', 'possession', 1, 'Monteverde', 1, 'main', false, 'checks'],
-    ['Sevila', 'SEV', 'plain', '#f9f9f9', '#f9f9f9', '#17181b', '#ff7a1a', '#d01f2e', 79, '4-3-3', 'balanced', 1, 'Estadio Nervia', 2, 'main', true, 'stripes'],
-    ['Levantay', 'LEV', 'stripes', '#17489e', '#17489e', '#17489e', '#2dd36f', '#b01838', 75, '5-3-2', 'counter', 0, 'Camp del Mar', 2, 'sides', false, 'wide'],
-    ['Elchay', 'ELC', 'hoops', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
-    ['Real Ovyedo', 'OVI', 'plain', '#1d4fc0', '#ffffff', '#1d4fc0', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
+    ['Osasunna', 'OSA', 'plain', '#d3172a', '#14194a', '#17181b', '#7fd0ff', '#14194a', 79, '3-5-2', 'direct', 1, 'El Encierro', 2, 'all', true, 'stripes'],
+    ['Mayorca', 'MLL', 'half', '#df1f28', '#17181b', '#17181b', '#2dd36f', '#17181b', 78, '4-4-2', 'counter', 0, 'Son Mar', 2, 'main', false, 'checks'],
+    ['Real Sosiedad', 'RSO', 'stripes', '#1243b8', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 81, '4-3-3', 'possession', 2, 'Estadio Concha', 2, 'all', true, 'wide'],
+    ['Valensia', 'VAL', 'plain', '#f8f8f8', '#17181b', '#17181b', '#ff7a1a', '#17181b', 79, '4-4-2', 'balanced', 1, 'La Mestra', 3, 'sides', false, 'stripes'],
+    ['Getaffe', 'GET', 'plain', '#1b40c8', '#1b40c8', '#1b40c8', '#ff5fa2', '#ffffff', 77, '5-3-2', 'direct', 0, 'Coliseo Alba', 1, 'main', true, 'wide'],
+    ['Espanyul', 'ESP', 'stripes', '#1c5cc8', '#1c5cc8', '#ffffff', '#2dd36f', '#ffffff', 78, '4-4-2', 'direct', 1, 'Estadio Cornisa', 2, 'all', true, 'checks'],
+    ['Alavez', 'ALA', 'stripes', '#1a48c0', '#1a48c0', '#ffffff', '#f5c518', '#ffffff', 77, '4-2-3-1', 'direct', 1, 'Mendizar', 1, 'all', false, 'stripes'],
+    ['Jirona', 'GIR', 'stripes', '#dc2430', '#1450d8', '#ffffff', '#7fd0ff', '#ffffff', 78, '4-3-3', 'possession', 1, 'Monteverde', 1, 'main', false, 'checks'],
+    ['Sevila', 'SEV', 'plain', '#f9f9f9', '#f9f9f9', '#d01f2e', '#ff7a1a', '#d01f2e', 79, '4-3-3', 'balanced', 1, 'Estadio Nervia', 2, 'main', true, 'stripes'],
+    ['Levantay', 'LEV', 'stripes', '#1b2a66', '#1a2050', '#1a2050', '#2dd36f', '#9a1b3a', 75, '5-3-2', 'counter', 0, 'Camp del Mar', 2, 'sides', false, 'wide'],
+    ['Elchay', 'ELC', 'band', '#f6f6f6', '#f6f6f6', '#f6f6f6', '#ff7a1a', '#138a4c', 76, '3-5-2', 'possession', 1, 'El Palmeral', 2, 'main', true, 'checks'],
+    ['Real Ovyedo', 'OVI', 'plain', '#1a3cc4', '#ffffff', '#1a3cc4', '#f5c518', '#ffffff', 74, '4-2-3-1', 'counter', 0, 'Campo Naranda', 1, 'sides', false, 'stripes'],
   ]],
   // Only in careers: you meet them when you go down, or in the cup.
   ['Second Division', 'british', [
-    ['Darby County', 'DER', 'plain', '#f5f5f5', '#17181b', '#f5f5f5', '#2dd36f', '#17181b', 72, '4-2-3-1', 'possession', 1, 'Ram Lane', 2, 'all', true, 'stripes'],
-    ['Norwitch City', 'NOR', 'plain', '#ffe11a', '#0a7a3c', '#ffe11a', '#9b5cff', '#0a7a3c', 71, '4-3-3', 'possession', 2, 'Canary Road', 1, 'all', false, 'checks'],
-    ['Middlesbro', 'MID', 'plain', '#d3202c', '#d3202c', '#d3202c', '#7fd0ff', '#ffffff', 71, '4-2-3-1', 'balanced', 2, 'Riverbend Stadium', 2, 'all', true, 'wide'],
-    ['Shefield United', 'SHU', 'stripes', '#e0222e', '#17181b', '#17181b', '#2dd36f', '#ffffff', 72, '3-5-2', 'direct', 1, 'Bramley Lane', 2, 'sides', false, 'stripes'],
-    ['Cardif City', 'CAR', 'plain', '#1b4fb0', '#ffffff', '#1b4fb0', '#f5c518', '#ffffff', 67, '4-4-2', 'direct', 0, 'The Bluebell', 2, 'all', true, 'checks'],
+    ['Darby County', 'DER', 'pins', '#f5f5f5', '#17181b', '#f5f5f5', '#2dd36f', '#17181b', 72, '4-2-3-1', 'possession', 1, 'Ram Lane', 2, 'all', true, 'stripes'],
+    ['Norwitch City', 'NOR', 'plain', '#ffe91a', '#0f8a42', '#ffe91a', '#9b5cff', '#0f8a42', 71, '4-3-3', 'possession', 2, 'Canary Road', 1, 'all', false, 'checks'],
+    ['Middlesbro', 'MID', 'plain', '#d8202c', '#d8202c', '#d8202c', '#7fd0ff', '#ffffff', 71, '4-2-3-1', 'balanced', 2, 'Riverbend Stadium', 2, 'all', true, 'wide'],
+    ['Shefield United', 'SHU', 'stripes', '#e0222e', '#17181b', '#e0222e', '#2dd36f', '#ffffff', 72, '3-5-2', 'direct', 1, 'Bramley Lane', 2, 'sides', false, 'stripes'],
+    ['Cardif City', 'CAR', 'plain', '#1b48c8', '#ffffff', '#1b48c8', '#f5c518', '#ffffff', 67, '4-4-2', 'direct', 0, 'The Bluebell', 2, 'all', true, 'checks'],
     ['Swansey City', 'SWA', 'plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#ff7a1a', '#17181b', 68, '4-3-3', 'possession', 1, 'Lakeside Park', 1, 'all', true, 'wide'],
-    ['Stoke Citty', 'STK', 'stripes', '#d8232f', '#ffffff', '#ffffff', '#2dd36f', '#ffffff', 68, '4-4-2', 'direct', 1, 'The Pottery', 2, 'sides', true, 'stripes'],
-    ['Hul City', 'HUL', 'stripes', '#f2991c', '#17181b', '#f2991c', '#7fd0ff', '#17181b', 66, '4-2-3-1', 'counter', 0, 'Harbour Oval', 1, 'all', true, 'checks'],
-    ['Coventri City', 'COV', 'plain', '#79bfe8', '#79bfe8', '#79bfe8', '#ff7a1a', '#ffffff', 70, '4-2-3-1', 'balanced', 2, 'Three Spires Park', 2, 'all', true, 'stripes'],
-    ['Blackbern Rovers', 'BLB', 'half', '#1f57b8', '#ffffff', '#1f57b8', '#f5c518', '#ffffff', 66, '4-3-3', 'counter', 1, 'Mill End', 2, 'sides', false, 'wide'],
-    ['Prestun', 'PNE', 'plain', '#f4f4f4', '#14264f', '#14264f', '#2dd36f', '#14264f', 65, '5-3-2', 'direct', 0, 'Deepmoor', 1, 'all', false, 'checks'],
-    ['Watferd', 'WAT', 'sash', '#ffd11a', '#17181b', '#d8202c', '#9b5cff', '#d8202c', 64, '4-4-2', 'counter', 1, 'Rookery Road', 1, 'main', false, 'stripes'],
+    ['Stoke Citty', 'STK', 'stripes', '#d8232f', '#ffffff', '#d8232f', '#2dd36f', '#ffffff', 68, '4-4-2', 'direct', 1, 'The Pottery', 2, 'sides', true, 'stripes'],
+    ['Hul City', 'HUL', 'stripes', '#f2901c', '#ffffff', '#17181b', '#7fd0ff', '#17181b', 66, '4-2-3-1', 'counter', 0, 'Harbour Oval', 1, 'all', true, 'checks'],
+    ['Coventri City', 'COV', 'stripes', '#5aaee0', '#1a2140', '#5aaee0', '#ff7a1a', '#ffffff', 70, '4-2-3-1', 'balanced', 2, 'Three Spires Park', 2, 'all', true, 'stripes'],
+    ['Blackbern Rovers', 'BLB', 'half', '#1f84d8', '#1f84d8', '#1f84d8', '#f5c518', '#ffffff', 66, '4-3-3', 'counter', 1, 'Mill End', 2, 'sides', false, 'wide'],
+    ['Prestun', 'PNE', 'plain', '#f4f4f4', '#14194a', '#f4f4f4', '#2dd36f', '#14194a', 65, '5-3-2', 'direct', 0, 'Deepmoor', 1, 'all', false, 'checks'],
+    ['Watferd', 'WAT', 'pins', '#fdec1a', '#d8202c', '#d8202c', '#9b5cff', '#d8202c', 64, '4-4-2', 'counter', 1, 'Rookery Road', 1, 'main', false, 'stripes'],
   ]],
   ['Liga Segunda', 'spanish', [
-    ['Real Zaragosa', 'ZAR', 'plain', '#f6f6f6', '#1c4ea8', '#f6f6f6', '#2dd36f', '#1c4ea8', 71, '4-2-3-1', 'possession', 1, 'La Ribera', 2, 'main', false, 'stripes'],
-    ['Sporting Jijon', 'SPG', 'stripes', '#d6202c', '#1d3f94', '#d6202c', '#7fd0ff', '#ffffff', 70, '4-4-2', 'direct', 1, 'El Molinar', 2, 'sides', false, 'checks'],
-    ['Málagga', 'MAL', 'stripes', '#6db3e6', '#17489e', '#17489e', '#ff7a1a', '#ffffff', 72, '4-3-3', 'balanced', 2, 'La Rosal', 2, 'all', true, 'wide'],
-    ['Las Palmaz', 'LPA', 'plain', '#ffdf1b', '#1b46b0', '#1b46b0', '#2dd36f', '#1b46b0', 71, '4-3-3', 'possession', 2, 'Estadio Canaria', 2, 'main', true, 'stripes'],
-    ['Tenerif', 'TEN', 'plain', '#f7f7f7', '#1a50b0', '#f7f7f7', '#f5c518', '#1a50b0', 66, '4-4-2', 'counter', 0, 'Campo del Teide', 1, 'main', false, 'checks'],
-    ['Cádis', 'CAD', 'plain', '#ffe01c', '#1f55b5', '#ffe01c', '#ff5fa2', '#1f55b5', 68, '4-2-3-1', 'counter', 0, 'La Bahía', 1, 'sides', true, 'wide'],
-    ['Granadda', 'GRA', 'hoops', '#c41e30', '#c41e30', '#c41e30', '#f5c518', '#ffffff', 70, '4-3-3', 'direct', 1, 'Los Jardines', 1, 'main', true, 'stripes'],
-    ['Eybar', 'EIB', 'stripes', '#1b4aa8', '#1b4aa8', '#1b4aa8', '#ff7a1a', '#a5173a', 68, '4-2-3-1', 'direct', 2, 'Campo Ipura', 1, 'all', false, 'checks'],
-    ['Uesca', 'HUE', 'stripes', '#16489c', '#a5173a', '#16489c', '#2dd36f', '#a5173a', 65, '5-3-2', 'direct', 1, 'El Alcor', 1, 'sides', false, 'wide'],
-    ['Almeriya', 'ALM', 'stripes', '#d8202c', '#ffffff', '#ffffff', '#7fd0ff', '#ffffff', 70, '4-4-2', 'possession', 1, 'Campo del Sol', 1, 'main', true, 'stripes'],
-    ['Real Valladolit', 'VLL', 'stripes', '#6a2f92', '#f4f4f4', '#6a2f92', '#f5c518', '#ffffff', 69, '4-4-2', 'balanced', 1, 'Estadio Pisuera', 2, 'main', true, 'checks'],
-    ['Córdova', 'COR', 'stripes', '#0d8a47', '#ffffff', '#0d8a47', '#ff7a1a', '#ffffff', 64, '3-5-2', 'counter', 0, 'El Arcán', 1, 'main', false, 'wide'],
+    ['Real Zaragosa', 'ZAR', 'plain', '#f6f6f6', '#1a3cb8', '#f6f6f6', '#2dd36f', '#1a3cb8', 71, '4-2-3-1', 'possession', 1, 'La Ribera', 2, 'main', false, 'stripes'],
+    ['Sporting Jijon', 'SPG', 'stripes', '#d8202c', '#ffffff', '#d8202c', '#7fd0ff', '#ffffff', 70, '4-4-2', 'direct', 1, 'El Molinar', 2, 'sides', false, 'checks'],
+    ['Málagga', 'MAL', 'stripes', '#8ab8ec', '#123f98', '#ffffff', '#ff7a1a', '#ffffff', 72, '4-3-3', 'balanced', 2, 'La Rosal', 2, 'all', true, 'wide'],
+    ['Las Palmaz', 'LPA', 'band', '#ffe91c', '#1838c0', '#1838c0', '#2dd36f', '#1838c0', 71, '4-3-3', 'possession', 2, 'Estadio Canaria', 2, 'main', true, 'stripes'],
+    ['Tenerif', 'TEN', 'plain', '#f7f7f7', '#1a3cb8', '#f7f7f7', '#f5c518', '#1a3cb8', 66, '4-4-2', 'counter', 0, 'Campo del Teide', 1, 'main', false, 'checks'],
+    ['Cádis', 'CAD', 'plain', '#ffee1c', '#1a3cc8', '#ffee1c', '#ff5fa2', '#1a3cc8', 68, '4-2-3-1', 'counter', 0, 'La Bahía', 1, 'sides', true, 'wide'],
+    ['Granadda', 'GRA', 'hoops', '#dc1c2c', '#1a34c0', '#ffffff', '#f5c518', '#ffffff', 70, '4-3-3', 'direct', 1, 'Los Jardines', 1, 'main', true, 'stripes'],
+    ['Eybar', 'EIB', 'stripes', '#1f2c58', '#192030', '#192030', '#ff7a1a', '#82163a', 68, '4-2-3-1', 'direct', 2, 'Campo Ipura', 1, 'all', false, 'checks'],
+    ['Uesca', 'HUE', 'stripes', '#17406e', '#14306a', '#a5173a', '#2dd36f', '#a5173a', 65, '5-3-2', 'direct', 1, 'El Alcor', 1, 'sides', false, 'wide'],
+    ['Almeriya', 'ALM', 'stripes', '#dc1c28', '#dc1c28', '#ffffff', '#7fd0ff', '#ffffff', 70, '4-4-2', 'possession', 1, 'Campo del Sol', 1, 'main', true, 'stripes'],
+    ['Real Valladolit', 'VLL', 'stripes', '#86509c', '#ffffff', '#ffffff', '#f5c518', '#ffffff', 69, '4-4-2', 'balanced', 1, 'Estadio Pisuera', 2, 'main', true, 'checks'],
+    ['Córdova', 'COR', 'stripes', '#0f8048', '#ffffff', '#ffffff', '#ff7a1a', '#ffffff', 64, '3-5-2', 'counter', 0, 'El Arcán', 1, 'main', false, 'wide'],
   ]],
 ];
 
+/** What they change into when the shirts are too alike: pattern, shirt, shorts, socks, trim, and the other colour of a sash. */
+const AWAY = {
+  ARS: ['plain', '#14225c', '#14225c', '#14225c', '#e0b23c'], AVL: ['plain', '#17181b', '#17181b', '#17181b', '#d9a441'], BOU: ['plain', '#8f82d8', '#6355b8', '#6355b8', '#ffffff'],
+  BRE: ['pins', '#15205e', '#15205e', '#15205e', '#ffffff'], BHA: ['plain', '#f7f7f7', '#f7f7f7', '#0f50c8', '#0f50c8'], BUR: ['plain', '#f3e9d3', '#43102a', '#f3e9d3', '#6c1d45'],
+  CHE: ['plain', '#17181b', '#17181b', '#f0d104', '#f0d104'], CRY: ['plain', '#17181b', '#17181b', '#17181b', '#d3202c'], EVE: ['pins', '#f7f7f7', '#14194a', '#f7f7f7', '#14194a'],
+  FUL: ['hoops', '#d3202c', '#d3202c', '#d3202c', '#17181b'], LEE: ['plain', '#ffe01c', '#14194a', '#ffe01c', '#14194a'], LIV: ['plain', '#f7f7f7', '#c8102e', '#f7f7f7', '#c8102e'],
+  MCI: ['plain', '#17181b', '#17181b', '#fccd10', '#e3bd3a'], MUN: ['plain', '#1a35c8', '#1a35c8', '#1a35c8', '#ffffff'], NEW: ['plain', '#152640', '#0c192c', '#0c192c', '#8fc9e8'],
+  NFO: ['plain', '#0f3a2c', '#0f3a2c', '#0f3a2c', '#ffffff'], SUN: ['plain', '#ff9fbf', '#ff9fbf', '#ff9fbf', '#17181b'], TOT: ['plain', '#1a1f4a', '#17181b', '#17181b', '#f08a2c'],
+  WOL: ['pins', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#17181b'], RMA: ['plain', '#162e32', '#162e32', '#162e32', '#e8dcc0'], BAR: ['plain', '#17181b', '#6a2bc0', '#17181b', '#b07cf5'],
+  ATM: ['plain', '#17181b', '#17181b', '#17181b', '#c8e04a'], ATH: ['plain', '#17181b', '#d8202c', '#d8202c', '#f03038'], VIL: ['sleeves', '#cbcbcb', '#cbcbcb', '#cbcbcb', '#1880ff'],
+  BET: ['plain', '#005c29', '#005c29', '#005c29', '#ffffff'], CEL: ['plain', '#13213c', '#13213c', '#13213c', '#e8506a'], RAY: ['sash', '#d8202c', '#d8202c', '#d8202c', '#ffffff'],
+  OSA: ['plain', '#f0efeb', '#f0efeb', '#f0efeb', '#14264f'], MLL: ['plain', '#17181b', '#17181b', '#17181b', '#c8a45c'], RSO: ['plain', '#17181b', '#17181b', '#17181b', '#ffffff'],
+  VAL: ['plain', '#0c4a62', '#0c4a62', '#0c4a62', '#ff8a1a'], GET: ['plain', '#7b0f22', '#7b0f22', '#7b0f22', '#ffffff'], ESP: ['plain', '#d8202c', '#d8202c', '#d8202c', '#ffffff'],
+  ALA: ['plain', '#17181b', '#17181b', '#17181b', '#f0b8c4'], GIR: ['plain', '#17181b', '#17181b', '#17181b', '#f04048'], SEV: ['plain', '#d01f2e', '#d01f2e', '#d01f2e', '#ffffff'],
+  LEV: ['stripes', '#f4f4f4', '#f4f4f4', '#f4f4f4', '#17181b'], ELC: ['plain', '#5f1cb4', '#5f1cb4', '#5f1cb4', '#ffffff'], OVI: ['band', '#d4d4d4', '#d4d4d4', '#d4d4d4', '#1a3cc4'],
+  NOR: ['pins', '#17181b', '#17181b', '#17181b', '#ffffff'], MID: ['plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#1b2a5a'], SHU: ['plain', '#f7f7f7', '#f7f7f7', '#17181b', '#17181b'],
+  CAR: ['plain', '#fbefd3', '#1b48c8', '#fbefd3', '#1b48c8'], STK: ['plain', '#65785f', '#5e5e5e', '#5e5e5e', '#ecdcb4'], HUL: ['plain', '#f7f7f7', '#17181b', '#f7f7f7', '#f2901c'],
+  COV: ['plain', '#f5f3f1', '#f5f3f1', '#f5f3f1', '#f08a2c'], BLB: ['plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#d3202c'], PNE: ['plain', '#1238b0', '#ffffff', '#1238b0', '#f5d04a'],
+  WAT: ['sash', '#17181b', '#17181b', '#17181b', '#fdec1a', '#d8202c'], ZAR: ['pins', '#17181b', '#e0202c', '#fff01c', '#ffe01c'], SPG: ['plain', '#17181b', '#17181b', '#17181b', '#ffffff'],
+  MAL: ['sleeves', '#e07474', '#e8dcd8', '#e8dcd8', '#e8dcd8'], LPA: ['band', '#1838c0', '#ffe91c', '#ffe91c', '#ffe91c'], TEN: ['plain', '#882321', '#882321', '#882321', '#ffffff'],
+  CAD: ['stripes', '#17181b', '#17181b', '#17181b', '#ff8a1a'], GRA: ['plain', '#14195a', '#14195a', '#14195a', '#f07838'], EIB: ['sash', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#d8202c'],
+  HUE: ['plain', '#f7f7f7', '#f7f7f7', '#f7f7f7', '#a5173a'], ALM: ['plain', '#d8e8f7', '#d8e8f7', '#d8e8f7', '#1a202a'], VLL: ['stripes', '#17181b', '#17181b', '#17181b', '#86509c'],
+  COR: ['plain', '#1e3350', '#1e3350', '#1e3350', '#a8c8e8'],
+};
+const change = ([pattern, shirt, shorts, socks, trim, trim2 = null]) => ({ pattern, shirt, shorts, socks, trim, trim2, art: null });
 export const CLUBS = LEAGUE_CLUBS.flatMap(([, , rows], league) => rows.map((r) => {
-  const [name, short, pattern, shirt, shorts, socks, gk, trim, rating, formation, buildup, press, ground, tiers, roof, bowl, mow] = r;
-  return { name, short, pattern, shirt, shorts, socks, gk, trim, rating, league, plan: { formation, buildup, press }, ground: { name: ground, tiers, roof, bowl, mow } };
+  const [name, short, pattern, shirt, shorts, socks, gk, trim, rating, formation, buildup, press, ground, tiers, roof, bowl, mow, trim2 = null] = r;
+  return { name, short, pattern, shirt, shorts, socks, gk, trim, trim2, change: AWAY[short] ? change(AWAY[short]) : null, rating, league, plan: { formation, buildup, press }, ground: { name: ground, tiers, roof, bowl, mow } };
 }));
 CLUBS.forEach((c, i) => { c.id = i; });
 /** { name, clubs }: clubs are places in CLUBS. */
@@ -121,14 +147,15 @@ export const mainColour = (club) => club.main || club.shirt, secondColour = (clu
 
 /**
  * What two clubs wear against each other: the visitors change if the shirts are
- * too alike, into their own away kit if you gave them one (customs.js) and it will do.
+ * too alike, into the away kit you gave them (customs.js) or their own, if it will do.
  */
 export function kits(home, away) {
   let there = away;
-  if (clash(home, away) && away.away && !clash(home, away.away)) there = { ...away, ...away.away };
+  const own = [away.away, away.change].find((k) => k && !clash(home, k));
+  if (clash(home, away) && own) there = { ...away, ...own };
   else if (clash(home, away)) {
     const [shirt, trim] = [[away.trim, away.shirt], ...CHANGE].find(([s]) => !clash(home, { shirt: s }) && !near(s, away.shirt)) || CHANGE.find(([s]) => !clash(home, { shirt: s }));
-    there = { ...away, pattern: 'plain', shirt, trim, shorts: shirt, socks: shirt, art: null };
+    there = { ...away, pattern: 'plain', shirt, trim, trim2: null, shorts: shirt, socks: shirt, art: null };
   }
   // Keepers stand out from both teams and from each other.
   const worn = [...seen(home), ...seen(there)];

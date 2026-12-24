@@ -11,7 +11,7 @@ function starForm(stars, star) {
   if (!star) return '';
   const { look } = star, pick = (k, label) => `<div class="row"><label>${label}</label><div class="seg">${PEOPLE[k].map((t, i) => `<button data-star-pick="${k}" data-v="${i}"${look[k] === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
   const paint = (k, label) => `<div class="row"><label for="cl-star-${k}">${label}</label><input type="color" id="cl-star-${k}" data-star="${k}" value="${look[k]}"></div>`;
-  return `<div class="stars">${stars.map((s) => `<button data-star-at="${s.squad}" aria-pressed="${s.squad === star.squad}">${s.face}<span>${s.name}</span><small>${s.at} · ${s.number}</small></button>`).join('')}</div>
+  return `<div class="stars">${stars.map((s) => `<button data-star-at="${s.squad}" aria-pressed="${s.squad === star.squad}">${s.face}<span style="--n:${s.name.length}">${s.name}</span><small>${s.at} · ${s.number}</small></button>`).join('')}</div>
     <div class="star-look">${star.figure}<p>${WORD[star.at]}, number ${star.number}</p></div>
     <div class="row"><label for="cl-star-name">Name</label><input id="cl-star-name" data-star="name" maxlength="18" autocomplete="off" spellcheck="false" value="${star.name}"></div>
     <div class="row"><label for="cl-star-number">Number</label><input type="number" id="cl-star-number" data-star="number" min="1" max="99" value="${star.number}"></div>
