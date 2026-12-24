@@ -28,6 +28,7 @@ export function careerTile(c, face) {
   if (!c || c.sacked) return `<span class="ct-head"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></span><span class="crest-row">${CAREER_LEAGUES.flatMap((i) => LEAGUES[i].clubs.slice(0, 5)).map((i) => crest(i)).join('')}</span>`;
   const { l } = c, cash = cashIn(l.club);
   return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}</span></span><span class="ct-money"><b>${cash(c.money)}</b><span>to spend</span></span></span>
+    <span class="ct-board"><span>The board wants<b>${goalText(c.goal)}</b></span><span>How happy they are<span class="meter${c.board < 30 ? ' low' : ''}"><i style="width:${c.board}%"></i></span></span></span>
     <span class="ct-players">${[...mine(c)].sort((a, b) => b.r - a.r).slice(0, 6).map((p) => playerCard(p, { price: cash(valueOf(p)), face: face(p, l.club) })).join('')}</span>`;
 }
 
