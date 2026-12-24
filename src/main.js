@@ -912,7 +912,7 @@ function show(screen) {
 function drawHome() {
   if (!career) { const other = CAREER_LEAGUES.find((i) => careers[i]); if (other) openCareer(other); }
   $('home-career').innerHTML = careerTile(career, careerFace);
-  $('home-learn').hidden = !!(league || settings.learned?.length); // for who is new here
+  $('home-learn').hidden = !!(career || league || settings.learned?.length); // for who is new here
   const on = career && !career.sacked ? career.l : league; // your career comes first
   [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), on, on === career?.l ? { next: ((n) => n && { ...n, cup: n.kind === 'league' ? '' : cupName(career, n.kind) })(nextMatch(career)), name: leagueName(career) } : {});
   if (on && on !== league) $('home-second').textContent = 'Career'; else if (!on) $('home-second').textContent = 'Start a career';
