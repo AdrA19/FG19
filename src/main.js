@@ -2669,7 +2669,7 @@ function frame(now) {
   sweep();
   if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word); }
   if (tutorial && input.touch) feetCamOn = false; // the lesson is there
-  const small = running && feetCamOn;
+  const small = running && feetCamOn && !paused && !tacticsOpen && !whistled(); // not beside a panel
   if (isNew('feetcam', small)) { $('feetcam-frame').classList.toggle('hidden', !small); feetRect = null; }
   if (small) {
     const me = views.find((v) => v.p === match.human);

@@ -25,7 +25,7 @@ function pitch(el, people, cage) {
 function spread(board) {
   const W = board.clientWidth, H = board.clientHeight, gap = 8;
   if (!W) return; // not on show
-  const k = Math.max(0.68, Math.min(1, W / 340, H / 460)); // a small board has small cards
+  const k = Math.max(0.56, Math.min(1, W / 340, H / 460)); // a small board has small cards
   board.style.setProperty('--k', k.toFixed(3));
   const cards = [...board.querySelectorAll('.tok')].map((n) => ({ n, x: n.spot[0] * W, y: n.spot[1] * H, w: n.offsetWidth * k, h: n.offsetHeight * k }));
   for (let round = 0, moved = true; moved && round < 200; round++) {
