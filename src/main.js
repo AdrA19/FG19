@@ -2619,10 +2619,8 @@ if (new URLSearchParams(location.search).has('autostart')) startMatch(); else sh
 
 // The packed game (single.mjs) is one file for the website, the artifact and your own disk.
 if (window.fg19copy && location.protocol !== 'file:') {
-  if (window === top && isSecureContext) { // the website: can be installed, and is kept for offline play
-    document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/192.png">');
-    navigator.serviceWorker?.register('sw.js').catch(() => {});
-  }
+  // The website is this one file. It used to keep an offline copy of itself (sw.js): browsers that still have one let it go, or they might show an old game.
+  if (window === top) navigator.serviceWorker?.getRegistrations?.().then((all) => { for (const r of all) if (new URL(r.scope).pathname === new URL('./', location.href).pathname) r.unregister(); }).catch(() => {});
   offerDownload();
 }
 /** A button on the home page that saves this very page as a file. */

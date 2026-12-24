@@ -7,7 +7,7 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 ## Play
 
 - **Online:** https://adra19.github.io/FG19/
-- **Offline:** open the online version once while connected; after that it also starts without internet. Your browser's *Install* or *Add to Home Screen* puts it with your apps.
+- **Offline:** take `index.html` from the `main` branch and open it. The whole game is in that one file.
 - **From the source files:** `npm start`, then open http://localhost:8000/game.html.
 
 ## Controls
@@ -174,7 +174,7 @@ GitHub Pages serves the root of `main`. Work here, on `source`, then put the res
 ```bash
 npm run single && npm test
 git worktree add ../site main
-node site.mjs ../site   # then commit and push in ../site
+cp index.html ../site/   # a checkout of main: then commit and push there
 ```
 
 Never merge `main` into this branch or this branch into `main`: `main` has none of these files. The `Tests` workflow runs `npm test` on every push here.
