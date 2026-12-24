@@ -6,7 +6,7 @@
   <meta data-fg http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>FG 19 — First-Person Football</title>
-  <meta name="claude:search" content="FG 19, a 3D football (soccer) game played in the browser. Play first person or broadcast view in an 11v11 match, a 5v5 street cage or practice, or take one of 48 clubs through a league season with a table and top scorers. Has tactics, day and night themes, keyboard and mouse or touch controls. Can be downloaded as a single file to play offline.">
+  <meta name="claude:search" content="FG 19, a 3D football (soccer) game played in the browser. Play first person or broadcast view in an 11v11 match, a 5v5 street cage or practice, run a club in career mode with transfers and cups, or be the referee. Has tactics, weather, matches that go from afternoon to evening, keyboard and mouse or touch controls. Can be downloaded as a single file to play offline.">
   <link rel="icon" href="icons/192.png">
   <link rel="stylesheet" href="style.css">
   <script data-fg>
@@ -101,14 +101,14 @@
         <div class="ctl solo-only"><kbd>R-click</kbd>Call for the ball</div>
         <div class="ctl"><kbd>L-click</kbd>First-time shot</div>
         <div class="ctl"><kbd>C</kbd>First-time lofted ball</div>
-        <div class="ctl"><kbd>Space</kbd>Jump · header</div>
+        <div class="ctl"><kbd>Space</kbd>Jump, header</div>
       </div>
       <div class="when" data-ctx="defend">
         <div class="group">Defending</div>
         <div class="ctl"><kbd>L-click</kbd>Pressure (hold)</div>
         <div class="ctl"><kbd>R-click</kbd>Slide tackle</div>
         <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
-        <div class="ctl"><kbd>Space</kbd>Jump · header</div>
+        <div class="ctl"><kbd>Space</kbd>Jump, header</div>
       </div>
       <div class="keys">
         <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>G</kbd> Auto play</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
@@ -163,7 +163,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a casual cup or the FG League and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row" data-show="match"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row" data-show="cage"><label>Half length</label>
@@ -205,7 +205,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a casual cup or the FG League and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="half"><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         <div class="row"><label>Your leagues as a file</label>
@@ -222,7 +222,7 @@
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <div class="row"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <p class="note">Every club you play for gets a player who is 99 at everything. Win a cup final or the league and you get more: one on Normal, one or two on Pro, two on World class.</p>
+        <p class="note">Every club you play for gets a player who is 99 at everything. Win a casual cup or the FG League and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row"><label>Half length</label>
           <div class="seg" data-opt="cageHalf"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="240">4 min</button><button data-v="360">6 min</button></div></div>
         </div>
@@ -283,14 +283,15 @@
         <div data-part-of="picture">
           <h3>Look</h3>
           <div class="row"><label>Theme</label>
-            <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light · day</button><button data-v="dark">Dark · night</button></div></div>
+            <div class="seg" data-opt="theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+          <p class="note">Light: matches go from the afternoon into the evening. Dark: always night. Auto follows your device.</p>
           <div class="row"><label>Pixel mode</label>
             <div class="seg" data-opt="pixel"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
           <div class="row pixel-only"><label>Pixel size</label>
             <div class="seg" data-opt="pixelSize"><button data-v="auto">Auto</button><button data-v="2">2x</button><button data-v="3">3x</button><button data-v="4">4x</button><button data-v="6">6x</button><button data-v="8">8x</button></div></div>
           <div class="row"><label>Weather</label>
             <div class="seg" data-opt="weather"><button data-v="auto">Auto</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="fog">Fog</button><button data-v="snow">Snow</button></div></div>
-          <p class="note">Only looks and sound: the ball and the players stay the same. Auto is mostly clear, and always clear online. In the light theme a match goes on into the evening.</p>
+          <p class="note">Only looks and sound: the ball and the players stay the same. Auto is mostly clear, and always clear online.</p>
           <h3>Quality</h3>
           <div class="row"><label>Graphics</label>
             <div class="seg" data-opt="graphics"><button data-v="high">High</button><button data-v="low">Medium</button><button data-v="round">Low (circles)</button><button data-v="ultra">Ultra low (blocks)</button></div></div>
@@ -378,7 +379,7 @@
           <tr><td>T</td><td>Tactics</td></tr>
           <tr><td>V</td><td>First person / broadcast camera</td></tr>
           <tr><td>G</td><td>Auto play: the computer plays for you. Move or kick and it switches off, or press it again</td></tr>
-          <tr><td>Tab</td><td>First person: keep looking at the ball, until you press it again or get the ball</td></tr>
+          <tr><td>Tab</td><td>First person: keep looking at the ball, until you press it again. With the ball at your feet you look around freely</td></tr>
           <tr><td>R</td><td>Replay the last few seconds. During a replay, F saves it with every view to the Replays page, V changes the view and R, Space or a click skips it</td></tr>
           <tr><td>B</td><td>New ball (practice)</td></tr>
           <tr><td>H</td><td>Show or hide the controls panel</td></tr>

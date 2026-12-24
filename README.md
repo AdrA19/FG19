@@ -118,7 +118,7 @@ The **touch cam** (a small over-the-shoulder view) pops up when the ball is at y
 
 ## Light and dark
 
-**Light** mode is an ivory interface and a day match in the sun; **dark** mode is a slate interface and a night match under floodlights. Pick one in Settings or on the pause screen; **Auto** follows your device.
+**Light** mode is an ivory interface, and matches go from a sunny afternoon into the evening; **dark** mode is a slate interface, and every match is at night under floodlights. Pick one in Settings or on the pause screen; **Auto** follows your device.
 
 ## Game plan & tactics
 
