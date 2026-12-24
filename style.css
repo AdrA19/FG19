@@ -273,9 +273,9 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #menu nav button { flex: none; min-height: 52px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; font: 600 16px var(--font); color: var(--text-3); cursor: pointer; }
 #menu nav button:hover { color: var(--slate); }
 #menu nav button[aria-current] { color: var(--slate); border-bottom-color: var(--orange); }
-.sub { flex: none; align-self: center; max-width: calc(100% - 24px); margin: 16px 0 -12px; overflow-x: auto; scrollbar-width: none; box-shadow: 0 6px 20px rgba(25, 25, 25, 0.22); } .sub[hidden] { display: none; }
-.sub button { flex: none; min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 600; } .pixel .sub button { font-size: 13.5px; } .sub button[aria-current] { background: var(--orange); color: var(--light); }
-@media (max-width: 560px) { #menu nav button { padding: 0 10px; } .sub button, .pixel .sub button { padding: 0 11px; font-size: 13px; } }
+#menu .sub { flex: none; align-self: center; max-width: calc(100% - 24px); margin: 16px 0 -12px; overflow-x: auto; scrollbar-width: none; box-shadow: 0 6px 20px rgba(25, 25, 25, 0.22); } #menu .sub[hidden] { display: none; }
+#menu .sub button { flex: none; min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 600; } .pixel #menu .sub button { font-size: 13.5px; } #menu .sub button[aria-current] { background: var(--orange); color: var(--light); }
+@media (max-width: 560px) { #menu nav button { padding: 0 10px; } #menu .sub button, .pixel #menu .sub button { padding: 0 11px; font-size: 13px; } }
 #menu nav .brand { font-size: 21px; font-weight: 700; color: var(--slate); margin-right: auto; padding-left: 0; border-bottom-color: transparent !important; }
 
 .home { flex: 1 0 auto; grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 360px); gap: 24px; padding: clamp(20px, 4vh, 48px) max(4vw, 16px); background: linear-gradient(90deg, var(--ivory) 0, color-mix(in srgb, var(--ivory) 82%, transparent) 30%, transparent 62%); }
@@ -507,7 +507,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 
 /* The team on a pitch, beside the game plan or the bench */
 .team-sheet { width: min(1140px, 96vw); padding: 22px 28px; }
-.team-sheet h2 { margin-bottom: 4px; }
+.team-sheet h2 { margin-bottom: 4px; } .team-sheet .sub { margin: 6px 0 14px; }
 .sheet-cols { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1fr); gap: 26px; align-items: start; } .sheet-cols[inert] { opacity: 0.55; }
 /* The subs stand beside the pitch, as high as it is: they share the room there is. */
 .pitch-side { display: flex; gap: 12px; } .pitch-side .team-pitch { flex: 1; min-width: 0; }
@@ -518,7 +518,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 @media (max-height: 760px) and (min-height: 481px) { .subs { width: 134px; } .subs .squad { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .squad-say { margin: 6px 0 0; font-size: 14px; }
 .tp { position: relative; height: clamp(400px, 68vh, 680px); border-radius: 10px; overflow: hidden; background: repeating-linear-gradient(#3a7a38 0 12.5%, #40833d 12.5% 25%); }
-.team-sheet .tp { height: clamp(270px, 94vh - 262px, 680px); } /* all of it over the buttons */
+.team-sheet .tp { height: clamp(270px, 94vh - 278px, 680px); } /* all of it over the buttons */
 @media (max-height: 480px) { .team-sheet .tp { height: 350px; } } /* a phone: you scroll anyway */
 .tp svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tp svg * { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2px; vector-effect: non-scaling-stroke; }

@@ -126,6 +126,12 @@ const PUFFED = {
 
 // With the meme sounds on: arms straight back in a sprint, for some of them.
 const NINJA = { a0o: 0.28, a0w: 0, a0s: -1.25, a0e: 0.04, a1o: 0.28, a1w: 0, a1s: -1.25, a1e: 0.04, sz: -0.3, cz: -0.22 };
+// Hurt: sitting on the grass, both hands on a knee. And the medic next to them, on one knee.
+const ACHE = { ...SEAT, brz: 0.46, sz: -0.05, cz: -0.12, a0o: -0.1, a0w: 0.25, a0s: 1.25, a0e: 0.55, a1o: 0.05, a1w: -0.1, a1s: 1.3, a1e: 0.5 };
+const KNEEL = {
+  bx: 0, by: -0.39, brx: 0, brz: 0, px: 0, py: 0, pz: 0, sx: 0, sy: 0, sz: -0.26, cx: 0, cy: 0, cz: -0.2,
+  l0a: 0.08, l0w: 0, l0h: 1.5, l0k: -1.5, l0f: 0, l0t: 0, l1a: -0.05, l1w: 0, l1h: 0, l1k: -1.57, l1f: -0.9, l1t: 0,
+};
 // Rolling over the grass, stretched out.
 const LOG = { by: 0.17, brz: -PI / 2, px: 0, py: 0, pz: 0, sx: 0, sy: 0, sz: 0, cx: 0, cy: 0, cz: 0, a0o: 0.1, a0w: 0, a0s: 2.9, a0e: 0.2, a1o: 0.1, a1w: 0, a1s: 2.9, a1e: 0.2, l0a: 0.04, l0h: 0, l0k: -0.1, l0f: -0.9, l1a: -0.04, l1h: 0, l1k: -0.1, l1f: -0.9 };
 
@@ -134,7 +140,7 @@ export class Animator {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wait: 0, ninja: 0, wind: 0, kick: 0, ready: 0, skill: 0 };
+    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wait: 0, ninja: 0, ache: 0, kneel: 0, wind: 0, kick: 0, ready: 0, skill: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -181,7 +187,11 @@ export class Animator {
     this.strike(dt, v, charge, near < 2 ? ball : null);
 
     mix(out, SLIDE, this.fade('slide', p.slide > 0, p.slide > 0 ? 16 : 7, dt));
-    mix(out, FALL, this.fade('fall', fallen, fallen ? 9 : 6, dt));
+    mix(out, FALL, this.fade('fall', fallen && !p.sits, fallen ? 9 : 6, dt));
+    const aches = this.fade('ache', p.sits === true && p.stun > 0.4 && p.slide <= 0 && !flying, 5, dt);
+    if (aches > 0.002) { const { by } = out; mix(out, ACHE, aches); out.by = lerp(by, ACHE.by, aches ** 3); out.brz += 0.05 * sin(time * 4) * aches; out.cz -= 0.12 * aches; }
+    const knee = this.fade('kneel', p.kneel === true, 8, dt);
+    if (knee > 0.002) { const busy = 0.14 * sin(time * 7), { by } = out; mix(out, { ...KNEEL, a0o: 0.02, a0w: 0, a0s: 0.95 + busy, a0e: 0.6, a1o: 0.02, a1w: 0, a1s: 0.95 - busy, a1e: 0.6 - busy }, knee); out.by = lerp(by, KNEEL.by, knee ** 2); }
     mix(out, BUCKLE, this.fade('buckle', tripped && p.trip > TRIP_TIME - TRIP_FALL, 14, dt));
     mix(out, SEAT, this.fade('seat', down, down ? 11 : 6, dt));
     if (fun.on && !this.eyes) this.tumble(out, fallen, tripped);
@@ -203,7 +213,7 @@ export class Animator {
       const u = clamp((TRIP_TIME - p.trip) / 1.15, 0, 1);
       if (u < 1) out.bry += (p.index % 2 ? 1 : -1) * wrap(2 * TAU * (1 - (1 - u) ** 2));
     }
-    if (!fallen) { this.rolls = null; return; }
+    if (!fallen || p.sits) { this.rolls = null; return; } // no joking while the medic is there
     this.rolls ||= { from: p.stun, turns: Math.max(1, Math.round((p.stun - 0.6) * 1.5)) };
     const { from, turns } = this.rolls, all = from - 0.6, u = (from - p.stun - 0.25) / (all - 0.4);
     if (all < 0.9 || u <= 0 || u >= 1) return;

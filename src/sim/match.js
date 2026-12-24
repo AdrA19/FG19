@@ -14,7 +14,7 @@ import { startKeeping, stepKeeping, nextKick } from './keeping.js';
 import { armband, makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
 import { starAttrs } from './stars.js';
-import { injure, impact, strains } from './injuries.js';
+import { injure, impact, strains, tend } from './injuries.js';
 import { foul, endReview, closeCall, offsideCheck, goalReview, VAR_TIME } from './referee.js';
 
 const DIFFICULTY = {
@@ -486,6 +486,7 @@ export class Match {
     if (has) { this.stats[has.team].possession += dt; this.touched[has.team] = { player: has, time: this.time }; this.played[has.team] = this.time; }
 
     this.stepPlayers(dt, false);
+    tend(this, dt);
 
     if (this.state === 'dead') {
       this.rollOn(dt);

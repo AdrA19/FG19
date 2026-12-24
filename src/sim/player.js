@@ -137,7 +137,7 @@ export class Player {
     this.celebrate = Math.max(0, this.celebrate - dt);
     this.trip = this.stun > 0 ? Math.max(0, this.trip - dt) : 0;
     if (this.skill !== 0) this.skill = this.stun > 0 || this.slide > 0 || Math.abs(this.skill) <= dt ? 0 : this.skill - Math.sign(this.skill) * dt;
-    if (this.hurt && (this.hurtFor -= dt) <= 0 && this.hurt === 'knock') { this.hurt = null; this.halve(false); } // run off
+    if (this.hurt) this.hurtFor -= dt; // a knock is over once the medic has been: see tend in injuries.js
 
     // Out of energy they jog until a good part of it is back, then run on by themselves: Shift can stay down.
     if (this.breath <= DRY) this.winded = true; else if (this.breath > DRY + REST * this.fit * this.pant ** 0.7 || !this.input.sprint) this.winded = false;

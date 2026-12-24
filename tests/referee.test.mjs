@@ -4,7 +4,7 @@ import { Match } from '../src/sim/match.js';
 import { V3 } from '../src/sim/vec.js';
 import { HALF_L, BOX_DEPTH } from '../src/sim/constants.js';
 import { VAR_TIME, AFTER } from '../src/sim/referee.js';
-import { injure } from '../src/sim/injuries.js';
+import { injure, tend } from '../src/sim/injuries.js';
 import { sendOff } from '../src/sim/squad.js';
 
 const DT = 1 / 120;
@@ -190,7 +190,7 @@ console.log('referee ok');
   assert.ok(m.teams[1].off.some((p) => p.name === name), 'taken off when play stops'); assert.equal(on.hurt, null); whole(m, 11, 11);
   // A knock goes away.
   const q = m.teams[0].players[4], { pass } = q.attrs;
-  injure(m, q, 0.5); assert.equal(q.hurt, null); injure(m, q, 0.85); injure(m, q, 0.85); assert.equal(q.hurt, 'knock'); assert.equal(q.attrs.pass, pass / 2); for (let i = 0; i < 41 / DT; i++) q.step(DT, false); assert.equal(q.hurt, null); assert.equal(q.attrs.pass, pass);
+  injure(m, q, 0.5); assert.equal(q.hurt, null); injure(m, q, 0.85); injure(m, q, 0.85); assert.equal(q.hurt, 'knock'); assert.equal(q.attrs.pass, pass / 2); for (let i = 0; i < 39 / DT; i++) { q.step(DT, false); tend(m, DT); } assert.equal(q.hurt, 'knock'); for (let i = 0; i < 30 / DT; i++) { q.step(DT, false); tend(m, DT); } assert.equal(q.hurt, null); assert.equal(q.attrs.pass, pass); assert.ok(m.drainEvents().some((e) => e.type === 'medic'));
   for (const opts of [{ injuries: false }, { arena: 'cage' }]) { const c = start(opts), p = c.teams[0].players[3]; injure(c, p, 1); assert.equal(p.hurt, null); }
   start();
   const l = new Match({ humanTeam: 0, seed: 3, out: [9, 0], banned: [12] }), t = l.teams[0]; // the striker, the keeper and one on the bench

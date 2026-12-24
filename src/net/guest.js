@@ -15,7 +15,7 @@ import { readSnapshot, other, unpack, cleanPlan, num, angle, LOCAL } from './wir
 const FROZEN = ['goal', 'var', 'halftime', 'fulltime'];
 const STATES = ['kickoff', 'play', 'dead', 'restart', ...FROZEN];
 // Events that are about a player, or a team.
-const BY = new Set(['kick', 'spill', 'ankles', 'tackle', 'shot', 'miss', 'save']), OF = new Set(['goal', 'restart', 'card', 'injury', 'squad', 'disallowed']);
+const BY = new Set(['kick', 'spill', 'ankles', 'tackle', 'shot', 'miss', 'save']), OF = new Set(['goal', 'restart', 'card', 'injury', 'medic', 'squad', 'disallowed']);
 const TIMERS = ['slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate', 'skill'];
 // What a match says on the screen. From a stranger you read nothing else, so a new text in the sim has to be added here too.
 const SAID = new Set([...Object.values(LABELS), 'HALF TIME', 'FULL TIME', 'OFFSIDE', 'FOUL', 'FOUL: LAST WARNING', 'FOUL ON THE KEEPER',

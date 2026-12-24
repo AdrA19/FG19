@@ -19,6 +19,7 @@ import { wearDown } from './render/wear.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { PlayerView, lookOf } from './render/players.js';
 import { Official } from './render/official.js';
+import { Medic } from './render/medic.js';
 import { strict } from './sim/referee.js';
 import { Input } from './input.js';
 import { initTouch, wholeScreen } from './touch.js';
@@ -213,7 +214,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-const everyone = () => (official?.view ? [...views, official.view] : views);
+const everyone = () => [...views, ...[official, medic].filter((o) => o?.view).map((o) => o.view)];
 people.shown = everyone; // whose feet touch the grass: see light.js
 const FOV = 82; // first person, before zooming
 // One scene per arena, built the first time it is needed.
@@ -413,6 +414,7 @@ function makeViews() {
   const m = running ? match : demo;
   views = m ? m.players.map((p) => newView(p, m)) : [];
   official = running && strict(match) && !match.opts.referee ? new Official(match, scene, blocky(), official?.m === match ? official.now : null) : null;
+  medic = running && strict(match) && !match.opts.referee ? new Medic(match, scene, blocky(), medic?.m === match ? medic : null) : null;
 }
 const newView = (p, m) => new PlayerView(p, m.teams[p.team].club, scene, blocky());
 const retired = []; // materials of players who are gone, disposed of a few pictures later: see PlayerView.drop
@@ -422,7 +424,7 @@ function sweep() { if (retired.length && ++retiredFor > 3) for (const m of retir
 function clearViews() {
   hands.hide(); world.ballMesh.visible = true;
   views.forEach(dropView);
-  if (official?.view) { dropView(official.view); official.view = null; }
+  for (const o of [official, medic]) if (o?.view) { dropView(o.view); o.view = null; }
   views = [];
 }
 /** Someone came on, swapped or was sent off: new faces and numbers. */
@@ -538,6 +540,7 @@ initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(tr
 
 // ------------------------------------------------------------------- game
 let official = null; // the referee you see: official.js
+let medic = null; // who looks after the hurt ones: medic.js
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
 let replay = null, goalAt = null, missAt = -1; // goalAt: { time, scorer } of a goal still to be shown again; missAt: the last shot that went wide
@@ -787,7 +790,7 @@ function introFrame(dt) {
   try {
     intro.place(); intro.look(camera);
     for (const v of views) { v.setFirstPerson(false); v.update(camera, false, null, sceneTime, 0); }
-    official?.draw(null);
+    official?.draw(null); medic?.draw(false);
     drawBall(match.ball, 1, 0); aimSun(0, intro.light);
   } finally { replay.write(replay.live); }
   $('cut').style.opacity = intro.dark;
@@ -1872,6 +1875,7 @@ function handleEvents() {
         if (hosts(e.team)) audio.boo(); else if (e.color === 'red') audio.react(1);
         break;
       }
+      case 'medic': medic?.call(e); break;
       case 'injury':
         if (bookingFor > 0) waiting.push(e); else notice(e);
         statsOf = null; // not what they were
@@ -2307,7 +2311,7 @@ function replayFrame(dt) {
         v.setFirstPerson(angle === 2 && (eye ? v.p === eye.p || Math.hypot(v.p.pos.x - eye.x, v.p.pos.z - eye.z) < 0.6 : v.p === replay.focus));
         v.update(camera, false, match.ball.pos, sceneTime, 0);
       }
-      official?.draw(whistler, camera, match.ball.pos, sceneTime);
+      official?.draw(whistler, camera, match.ball.pos, sceneTime); medic?.draw(false);
     };
     // The views you are not watching are filmed too: one of them each time, less often if the computer is slow.
     const f = filming;
@@ -2368,6 +2372,7 @@ function syncScene(dt) {
     v.setHighlight(v.p === controller.passCandidate);
   }
   if (official) { official.step(paused && !live() ? 0 : dt); official.draw(official.now, camera, match.ball.pos, sceneTime); replay.passed(official.now); }
+  if (medic) { medic.step(paused && !live() ? 0 : dt); medic.draw(true, camera, match.ball.pos, sceneTime); }
   // A throw-in through your own eyes: your hands on the ball.
   const mine = fps && h?.holding === 'over';
   hands.update(world.ballMesh, blocky() === 'blocks', camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#bb805a', dt);
