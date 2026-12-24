@@ -684,18 +684,18 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 #settings-form .row { min-height: 34px; margin: 8px 0; } #settings-form .row label { flex: 1 1 auto; } #settings-form .row > .seg { flex: 0 1 auto; } #settings-form .row > input[type=range] { flex: 0 1 260px; min-width: 0; }
 #settings-form .note { margin: -2px 0 12px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
 .pause-row { display: flex; flex-wrap: wrap; gap: 8px; } .pause-row button.secondary { flex: 1; }
-#playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row { display: none; }
-#songs { max-height: 220px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--light-gray); border-radius: 8px; }
-#songs li { display: flex; align-items: center; }
-#songs li + li { border-top: 1px solid var(--light-gray); }
-#songs button { padding: 9px 12px; font: 15px var(--font); color: var(--slate); text-align: left; background: none; border: 0; cursor: pointer; }
-#songs .name { padding-left: 4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#songs button:last-child { font-size: 13px; color: var(--text-3); }
-#songs button:hover:not(:disabled) { text-decoration: underline; }
-#songs button:disabled { color: var(--text-3); cursor: default; }
-#songs .grip { flex: none; align-self: stretch; width: 34px; padding: 0; cursor: grab; touch-action: none; padding: 10px 11px; background: radial-gradient(circle, var(--muted) 1.4px, transparent 1.7px) center / 6px 6px content-box; }
-#songs .moving { background: color-mix(in srgb, var(--orange) 20%, var(--ivory)); } #songs .moving .grip { cursor: grabbing; }
-#songs [aria-current] { font-weight: 700; color: var(--orange); }
+#playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row, #meme-songs.empty > ul, #meme-songs.empty #meme-songs-next, #meme-songs-note:empty { display: none; }
+:is(#songs, #meme-songs-list) { max-height: 220px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--light-gray); border-radius: 8px; }
+:is(#songs, #meme-songs-list) li { display: flex; align-items: center; }
+:is(#songs, #meme-songs-list) li + li { border-top: 1px solid var(--light-gray); }
+:is(#songs, #meme-songs-list) button { padding: 9px 12px; font: 15px var(--font); color: var(--slate); text-align: left; background: none; border: 0; cursor: pointer; }
+:is(#songs, #meme-songs-list) .name { padding-left: 4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#songs, #meme-songs-list) button:last-child { font-size: 13px; color: var(--text-3); }
+:is(#songs, #meme-songs-list) button:hover:not(:disabled) { text-decoration: underline; }
+:is(#songs, #meme-songs-list) button:disabled { color: var(--text-3); cursor: default; }
+:is(#songs, #meme-songs-list) .grip { flex: none; align-self: stretch; width: 34px; padding: 0; cursor: grab; touch-action: none; padding: 10px 11px; background: radial-gradient(circle, var(--muted) 1.4px, transparent 1.7px) center / 6px 6px content-box; }
+:is(#songs, #meme-songs-list) .moving { background: color-mix(in srgb, var(--orange) 20%, var(--ivory)); } :is(#songs, #meme-songs-list) .moving .grip { cursor: grabbing; }
+:is(#songs, #meme-songs-list) [aria-current] { font-weight: 700; color: var(--orange); }
 .playlist-buttons { display: flex; gap: 8px; }
 .playlist-buttons button.secondary { width: auto; margin: 0; padding: 8px 16px; font-size: 15px; }
 .playlist-buttons { flex-wrap: wrap; }

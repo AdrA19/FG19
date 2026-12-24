@@ -346,9 +346,19 @@
           <p class="note credits">Crowd recordings by Gregor Quendel (CC BY 4.0), edited. Singing voices from the VCTK (CC BY 4.0) and Sharvard (CC BY 3.0) recordings. Applause by eXpl0it3r (CC0). Samba instruments: FluidR3 by Frank Wen (MIT). Songs by SkyleTheFrench, HydroGene, Almitory and josepharaoh99 (CC0). Made with Three.js (MIT, copyright 2010-2026 three.js authors). Fonts: Source Serif 4 by Google and JetBrains Mono by the JetBrains Mono Project Authors (SIL Open Font License 1.1).</p>
         </div>
         <div data-part-of="memes">
+          <h3>Meme songs</h3>
+          <div id="meme-songs" class="empty">
+            <p class="note">They play behind your matches. Add your own MP3, M4A or MP4 files and only yours play. Remove them all and the game’s songs are back.</p>
+            <ul id="meme-songs-list"></ul>
+            <div class="playlist-buttons"><button id="meme-songs-add" class="secondary">Add songs</button><button id="meme-songs-next" class="secondary">Next song</button></div>
+            <input type="file" id="meme-songs-file" accept=".mp3,.m4a,.mp4,audio/mpeg,audio/mp4,video/mp4" multiple hidden>
+            <p class="note" id="meme-songs-note" role="status"></p>
+            <p class="note">You hear them when “In matches”, under Sound, is on Meme songs. The volume is there too.</p>
+          </div>
+          <h3>Meme sounds</h3>
           <div class="row"><label>Meme sounds</label>
             <div class="seg" data-opt="memes"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-          <p class="note">A funny sound on goals, misses, tackles and more. Meme songs during a match and the volume are under Sound.</p>
+          <p class="note">A funny sound on goals, misses, tackles and more. The volume is under Sound.</p>
           <div id="memes">
             <h3>Your own sounds</h3>
             <p class="note">Add a <b>File</b> (or drag it onto a row) or a <b>Link</b>, from myinstants for example. Yours plays instead, and with several a random one. They stay in this browser. Sounds from most links need internet and aren’t in recordings.</p>

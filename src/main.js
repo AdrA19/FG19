@@ -458,6 +458,13 @@ const playlist = new Playlist(() => {
   drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length);
 });
 playlist.last = settings.song;
+/** Your own meme songs: with any in it, the ones that come with the game stay silent. */
+const memeSongs = new Playlist(() => {
+  drawPlaylist($('meme-songs-list'), memeSongs); $('meme-songs-note').textContent = memeSongs.note; $('meme-songs').classList.toggle('empty', !memeSongs.songs.length);
+}, 'memesongs');
+memeSongs.shuffle = true;
+/** The meme songs, yours or the game's, this loud; 0 is off. */
+const playMemeSongs = (v) => { const own = memeSongs.some; audio.memeSongs(own ? 0 : v); memeSongs.setLevel(own ? v : 0, audio.ctx, audio.jokes); };
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
 let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over. Your own songs always play on
@@ -470,7 +477,7 @@ const showTalk = () => { document.body.classList.toggle('no-talk', settings.comm
 const showMemes = () => { if (document.body.classList.toggle('memes', settings.memes === 'on')) memes.wake(); };
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
-document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); });
+document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); memeSongs.sleep(document.hidden); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('button') && !e.target.closest('#hud')) audio.click(); }, true);
 /** Your own songs or the meme songs where you want them. Else the game's tune in the menus and behind practice, samba in the cage, and at the stadium only the crowd. */
 let varHush = false; // from a VAR check until play goes on: no meme song over its sound
@@ -482,10 +489,10 @@ function updateMusic() {
   const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
   playlist.setLevel(mine ? settings.playlistVolume * (menus && !refGame ? 0.9 : 0.6) : 0, audio.ctx, audio.master); // nothing stops these or turns them down
-  if (refGame) { audio.memeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // else only the crowd
+  if (refGame) { playMemeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // else only the crowd
   const quiet = performance.now() < quietUntil || !!(intro?.on && intro.nights); // that walk-out has music of its own
   if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
-  audio.memeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
+  playMemeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
   audio.samba(quiet || mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
   audio.music.setLevel(quiet || mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
@@ -1661,6 +1668,9 @@ function initMenu() {
   bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume');
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
+  $('meme-songs-add').addEventListener('click', () => $('meme-songs-file').click());
+  $('meme-songs-file').addEventListener('change', (e) => { memeSongs.add(e.target.files); e.target.value = ''; });
+  $('meme-songs-next').addEventListener('click', () => memeSongs.next());
   let moment = null;
   drawMemes(); showMemes(); showTalk();
   $('memes').addEventListener('click', (e) => {

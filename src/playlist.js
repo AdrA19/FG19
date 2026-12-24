@@ -1,15 +1,15 @@
 // Your own songs: MP3, M4A or MP4 files you add, kept in this browser
-// (IndexedDB) and played one after the other in place of the game's music.
-const ORDER = 'fg19.songs.order'; // the ids, in the order you put them in
+// (IndexedDB) and played one after the other in place of the game's music. There
+// are two lists, each kept under a name of its own: your playlist and your meme songs.
 const KINDS = /\.(mp3|m4a|mp4)$/i;
 
-const open = () => new Promise((ok, no) => {
-  const r = indexedDB.open('fg19-songs', 1);
+const open = (name) => new Promise((ok, no) => {
+  const r = indexedDB.open(`fg19-${name}`, 1);
   r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
-async function store(mode, run) {
-  const db = await open();
+async function store(name, mode, run) {
+  const db = await open(name);
   try {
     return await new Promise((ok, no) => {
       const tx = db.transaction('songs', mode), q = run(tx.objectStore('songs'));
@@ -19,22 +19,22 @@ async function store(mode, run) {
 }
 
 /** As you arranged them; any the order doesn't know come last, oldest first. */
-function inOrder(songs) {
+function inOrder(songs, key) {
   let order = [];
-  try { order = JSON.parse(localStorage.getItem(ORDER)) || []; } catch { /* none kept */ }
+  try { order = JSON.parse(localStorage.getItem(key)) || []; } catch { /* none kept */ }
   const place = (s) => { const i = order.indexOf(s.id); return i < 0 ? order.length : i; };
   return songs.sort((a, b) => place(a) - place(b) || a.id - b.id);
 }
 
 export class Playlist {
-  /** changed: called when the list, or the song that is on, is another. */
-  constructor(changed) {
-    this.changed = changed;
+  /** changed: called when the list, or the song that is on, is another. name: what it is kept under. */
+  constructor(changed, name = 'songs') {
+    this.changed = changed; this.name = name; this.order = `fg19.${name}.order`; // the ids, in the order you put them in
     this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = ''; this.last = null; // last: the id of the song to start with
     this.el = document.createElement('audio');
     this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
     this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
-    this.ready = store('readonly', (s) => s.getAll()).then((all) => { this.songs = [...inOrder(all), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
+    this.ready = store(name, 'readonly', (s) => s.getAll()).then((all) => { this.songs = [...inOrder(all, this.order), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
   }
 
   /** Something in it can be played. */
@@ -47,7 +47,7 @@ export class Playlist {
     this.songs.push(...fresh);
     this.note = wrong ? `${wrong} file${wrong > 1 ? 's were' : ' was'} left out: only MP3, M4A and MP4 work.` : '';
     this.changed();
-    try { if (fresh.length) await store('readwrite', (s) => { for (const song of fresh) s.put(song); }); } catch {
+    try { if (fresh.length) await store(this.name, 'readwrite', (s) => { for (const song of fresh) s.put(song); }); } catch {
       this.note = 'This browser couldn’t keep the songs, so they will be gone when you close the game.';
       this.changed();
     }
@@ -58,14 +58,14 @@ export class Playlist {
     this.songs = this.songs.filter((s) => s !== song);
     if (song === this.now) this.next(i - 1);
     this.changed();
-    store('readwrite', (s) => s.delete(song.id)).catch(() => { /* it was never kept */ });
+    store(this.name, 'readwrite', (s) => s.delete(song.id)).catch(() => { /* it was never kept */ });
   }
 
   /** Give a song another place in the list. */
   move(song, to) {
     this.songs = this.songs.filter((s) => s !== song);
     this.songs.splice(to, 0, song);
-    try { localStorage.setItem(ORDER, JSON.stringify(this.songs.map((s) => s.id))); } catch { /* only until you close the game */ }
+    try { localStorage.setItem(this.order, JSON.stringify(this.songs.map((s) => s.id))); } catch { /* only until you close the game */ }
     this.changed();
   }
 

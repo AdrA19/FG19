@@ -69,6 +69,7 @@ export const STOPS = [
   ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects, your playlist and the memes each have their own slider. Below them you choose what plays in the menus and in matches: meme songs, your playlist or only the stadium.'],
   ['settings', '#settings-form .row:has([data-opt=commentary])', 'Commentators', 'Two fans comment on every match at the side of the screen, one for each club, and in replays too. Here you turn them off.'],
   ['settings', '#settings-form .row:has([data-opt=memes])', 'Meme sounds', 'Funny sounds on goals, misses, tackles, broken ankles and more. Turn them on and you can put your own on every moment.'],
+  ['settings', '#meme-songs', 'Meme songs', 'These play behind your matches. Add your own and only yours play.'],
   ['settings', '#playlist', 'Your playlist', 'Add your own songs and hear them in the menus, in matches or both. Nothing in the game stops them.'],
   ['controls', '[data-for=controls] table', 'Every button', 'All the buttons are listed here, if you forget one. The tutorial and this tour are here too.'],
   ['home', '.modes', 'You’re ready', 'That is the whole game. A match on Amateur is a good start. Have fun!'],
