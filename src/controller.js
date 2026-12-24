@@ -41,6 +41,7 @@ export class HumanController {
     this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
     this.lastHuman = null;
+    this.astray = 0; // locked on the ball: how much you look somewhere else, 0 to 1
     this.cursor = null; // broadcast view: the spot on the pitch (or goal) under the mouse
     this.aimPoint = new V3();
     this.aimValid = false;
@@ -136,10 +137,16 @@ export class HumanController {
     const m = this.m;
     return m.ball.owner === h || m.flick?.p === h || m.restart?.taker === h;
   }
-  watchBall(h, dt) {
-    const b = this.m.ball.pos, e = this.eye(), dx = b.x - e.x, dz = b.z - e.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-16 * dt);
+  /** `turned`: how far you have just looked around yourself. That always goes first: the ball only draws your eyes back once you stop. */
+  watchBall(h, dt, turned) {
+    const m = this.m, b = m.ball.pos, e = this.eye(), dx = b.x - e.x, dz = b.z - e.z, d = Math.hypot(dx, dz);
+    // On its way to you: once you have looked where to go with it, you keep looking there.
+    const coming = !m.ball.owner && (m.passTarget === h || d < 4);
+    if (!(coming && this.astray > 0.3)) this.astray *= Math.exp(-3 * dt);
+    this.astray = Math.min(1, this.astray + turned / 0.12);
+    const k = 1 - Math.exp(-16 * (1 - this.astray) ** 2 * dt);
     if (d > 0.5) this.yaw += angleDiff(this.yaw, Math.atan2(dz, dx)) * k; // right under you it has no side
-    this.pitch += (clamp(Math.atan2(b.y - e.y, Math.max(d, 0.5)), -1.1, 1.1) - this.pitch) * k;
+    this.pitch += (clamp(Math.atan2(b.y - e.y, Math.max(d, 0.5)), -0.5, 1.1) - this.pitch) * k; // not down at your feet, or that is where you look when you get it
   }
 
   /** -1 left, 1 right: which way a kick would bend. */
@@ -181,9 +188,8 @@ export class HumanController {
     if (fps && inp.hit('Tab')) this.locked = !this.locked;
     if (inp.hit('KeyG')) { this.auto = !this.auto; this.onAuto?.(this.auto); }
     this.follows = fps && this.locked && this.ballToWatch(h);
-    if (this.follows) this.watchBall(h, dt);
-    else if (fps) {
-      const s = this.settings.sensitivity * 0.0022 / (this.zoom || 1); // finer when zoomed in
+    if (fps) {
+      const yaw = this.yaw, pitch = this.pitch, s = this.settings.sensitivity * 0.0022 / (this.zoom || 1); // finer when zoomed in
       this.yaw += inp.mouse.dx * s;
       this.pitch -= inp.mouse.dy * s * (this.settings.invertY ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.35, 1.2);
@@ -192,6 +198,7 @@ export class HumanController {
       if (inp.down('ArrowRight')) this.yaw += dt * 2.4;
       if (inp.down('ArrowUp')) this.pitch = Math.min(1.2, this.pitch + dt * 1.5);
       if (inp.down('ArrowDown')) this.pitch = Math.max(-1.35, this.pitch - dt * 1.5);
+      if (this.follows) this.watchBall(h, dt, Math.abs(this.yaw - yaw) + Math.abs(this.pitch - pitch)); else this.astray = 0;
     }
 
     if (this.autoPlay(h, dt, fps)) return;

@@ -7,7 +7,7 @@ import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML
 import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
-  upgradeCost, budget, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
+  upgradeCost, budget, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
 } from './sim/career.js';
 
 const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['deals', 'Transfers'], ['club', 'Club'], ['cups', 'Cups'], ['table', 'Table']];
@@ -91,9 +91,9 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const boost = boostFor(ui.difficulty, ui.keeper);
   const home = () => {
     if (c.sacked) return `<div class="lg-grid"><div><h3>You’ve been sacked</h3><p class="note">The board wanted: ${goalText(c.goal).toLowerCase()}. That didn’t work out this time.</p>${act('reset', '', 'Start a new career', 'primary')}</div>${news()}</div>`;
-    const f = nextMatch(c), cup = f && f.kind !== 'league', label = !f ? '' : cup ? `${cupName(c, f.kind)}, ${roundName(f.kind, f.b.round).toLowerCase()}` : `Round ${l.round + 1}`, side = (club, where) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${where}, overall ${Math.round(strength(squadOf(c, club)))}</small></div>`;
+    const f = nextMatch(c), cup = f && f.kind !== 'league', label = !f ? '' : cup ? `${cupName(c, f.kind)}, ${roundName(f.b).toLowerCase()}` : `Round ${l.round + 1}`, side = (club, where) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${where}, overall ${Math.round(strength(squadOf(c, club)))}</small></div>`;
     const main = f ? `<h3>${cup ? label : 'Next match'}</h3><div class="versus">${side(f.home, 'Home')}<span>v</span>${side(f.away, 'Away')}</div>
-        ${cup ? '<p class="note">Lose and you’re out. If it’s level at full time, the next goal wins.</p>' : ''}${act('play', '', cup ? 'Play the cup match' : `Play round ${l.round + 1}`, 'primary')}${act('skip', '', 'Skip it, just give me a result')}`
+        ${cup ? `<p class="note">${rules(f)}</p>` : ''}${act('play', '', cup ? 'Play the cup match' : `Play round ${l.round + 1}`, 'primary')}${act('skip', '', 'Skip it, just give me a result')}`
       : `<h3>${position(l) === 1 ? `${CLUBS[us].name} are champions!` : `You finished ${ordinal(position(l))}`}</h3>${position(l) <= 3 ? `<div class="medal-won">${medalIcon(position(l))}</div>` : ''}<p class="note">${CLUBS[table(l)[0].club].name} won the league. Titles so far: ${l.titles}. ${c.past.at(-1) ? prizes(c.past.at(-1)) : ''} Players get a year older, contracts of one season run out, and the transfer window opens again.</p>
         <div class="row"><label>Season length</label>${seg('legs', [1, 2].map((v) => [v, `${(inLeague(c).length - 1) * v} matches`]), pick.legs)}</div>${act('next', '', `Start season ${l.season + 1}`, 'primary')}`;
     const win = budget(c, boost), level = `<h3 class="more">Your level</h3>
@@ -168,14 +168,24 @@ export function careerScreen(el, c, ui, pick, places, face) {
       ${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}`;
   };
 
+  /** What is at stake in a cup match. */
+  function rules(f) {
+    if (f.before) return `You ${f.before[0] > f.before[1] ? 'won' : f.before[0] < f.before[1] ? 'lost' : 'drew'} the first leg ${f.before.join('-')}. The goals of both legs count together. If that’s level, the next goal wins.`;
+    if (f.golden) return 'Lose and you’re out. If it’s level at full time, the next goal wins.';
+    return f.b.table && f.b.round < phaseOf(c, f.b).rounds.length ? `${f.b.round ? `You are ${ordinal(position(phaseOf(c, f.b)))} in the table. ` : ''}The first ${GO_ON} go on after six matches.` : 'You play them twice, at home and away. The goals of both legs count together.';
+  }
   const cups = () => {
     const show = (kind, b) => {
-      if (!b) return kind === 'euro' ? '<div><h3>European Nights</h3><p class="note">Finish in the first four of the first division to play the best clubs from abroad next season.</p></div>' : '';
-      const over = cupDone(b), tie = tieIn(c, b), last = b.round - 1, first = b.rounds[over ? last : b.round];
-      const row = (m, done) => `<li${m.home === us || m.away === us ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}${m.golden ? ' <small>golden goal</small>' : ''}</span><span>${done ? `${m.hg} - ${m.ag}` : ''}</span></li>`;
+      if (!b) return kind === 'euro' ? '<div><h3>European Nights</h3><p class="note">Finish in the first four of the first division to play the best clubs from abroad next season: six matches in a table, then ties at home and away.</p></div>' : '';
+      const over = cupDone(b), tie = tieIn(c, b), last = b.round - 1, first = b.rounds[over ? last : b.round], phase = phaseOf(c, b), started = phase && b.round >= phase.rounds.length;
+      const list = (round) => `<ul class="lg-list">${b.rounds[round].map((m, i) => {
+        const done = round < b.round, was = firstLeg(b, round, i), legs = !was ? '' : done ? `${total(m, was).join(' - ')} over both` : `first leg ${was.ag} - ${was.hg}`;
+        return `<li${m.home === us || m.away === us ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}${m.golden ? ' <small>golden goal</small>' : ''}</span><span>${legs ? `<small>${legs}</small> ` : ''}${done ? `${m.hg} - ${m.ag}` : ''}</span></li>`;
+      }).join('')}</ul>`;
+      const standing = phase ? `<h4>Table</h4>${tableHTML(phase, { few: true, up: GO_ON })}<p class="note keys"><i class="up"></i>The first ${GO_ON} go on to the quarter-finals.</p>` : '';
       const winner = over && (first[0].hg > first[0].ag ? first[0].home : first[0].away);
       return `<div><h3>${cupName(c, kind)}</h3><p class="note">${over ? `${CLUBS[winner].name} won it.` : tie ? 'You are still in.' : 'You are out.'} Winner’s medal: gold, the other finalist: silver, the losing semi-finalists: bronze.</p>
-        ${over ? '' : `<h4>${roundName(kind, b.round)}, next</h4><ul class="lg-list">${first.map((m) => row(m, false)).join('')}</ul>`}${last >= 0 ? `<h4>${roundName(kind, last)}, results</h4><ul class="lg-list">${b.rounds[last].map((m) => row(m, true)).join('')}</ul>` : ''}</div>`;
+        ${started ? '' : standing}${over ? '' : `<h4>${roundName(b)}, next</h4>${list(b.round)}`}${last >= 0 ? `<h4>${roundName(b, last)}, results</h4>${list(last)}` : ''}${started ? standing : ''}</div>`;
     };
     return `<div class="lg-grid">${show('cup', c.cup)}${show('euro', c.euro)}</div>`;
   };

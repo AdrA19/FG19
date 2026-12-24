@@ -417,7 +417,7 @@ export class Match {
         this.emit('toast', { text: `+${this.added} ADDED TIME` });
       }
       if (!this.golden && this.timeUp()) {
-        if (this.half === 2 && this.opts.golden && this.teams[0].score === this.teams[1].score) { // a cup needs a winner: play on
+        if (this.half === 2 && this.opts.golden && this.level()) { // a cup needs a winner: play on
           this.golden = true;
           this.emit('toast', { text: 'NEXT GOAL WINS' });
         } else { this.blowUp(); return; }
@@ -471,6 +471,8 @@ export class Match {
     }
   }
 
+  /** Level, with the goals of the first leg if there was one (opts.before: by team). */
+  level() { const [a, b] = this.opts.before || [0, 0]; return this.teams[0].score + a === this.teams[1].score + b; }
   /** The end of a half. */
   blowUp() {
     this.emit('whistle', { long: true });
@@ -765,13 +767,13 @@ export class Match {
     const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, f = dirFromYaw(p.yaw, tmpB);
     return (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1);
   }
-  /** Someone in front of you runs one way, you cut, and they have to turn right back: they slip, and their ankles go. */
+  /** Someone in front of you runs one way, you cut, and they have to turn right back: they slip, and their ankles go. A keeper steps to and fro all the time: only at a real run. */
   wrongFoot(p, dt) {
     const k = Math.min(1, dt / 0.3), cut = p.isHuman && this.time - (p.cutAt ?? -9) < 0.8;
     for (const q of this.opponents(p.team)) {
-      const w = q.swerve, ran = w.lenXZ(), now = q.vel.lenXZ(), back = w.x * q.vel.x + w.z * q.vel.z < -0.1 * ran * now;
+      const w = q.swerve, gk = q.role === ROLE.GK, ran = w.lenXZ(), now = q.vel.lenXZ(), back = w.x * q.vel.x + w.z * q.vel.z < -0.1 * ran * now;
       w.x += (q.vel.x - w.x) * k; w.z += (q.vel.z - w.z) * k;
-      if (cut && back && ran > 0.9 && now > 0.5 && q.pos.distXZ(p.pos) < 4.3 && this.canFall(q) && this.inView(p, q) > 0.15) return this.breakAnkles(q, p);
+      if (cut && back && ran > (gk ? 2.6 : 0.9) && now > (gk ? 1.3 : 0.5) && q.pos.distXZ(p.pos) < (gk ? 2.8 : 4.3) && this.canFall(q) && this.inView(p, q) > 0.15) return this.breakAnkles(q, p);
     }
   }
   canFall(q) { return !(q.stun > 0 || q.slide > 0 || q.dive > 0) && q.onGround; }
@@ -795,7 +797,7 @@ export class Match {
       // You: standing off keeps you up; running right at them, or a tackle that missed, does not.
       const rush = you ? clamp(-(q.vel.x * (q.pos.x - p.pos.x) + q.vel.z * (q.pos.z - p.pos.z)) / (d || 1) / 6, 0, 1) * 0.35 + (lunged ? 0.3 : 0) - 0.06 : 0;
       const wrong = Math.max(0, (q.vel.x * w.x + q.vel.z * w.z) / l) / 8; // running along with the feint
-      if ((angle - 0.7) * 0.25 + wrong * 0.3 + rush < (you ? 0.15 : 0.3)) continue; // no luck either
+      if ((angle - 0.7) * 0.25 + wrong * 0.3 + rush < (you ? 0.15 : q.role === ROLE.GK ? 0.42 : 0.3)) continue; // no luck either
       this.breakAnkles(q, p);
       return;
     }
@@ -816,7 +818,7 @@ export class Match {
       p.feint = { until: this.time + 0.25, x: w.x / l, z: w.z / l, speed: l }; // a moment to finish the turn
     }
     const c = p.feint, sharp = clamp((turned(c.x, c.z) - Math.PI / 6) / (Math.PI / 4), 0, 1), pace = clamp((c.speed - 1.8) / 4, 0, 1);
-    let best = null, most = 0.67;
+    let best = null, most = 0;
     for (const q of this.opponents(p.team)) {
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > 4 || dx * c.x + dz * c.z < 0.5 * d || this.inView(p, q) < -0.1) continue; // in your way, never behind you
@@ -825,7 +827,8 @@ export class Match {
       if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = clamp((q.vel.x * c.x + q.vel.z * c.z) / 6, 0, 1); // running along with the feint
       const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + (q.sold?.by === p && this.time < q.sold.until ? 0.15 : 0);
-      if (how > most) { most = how; best = q; }
+      // Keepers are steadier: just about a perfect cut, or one that has them moving the wrong way.
+      if (how > (q.role === ROLE.GK ? 0.8 : 0.67) && how > most) { most = how; best = q; }
     }
     if (best) { p.feint = null; this.breakAnkles(best, p); }
   }
@@ -841,11 +844,11 @@ export class Match {
       const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, side = Math.atan2(dz, dx);
       if (Math.hypot(dx, dz) > (p.isHuman ? 3.4 : 2.6) || !this.canFall(q)) { q.beaten = null; continue; }
       if (q.beaten?.by !== p) q.beaten = { by: p, side, near: 0, round: 0, turn: 0, front: -9, behind: -9 };
-      const g = q.beaten, seen = this.inView(p, q);
+      const g = q.beaten, seen = this.inView(p, q), more = q.role === ROLE.GK ? 1.6 : 1; // a keeper you have to go much further round
       if (seen < -0.35) g.behind = this.time; // chasing you: turning round to them doesn't count
       if (-(dx * p.vel.x + dz * p.vel.z) > 0.6 * sp * Math.hypot(dx, dz)) g.front = this.time; // you were going at them
       g.near += dt; g.turn = g.turn * fade + p.turning; g.round = g.round * fade + angleDiff(g.side, side); g.side = side;
-      if (g.near < 0.25 || sp < 2 || g.turn < 1.2 * ease || Math.abs(g.round) < ease || this.time - g.front > 0.9 || this.time - g.behind < 1.5 || seen < -0.2) continue;
+      if (g.near < 0.25 * more || sp < 2 || g.turn < 1.2 * ease * more || Math.abs(g.round) < ease * more || this.time - g.front > 0.9 || this.time - g.behind < 1.5 || seen < -0.2) continue;
       q.beaten = null;
       this.breakAnkles(q, p);
     }

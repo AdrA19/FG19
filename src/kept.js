@@ -22,7 +22,7 @@ function settle(m) {
   if (m.state === 'var' && m.review) { const { finish } = m.review; m.review = null; finish(); }
   m.golden = golden;
   m.events = m.events.filter((e) => e.type !== 'var'); // no check to be shown any more
-  if (golden && m.teams[0].score !== m.teams[1].score) { m.state = 'goal'; m.stateTime = 0; } // the golden goal stands: that was it
+  if (golden && !m.level()) { m.state = 'goal'; m.stateTime = 0; } // the golden goal stands: that was it
 }
 /** The match as plain data, or null if there is nothing left to play. */
 export function pack(m) {
@@ -96,7 +96,7 @@ function clean(d) {
 }
 const LEVELS = ['pro', 'amateur', 'normal', 'world'], places = (v) => list(v, 20).filter(Number.isInteger);
 function cleanOpts(o) {
-  return { halfSeconds: num(o?.halfSeconds, 30, 900, 240), difficulty: one(o?.difficulty, LEVELS), keeper: one(o?.keeper, LEVELS), first: one(o?.first, [0, 1]), golden: o?.golden === true, var: o?.var !== false, injuries: o?.injuries !== false, stars: places(o?.stars), out: places(o?.out), banned: places(o?.banned), seed: int(o?.seed, 0, 1e10, 1) };
+  return { halfSeconds: num(o?.halfSeconds, 30, 900, 240), difficulty: one(o?.difficulty, LEVELS), keeper: one(o?.keeper, LEVELS), first: one(o?.first, [0, 1]), golden: o?.golden === true, before: Array.isArray(o?.before) ? [0, 1].map((i) => int(o.before[i], 0, 99, 0)) : null, var: o?.var !== false, injuries: o?.injuries !== false, stars: places(o?.stars), out: places(o?.out), banned: places(o?.banned), seed: int(o?.seed, 0, 1e10, 1) };
 }
 
 /** The matches you left, by slot: 'career1', 'league0', 'cup-full', 'match'... */

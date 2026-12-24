@@ -147,45 +147,90 @@ export function squadOf(c, id) {
 }
 
 // ---------------------------------------------------------------- cups
-// Both are knockouts, played in the middle of the league season: the national
-// cup with everybody of both divisions, and for the first four of the first
-// division one against the best from abroad.
-const CUP = { cup: { size: 32, at: [0.12, 0.3, 0.5, 0.7, 0.93], pays: [0.5, 1, 1.5, 3, 6] }, euro: { size: 16, at: [0.2, 0.4, 0.6, 0.8], pays: [3, 5, 8, 20] } };
+// Played in the middle of the league season: the national cup with everybody of
+// both divisions, and for the first four of the first division European Nights,
+// against the best from abroad. That one begins with a table: six matches each,
+// then the first eight play on, at home and away, up to one final.
+// steps: a round of the table (T), a first or second leg (1, 2), or one match that decides (K).
+const CUP = {
+  cup: { steps: 'KKKKK', size: 32, at: [0.12, 0.3, 0.5, 0.7, 0.93], pays: [0.5, 1, 1.5, 3, 6] },
+  nights: { steps: 'TTTTTT1212K', size: 16, at: [0.07, 0.15, 0.23, 0.31, 0.39, 0.47, 0.58, 0.64, 0.75, 0.81, 0.96], pays: [2, 2, 2, 2, 2, 2, 0, 5, 0, 8, 20] },
+  euro: { steps: 'KKKK', size: 16, at: [0.2, 0.4, 0.6, 0.8], pays: [3, 5, 8, 20] }, // as it was before: a season saved then is played to its end
+};
+const PHASE = 6; // rounds of the table
+export const GO_ON = 8; // places in it that play on
+const formOf = (b) => CUP[b.k === 'euro' && b.table ? 'nights' : b.k];
+const stepOf = (b, round = b.round) => formOf(b).steps[round];
+const decides = (step) => step === 'K' || step === '2';
 export const cupName = (c, kind) => (kind === 'euro' ? 'European Nights' : countryOf(c.l.club) === 1 ? 'Crown Cup' : 'Copa Corona');
 const ROUND = ['Final', 'Semi-final', 'Quarter-final', 'Last 16', 'Last 32'];
-export const roundName = (kind, round) => ROUND[CUP[kind].at.length - 1 - round];
+export function roundName(b, round = b.round) {
+  const { steps } = formOf(b), step = steps[round];
+  if (step === 'T') return `League phase, match ${round + 1} of ${PHASE}`;
+  const left = [...steps.slice(round + 1)].filter(decides).length; // ties still to come after this one
+  return step === 'K' ? ROUND[left] : `${ROUND[step === '1' ? left - 1 : left]}, ${step === '1' ? 'first' : 'second'} leg`;
+}
+/** The table of European Nights, as a league to draw. Null if there isn't one. */
+export const phaseOf = (c, b) => (b?.table ? { club: c.l.club, season: c.l.season, round: Math.min(b.round, PHASE), rounds: b.rounds.slice(0, PHASE) } : null);
+/** The first leg of the i-th match of a round, if that is a second one. */
+export const firstLeg = (b, round, i) => (stepOf(b, round) === '2' ? b.rounds[round - 1][i] : null);
+/** Goals of a match, home side first, with those of the first leg. */
+export const total = (m, first) => (first ? [m.hg + first.ag, m.ag + first.hg] : [m.hg, m.ag]);
 const pair = (clubs) => Array.from({ length: clubs.length / 2 }, (_, i) => ({ home: clubs[i * 2], away: clubs[i * 2 + 1] }));
 function draw(rng, kind, clubs) { const a = [...clubs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return { k: kind, round: 0, rounds: [pair(a)] }; }
-export const cupDone = (b) => b.round >= CUP[b.k].at.length;
-const won = (m) => (m.hg > m.ag ? m.home : m.away);
+/** The league phase: everybody meets six others, as few as possible from their own country. */
+function drawPhase(rng, clubs, club) {
+  const from = (id) => (CLUBS[id].league ? countryOf(id) : 0);
+  let best = null, least = Infinity;
+  for (let i = 0; i < 60; i++) {
+    const rounds = newLeague({ club, clubs, seed: Math.floor(rng() * 1e9) }).rounds.slice(0, PHASE);
+    const same = rounds.flat().reduce((n, m) => n + (from(m.home) === from(m.away) ? (m.home === club || m.away === club ? 6 : 1) : 0), 0);
+    if (same < least) { least = same; best = rounds; }
+  }
+  return { k: 'euro', table: true, round: 0, rounds: best };
+}
+export const cupDone = (b) => b.round >= formOf(b).steps.length;
 /** Your tie in the round that is next, if you're still in. */
 export const tieIn = (c, b) => (b && !cupDone(b) && b.rounds[b.round].find((m) => m.home === c.l.club || m.away === c.l.club)) || null;
 /** After how many league rounds the next round of a cup is played. */
-const dueAt = (c, b) => Math.max(1, Math.floor(c.l.rounds.length * CUP[b.k].at[b.round]));
+const dueAt = (c, b) => Math.max(1, Math.floor(c.l.rounds.length * formOf(b).at[b.round]));
 const cupsOf = (c) => [c.cup, c.euro].filter(Boolean);
-/** Your next match: { kind: 'league', 'cup' or 'euro', home, away, m, b }, or null when the season is over. */
+/**
+ * Your next match, or null when the season is over: { kind: 'league', 'cup' or 'euro', home, away, m }.
+ * In a cup also its cup `b`, `golden` if there has to be a winner, and `before`: your goals and theirs in the first leg.
+ */
 export function nextMatch(c) {
   if (c.sacked) return null;
-  for (const b of cupsOf(c)) { const m = tieIn(c, b); if (m && c.l.round >= dueAt(c, b)) return { kind: b.k, home: m.home, away: m.away, m, b }; }
+  for (const b of cupsOf(c)) { const m = tieIn(c, b); if (m && c.l.round >= dueAt(c, b)) {
+    const was = firstLeg(b, b.round, b.rounds[b.round].indexOf(m));
+    return { kind: b.k, home: m.home, away: m.away, m, b, golden: decides(stepOf(b)), before: was && (was.home === c.l.club ? [was.hg, was.ag] : [was.ag, was.hg]) };
+  } }
   const m = fixture(c.l);
   return m && { kind: 'league', home: m.home, away: m.away, m };
 }
 /** Play a round of a cup; `result` is for your own tie. */
 function playTies(c, b, rng, result = null) {
-  const my = tieIn(c, b);
-  for (const m of b.rounds[b.round]) {
+  const my = tieIn(c, b), step = stepOf(b), ties = b.rounds[b.round];
+  for (const [i, m] of ties.entries()) {
+    const level = () => { const [x, y] = total(m, firstLeg(b, b.round, i)); return decides(step) && x === y; };
     if (m === my && result) { const home = m.home === c.l.club; m.hg = home ? result.for : result.against; m.ag = home ? result.against : result.for; }
     else {
       const [h, a] = [m.home, m.away].map((id) => best(id === c.l.club ? mine(c).filter(fitToPlay) : squadOf(c, id))), gap = (mean(h) - mean(a)) * 0.07;
       m.hg = goals(rng, 1.45 * Math.exp(gap)); m.ag = goals(rng, 1.15 * Math.exp(-gap));
       score(rng, h, m.hg); score(rng, a, m.ag);
-      if (m.hg === m.ag && rng() < 1 / (1 + Math.exp(-2 * gap))) { m.hg++; m.golden = true; }
+      if (level() && rng() < 1 / (1 + Math.exp(-2 * gap))) { m.hg++; m.golden = true; }
     }
-    if (m.hg === m.ag) { m.ag++; m.golden = true; }
+    if (level()) { m.ag++; m.golden = true; }
   }
-  const through = b.rounds[b.round].map(won);
+  const through = ties.map((m, i) => { const [x, y] = total(m, firstLeg(b, b.round, i)); return x > y ? m.home : m.away; });
   b.round++;
-  if (!cupDone(b)) b.rounds.push(pair(through)); else tell(c, `${CLUBS[through[0]].name} win ${b.k === 'euro' ? 'the final of European Nights' : `the ${cupName(c, 'cup')}`}.`);
+  if (step === '1') b.rounds.push(ties.map((m) => ({ home: m.away, away: m.home })));
+  else if (step === 'T') {
+    if (b.round < PHASE) return;
+    // First against eighth and so on, the better one at home in the second leg. The first two can only meet in the final.
+    const t = table(phaseOf(c, b)).map((r) => r.club);
+    b.rounds.push([[7, 0], [4, 3], [6, 1], [5, 2]].map(([home, away]) => ({ home: t[home], away: t[away] })));
+  } else if (!cupDone(b)) b.rounds.push(pair(through)); else tell(c, `${CLUBS[through[0]].name} win ${b.k === 'euro' ? 'the final of European Nights' : `the ${cupName(c, 'cup')}`}.`);
 }
 /** The cup rounds without you, once their time has come. */
 function catchUp(c, rng) { for (const b of cupsOf(c)) while (!cupDone(b) && !tieIn(c, b) && (c.l.round >= dueAt(c, b) || finished(c.l))) playTies(c, b, rng); }
@@ -195,8 +240,8 @@ function newCups(c, rng, top) {
   c.euro = null;
   if (!top.includes(c.l.club)) return;
   const first = (i, n) => [...LEAGUES[i].clubs].sort((a, b) => CLUBS[b].rating - CLUBS[a].rating).slice(0, n);
-  c.euro = draw(rng, 'euro', [...top, ...first(3 - countryOf(c.l.club), 6), ...first(0, 6)]);
-  tell(c, 'You are in European Nights! The first match is a few weeks away.');
+  c.euro = drawPhase(rng, [...top, ...first(3 - countryOf(c.l.club), 6), ...first(0, 6)], c.l.club);
+  tell(c, `You are in European Nights! ${PHASE} matches first, then the first ${GO_ON} of the table go on.`);
 }
 
 function tell(c, text) { c.news.unshift({ s: c.l.season, r: c.l.round, t: text }); c.news.length = Math.min(c.news.length, 30); }
@@ -540,6 +585,7 @@ export function playCareer(c, at, result = null, boost = 1) {
     }
     l.round++;
   } else playTies(c, b, rng, result);
+  const paid = b && formOf(b).pays[b.round - 1], step = b && stepOf(b, b.round - 1);
   const [f, a] = home ? [my.hg, my.ag] : [my.ag, my.hg], win = f > a, drew = f === a, bigger = gapTo > 3;
   // Legs, injuries, moods and getting better.
   const played = result ? new Set(result.played) : new Set(eleven.map((p) => p.id)), star = result && find(c, result.best)?.p;
@@ -559,14 +605,14 @@ export function playCareer(c, at, result = null, boost = 1) {
   if (kind === 'league') for (const [id, squad] of Object.entries(c.squads)) for (const p of squad) grow(c, p, Number(id) === us ? played.has(p.id) : teams[id].includes(p), Number(id) === us);
   // Money, the board and your name.
   const pay = budget(c, boost), scale = 38 / l.rounds.length;
-  const income = (kind === 'league' ? pay.tv : 0) + (home ? pay.gate : 0) + (kind !== 'league' ? (win ? CUP[kind].pays[b.round - 1] : 0) : win ? pay.win : drew ? pay.win / 3 : 0);
+  const income = (kind === 'league' ? pay.tv : 0) + (home ? pay.gate : 0) + (kind !== 'league' ? (step === 'T' ? (win ? paid : drew ? paid / 3 : 0) : goneOn(c, b) ? paid : 0) : win ? pay.win : drew ? pay.win / 3 : 0);
   c.money = cents(c.money + income - (kind === 'league' ? pay.wages : 0));
   c.last = { income: cents(income), wages: kind === 'league' ? cents(pay.wages) : 0 };
-  c.board = clamp(c.board + (kind !== 'league' ? (win ? 3 : bigger ? 0 : -2) : win ? (bigger ? 6 : 4) : drew ? (bigger ? 1.5 : -1) : bigger ? -1.5 : -4) - (c.money < 0 ? 3 : 0), 0, 100);
+  c.board = clamp(c.board + (kind !== 'league' ? (win ? 3 : drew || bigger ? 0 : -2) : win ? (bigger ? 6 : 4) : drew ? (bigger ? 1.5 : -1) : bigger ? -1.5 : -4) - (c.money < 0 ? 3 : 0), 0, 100);
   c.rep = cents(clamp(c.rep + (win ? (kind === 'euro' ? 0.6 : 0.35) * boost : drew ? 0.08 * boost : -0.12) * scale, 62, 99));
   const line = `${win ? 'You beat' : drew ? 'You drew with' : 'You lost to'} ${CLUBS[foe].name} ${f}-${a}${kind === 'league' ? '.' : ` in ${cupName(c, kind) === 'European Nights' ? 'European Nights' : `the ${cupName(c, kind)}`}.`}`;
   tell(c, line);
-  const more = kind === 'league' ? '' : cupAfter(c, b, win);
+  const more = kind === 'league' ? '' : cupAfter(c, b);
   talkToPress(c, rng, { win, drew, foe, star });
   scouting(c, rng);
   const open = windowOpen(c), [, winter] = windows(c);
@@ -583,13 +629,29 @@ export function playCareer(c, at, result = null, boost = 1) {
   if (finished(l) && kind === 'league') seasonOver(c); // once
   return more ? `${line} ${more}` : line;
 }
+/** Has your last cup match taken you to the next round, or won you the cup? */
+function goneOn(c, b) {
+  if (!cupDone(b)) return !!tieIn(c, b);
+  const [m] = b.rounds.at(-1);
+  return (m.hg > m.ag ? m.home : m.away) === c.l.club;
+}
 /** Your cup match is over: on to the next round, a medal, or out. */
-function cupAfter(c, b, win) {
-  const key = b.k === 'euro' ? 'euro' : KEYS[countryOf(c.l.club)].cup, last = CUP[b.k].at.length, name = b.k === 'euro' ? 'European Nights' : `the ${cupName(c, 'cup')}`;
-  const place = win && b.round === last ? 1 : win ? 0 : b.round === last ? 2 : b.round === last - 1 ? 3 : 0;
-  if (place) c.won.push({ key, place });
+function cupAfter(c, b) {
+  const step = stepOf(b, b.round - 1), last = formOf(b).steps.length, name = b.k === 'euro' ? 'European Nights' : `the ${cupName(c, 'cup')}`, on = goneOn(c, b);
+  if (step === '1') return 'The second leg decides who goes on.';
+  if (step === 'T') {
+    const place = position(phaseOf(c, b));
+    if (b.round < PHASE) return `You are in place ${place} of the table.`;
+    const text = on ? `You finish the league phase in place ${place}. The quarter-final is next.` : `You finish the league phase in place ${place}, and only the first ${GO_ON} go on.`;
+    tell(c, text);
+    return text;
+  }
+  const place = b.round === last ? (on ? 1 : 2) : !on && b.round === last - 1 ? 3 : 0, i = b.rounds[b.round - 1].findIndex((m) => m.home === c.l.club || m.away === c.l.club);
+  if (place) c.won.push({ key: b.k === 'euro' ? 'euro' : KEYS[countryOf(c.l.club)].cup, place });
   if (place === 1) { c.rep = cents(clamp(c.rep + (b.k === 'euro' ? 5 : 2), 62, 99)); c.board = clamp(c.board + 20, 0, 100); }
-  const text = place === 1 ? `You win ${name}!` : win ? `You are through: ${roundName(b.k, b.round).toLowerCase()} next.` : `You are out of ${name}${place === 2 ? ', after losing the final' : ''}.`;
+  const goals = [...total(b.rounds[b.round - 1][i], firstLeg(b, b.round - 1, i))].sort((x, y) => (on ? y - x : x - y)).join('-');
+  const both = step === '2' ? `, ${goals} over both legs` : '';
+  const text = place === 1 ? `You win ${name}!` : on ? `You are through${both}: ${ROUND[[...formOf(b).steps.slice(b.round)].filter(decides).length - 1].toLowerCase()} next.` : `You are out of ${name}${both}${place === 2 ? ', after losing the final' : ''}.`;
   tell(c, text);
   return text;
 }
@@ -711,10 +773,21 @@ function readPlayer(p) {
 }
 /** A cup of a career, or null if it isn't whole. */
 function readCup(b, kind) {
-  const all = CUP[kind].at.length, whole = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
-  if (!b || b.k !== kind || !whole(b.round, all) || !Array.isArray(b.rounds) || b.rounds.length !== Math.min(b.round + 1, all)) return null;
-  const good = b.rounds.every((ms, r) => Array.isArray(ms) && ms.length === CUP[kind].size / 2 ** (r + 1) && ms.every((m) => m && whole(m.home, CLUBS.length - 1) && whole(m.away, CLUBS.length - 1) && (r >= b.round || (whole(m.hg, 99) && whole(m.ag, 99) && m.hg !== m.ag))));
-  return good ? { k: kind, round: b.round, rounds: b.rounds.map((ms, r) => ms.map((m) => ({ home: m.home, away: m.away, ...(r < b.round && { hg: m.hg, ag: m.ag, golden: m.golden === true }) }))) } : null;
+  const whole = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
+  if (!b || b.k !== kind) return null;
+  const d = { k: kind, ...(kind === 'euro' && b.table === true && { table: true }), round: b.round }, { steps, size } = formOf(d), drawn = d.table ? PHASE : 1;
+  if (!whole(b.round, steps.length) || !Array.isArray(b.rounds) || b.rounds.length !== Math.max(drawn, Math.min(b.round + 1, steps.length))) return null;
+  let left = size; // clubs still in
+  for (const [r, ms] of b.rounds.entries()) {
+    const played = r < b.round;
+    if (!Array.isArray(ms) || ms.length !== left / 2 || !ms.every((m) => m && whole(m.home, CLUBS.length - 1) && whole(m.away, CLUBS.length - 1) && (!played || (whole(m.hg, 99) && whole(m.ag, 99))))) return null;
+    const clubs = new Set(ms.flatMap((m) => [m.home, m.away])), all = b.rounds[0].flatMap((m) => [m.home, m.away]);
+    if (clubs.size !== left || ![...clubs].every((id) => all.includes(id))) return null;
+    if (steps[r] === '2' && !ms.every((m, i) => m.home === b.rounds[r - 1][i].away && m.away === b.rounds[r - 1][i].home)) return null;
+    if (played && decides(steps[r]) && ms.some((m, i) => { const [x, y] = total(m, firstLeg({ ...d, rounds: b.rounds }, r, i)); return x === y; })) return null;
+    if (steps[r] === 'T' ? r === PHASE - 1 : decides(steps[r])) left = steps[r] === 'T' ? GO_ON : left / 2;
+  }
+  return { ...d, rounds: b.rounds.map((ms, r) => ms.map((m) => ({ home: m.home, away: m.away, ...(r < b.round && { hg: m.hg, ag: m.ag, golden: m.golden === true }) }))) };
 }
 /** A career from the browser or a file, copied field by field. Null if it isn't a complete one. */
 export function readCareer(d) {

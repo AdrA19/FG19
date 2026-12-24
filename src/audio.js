@@ -68,6 +68,7 @@ export class Audio {
     const white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), wd = white.getChannelData(0);
     for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
     this.music = new Music(ctx, this.master, white);
+    this.nights = new Music(ctx, this.master, white); // the walk-out of European Nights
     this.tunes.forEach((data, i) => data.then((d) => d && ctx.decodeAudioData(d)).then((b) => { this.songs[i] = b; }).catch(() => { /* this one stays silent */ }));
     for (const f of this.files) {
       f.data.then((d) => d && ctx.decodeAudioData(d)).then((buffer) => {
@@ -157,6 +158,9 @@ export class Audio {
   fence(strength = 5, at = HERE) { this.play('fence', Math.min(0.9, 0.12 + strength * 0.05), { at, vary: 0.1 }); }
   net(at) { this.play('net', 0.85, { at }); }
   whistle(long = false) { this.play('whistle', 0.5, { which: long ? 1 : 0, vary: 0.012 }); }
+
+  /** The music of European Nights, `t` seconds in, at volume `v`. 0: out, in about three times `secs`. */
+  hymn(t, v, secs = 0.1) { if (!this.on) return; this.nights.setLevel(v, secs); if (v) this.nights.hymn(t); }
 
   // --------------------------------------------------------------- the menus
   /** Short run of notes: menus, and the final score. */

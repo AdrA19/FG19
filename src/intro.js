@@ -13,20 +13,26 @@ const ease = (u) => u * u * (3 - 2 * u);
 const captain = (p) => (p.index === 6 ? 0 : p.role === 'GK' ? 1 : 2); // who goes first
 const inkOn = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#17181b' : '#ffffff'; };
 
-function sign(club) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), colour = mainColour(club);
+/** Above the tunnel: whose ground it is, or which nights these are. */
+function sign(club, nights) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), colour = nights ? '#17233f' : mainColour(club);
   c.width = 512; c.height = 64;
   g.fillStyle = colour; g.fillRect(0, 0, 512, 64);
   g.fillStyle = inkOn(colour); g.font = 'bold 40px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(club.name.toUpperCase(), 256, 35, 488);
+  g.fillText(nights ? 'EUROPEAN NIGHTS' : club.name.toUpperCase(), 256, 35, nights ? 370 : 488);
+  if (nights) for (const s of [-1, 1]) { // a thin moon on either side
+    g.beginPath(); g.arc(256 + s * 222, 32, 17, 0, TAU); g.fillStyle = '#d9b45b'; g.fill();
+    g.beginPath(); g.arc(256 + s * 215, 28, 15, 0, TAU); g.fillStyle = colour; g.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
 export class Intro {
-  /** teams: home first. simple: for the two simplest kinds of graphics. */
-  constructor(match, teams, title, simple = false) {
+  /** teams: home first. simple: for the two simplest kinds of graphics. nights: a match of European Nights. */
+  constructor(match, teams, title, simple = false, nights = false) {
+    this.nights = nights;
     this.title = title; this.teams = teams; this.cage = match.cage;
     this.t = 0; this.on = false; // on: running
     this.shots = this.cage ? [0, 5, 3] : [5, 5, 3]; // seconds of the walk, the line and the whole pitch
@@ -44,7 +50,7 @@ export class Intro {
     walls.castShadow = walls.receiveShadow = true;
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, TALL), new THREE.MeshBasicMaterial({ color: '#000000', fog: false }));
     cloth.position.set(0, TALL / 2, from + 0.45); cloth.rotation.y = Math.PI; // seen from the pitch
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(WIDE + 0.24, 0.53), new Material({ map: (this.pic = sign(teams[0].club)) }));
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(WIDE + 0.24, 0.53), new Material({ map: (this.pic = sign(teams[0].club, nights)) }));
     name.position.set(0, TALL + 0.385, from); name.rotation.y = Math.PI;
     this.stage.add(walls, cloth, name);
   }

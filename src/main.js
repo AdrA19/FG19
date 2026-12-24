@@ -453,7 +453,7 @@ const playlist = new Playlist(() => {
 playlist.last = settings.song;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
-let quietUntil = 0; // no music of any kind until the half-time, full-time or VAR sound is over
+let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over; your own songs play on, softer
 const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
   if (clip && (['var', 'fulltime'].includes(e.type) || e.text === 'HALF TIME')) quietUntil = performance.now() + 1000 * (clip.url ? clip.secs : clip.buffer.duration - (clip.at || 0)); // these have the stage to themselves
@@ -471,12 +471,12 @@ function updateMusic() {
   if (!audio.music) return;
   if (refGame) { playlist.setLevel(0, audio.ctx, audio.master); audio.memeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // only the crowd
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
-  audio.music.chip = pixelMode();
+  audio.music.chip = audio.nights.chip = pixelMode();
   const mine = playlist.some && settings[running ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
   const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
-  const quiet = performance.now() < quietUntil;
-  playlist.setLevel(mine && !quiet ? settings.playlistVolume * (menus ? 0.9 : 0.6) : 0, audio.ctx, audio.master);
+  const hymn = !!(intro?.on && intro.nights), over = performance.now() < quietUntil, quiet = over || hymn; // that walk-out has music of its own
+  playlist.setLevel(mine && !hymn ? settings.playlistVolume * (menus ? 0.9 : 0.6) * (over ? 0.3 : 1) : 0, audio.ctx, audio.master);
   if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
   audio.memeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
   audio.samba(quiet || mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
@@ -540,8 +540,8 @@ function keepMatch(leaving = false) {
   if (!running || beforeKickoff || duel || tutorial || !match || match.opts.practice || match.state === 'fulltime' || (!leaving && !plain(match))) return;
   const minute = match.minuteText, d = pack(match);
   if (!d) return;
-  const { halfSeconds, difficulty, keeper, first, golden, var: looks, injuries, stars, out, banned, seed } = match.opts, slot = slotNow();
-  kept.put(slot, { match: JSON.parse(JSON.stringify(d)), clubs: match.teams.map((t) => t.club.id), flip: boardFlip, stamp: stampOf(slot), at: Date.now(), minute, opts: { halfSeconds, difficulty, keeper, first, golden, var: looks, injuries, stars, out, banned, seed }, picked: slot === 'match' ? { mode: settings.mode, venue: settings.venue } : null });
+  const { halfSeconds, difficulty, keeper, first, golden, before, var: looks, injuries, stars, out, banned, seed } = match.opts, slot = slotNow();
+  kept.put(slot, { match: JSON.parse(JSON.stringify(d)), clubs: match.teams.map((t) => t.club.id), flip: boardFlip, stamp: stampOf(slot), at: Date.now(), minute, opts: { halfSeconds, difficulty, keeper, first, golden, before, var: looks, injuries, stars, out, banned, seed }, picked: slot === 'match' ? { mode: settings.mode, venue: settings.venue } : null });
 }
 addEventListener('pagehide', () => { keepMatch(true); if (running && !duel) { varAt = null; varFor = Math.min(varFor, 0.01); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) keepMatch(); });
@@ -559,10 +559,10 @@ function returnTo(slot, lose = false) {
   startMatch(kind, false, null, null, k);
   if (lose) forfeit();
 }
-/** Give the match up: 3-0 to them, or what it was if that is worse. Cards and injuries count all the same. */
+/** Give the match up: 3-0 to them, or what it was if that is worse, and enough to lose both legs together. Cards and injuries count all the same. */
 function forfeit() {
-  const [us, them] = match.teams;
-  if (them.score - us.score < 3) { us.score = 0; them.score = 3; match.goals = []; for (const p of [...us.players, ...us.off, ...us.bench]) p.goals = 0; }
+  const [us, them] = match.teams, [f, a] = match.opts.before || [0, 0], by = Math.max(3, f - a + 1);
+  if (them.score - us.score < by) { us.score = 0; them.score = by; match.goals = []; for (const p of [...us.players, ...us.off, ...us.bench]) p.goals = 0; }
   if (replay.on) endReplay();
   match.drainEvents(); tidy();
   Object.assign(match, { forfeit: true, golden: false, review: null, goalCheck: null, restart: null, state: 'fulltime', stateTime: 0 });
@@ -627,7 +627,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   clearViews(); demo = null;
   setVenue();
   const opts = {
-    arena: arenaFor(), golden: cupGame || (!!f?.kind && f.kind !== 'league'), stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
+    arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
     ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
@@ -673,7 +673,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   camState.cut = true;
   endIntro(false); // of a match you left
   const big = plan && !calm.matches && bigMatch();
-  if (big) { intro = new Intro(match, board(), big, !!blocky()); scene.add(intro.stage); }
+  if (big) { intro = new Intro(match, board(), big, !!blocky(), careerGame && nextMatch(career).kind === 'euro'); scene.add(intro.stage); }
   followAir(performance.now(), true);
   warmUp();
   if (plan) { beforeKickoff = true; toggleTactics(true); return; }
@@ -690,7 +690,7 @@ let intro = null; // made with the match, and on from the moment you press Kick 
 function bigMatch() {
   if (duel || tutorial || match.opts.practice) return '';
   const next = careerGame ? nextMatch(career) : null;
-  if (next && next.kind !== 'league') { const round = roundName(next.kind, next.b.round); if (['Semi-final', 'Final'].includes(round)) return `${cupName(career, next.kind)}: ${round.toLowerCase()}`; }
+  if (next && next.kind !== 'league') { const round = roundName(next.b); if (next.kind === 'euro' || ['Semi-final', 'Final'].includes(round)) return `${cupName(career, next.kind)}: ${round.toLowerCase()}`; }
   if (careerGame && career.n === 1) return 'The first match of your career';
   if (cupGame) return cup.round < 2 || myTie(cup) === thirdTie(cup) ? '' : `${COMPETITIONS[cup.kind]}: ${cup.round === 2 ? 'semi-final' : 'final'}`;
   if (next ? next.kind !== 'league' : !leagueGame) return '';
@@ -707,6 +707,7 @@ function startIntro() {
 function endIntro(play = true) {
   if (!intro) return;
   const { pic } = intro;
+  if (intro.nights) audio.hymn(0, 0, play ? 0.45 : 0.1);
   toLoad = toLoad.filter((t) => t !== pic);
   intro.free(); intro = null;
   document.body.classList.remove('intro');
@@ -720,6 +721,7 @@ function endIntro(play = true) {
 const skipIntro = () => { if (intro?.on && !paused && intro.t > 0.3) endIntro(); };
 addEventListener('pointerup', skipIntro); // not the press: that would go on into the match
 function introFrame(dt) {
+  if (intro.nights) audio.hymn(intro.t, paused ? 0 : settings.music * 0.9);
   if (!paused) {
     if (!intro.advance(dt)) { endIntro(); $('cut').style.opacity = 1; return; } // black for this picture: the match is drawn from the next one on
     audio.update(dt, 0.2);
@@ -813,6 +815,8 @@ let boardFlip = false;
 const board = () => (boardFlip ? [match.teams[1], match.teams[0]] : match.teams);
 /** The crowd is mostly behind this side. */
 const hosts = (team) => team === (boardFlip ? 1 : 0);
+/** Goals over both legs, as the board has them, if this is a second one. */
+const bothLegs = () => match.opts.before && board().map((t) => t.score + match.opts.before[t.id]).join(' - ');
 const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.score} - ${b.score} ${b.club.short}`; };
 
 function setPaused(on) {
@@ -865,7 +869,7 @@ function applySwitching() {
 }
 let redrawSheet = () => {}; // the open team sheet, after a change from elsewhere
 /** Who plays whom, on the team sheet before kick-off. */
-function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}`; }
+function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}${match.opts.before ? `. First leg: ${board().map((t) => match.opts.before[t.id]).join(' - ')}` : ''}`; }
 function toggleTactics(on) {
   if (!running || (on && match.state === 'fulltime')) return;
   if (live()) {
@@ -888,7 +892,7 @@ function toggleTactics(on) {
     sheetAt = match.state;
     $('tactics-title').textContent = beforeKickoff ? 'Before kick-off' : interval ? 'Half time' : 'Tactics';
     if (beforeKickoff) drawTie();
-    else $('tactics-score').textContent = interval ? scoreLine() : `${scoreLine()} · ${match.minuteText}`;
+    else $('tactics-score').textContent = `${scoreLine()}${interval ? '' : ` · ${match.minuteText}`}${match.opts.before ? ` · ${bothLegs()} over both legs` : ''}`;
     $('tactics-close').textContent = beforeKickoff ? 'Kick off' : interval ? 'Start the second half' : 'Back to the match';
     $('tactics-back').classList.toggle('hidden', !beforeKickoff);
     const team = match.teams[0], hurt = !beforeKickoff && team.subs && team.bench.length ? team.players.find((p) => p.hurt === 'injury') : null; // someone has to come off
@@ -2346,7 +2350,7 @@ const shown = {};
 const isNew = (what, v) => shown[what] !== v && (shown[what] = v, true);
 function updateHUD(dt) {
   const [a, b] = board();
-  write('sb-score', `${a.score} - ${b.score}`);
+  write('sb-score', `${a.score} - ${b.score}${match.opts.before ? ` (${bothLegs()})` : ''}`);
   write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`);
   write('sb-clock', match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
   const h = match.human;
