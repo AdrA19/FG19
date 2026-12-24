@@ -630,7 +630,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   const opts = {
     arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
-    ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), difficulty: settings.difficulty, keeper: settings.keeper, humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), ...(careerGame ? careerLevel() : { difficulty: settings.difficulty, keeper: settings.keeper }), humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
     tactics: [{ ...planFor(arenaFor() === 'cage'), ...(careerGame && { takers: { ...career.takers } }) }, mode === 'match' || mode === 'league' ? clubs[1].plan : null],
   };
@@ -858,6 +858,7 @@ function tacticsTab(tab) {
 /** The changes made before kick-off, all in place at once and without a word. */
 function kickOff() {
   beforeKickoff = false;
+  if (careerGame) { fixLevel(match.opts); saveCareer(); }
   keepSoon = true; // it is there from the first second, whatever happens to the page
   for (const e of match.drainEvents()) if (e.type === 'squad') squadChanged(e);
   if (!duel || !net || net.host) match.setupKickoff(match.opts.first);
@@ -1132,6 +1133,9 @@ function drawCareerPlan() {
   renderTacticsForm($('career-plan'), () => ({ ...mine, takers: career.takers }), plan, takersFrom(people, bench.map((p) => card(p)), false));
   renderShape($('career-pitch'), mine, club, plan, faceOf(club), false, [], people, trades);
 }
+/** The level of your career: chosen once a season, and fixed from its first kick-off. */
+const careerLevel = () => career.level || { difficulty: settings.difficulty, keeper: settings.keeper };
+const fixLevel = ({ difficulty, keeper }) => { career.level ||= { difficulty, keeper }; };
 function drawCareer() {
   const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
   $('career-files').hidden = !!career && !careerSeen.fresh && careerSeen.tab !== 'club'; // tidy: on one page only
@@ -1154,7 +1158,7 @@ function careerAct(act, id, el) {
       if (career && !career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Really replace your career at ${CLUBS[career.l.club].name}? Press again`; return; }
       career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
     case 'play': prepareMatch('career'); return;
-    case 'skip': playCareer(career, myPlaces(), null, Math.min(1, boostFor(settings.difficulty, settings.keeper))); careerPrizes(); break;
+    case 'skip': fixLevel(careerLevel()); playCareer(career, myPlaces(), null, Math.min(1, boostFor(career.level.difficulty, career.level.keeper))); careerPrizes(); break;
     case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
     case 'reset': // sacked
       career = null; careerSeen = careerView(); break;
@@ -1216,7 +1220,7 @@ function initCareer() {
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
     if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
-    else if (['difficulty', 'keeper', 'half'].includes(set)) setOption(set, to); else if (set === 'auto') {
+    else if (['difficulty', 'keeper', 'half'].includes(set)) { if (set === 'half' || !career.level) setOption(set, to); } else if (set === 'auto') {
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
@@ -1511,6 +1515,7 @@ function initLeague() {
 function recordCareer() {
   const us = match.teams[0], there = [...us.players, ...us.off], all = [...there, ...us.bench], ids = (list) => list.map((p) => p.squad);
   const best = playerOfTheMatch(true);
+  fixLevel(match.opts);
   careerLine = playCareer(career, myPlaces(), {
     for: us.score, against: match.teams[1].score, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
     played: ids(there), hurt: ids(all.filter((p) => p.hurt === 'injury')), red: ids(us.off.filter((p) => p.red === true)), best,
