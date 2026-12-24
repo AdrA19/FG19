@@ -543,6 +543,19 @@ const ballQuat = new THREE.Quaternion();
 
 // ------------------------------------------------------- a match you left
 const kept = new Kept();
+// Injuries used to be far too common. Once, everybody who still has one from then is fit again: in careers, leagues and matches you left.
+try {
+  if (!localStorage.getItem('fg19.healed')) {
+    for (const c of Object.values(careers)) for (const p of [...Object.values(c.squads).flat(), ...c.free]) p.inj = 0;
+    for (const l of Object.values(seasons)) l.out = {};
+    for (const { match: { teams } } of Object.values(kept.all)) for (const t of teams) for (const p of [...t.players, ...t.bench, ...t.off]) {
+      if (p.halved) { p.attrs = Object.fromEntries(Object.entries(p.attrs).map(([k, v]) => [k, Math.min(1, v * 2)])); p.stamina *= 2; }
+      Object.assign(p, { hurt: null, hurtFor: 0, halved: false });
+    }
+    saveCareer(); saveLeague(); kept.save();
+    localStorage.setItem('fg19.healed', '1');
+  }
+} catch { /* nothing can be saved here */ }
 const LOCKED = 'Your team stays as it is until this match is over. Finish it or forfeit it, then you can make changes.';
 /** What is being played, as a slot in there. */
 const slotNow = () => (careerGame ? `career${careerPick.league}` : leagueGame ? `league${leagueAt}` : cupGame ? `cup-${cupKind}` : 'match');
