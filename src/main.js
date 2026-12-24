@@ -1989,7 +1989,7 @@ function endReplay() {
   $('replay-word').classList.remove('show');
   if (filming) finishFilm();
   showFilming();
-  input.releaseAll();
+  input.releaseAll(); input.endFrame(); // the key that ended it is not a move
   document.body.classList.remove('replaying');
   toastTimer = Math.min(toastTimer, 0.01);
   if (match.state === 'fulltime') $('result').classList.remove('hidden'); // back to the score sheet

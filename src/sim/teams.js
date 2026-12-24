@@ -140,13 +140,13 @@ export function kits(home, away) {
   });
 }
 
-export const SHIRT_NUMBERS = [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11];
+export const SHIRT_NUMBERS = [1, 3, 4, 5, 2, 8, 6, 10, 11, 9, 7];
 /** Who sits on the bench: position and number. */
 export const BENCH = [['GK', 12], ['CB', 13], ['LB', 14], ['CDM', 15], ['CM', 16], ['RW', 17], ['ST', 18]];
 export const CAGE_BENCH = [['CB', 13], ['CM', 16], ['ST', 18]];
 export const SQUAD_NUMBERS = [...SHIRT_NUMBERS, ...BENCH.map(([, n]) => n)];
 /** Where everyone in the squad plays, in the same order. */
-export const NATURAL = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW', ...BENCH.map(([pos]) => pos)];
+export const NATURAL = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'LW', 'ST', 'RW', ...BENCH.map(([pos]) => pos)];
 const sort = (squad) => (NATURAL[squad] === 'GK' ? 'GK' : /B$/.test(NATURAL[squad]) ? 'DEF' : /M$/.test(NATURAL[squad]) ? 'MID' : 'FWD');
 /**
  * The five for the cage and their bench, as places in the squad. Your 99

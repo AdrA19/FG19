@@ -82,7 +82,7 @@ export class Commentary {
     const p = e.player, team = p?.team, [a, b] = m.teams.map((t) => t.score);
     switch (e.type) {
       case 'restart':
-        if (e.kind === 'kickoff') { if (!this.began) { this.began = true; this.half = m.half; this.say('start', this.flip ? 1 : 0, {}, true); } else if (m.half !== this.half) { this.half = m.half; this.say('second', this.flip ? 1 : 0, {}, true); } }
+        if (e.kind === 'kickoff') { if (!this.began) { this.began = true; this.half = m.half; this.say('start', this.flip ? 1 : 0, {}, true); } else if (m.half !== this.half) { this.half = m.half; this.lines = []; this.draw(); this.say('second', this.flip ? 1 : 0, {}, true); } }
         else if (e.kind === 'penalty') this.say('penalty', e.team, {}, true);
         else if (e.kind === 'freekick' || e.kind === 'corner') this.say(e.kind, e.team);
         break;

@@ -1,5 +1,5 @@
 // Who plays for the clubs of the two big leagues: nearly the names you know, and
-// roughly their hair and skin. In the order of SQUAD_NUMBERS: keeper, right back,
+// roughly their hair and skin. In this order: keeper, right back,
 // two centre backs, left back, midfielder, holding midfielder, midfielder, right
 // wing, striker, left wing, then the bench (keeper, centre back, left back,
 // holding midfielder, midfielder, right wing, striker). After each name: skin (0
@@ -50,7 +50,9 @@ const HAIR = 'ctudb', BLOND = '#d0a663';
 /** By club: { name, look: { skin, hair, hairColour } } for every place in the squad. */
 const PEOPLE = Object.fromEntries(LISTS.trim().split('\n').map((line) => {
   const [, id, rest] = line.match(/^(\d+) (.*)$/);
-  return [id, rest.split('|').map((s) => {
+  const list = rest.split('|');
+  for (const [i, j] of [[1, 4], [8, 10]]) [list[i], list[j]] = [list[j], list[i]]; // on the pitch the left side comes first
+  return [id, list.map((s) => {
     const [, name, skin, hair, fair] = s.match(/^(.*) (\d)([a-z])(y?)$/);
     return { name, look: { skin: Number(skin), hair: HAIR.indexOf(hair), ...(fair && { hairColour: BLOND }) } };
   })];
