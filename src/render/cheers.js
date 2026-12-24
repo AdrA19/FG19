@@ -67,7 +67,56 @@ const CHEERS = {
   despair: () => ({ ...arms(0, -1.3, 2.2, 2.1), sz: -0.03, cz: 0.05 }),
   hips: () => ({ ...arms(0, 1.2, -0.8, 1.5), sz: -0.08, cz: -0.16 }),
 };
+// ------------------------------------------- the silly ones, with the meme sounds on
+const wave = (time, beat, late = 0) => sin(time * beat - late);
+const SILLY = {
+  /** Straight arms past the hips, the hips the other way. */
+  floss(t, time) {
+    const s = max(-1, min(1, 1.6 * wave(time, 9))), front = 0.5 * wave(time, 4.5);
+    return { by: -0.02, px: -0.14 * s, sx: 0.16 * s, cx: 0.06 * s, sz: 0, cz: 0, a0o: -0.55 * s, a0w: 0, a0s: front, a0e: 0.05, a1o: 0.55 * s, a1w: 0, a1s: front, a1e: 0.05, l0h: 0.16, l0k: -0.32, l0f: 0.16, l1h: 0.16, l1k: -0.32, l1f: 0.16 };
+  },
+  /** Heels up in turn, arms swinging; then the glasses. */
+  griddy(t, time) {
+    const s = wave(time, 10), a = max(0, s), b = max(0, -s), eyes = ease(0.85, 1, (t % 2.6) / 2.6 + 0.25);
+    return { by: 0.04 * abs(s), pz: -0.05, sz: -0.12, cz: -0.08, l0h: 0.1 + 0.75 * a, l0k: -0.15 - 1.15 * a, l0f: 0.3 * a, l1h: 0.1 + 0.75 * b, l1k: -0.15 - 1.15 * b, l1f: 0.3 * b,
+      ...arms(0.2 - 0.25 * eyes, 0, (0.2 + 0.8 * wave(time, 5)) * (1 - eyes) + 1.75 * eyes, 0.7 + 1.6 * eyes) };
+  },
+  /** One arm out and up, the face in the other elbow; and to the other side. */
+  dab(t) {
+    const n = Math.floor(t / 0.8), k = ease(0, 0.3, (t / 0.8) % 1), side = n % 2 ? 1 : 0, o = 1 - side, d = side ? 1 : -1;
+    return { by: -0.03, sz: -0.12 * k, cz: -0.3 * k, sy: -0.25 * d * k, cy: -0.25 * d * k, [`a${side}o`]: 2.1 * k, [`a${side}w`]: 0, [`a${side}s`]: 0.1, [`a${side}e`]: 0.05, [`a${o}o`]: 0.1, [`a${o}w`]: 0.75 * d * k, [`a${o}s`]: 1.95 * k, [`a${o}e`]: 1.7 * k };
+  },
+  /** Arms straight out, and slowly up into the air. */
+  ascend: (t) => ({ by: 0.9 * ease(0.4, 3.2, t), px: 0, py: 0, pz: 0, sx: 0, sy: 0, sz: 0, cx: 0, cy: 0, cz: 0, ...legs(0.03, 0, -0.02, -0.5 * ease(0.4, 1, t)), ...arms(1.55, 0, 0, 0) }),
+  /** Round and round, arms out. */
+  twirl: (t) => ({ by: 0.05 * abs(sin(t * 9)), bry: -((t * 9) % TAU), brx: 0.12 * sin(t * 2.2), ...legs(0.06, 0.1, -0.2, 0.1), l1h: 0.9, l1k: -1.7, ...arms(1.5, 0, 0, 0.1), sz: 0.05, cz: 0.05 }),
+  /** Hands in the armpits, elbows flapping, the head going to and fro. */
+  chicken: (t, time) => { const f = 0.5 + 0.5 * wave(time, 16); return { by: -0.05, pz: -0.25, sz: -0.12, cz: 0.12 * wave(time, 8), ...arms(0.35 + 0.75 * f, 0, -0.2, 2.35), l0h: 0.45, l0k: -0.45, l0f: 0.05, l1h: 0.45, l1k: -0.45, l1f: 0.05 }; },
+  /** Flat on the belly, a wave going through. */
+  worm(t, time) {
+    const k = ease(0, 0.4, t);
+    return { bx: -0.8 * k, by: (0.27 + 0.05 * wave(time, 8)) * k, brz: -1.52 * k, px: 0, py: 0, pz: 0.12 * wave(time, 8, 1.2) * k, sz: (0.14 + 0.16 * wave(time, 8, 0.6)) * k, cz: (0.14 + 0.2 * wave(time, 8)) * k, ...legs(0.05, -0.12 + 0.14 * wave(time, 8, 1.8), -0.3 + 0.3 * wave(time, 8, 2.4), -0.9), ...arms(0.3, 0, 2.6 * k, 0.45) };
+  },
+  /** Fainted: straight over backwards, arms and legs wide. */
+  dead(t) {
+    const k = ease(0.25, 0.75, t) ** 1.6;
+    return { bx: 0.75 * k, by: 0.13 * k, brz: 1.55 * k, px: 0, py: 0, pz: 0, sx: 0, sy: 0, sz: 0, cx: 0, cy: 0, cz: 0, ...legs(0.32 * k, 0, -0.05, -0.2), ...arms(0.2 + 1.25 * k, 0, 0, 0.15) };
+  },
+  /** On the knees, hammering on the grass. */
+  why(t, time) {
+    const k = ease(0.1, 0.5, t), fold = ease(0, 0.35, t), hit = 0.5 + 0.5 * wave(time, 7);
+    return { by: -0.42 * k, brz: 0, px: 0, py: 0, pz: -0.35 * k, sz: (-0.5 + 0.35 * hit) * k, cz: (-0.35 + 0.25 * hit) * k, ...legs(0.14, 0.35 * k + 0.5 * (fold - k), -1.85 * fold, -1.2 * fold), ...arms(0.15, 0, (1.2 + 1.5 * hit) * k, 0.5 * k) };
+  },
+};
+/** What somebody does instead, by what they would have done. */
+const INSTEAD = {
+  aeroplane: 'chicken', pump: 'floss', jump: 'griddy', knees: 'worm', spin: 'twirl', dance: 'floss', robot: 'dab', folded: 'dab', hush: 'griddy', sky: 'ascend', baby: 'chicken', salute: 'ascend', bow: 'worm', pressups: 'worm', heart: 'twirl',
+  clap: 'floss', hug: 'griddy', despair: 'dead', hips: 'why',
+};
+export const sillier = (kind) => INSTEAD[kind] || kind;
+export const sillyPose = (kind, t, time) => SILLY[kind](t, time);
+
 /** The whole body goes over or down: not for someone whose eyes you look through. */
-const WHOLE = new Set(['knees', 'spin', 'flip', 'pressups', 'bow']);
+const WHOLE = new Set(['knees', 'spin', 'flip', 'pressups', 'bow', 'ascend', 'twirl', 'worm', 'dead', 'why']);
 export const isWhole = (kind) => WHOLE.has(kind);
-export const cheerPose = (kind, t, time) => CHEERS[kind](t, time);
+export const cheerPose = (kind, t, time) => (CHEERS[kind] || SILLY[kind])(t, time);

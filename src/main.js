@@ -27,7 +27,9 @@ import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
 import { Intro } from './intro.js';
-import { goalShout, missShout, saveShout } from './shouts.js';
+import { goalShout, missShout, saveShout, pick as pickShout } from './shouts.js';
+import { ENDINGS } from './memeLines.js';
+import { fun } from './fun.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
@@ -73,7 +75,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeMusic: 'on', memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -491,7 +493,7 @@ const joke = (e) => {
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
 const showTalk = () => { document.body.classList.toggle('no-talk', settings.commentary === 'off'); document.body.dataset.buttons = settings.touchSize; };
-const showMemes = () => { if (document.body.classList.toggle('memes', settings.memes === 'on')) memes.wake(); };
+const showMemes = () => { fun.on = settings.memes === 'on'; if (document.body.classList.toggle('memes', settings.memes === 'on')) memes.wake(); };
 // Sound needs a click or a key first; from then on there is music in the menus.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { if (audio.on) return; audio.start(); applySettings(); }, true);
 document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); playlist.sleep(document.hidden); memeSongs.sleep(document.hidden); });
@@ -503,7 +505,7 @@ function updateMusic() {
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = audio.nights.chip = pixelMode();
   const mine = playlist.some && settings[running || refGame ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
-  const jokes = memeSongs.some && !(running && tutorial) && !refGame && settings[running ? 'matchMusic' : 'menuMusic'] === 'meme';
+  const jokes = memeSongs.some && !(running && tutorial) && !refGame && settings.memeMusic === 'on' && settings[running ? 'matchMusic' : 'menuMusic'] === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
   memeSongs.shuffle = settings.memeShuffle; memeSongs.repeat = settings.memeRepeat;
   const meme = (v) => memeSongs.setLevel(v * settings.memeSongVolume, audio.ctx, audio.master);
@@ -1789,6 +1791,8 @@ function heard(pos) {
 const tmpEar = new THREE.Vector3();
 /** In your team. */
 const friendly = (p) => p.team === 0;
+/** Black and white for a moment. */
+function sadness(secs) { document.body.classList.add('sad'); clearTimeout(sadness.over); sadness.over = setTimeout(() => document.body.classList.remove('sad'), secs * 1000); }
 function handleEvents() {
   const events = match.drainEvents();
   if (live()) net.events(events);
@@ -1801,7 +1805,7 @@ function handleEvents() {
       case 'kick': audio.kick(e.strength, heard(e.player.pos), e.kind !== 'throw'); break;
       case 'dribble': if (e.player === match.human) audio.tap(heard(e.player.pos)); break;
       case 'spill': audio.kick(3, heard(e.player.pos)); break;
-      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); comment(e.player === match.human ? 'They broke your ankles!' : `ANKLES BROKEN!${e.times > 1 ? ` ${e.times}x` : ''}`, 1.4); break;
+      case 'ankles': audio.react(0.8); if (hosts(e.by.team)) audio.cheer(0.5); else audio.ooh(); comment(e.player === match.human ? pickShout(['They broke your ankles!'], 'broken') : `${pickShout(['ANKLES BROKEN!'], 'ankles')}${e.times > 1 ? ` ${e.times}x` : ''}`, 1.4); break;
       case 'catch': audio.glove(heard(match.ball.pos)); break;
       case 'touch': case 'deflect': audio.kick(Math.min(6, (e.strength || 4)), heard(match.ball.pos)); break;
       case 'tackle': audio.tackle(heard(e.player.pos)); audio.react(0.2); break;
@@ -1823,6 +1827,7 @@ function handleEvents() {
       }
       case 'goal': {
         audio.goal(hosts(e.team)); cheer(hosts(e.team) ? 0 : 1);
+        if (fun.on && !friendly(e)) sadness(1.8); // all the colour goes out of the world
         const club = match.teams[e.team].club;
         goalAt = { time: match.time, scorer: e.scorer };
         toKeep.push({ of: match.goals.at(-1), time: match.time, focus: e.scorer, goal: true, about: e.scorer ? `Goal by ${e.scorer.name}` : 'Goal' });
@@ -1878,7 +1883,7 @@ function handleEvents() {
         break;
       case 'var':
         varAt = e; varFor = Infinity; varHush = true;
-        $('var-text').textContent = `Checking: ${e.text.toLowerCase()}`;
+        $('var-text').textContent = pickShout(['Checking: '], 'check') + e.text.toLowerCase();
         $('var').classList.remove('done'); $('var').classList.add('show');
         audio.notes([76, 76, 81], 0.13, 0.14);
         break;
@@ -1899,7 +1904,7 @@ function handleEvents() {
     }
   }
   for (const be of match.ball.events) {
-    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); commentary.event(be); comment('WOODWORK!', 1.2); }
+    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); commentary.event(be); comment(pickShout(['WOODWORK!'], 'post'), 1.2); }
     else if (be.type === 'net') audio.net(heard(match.ball.pos));
     else if (be.type === 'cage') audio.fence(be.strength, heard(match.ball.pos));
     else if (be.type === 'bounce' && be.strength > 2) audio.bounce(be.strength, heard(match.ball.pos));
@@ -1922,8 +1927,10 @@ function playerOfTheMatch(who = false) {
   return [...team.players, ...team.off, ...team.bench].find((p) => p.name === top[0].slice(2))?.squad ?? null;
 }
 let sheet = []; // the goals and cards on the full-time screen, as listed
+/** How it went, in the words of the memes. */
+function sillyEnding() { const by = match.margin, list = ENDINGS[by >= 3 ? 0 : by > 0 ? 1 : by === 0 ? 2 : by > -3 ? 3 : 4]; return list[Math.floor(Math.random() * list.length)].replace(/^./, (c) => c.toLowerCase()); }
 function showResult() {
-  $('result').querySelector('h2').textContent = match.forfeit ? 'You gave up the match' : 'Full time';
+  $('result').querySelector('h2').textContent = match.forfeit ? 'You gave up the match' : fun.on ? `Full time: ${sillyEnding()}` : 'Full time';
   keepClips(true);
   input.unlock();
   $('result-score').innerHTML = `${crest(board()[0].club.id)}<span>${scoreLine()}</span>${crest(board()[1].club.id)}`;
@@ -2479,7 +2486,7 @@ function notice(e) {
   booked = e; bookingFor = card ? 3 : 4;
   $('booking').classList.toggle('red', e.color === 'red'); $('booking').classList.toggle('hurt', !card);
   $('bk-name').textContent = `${e.number} ${e.name}`;
-  $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card')
+  $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? pickShout(['Red card: sent off'], 'red') : pickShout(['Yellow card'], 'yellow'))
     : !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : 'Injured: half as good. Press T to change them';
   $('booking').classList.add('show');
 }
@@ -2815,6 +2822,7 @@ function frame(now) {
     });
   }
   updateMusic();
+  fun.wait = !!match && match.state === 'var' && !replay?.on;
   if (running && match) updateReferee(dt);
   input.endFrame();
   world.skyTime.value = now / 1000;

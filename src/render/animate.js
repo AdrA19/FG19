@@ -9,7 +9,8 @@
 // Local axes: +x front, +y up, +z the player's right. Leg/arm 0 is the left one.
 
 import { CHEER, KINDS } from '../sim/celebrate.js';
-import { cheerPose, isWhole } from './cheers.js';
+import { fun } from '../fun.js';
+import { cheerPose, isWhole, sillier, sillyPose } from './cheers.js';
 import { strideRate, DIVE_BASE, TRIP_TIME, TRIP_FALL, SKILL_TIME } from '../sim/player.js';
 
 export const HIP_Y = 0.95, HIP_DROP = 0.06, THIGH = 0.44, SHIN = 0.41, ANKLE_Y = 0.075;
@@ -17,6 +18,7 @@ const TAU = Math.PI * 2;
 const { min, max, sin, cos, abs, PI, exp, hypot } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => max(a, min(b, v));
+const wrap = (a) => a - TAU * Math.round(a / TAU);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Piecewise curve through [t, value] points, eased between them. */
 function curve(points, t) {
@@ -122,12 +124,15 @@ const PUFFED = {
   a0o: 0.04, a0w: 0, a0s: 0.86, a0e: 0.06, a1o: 0.04, a1w: 0, a1s: 0.86, a1e: 0.06,
 };
 
+// With the meme sounds on: arms straight back in a sprint, for some of them.
+const NINJA = { a0o: 0.28, a0w: 0, a0s: -1.25, a0e: 0.04, a1o: 0.28, a1w: 0, a1s: -1.25, a1e: 0.04, sz: -0.3, cz: -0.22 };
+
 export class Animator {
   constructor(player) {
     this.p = player;
     this.pose = blank();
     this.idle = blank();
-    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wind: 0, kick: 0, ready: 0, skill: 0 };
+    this.w = { puffed: 0, move: 0, fall: 0, buckle: 0, seat: 0, slide: 0, dive: 0, down: 0, hold: 0, over: 0, jump: 0, set: 0, cheer: 0, wait: 0, ninja: 0, wind: 0, kick: 0, ready: 0, skill: 0 };
     this.vx = 0; this.vz = 0; this.ax = 0; this.az = 0; this.turn = 0;
     this.gx = 0; this.gz = 0;
     this.lastYaw = player.yaw;
@@ -159,6 +164,7 @@ export class Animator {
     this.fade('ready', free && near < 16 && p.celebrate <= 0, 5, dt);
     this.stand(time);
     this.run(v, dt);
+    mix(out, NINJA, this.fade('ninja', fun.on && free && !this.eyes && !p.holding && p.index % 3 === 1 && v > 6.6, 9, dt));
     mix(out, PUFFED, this.fade('puffed', free && !gk && v < 0.7 && near > 5 && p.breath < p.fit * (this.w.puffed > 0.5 ? 0.45 : 0.35) && p.celebrate <= 0, 4, dt));
 
     // Keeper's set position, holding the ball, celebrating, jumping.
@@ -166,6 +172,8 @@ export class Animator {
     mix(out, HOLD, this.fade('hold', p.holding === true, 10, dt));
     mix(out, OVER, this.fade('over', p.holding === 'over', 18, dt));
     this.cheer(this.fade('cheer', p.celebrate > 0 && free, 7, dt), time);
+    const bored = this.fade('wait', fun.on && fun.wait && free && !this.eyes && p.celebrate <= 0 && !p.holding && v < 0.4, 5, dt);
+    if (bored > 0.002) mix(out, sillyPose(p.index % 2 ? 'floss' : 'griddy', time, time), bored); // the video referee takes long
     mix(out, JUMP, this.fade('jump', p.pos.y > 0.04 && free, 16, dt));
     this.skill(dt, free);
     this.strike(dt, v, charge, near < 2 ? ball : null);
@@ -174,15 +182,31 @@ export class Animator {
     mix(out, FALL, this.fade('fall', fallen, fallen ? 9 : 6, dt));
     mix(out, BUCKLE, this.fade('buckle', tripped && p.trip > TRIP_TIME - TRIP_FALL, 14, dt));
     mix(out, SEAT, this.fade('seat', down, down ? 11 : 6, dt));
+    if (fun.on && !this.eyes) this.tumble(out, fallen, tripped);
     if (flying) { this.diveSide = p.diveSide; this.lean = p.diveDir.y || 1.2; }
     this.dive(this.fade('dive', flying || floored, flying ? 16 : 6, dt), this.fade('down', floored, 12, dt));
 
     // No joint turns faster than a real one could, whatever the game does.
     const shown = this.shown ||= { ...out };
     const most = 40 * dt;
-    for (const k of ['bry', 'brz']) if (abs(out[k] - shown[k]) > 4.5) shown[k] += TAU * Math.sign(out[k] - shown[k]); // all the way round is where it began
+    for (const k of ['brx', 'bry', 'brz']) if (abs(out[k] - shown[k]) > 4.5) shown[k] += TAU * Math.sign(out[k] - shown[k]); // all the way round is where it began
     for (const k of KEYS) shown[k] += clamp(out[k] - shown[k], -most, most);
     return shown;
+  }
+
+  /** Silly falls: round and round on the grass when knocked over, spinning like a top when the ankles go. */
+  tumble(out, fallen, tripped) {
+    const p = this.p;
+    if (tripped) { // two turns, slower and slower, and sitting by the end of it
+      const u = clamp((TRIP_TIME - p.trip) / 1.15, 0, 1);
+      if (u < 1) out.bry += (p.index % 2 ? 1 : -1) * wrap(2 * TAU * (1 - (1 - u) ** 2));
+    }
+    if (!fallen) { this.rolls = null; return; }
+    this.rolls ||= { from: p.stun, turns: Math.max(1, Math.round((p.stun - 0.6) * 1.5)) };
+    const { from, turns } = this.rolls, all = from - 0.6, u = (from - p.stun - 0.25) / (all - 0.4);
+    if (all < 0.9 || u <= 0 || u >= 1) return;
+    const k = min(1, 6 * u, 6 * (1 - u));
+    out.brx += wrap(TAU * turns * u); out.brz = lerp(out.brz, -PI / 2, k); out.by = lerp(out.by, 0.24, k); out.sz = lerp(out.sz, 0, k); out.cz = lerp(out.cz, 0, k); // about the length of the body
   }
 
   // Velocity in the player's own frame, acceleration and turning speed.
@@ -281,7 +305,7 @@ export class Animator {
   cheer(w, time) {
     this.whole = false;
     if (w < 0.002) return;
-    const kind = KINDS[this.p.cheer] || 'pump', whole = isWhole(kind);
+    const plain = KINDS[this.p.cheer] || 'pump', kind = fun.on && !(this.eyes && isWhole(sillier(plain))) ? sillier(plain) : plain, whole = isWhole(kind);
     this.whole = whole && this.p.celebrate > 0;
     // Through their own eyes the arms are enough.
     mix(this.pose, cheerPose(whole && this.eyes ? 'pump' : kind, CHEER - this.p.celebrate, time), w);

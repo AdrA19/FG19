@@ -41,6 +41,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #191919; col
 .hidden { display: none !important; }
 body[data-view=broadcast] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2256%22 viewBox=%220 0 56 56%22 fill=%22none%22 stroke-linecap=%22round%22%3E%3Cg stroke=%22%23191919%22 stroke-width=%227%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2217%22/%3E%3Cpath d=%22M28 4v12M28 40v12M4 28h12M40 28h12%22/%3E%3C/g%3E%3Cg stroke=%22%23FAF9F5%22 stroke-width=%223.5%22%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2217%22/%3E%3Cpath d=%22M28 4v12M28 40v12M4 28h12M40 28h12%22/%3E%3C/g%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%223.5%22 fill=%22%23D97757%22/%3E%3C/svg%3E") 28 28, crosshair; }
 .pixel #view { image-rendering: pixelated; }
+.sad #view { filter: grayscale(1); }
 .pixel { --font: "JetBrains Mono", "Courier New", monospace; }
 /* Its letters are wider. */
 .pixel #menu nav button { font-size: 14px; padding: 0 11px; }
@@ -687,7 +688,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 #settings-form .row { min-height: 34px; margin: 8px 0; } #settings-form .row label { flex: 1 1 auto; } #settings-form .row > .seg { flex: 0 1 auto; } #settings-form .row > input[type=range] { flex: 0 1 260px; min-width: 0; }
 #settings-form .note { margin: -2px 0 12px; } #settings-form :is(.playlist-buttons, .file-buttons) ~ .note { margin-top: 14px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
 .pause-row { display: flex; flex-wrap: wrap; gap: 8px; } .pause-row button.secondary { flex: 1; }
-#playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row, #meme-songs.empty > ul, #meme-songs.empty :is(#meme-songs-next, #meme-songs-repeat, .row), #playlist-note:empty, #meme-songs-note:empty { display: none; }
+#playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row, #meme-songs.empty > ul, #meme-songs.empty :is(#meme-songs-next, #meme-songs-repeat, .row:has([data-opt=memeShuffle])), #playlist-note:empty, #meme-songs-note:empty { display: none; }
 :is(#songs, #meme-songs-list) { max-height: 220px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--light-gray); border-radius: 8px; }
 :is(#songs, #meme-songs-list) li { display: flex; align-items: center; }
 :is(#songs, #meme-songs-list) li + li { border-top: 1px solid var(--light-gray); }

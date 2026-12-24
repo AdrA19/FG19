@@ -1,6 +1,8 @@
 // Two commentators, in writing at the side of the screen. One is a fan of the
 // home side, the other of the away side, and neither can hide it. Their words are in lines.js.
 import { LINES } from './lines.js';
+import { SILLY_LINES } from './memeLines.js';
+import { fun } from './fun.js';
 
 export const STAYS = 9, MOST = 4;
 const WAIT = 3.2; // seconds between two remarks. Above: how long one stays, and how many at once
@@ -23,7 +25,7 @@ export class Commentary {
     if (idle && LINES[what].good.concat(LINES[what].bad).filter((l) => !this.used.includes(l)).length < 3) { this.calm = 0; return; } // better quiet than the same again
     if (big) this.queue = [];
     const say = (team, delay) => {
-      const pool = LINES[what][team === good ? 'good' : 'bad'], fresh = pool.filter((l) => !this.used.includes(l)), line = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
+      const silly = fun.on && Math.random() < 0.6 && SILLY_LINES[what], side = team === good ? 'good' : 'bad', pool = silly && !silly[side].every((l) => this.used.slice(-60).includes(l)) ? silly[side] : LINES[what][side], fresh = pool.filter((l) => !this.used.includes(l)), line = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
       this.used.push(line); if (this.used.length > 260) this.used.shift();
       const [h, a] = this.flip ? [1, 0] : [0, 1], fill = { t: m.teams[team].club.name, o: m.teams[1 - team].club.name, s: `${m.teams[h].score} - ${m.teams[a].score}`, ...words };
       this.queue.push({ team, delay, text: line.replace(/\{(\w)\}/g, (_, k) => fill[k] ?? '') });
