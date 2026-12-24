@@ -64,7 +64,7 @@ function chapters({ touch, solo, fps }) {
       { name: 'Score', text: 'Now beat the goalkeeper. The corners are hardest to reach.', act: 0, ...atGoal, do: keep(saw('goal', (e) => e.team === 0)) },
     ]],
     ['Defending', [
-      { on: 'defenders', name: 'Pressure', text: `They have the ball. Hold ${n.press} to close them down and take it. Teammates press with you${touch ? '' : `, and ${k('Shift')} makes you sprint`}. Close to the ball you tackle by yourself.`, act: 0, start: (t) => t.give(1, 9), do: (t) => { theirs(t); return saw('tackle', (e) => e.player.team === 0)(t); } },
+      { on: 'defenders', name: 'Pressure', text: `They have the ball. Hold ${n.press} to close them down and take it. Midfielders press with you, or the centre backs and the CDM if you are a defender${touch ? '' : `, and ${k('Shift')} makes you sprint`}. Close to the ball you tackle by yourself.`, act: 0, start: (t) => t.give(1, 9), do: (t) => { theirs(t); return saw('tackle', (e) => e.player.team === 0)(t); } },
       { on: 'defenders', name: 'Slide tackle', text: `${n.slide} slides in. It reaches further but costs more energy. Miss the ball and hit the player, and it’s a foul, maybe a card. From behind is the riskiest.`, act: 1, start: (t) => t.give(1, 6), do: (t) => { theirs(t); return t.me.slide > 0 ? 1 : 0; } },
       !solo && { on: 'defenders', name: 'Switch player', text: `Press ${n.swap} to become a teammate who is better placed.`, act: 2, start: (t) => t.give(1, 14), do: (t) => { theirs(t); return t.swapped ? 1 : 0; } },
     ]],

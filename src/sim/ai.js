@@ -1,5 +1,6 @@
 import { V3, clamp, angleDiff } from './vec.js';
 import { ROLE, DIVE_BASE } from './player.js';
+import { positionName } from './tactics.js';
 import { HALF_L, HALF_W, GOAL_W, BOX_DEPTH, BOX_W, PEN_SPOT, CIRCLE_R, FK_DIST, SCALE as K, SHOOT_SCALE } from './constants.js';
 
 const tmp = new V3();
@@ -71,6 +72,18 @@ export function distToSegment(px, pz, ax, az, bx, bz) {
   const abx = bx - ax, abz = bz - az;
   const t = clamp(((px - ax) * abx + (pz - az) * abz) / (abx * abx + abz * abz || 1), 0, 1);
   return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
+}
+
+/**
+ * Who goes with you while you hold Pressure, by where you play: midfielders for
+ * a forward or a midfielder, the centre backs and the holding midfielder (without
+ * one, the central ones) for a defender. Nobody else leaves their place.
+ */
+function calledBy(m, team, you) {
+  const at = (p) => positionName(p, m.cage);
+  if (you.role !== ROLE.DEF) return (p) => p.role === ROLE.MID;
+  const holding = team.players.some((p) => at(p) === 'CDM') ? 'CDM' : 'CM';
+  return (p) => ['CB', holding].includes(at(p));
 }
 
 function offsideLineX(m, team) {
@@ -686,7 +699,7 @@ export function thinkTeam(m, team, dt) {
 
   const shot = m.goingIn(team.id) ? b.pos : null; // our own shot, on its way in: leave it alone
   // Chase assignment
-  let presser = null, cover = null, presser2 = null;
+  let presser = null, cover = null, presser2 = null, goes = null; // goes: is this one called to press with you?
   if (!inPoss) {
     const ranked = [];
     for (const p of team.players) {
@@ -706,7 +719,11 @@ export function thinkTeam(m, team, dt) {
       // Two go with you, and keep going while it is passed around: one gets in
       // front of them, one closes the side you leave open. A third waits behind
       // those, in case they get through. In the cage only one goes.
-      presser = ai[0]?.p; presser2 = m.cage || !owner ? null : ai[1]?.p; cover = ai[presser2 ? 2 : 1]?.p;
+      // Who that is depends on your position; anyone goes for a loose ball, or when they run free at our goal.
+      const you = m.people.find((h) => h.team === team.id && h.isHuman && h.input.pressing);
+      goes = owner && !danger ? calledBy(m, team, you) : () => true;
+      const mates = ai.filter(({ p }) => goes(p));
+      presser = mates[0]?.p; presser2 = m.cage || !owner ? null : mates[1]?.p; cover = mates[presser2 ? 2 : 1]?.p;
     } else if (owner && presser) {
       // How far up the pitch do we hunt the ball?
       const pressFrom = [-4, 18, 99][T.press] * K;
@@ -849,7 +866,7 @@ export function thinkTeam(m, team, dt) {
     formationTarget(m, team, p, inPoss || p.ai.run > 0, tmp);
     let mark = null;
     if (p.ai.run <= 0 && !rally && (ours || !owner?.isHuman || b.pos.distXZ(p.pos) > 28 * K)) roam(m, team, p, ours, line, dt, tmp); // no strolling about with you this close
-    if (rally) { tmp.x += (b.pos.x - tmp.x) * 0.25; tmp.z += (b.pos.z - tmp.z) * 0.25; } // up a bit, no swarm
+    if (goes?.(p)) { tmp.x += (b.pos.x - tmp.x) * 0.25; tmp.z += (b.pos.z - tmp.z) * 0.25; } // up a bit, no swarm
     // Mark nearest attacker when defending in our half. While you press, everybody takes one, so there is nobody to pass to.
     if (!inPoss && (rally || p.role === ROLE.DEF)) {
       let md = (rally ? 14 : 9) * K;
