@@ -141,7 +141,7 @@ export class Match {
         team.players.push(p);
         this.players.push(p);
       });
-      if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0 }));
+      if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0, halved: false }));
       else if (!picked) team.bench = makeBench(this, team, quality, names, lined.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);

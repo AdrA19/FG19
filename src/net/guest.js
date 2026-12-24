@@ -96,7 +96,8 @@ export class Replica extends Match {
       const { from, here: pairs } = lists[team.id], names = this.names[team.id];
       const person = (q) => {
         const squad = whole(q.squad, 0, names.length - 1), attrs = Object.fromEntries(Object.entries({ ...USUAL, ...q.attrs }).map(([k, v]) => [k, v === null ? v : num(v, 0, 2, 0.6)]));
-        return { name: names[squad] || '', number: whole(q.number, 0, 99), squad, natural: /^[A-Z]{2,3}$/.test(q.natural) ? q.natural : 'CM', attrs, fit: num(q.fit, 0, 1, 1), yellow: whole(q.yellow, 0, 2), goals: whole(q.goals, 0, 99), hurt: ['injury', 'knock'].includes(q.hurt) ? q.hurt : null, ...(q.red && { red: q.red === 'banned' ? 'banned' : true }) };
+        return { name: names[squad] || '', number: whole(q.number, 0, 99), squad, natural: /^[A-Z]{2,3}$/.test(q.natural) ? q.natural : 'CM', attrs, fit: num(q.fit, 0, 1, 1), yellow: whole(q.yellow, 0, 2), goals: whole(q.goals, 0, 99), hurt: ['injury', 'knock'].includes(q.hurt) ? q.hurt : null, hurtFor: Infinity, halved: false, // the host says when they are fit again
+          ...(q.red && { red: q.red === 'banned' ? 'banned' : true }) };
       };
       Object.assign(team.tactics, cleanPlan(from.tactics));
       team.subs = whole(from.subs, 0, 9);

@@ -46,7 +46,7 @@ export class Player {
     this.natural = pos;
     this.yellow = 0; this.warned = false; this.goals = 0;
     this.fit = 1; // legs left: drains over the match; for changes, injuries and the next match of a career
-    this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
+    this.hurt = null; this.hurtFor = 0; this.halved = false; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
     this.pant = 1; // how hard sprinting is: more in the cage
     this.home = home; // formation slot {x, z} in "own goal at -x" metres
@@ -116,6 +116,15 @@ export class Player {
     return s;
   }
 
+  /** Hurt, they are half as good at everything; fit again, all of it is back. The energy bar stays where it was. */
+  halve(on) {
+    if (!!this.halved === on) return;
+    const left = this.breath, k = on ? 0.5 : 2;
+    this.halved = on;
+    this.attrs = Object.fromEntries(Object.entries(this.attrs).map(([key, v]) => [key, v * k]));
+    this.stamina = left * this.maxStamina;
+  }
+
   /** Spend energy: 'sprint' (for so many seconds), 'tackle' or 'slide'. */
   spend(what, times = 1) {
     this.stamina = Math.max(0, this.stamina - COST[what] * times * (EFFORT[what] || EFFORT.tackle)[this.role]);
@@ -128,7 +137,7 @@ export class Player {
     this.celebrate = Math.max(0, this.celebrate - dt);
     this.trip = this.stun > 0 ? Math.max(0, this.trip - dt) : 0;
     if (this.skill !== 0) this.skill = this.stun > 0 || this.slide > 0 || Math.abs(this.skill) <= dt ? 0 : this.skill - Math.sign(this.skill) * dt;
-    if (this.hurt === 'knock' && (this.hurtFor -= dt) <= 0) this.hurt = null; // run off
+    if (this.hurt && (this.hurtFor -= dt) <= 0 && this.hurt === 'knock') { this.hurt = null; this.halve(false); } // run off
 
     // Out of energy they jog until a good part of it is back, then run on by themselves: Shift can stay down.
     if (this.breath <= DRY) this.winded = true; else if (this.breath > DRY + REST * this.fit * this.pant ** 0.7 || !this.input.sprint) this.winded = false;

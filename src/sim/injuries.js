@@ -1,6 +1,6 @@
-// Injuries: from a bad challenge or tired legs. A knock slows someone down for
-// a while. An injury halves everything they are good at until they are taken
-// off, and in a league it costs them the next match. Not in the cage or in practice.
+// Injuries: from a bad challenge or tired legs. Either way everything
+// they are good at is halved: after a knock for a while, after an injury until they
+// are taken off, and in a league it costs them the next match. Not in the cage or in practice.
 import { ROLE } from './player.js';
 
 const KNOCK = 40; // seconds
@@ -17,9 +17,9 @@ export function injure(m, p, force) {
   if (!m.opts.injuries || m.cage || m.opts.practice || p.hurt === 'injury' || force < HURTS) return null;
   p.hurt = force >= BAD ? 'injury' : 'knock';
   p.hurtFor = KNOCK;
+  p.halve(true);
   const bad = p.hurt === 'injury';
   p.stun = Math.max(p.stun, bad ? 2.5 : 1.4);
-  if (bad) p.attrs = Object.fromEntries(Object.entries(p.attrs).map(([k, v]) => [k, v / 2]));
   if (m.ball.owner === p) m.ball.owner = null;
   m.emit('injury', { team: p.team, name: p.name, number: p.number, bad });
   return p.hurt; // what they got just now

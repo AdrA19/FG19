@@ -11,7 +11,7 @@ import { startShootout, keepShootout } from './sim/shootout.js';
 import { crest } from './crest.js';
 
 const KEY = 'fg19.matches.v1';
-const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'warned', 'goals', 'hurt', 'hurtFor'];
+const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'warned', 'goals', 'hurt', 'hurtFor', 'halved'];
 const flat = (v) => [v.x, v.y, v.z].map((n) => Math.round(n * 1000) / 1000);
 
 /** Can this one be left and picked up again as it is? A goal or a VAR check is settled first: see settle. */
@@ -77,7 +77,7 @@ const text = (v, n = 30) => String(v ?? '').replace(/[<>&"`]/g, '').slice(0, n),
 const SPOTS = ['GK', 'RB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RM', 'LM', 'RW', 'LW', 'ST'];
 function person(p) {
   const attrs = Object.fromEntries(Object.entries(p?.attrs || {}).filter(([k, v]) => /^[a-z]{2,10}$/i.test(k) && Number.isFinite(v)).map(([k, v]) => [k, clamp(v, 0, 1)]));
-  return { name: text(p.name) || 'Player', number: int(p.number, 1, 99, 1), squad: int(p.squad, 0, 1e9), natural: SPOTS.includes(p.natural) ? p.natural : undefined, attrs, stamina: num(p.stamina, 0, 5, 1), fit: num(p.fit, 0.3, 1, 1), yellow: int(p.yellow, 0, 1), warned: p.warned === true, goals: int(p.goals, 0, 99), hurt: one(p.hurt, [null, 'knock', 'injury']), hurtFor: num(p.hurtFor, 0, 1e4) };
+  return { name: text(p.name) || 'Player', number: int(p.number, 1, 99, 1), squad: int(p.squad, 0, 1e9), natural: SPOTS.includes(p.natural) ? p.natural : undefined, attrs, stamina: num(p.stamina, 0, 5, 1), fit: num(p.fit, 0.3, 1, 1), yellow: int(p.yellow, 0, 1), warned: p.warned === true, goals: int(p.goals, 0, 99), hurt: one(p.hurt, [null, 'knock', 'injury']), hurtFor: num(p.hurtFor, 0, 1e4), halved: p.halved === true };
 }
 /** Field by field, so that a broken or older copy can't break the game. Null if it isn't a whole match. */
 function clean(d) {

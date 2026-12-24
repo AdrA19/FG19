@@ -417,7 +417,7 @@ function faceTexture(skin, hair, eye, style, seed) {
   return colorTexture(c);
 }
 
-/** Number and position over a player's head, outlined in their team's colour, and a red cross on white if they are injured. */
+/** Number and position over a player's head, outlined in their team's colour, and a red cross on white if they are hurt. */
 const LABEL = { w: 192, h: 56 };
 function labelTexture(text, colour, highlight, hurt) {
   const c = document.createElement('canvas');
@@ -650,7 +650,7 @@ export class PlayerView {
   /** After update: who the pass would go to stands out. Both pictures of a label stay, as this changes all the time while you aim. */
   setHighlight(on) {
     if (!this.label.visible) return;
-    const { number } = this.p, hurt = this.p.hurt === 'injury', place = positionName(this.p, ARENA === 'cage'), is = this.says;
+    const { number } = this.p, hurt = !!this.p.hurt, place = positionName(this.p, ARENA === 'cage'), is = this.says;
     if (is.number !== number || is.place !== place || is.hurt !== hurt) {
       for (const t of is.pics) t?.dispose();
       this.says = { number, place, hurt, pics: [null, null] };

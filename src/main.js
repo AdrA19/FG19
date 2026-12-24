@@ -2309,7 +2309,7 @@ function syncScene(dt) {
     const isMe = v.p === h;
     // Nobody's head is in the way as the picture leaves one player and reaches the other.
     v.setFirstPerson(fps && (glide.t < 1 ? (isMe || v.p === glide.who) && Math.hypot(v.p.pos.x - camera.position.x, v.p.pos.z - camera.position.z) < (isMe ? 0.9 : 1.5) : isMe), glide.t < 1 || h?.holding === 'over');
-    const showLabel = !isMe && v.p.team === h?.team && (fps || v.p.hurt === 'injury');
+    const showLabel = !isMe && (!!v.p.hurt || (fps && v.p.team === h?.team)); // whoever is hurt, theirs too
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
@@ -2433,7 +2433,7 @@ function notice(e) {
   $('booking').classList.toggle('red', e.color === 'red'); $('booking').classList.toggle('hurt', !card);
   $('bk-name').textContent = `${e.number} ${e.name}`;
   $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? 'Red card: sent off' : 'Yellow card')
-    : !e.bad ? 'Hurt, but plays on' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured' : input.touch ? 'Injured: open Tactics to change them' : 'Injured: press T to change them';
+    : !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : 'Injured: half as good. Press T to change them';
   $('booking').classList.add('show');
 }
 /** Cards and the VAR banner: up for a moment, through replays too. */
@@ -2479,7 +2479,7 @@ function updateHUD(dt) {
   if (isNew('lock', !!controller.locked)) $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
   // Your card shows a booking. Sent off yourself, you see that before your next player.
   const off = bookingFor > 0 && booked.mine && booked.color === 'red';
-  $('pc-hurt').classList.toggle('hidden', off || h?.hurt !== 'injury'); // a knock wears off by itself
+  $('pc-hurt').classList.toggle('hidden', off || !h?.hurt);
   const card = off ? 'bk red' : h?.yellow ? 'bk' : 'hidden';
   if ($('pc-card').className !== card) $('pc-card').className = card;
   $('player-card').classList.toggle('sent-off', off);
@@ -2609,7 +2609,7 @@ function drawMinimap() {
   mm.drawImage(court, 0, 0);
   for (const p of match.players) {
     const club = match.teams[p.team].club;
-    if (p.hurt === 'injury' && p.team === 0) { // a red cross on a white square
+    if (p.hurt) { // a red cross on a white square
       const x = X(p.pos.x), z = Z(p.pos.z);
       mm.fillStyle = '#fff'; mm.fillRect(x - 5, z - 5, 10, 10); mm.fillStyle = '#d3222a'; mm.fillRect(x - 1.5, z - 4, 3, 8); mm.fillRect(x - 4, z - 1.5, 8, 3);
       if (p !== match.human) continue;

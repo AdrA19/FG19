@@ -5,7 +5,7 @@ import { BENCH, SQUAD_NUMBERS, makeAttrs, makeName, squadNumbers } from './teams
 import { makeRng } from './vec.js';
 import { ROLE, fullStamina } from './player.js';
 
-const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'warned', 'goals', 'hurt', 'hurtFor'];
+const WHO = ['name', 'number', 'squad', 'natural', 'attrs', 'stamina', 'fit', 'yellow', 'warned', 'goals', 'hurt', 'hurtFor', 'halved'];
 const identity = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]]));
 export const SUBS = 5;
 const AI_SUBS = 3;
@@ -19,7 +19,7 @@ export function makeBench(m, team, quality, names, list, keeper) {
   return (list || BENCH).map(([pos, number]) => {
     const squad = SQUAD_NUMBERS.indexOf(number), attrs = makeAttrs(pos, rng, quality - 0.03);
     if (pos === 'GK' && keeper) attrs.keeper = keeper - 0.05;
-    return { name: names ? names[squad] : makeName(rng), number: numbers[squad], squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0 };
+    return { name: names ? names[squad] : makeName(rng), number: numbers[squad], squad, natural: pos, attrs, stamina: fullStamina(attrs), fit: 1, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0, halved: false };
   });
 }
 
@@ -86,12 +86,12 @@ export function swapPlayers(m, teamId, a, b) {
   return null;
 }
 
-/** When play stops, the computer takes off the injured, and rests tired legs in the second half. */
+/** When play stops, the computer takes off the injured (who limp on for a while first: see hurtFor), and rests tired legs in the second half. */
 export function aiSubs(m) {
   if (m.cage || m.opts.practice) return;
   for (const team of m.teams) {
     if (m.managed(team.id)) continue;
-    for (const p of team.players.filter((q) => q.hurt === 'injury')) { const on = team.subs > 0 && cover(team, p.role); if (on) swapPlayers(m, team.id, p, on); }
+    for (const p of team.players.filter((q) => q.hurt === 'injury' && q.hurtFor <= 0)) { const on = team.subs > 0 && cover(team, p.role); if (on) swapPlayers(m, team.id, p, on); }
   }
   if (m.half !== 2) return;
   for (const team of m.teams) {
