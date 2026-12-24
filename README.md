@@ -32,7 +32,7 @@ You can change every club's name, kit, logo and chants, save replays, pick the w
 | Right click | Low pass. Without the ball: slide tackle |
 | C | Lofted ball. Without the ball: switch player |
 | Space | Flick the ball up, jump |
-| F | Skill move |
+| F | Skill move: step-over, with W a rainbow flick, with A or D a roulette, with S a drag-back |
 | Q / E | Curve the kick |
 | V | First person or from the stand |
 | T | Tactics |
