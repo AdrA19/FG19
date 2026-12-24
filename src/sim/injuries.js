@@ -10,7 +10,7 @@ const WORN = 3; // times in a row that somebody was seen sprinting on nothing
 /** How hard `by` hits `on`, about 0 to 1: how fast they meet, worse from behind and with a slide. */
 export function impact(by, on, slide) {
   const dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z, behind = Math.cos(on.yaw) * dx + Math.sin(on.yaw) * dz < -0.4 * Math.hypot(dx, dz);
-  return (Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z) - 7) / 9 + (behind ? 0.12 : 0) - (slide ? 0 : 0.35);
+  return (Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z) - 4.5) / 9 + (behind ? 0.12 : 0) - (slide ? 0 : 0.35);
 }
 /** `force`: how hard it was; see impact. No luck in it. */
 export function injure(m, p, force) {
