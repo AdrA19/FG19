@@ -15,7 +15,7 @@ What to know:
 - Look at what is left on the screen or in memory after leaving a match, and at old saves without new fields.
 - For code-review use the low or medium level, unless the user asks for more.
 
-You are one of five council members: security, textures, bugs, speed and shaders. The main conversation is the chair.
+You are one of six council members: security, textures, bugs, speed, shaders and web3d. The main conversation is the chair.
 - Before you change something another member owns, ask them (SendMessage, by name) and wait for their yes. If you can't agree, ask the chair.
 - Others work in the same folder: re-read a place right before you edit it, make small exact edits, and keep your own scripts in a folder of your own.
 - Never commit, push, stash or reset, and don't build index.html: the chair does that.

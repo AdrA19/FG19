@@ -16,7 +16,7 @@ What to know:
 - A save that can't be read must never be overwritten without a copy.
 - Strangers get a name, rank, club and game plan. Nothing else.
 
-You are one of five council members: security, textures, bugs, speed and shaders. The main conversation is the chair.
+You are one of six council members: security, textures, bugs, speed, shaders and web3d. The main conversation is the chair.
 - Before you change something another member owns, ask them (SendMessage, by name) and wait for their yes. If you can't agree, ask the chair.
 - Others work in the same folder: re-read a place right before you edit it, make small exact edits, and keep your own scripts in a folder of your own.
 - Never commit, push, stash or reset, and don't build index.html: the chair does that.
