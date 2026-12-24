@@ -61,6 +61,7 @@
     <div id="feetcam-frame" class="hidden"><span>TOUCH CAM</span></div>
     <div id="booking" role="status"><i class="bk"></i><div><b id="bk-name"></b><span id="bk-text"></span></div></div>
     <div id="toast"></div>
+    <div id="count" role="status"></div>
     <div id="net-trouble" class="hidden" role="status">Connection problem…</div>
     <div id="hint"></div>
     <div id="tactic-tag"></div>
@@ -149,6 +150,7 @@
 
     <section class="sheet" data-for="play">
         <h2>Play</h2>
+        <div id="play-kept"></div>
         <div class="row"><label>Mode</label>
           <div class="seg" data-opt="mode"><button data-v="match">Match 11v11</button><button data-v="cage">Cage 5v5</button><button data-v="practice">Practice</button></div></div>
         <div class="row" data-show="practice"><label>Practice on</label>
@@ -396,7 +398,8 @@
       <button id="resume" class="primary">Resume</button>
       <div class="pause-row"><button id="pause-tactics" class="secondary">Tactics</button>
       <button id="pause-lessons" class="secondary hidden">All lessons</button>
-      <button id="quit" class="secondary">Quit to home</button></div>
+      <button id="quit" class="secondary">Quit to home</button>
+      <button id="forfeit" class="secondary hidden">Forfeit</button></div>
       <div id="pause-settings"></div>
     </div>
   </div>

@@ -777,3 +777,9 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
 .ref-panel h3 { margin: 14px 0 8px; font-size: 16px; } .ref-panel .seg button { flex: 1; padding: 10px 6px; font-size: 15px; } .ref-calls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ref-calls button { margin: 0 !important; }
 .ref-panel kbd { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.14); font: 600 13px var(--font); }
 .ref-big { margin: 6px 0; font-size: 34px; font-weight: 700; text-align: center; } .ref-panel .lg-list { margin: 12px 0; } .ref-panel .lg-list .good { color: #55683d; font-weight: 700; } .ref-panel .lg-list .bad { color: #a8472a; font-weight: 700; }
+
+/* A match you left, and the count before it goes on */
+.kept { box-sizing: border-box; width: 100%; margin: 14px 0; padding: 14px 16px 16px; background: var(--white); border: 2px solid var(--orange); border-radius: 10px; } .kept p { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: 19px; } .kept svg { flex: none; width: 28px; height: 32px; } .kept p.note { margin-top: 8px; font-size: 14px; text-align: center; }
+.kept button { margin: 10px 0 0 !important; } .kept button + button { margin-top: 8px !important; }
+#count { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); z-index: 2; min-width: 96px; box-sizing: border-box; padding: 6px 24px 12px; background: var(--glass); color: var(--slate); border-bottom: 4px solid var(--orange); border-radius: 12px; box-shadow: var(--card-shadow); font: 700 84px/1.1 var(--font); text-align: center; pointer-events: none; } #count:empty { display: none; }
+@media (max-height: 480px) { #count { font-size: 52px; min-width: 70px; } }
