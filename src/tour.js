@@ -2,6 +2,8 @@
 // points at what is there and says what it is for. The pages stay as they are,
 // so everything can be tried on the way.
 
+import { hud } from './scale.js';
+
 /** A frame around something on the screen; it stays on it however the page moves. */
 export class Pointer {
   constructor(parent) { this.el = document.createElement('div'); this.el.className = 'pointer'; this.el.hidden = true; parent.append(this.el); }
@@ -16,7 +18,10 @@ export class Pointer {
       if (!this.at) { this.running = false; return; }
       const r = Pointer.find(this.at)?.getBoundingClientRect(), s = this.el.style;
       this.el.hidden = !r?.width;
-      if (r) { const x = Math.max(3, r.left - 6), y = Math.max(3, r.top - 6); s.left = `${x}px`; s.top = `${y}px`; s.width = `${Math.min(innerWidth - 3, r.right + 6) - x}px`; s.height = `${Math.min(innerHeight - 3, r.bottom + 6) - y}px`; }
+      if (r) {
+        const x = Math.max(3, r.left - 6), y = Math.max(3, r.top - 6), k = this.el.parentElement.id === 'hud' ? hud.k : 1;
+        s.left = `${x / k}px`; s.top = `${y / k}px`; s.width = `${(Math.min(innerWidth - 3, r.right + 6) - x) / k}px`; s.height = `${(Math.min(innerHeight - 3, r.bottom + 6) - y) / k}px`;
+      }
       requestAnimationFrame(follow);
     };
     follow();

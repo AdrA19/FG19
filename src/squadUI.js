@@ -23,9 +23,11 @@ function pitch(el, people, cage) {
 }
 /** Move cards that touch apart, as little as possible, so every one can be read. */
 function spread(board) {
-  const W = board.clientWidth, H = board.clientHeight, gap = 11;
+  const W = board.clientWidth, H = board.clientHeight, gap = 8;
   if (!W) return; // not on show
-  const cards = [...board.querySelectorAll('.tok')].map((n) => ({ n, x: n.spot[0] * W, y: n.spot[1] * H, w: n.offsetWidth, h: n.offsetHeight }));
+  const k = Math.max(0.68, Math.min(1, W / 340, H / 460)); // a small board has small cards
+  board.style.setProperty('--k', k.toFixed(3));
+  const cards = [...board.querySelectorAll('.tok')].map((n) => ({ n, x: n.spot[0] * W, y: n.spot[1] * H, w: n.offsetWidth * k, h: n.offsetHeight * k }));
   for (let round = 0, moved = true; moved && round < 200; round++) {
     moved = false;
     for (const c of cards) c.dx = c.dy = 0;

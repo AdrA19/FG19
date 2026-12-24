@@ -19,6 +19,7 @@ import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { PlayerView, lookOf } from './render/players.js';
 import { Input } from './input.js';
 import { initTouch, wholeScreen } from './touch.js';
+import { hud } from './scale.js';
 import { HumanController } from './controller.js';
 import { Audio } from './audio.js';
 import { Replay } from './replay.js';
@@ -2432,13 +2433,13 @@ function updateHUD(dt) {
     arrow.classList.remove('hidden');
     if (!off) {
       tmpV.set(bp.x, bp.y + 0.3, bp.z).project(camera);
-      arrow.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - tmpV.y * 0.5) * innerHeight - 18}px) rotate(180deg)`;
+      arrow.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth / hud.k}px, ${(0.5 - tmpV.y * 0.5) * innerHeight / hud.k - 18}px) rotate(180deg)`;
       write('ball-dist', '');
     } else {
       const ang = Math.atan2(ny, nx);
       const m = Math.max(Math.abs(nx), Math.abs(ny)) || 1;
       const ex = (nx / m) * 0.9, ey = (ny / m) * 0.9;
-      arrow.style.transform = `translate(${(ex * 0.5 + 0.5) * innerWidth}px, ${(-ey * 0.5 + 0.5) * innerHeight}px) rotate(${Math.PI / 2 - ang}rad)`;
+      arrow.style.transform = `translate(${(ex * 0.5 + 0.5) * innerWidth / hud.k}px, ${(-ey * 0.5 + 0.5) * innerHeight / hud.k}px) rotate(${Math.PI / 2 - ang}rad)`;
       $('ball-dist').style.transform = `translateX(-50%) rotate(${ang - Math.PI / 2}rad)`; // the arrow turns, the number stays upright
       write('ball-dist', `${Math.round(h.pos.distXZ(bp))}m`);
     }
@@ -2453,7 +2454,7 @@ function updateHUD(dt) {
     tmpV.project(camera);
     const seen = tmpV.z < 1 && Math.abs(tmpV.x) < 0.98 && Math.abs(tmpV.y) < 0.98 && far > 7;
     el.classList.toggle('hidden', !seen);
-    if (seen) el.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth}px, ${(-tmpV.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+    if (seen) el.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * innerWidth / hud.k}px, ${(-tmpV.y * 0.5 + 0.5) * innerHeight / hud.k}px) translate(-50%, -100%)`;
   }
 
   // The controls panel lists what the buttons do right now.

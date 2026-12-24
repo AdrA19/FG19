@@ -1,6 +1,8 @@
 // Touch screens: floating move stick on the left, drag to look on the right. A
 // drag that starts on an action button looks too, so you can aim while you hold a kick.
 // The action buttons also work with a mouse when the pointer isn't locked.
+import { fitHud, hud } from './scale.js';
+
 const RADIUS = 56; // px from the stick's centre to full jogging speed
 const LOOK_GAIN = 2.2;
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not allowed here */ } };
@@ -20,8 +22,10 @@ export function initTouch(input, { pause, tactics, newBall, replay, view: turn, 
     if (input.touch === on) return;
     input.touch = on;
     document.body.classList.toggle('touch', on);
+    fitHud();
   };
-  setTouch(matchMedia('(pointer: coarse)').matches);
+  const putStick = (x, y) => { stickEl.style.left = `${x / hud.k}px`; stickEl.style.top = `${y / hud.k}px`; };
+  setTouch(matchMedia('(pointer: coarse)').matches); fitHud();
   addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
 
   // Keep the browser from turning taps on the pitch into mouse clicks.
@@ -43,7 +47,7 @@ export function initTouch(input, { pause, tactics, newBall, replay, view: turn, 
     if (e.clientX < innerWidth * 0.45) {
       if (move) return;
       move = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      stickEl.style.left = `${e.clientX}px`; stickEl.style.top = `${e.clientY}px`;
+      putStick(e.clientX, e.clientY);
       stickEl.classList.add('live');
     } else if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
@@ -51,7 +55,7 @@ export function initTouch(input, { pause, tactics, newBall, replay, view: turn, 
     if (move && e.pointerId === move.id) {
       // The stick comes along when your thumb wanders off, so turning back is always quick.
       const dx = e.clientX - move.x, dy = e.clientY - move.y, far = Math.hypot(dx, dy) - RADIUS * 1.5;
-      if (far > 0) { const k = far / (far + RADIUS * 1.5); move.x += dx * k; move.y += dy * k; stickEl.style.left = `${move.x}px`; stickEl.style.top = `${move.y}px`; }
+      if (far > 0) { const k = far / (far + RADIUS * 1.5); move.x += dx * k; move.y += dy * k; putStick(move.x, move.y); }
       setStick(e.clientX - move.x, e.clientY - move.y);
     }
     else if (drag && e.pointerId === drag.id) {
