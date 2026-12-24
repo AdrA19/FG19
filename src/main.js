@@ -539,6 +539,7 @@ function keptIn(slot) {
 }
 /** The one you left last: [slot, it], or null. */
 const lastKept = () => Object.keys(kept.all).filter(keptIn).map((slot) => [slot, kept.all[slot]]).sort((a, b) => b[1].at - a[1].at)[0] || null;
+let keptAt = 0; // match time
 let keepSoon = false; // something happened that you can't leave behind: a card, a goal, an injury, a change
 /** Keep the match you are in. leaving: also in the middle of a goal or a VAR check, which are then settled at once. */
 function keepMatch(leaving = false) {
@@ -608,7 +609,7 @@ document.addEventListener('click', (e) => {
 
 /** Pick your side and plan first, then kick off. Practice starts at once, and a match you left goes on. */
 function prepareMatch(forLeague = false) {
-  if (forLeague && keptIn(slotFor(forLeague))) { returnTo(slotFor(forLeague)); return; }
+  if ((forLeague || settings.mode !== 'practice') && keptIn(slotFor(forLeague))) { returnTo(slotFor(forLeague)); return; } // never a new one over it: finish it, or forfeit
   startMatch(forLeague, !!forLeague || settings.mode !== 'practice');
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders'. back: a match you left (kept.js). */
@@ -832,6 +833,7 @@ function setPaused(on) {
     else if (net.held) { paused = true; net.say('go'); return; } // once you both want to
   }
   $('pause').classList.toggle('hidden', !on);
+  if (on) keepMatch();
   delete $('forfeit').dataset.sure; $('forfeit').textContent = 'Forfeit';
   drawWaiting();
   if (on) tutorial?.event({ type: 'pause' });
@@ -860,7 +862,7 @@ function tacticsTab(tab) {
 /** The changes made before kick-off, all in place at once and without a word. */
 function kickOff() {
   beforeKickoff = false;
-  if (!duel) kept.drop(slotNow()); // the single match you left before
+  keepSoon = true; // it is there from the first second, whatever happens to the page
   for (const e of match.drainEvents()) if (e.type === 'squad') squadChanged(e);
   if (!duel || !net || net.host) match.setupKickoff(match.opts.first);
   if (intro && !duel) startIntro(); else audio.whistle();
@@ -1396,7 +1398,11 @@ function initOnline() {
 const cupPick = { club: 0, league: 0, open: false };
 function drawCup() { cupScreen($('cup-body'), cupKind, cup, cupPick); showKept($('cup-body'), slotFor('cup'), '[data-do=play], [data-do=skip], [data-do=choose], [data-do=exit]'); }
 /** The Play page has a match you left at the top. */
-function drawPlay() { const k = keptIn('match'); $('play-kept').innerHTML = k ? keptBox('match', k, 'Kick off a new match below and this one is gone.') : ''; }
+function drawPlay() {
+  const k = settings.mode === 'practice' ? null : keptIn('match');
+  $('play-kept').innerHTML = k ? keptBox('match', k, 'Finish this match or forfeit it to start a new one.') : '';
+  $('start').hidden = !!k;
+}
 function chooseCup(kind) { openCup(kind); settings.cup = kind; saveSettings(); cupPick.open = false; }
 function initCup() {
   cupPick.club = CLUBS[settings.home] ? settings.home : 0; cupPick.league = CLUBS[cupPick.club].league;
@@ -1535,7 +1541,7 @@ function initMenu() {
         if (key === 'graphics' || key === 'pixel' || key === 'shaders') { applyQuality(); applyTheme(); }
         if (key === 'pixelSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
-        if (key === 'mode' || key === 'practiceOn') { syncMode(); if (!running) setVenue(); }
+        if (key === 'mode' || key === 'practiceOn') { syncMode(); drawPlay(); if (!running) setVenue(); }
         if (key === 'venue' && !running) startDemo();
       });
     }
@@ -2530,7 +2536,7 @@ function steer(dt) {
 /** Things that come by themselves: replays, the half-time talk. */
 function moments() {
   footSounds();
-  if (keepSoon && plain(match)) { keepSoon = false; keepMatch(); }
+  if ((keepSoon || Math.abs(match.time - keptAt) > 15) && plain(match)) { keepSoon = false; keptAt = match.time; keepMatch(); } // and now and then, should the page crash
   if (input.locked && whistled()) input.unlock();
   // Goals are shown again once the players have celebrated for a moment.
   if (goalAt && match.state !== 'goal') goalAt = null;
