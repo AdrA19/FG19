@@ -7,10 +7,10 @@ import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML
 import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
-  upgradeCost, budget, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
+  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
 } from './sim/career.js';
 
-const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['deals', 'Transfers'], ['club', 'Club'], ['cups', 'Cups'], ['table', 'Table']];
+const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['deals', 'Transfers'], ['money', 'Finance'], ['club', 'Club'], ['cups', 'Cups'], ['table', 'Table']];
 const LINES = [['all', 'All'], ['GK', 'Keepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
 const SORTS = { r: 'Best', t: 'Most promising', price: 'Cheapest', a: 'Youngest' };
 const PAGE = 18;
@@ -34,7 +34,7 @@ function seasonFacts(c) {
 export function careerTile(c, face) {
   if (!c || c.sacked) return `<span class="ct-head"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></span><span class="crest-row">${CAREER_LEAGUES.flatMap((i) => LEAGUES[i].clubs.slice(0, 5)).map((i) => crest(i)).join('')}</span>`;
   const { l } = c, cash = cashIn(l.club);
-  return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}</span></span><span class="ct-money"><b>${cash(c.money)}</b><span>to spend</span></span></span>
+  return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}</span></span><span class="ct-money"><b>${cash(spending(c))}</b><span>to spend</span></span></span>
     <span class="ct-mid"><span class="ct-two">${miniTable(l, 5)}<span class="ct-stats">${seasonFacts(c).slice(0, 4).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}
       <span class="w">The board wants<b>${goalText(c.goal)}</b><span class="meter${c.board < 30 ? ' low' : ''}" title="How happy they are: ${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></span></span></span></span></span>
     <span class="ct-players">${[...mine(c)].sort((a, b) => b.r - a.r).slice(0, 6).map((p) => playerCard(p, { price: cash(valueOf(p)), face: face(p, l.club) })).join('')}</span>`;
@@ -119,20 +119,19 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const { eleven, bench } = lineup(c, places), rest = mine(c).filter((p) => !eleven.includes(p) && !bench.includes(p)).sort((a, b) => b.r - a.r);
     const card = (p, at) => {
       const on = ui.pick === p.id;
-      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `<u title="Energy ${Math.round(p.e)}%"><s style="width:${p.e}%"${p.e < 75 ? ' class="low"' : ''}></s></u>${p.l ? '<small>For sale</small>' : p.u ? '<small>Wants to leave</small>' : p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
-        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Energy', `${Math.round(p.e)}%`], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
-        ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('terms', p.id, ui.terms === p.id ? 'Stop talking' : 'Talk about a new contract')}${act('release', p.id, 'Let go for free')}</div>${ui.terms === p.id ? `<div class="talks">${talkOf(c, p.id) ? termsForm(p, talkOf(c, p.id)) : status(ui.note || blocked(c, p.id))}</div>` : ''}</div>` : ''}`;
+      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `<u title="Energy ${Math.round(p.e)}%"><s style="width:${p.e}%"${p.e < 75 ? ' class="low"' : ''}></s></u>${p.l ? '<small>For sale</small>' : p.u ? '<small>Wants to leave</small>' : p === captainOf(c) ? '<small>Captain</small>' : p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
+        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Energy', `${Math.round(p.e)}%`], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['At the club', p.y ? `${p.y} season${p.y === 1 ? '' : 's'}` : 'New'], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
+        ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('captain', p.id, p === captainOf(c) ? 'Remove as captain' : 'Make captain')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('terms', p.id, ui.terms === p.id ? 'Stop talking' : 'Talk about a new contract')}${act('release', p.id, 'Let go for free')}</div>${ui.terms === p.id ? `<div class="talks">${talkOf(c, p.id) ? termsForm(p, talkOf(c, p.id)) : status(ui.note || blocked(c, p.id))}</div>` : ''}</div>` : ''}`;
     };
     const group = (title, list) => (list.length ? `<h3 class="more">${title}</h3><div class="pcards">${list.join('')}</div>` : '');
-    return `<div class="row"><label>Formation</label>${seg('formation', ui.formations.map((f) => [f, f]), ui.formation)}</div>
-      <div class="row"><label>Who plays</label>${seg('auto', [['true', 'Best team'], ['false', 'My choice']], c.auto)}</div>
-      <p class="note" role="status">${(ui.terms === null && ui.note) || (ui.swap ? 'Now click who they trade places with.' : 'Click a player to swap, sell or keep them. You can still change the team before each match.')}</p>
+    return `<div class="row"><label>Who plays</label>${seg('auto', [['true', 'Best team'], ['false', 'My choice']], c.auto)}</div>
+      <p class="note" role="status">${(ui.terms === null && ui.note) || (ui.swap ? 'Now click who they trade places with.' : 'Click a player to swap, sell or keep them. The formation is on the Tactics page. You can still change everything before each match.')}</p>
       ${group('Starting eleven', eleven.map((p, i) => card(p, places[i])))}${group('Bench', bench.map((p) => card(p)))}${group('Not in the squad', rest.map((p) => card(p)))}`;
   };
 
   const deals = () => {
     const open = windowOpen(c), all = [...Object.entries(c.squads).filter(([id]) => Number(id) !== us).flatMap(([id, s]) => s.map((p) => ({ p, club: Number(id) }))), ...c.free.map((p) => ({ p, club: null }))]
-      .filter(({ p, club }) => (ui.line === 'all' || lineOf(p.p) === ui.line) && (ui.who === 'free' ? club === null : ui.who === 'all' || (p.r < reach(c) + 1 && (club === null || valueOf(p) <= c.money))));
+      .filter(({ p, club }) => (ui.line === 'all' || lineOf(p.p) === ui.line) && (ui.who === 'free' ? club === null : ui.who === 'all' || (p.r < reach(c) + 1 && (club === null || valueOf(p) <= spending(c)))));
     const price = (x) => (x.club === null ? 0 : valueOf(x.p));
     all.sort((x, y) => (ui.sort === 'price' ? price(x) - price(y) : ui.sort === 'a' ? x.p.a - y.p.a : y.p[ui.sort] - x.p[ui.sort]) || y.p.r - x.p.r);
     const pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(ui.page, pages - 1);
@@ -143,7 +142,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
         ${on ? `<div class="pinfo">${facts([['Club', club === null ? (left ? 'Found by your scout' : 'Free agent') : CLUBS[club].name], ['Age', p.a], ['Potential', stars(p)], ['Goals', p.g], ...(club === null ? [] : [['Buyout clause', cash(p.x)]])])}
         <div class="talks">${talks(p, club)}</div></div>` : ''}`;
     };
-    return `<p class="note">${windowText(c)} ${open ? '' : 'Free agents can always join.'} Pay a player’s buyout clause and their club can’t say no. Other clubs can do the same to you.</p><p class="note">You have <b>${cash(c.money)}</b>. Players rated up to <b>${reach(c)}</b> will come to you, and every win raises that.</p>
+    return `<p class="note">${windowText(c)} ${open ? '' : 'Free agents can always join.'} Pay a player’s buyout clause and their club can’t say no. Other clubs can do the same to you.</p><p class="note">Your spending budget is <b>${cash(spending(c))}</b>. You pay <b>${cash(wageBill(c) / 1000)}</b> in wages a week and may go up to <b>${cash(wageBudget(c) / 1000)}</b>. Players rated up to <b>${reach(c)}</b> will come to you, and every win raises that.</p>
       ${c.offers.length ? `<h3>Offers for your players</h3><ul class="lg-list offers">${c.offers.map((o) => { const { p } = find(c, o.id); return `<li><span>${CLUBS[o.club].name} offer <b>${cash(o.fee)}</b> for ${p.n} (${p.p}, ${rate(p)})</span><span class="file-buttons">${ui.more === o.id ? `<label for="ca-more">Ask for, in millions</label><input id="ca-more" type="number" min="0" step="0.1" value="${ui.asked}">${act('ask', o.id, 'Ask')}` : act('more', o.id, 'Ask for more')}${act('yes', o.id, 'Sell')}${act('no', o.id, 'Turn down')}</span></li>`; }).join('')}</ul>` : ''}
       ${ui.note && ui.deal === null ? `<p class="note" role="status">${ui.note}</p>` : ''}
       <h3 class="more">Scout</h3>
@@ -158,13 +157,31 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <h3 class="more">Latest transfers</h3><ul class="lg-list">${c.deals.slice(0, 15).map((m) => `<li${m.from === us || m.to === us ? ' class="me"' : ''}><span>${m.n} <small>(${m.p}, ${m.v})</small> ${name(m.from)} → ${name(m.to)}</span><span>${m.fee ? cash(m.fee) : 'Free'}${m.clause ? ' <small>clause</small>' : ''}</span></li>`).join('') || '<li>Nobody has moved yet</li>'}</ul>`;
   };
 
+  /** The pitch and the game plan: main.js fills them in. */
+  const tactics = () => `<p class="note" role="status">${ui.note || 'Drag a player to where you want them, or onto a team-mate to swap the two. Bring in others on the Squad page. You use the same plan in your other 11v11 matches.'}</p>
+    <div class="sheet-cols"><div id="career-pitch" class="team-pitch"></div><div id="career-plan" class="tactics-form"></div></div>`;
+
+  /** Where the money comes from and goes to, and what everybody earns. */
+  const money = () => {
+    const b = budget(c, boost), bill = wageBill(c), most = wageBudget(c), { now, before } = c.books, week = (k) => cash(k / 1000);
+    const line = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`, sum = (books) => Object.values(books).reduce((s, v) => s + v, 0);
+    const row = (name, at) => `<tr><td>${name}</td><td>${cash(at(now))}</td>${before ? `<td>${cash(at(before))}</td>` : ''}</tr>`;
+    return `<dl class="season">${[['In the bank', cash(c.money)], ['Spending budget', cash(spending(c))], ['Wages a week', week(bill)], ['Wage budget a week', week(most)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      <div class="row"><label>Wage budget used</label><div class="meter${bill > most * 0.9 ? ' low' : ''}" title="${week(bill)} of ${week(most)}"><i style="width:${Math.min(100, bill / most * 100)}%"></i></div></div>
+      <p class="note">The spending budget is for players, buildings and scouts. The board keeps back ${cash(keptBack(c))} for wages${c.board < 40 ? ', more than usual because they are not happy with you' : ''}. Win more and the wage budget grows. It only counts for new players: your own can always get a new contract.</p>
+      <div class="lg-grid"><div><h3>Every round</h3><ul class="lg-list">${line('TV', cash(b.tv))}${line('Tickets, home matches', cash(b.gate))}${line('Bonus for a win', cash(b.win))}${line('Wages', cash(-b.wages))}</ul>
+        <h3 class="more">Your seasons in money</h3><table class="wages"><thead><tr><th>In and out</th><th>This season</th>${before ? '<th>Last season</th>' : ''}</tr></thead><tbody>${Object.entries(BOOKS).map(([k, name]) => row(name, (books) => books[k] || 0)).join('')}</tbody><tfoot>${row('Total', sum)}</tfoot></table>
+        <h3 class="more">Prize money</h3><ul class="lg-list">${[...new Set([1, 4, 10, inLeague(c).length])].map((n) => line(n === 1 ? 'Winning the league' : `Finishing ${ordinal(n)}`, cash(prizeMoney(n, division(c))))).join('')}</ul></div>
+      <div><h3>Everyone’s wages</h3><p class="note">Click a player to talk about a new contract.</p><table class="wages"><thead><tr><th>Player</th><th>Rating</th><th>Contract</th><th>A week</th><th>A season</th></tr></thead>
+        <tbody>${[...mine(c)].sort((x, y) => y.w - x.w || y.r - x.r).map((p) => `<tr><td><button class="link" data-act="wage" data-id="${p.id}">${p.n}</button> <small>${p.p}</small></td><td>${rate(p)}</td><td${p.c <= 1 ? ' class="low"' : ''}>${p.c} season${p.c === 1 ? '' : 's'}</td><td>${pay(p.w)}</td><td>${cash(p.w * 38 / 1000)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>All ${mine(c).length} players</td><td></td><td></td><td>${week(bill)}</td><td>${cash(bill * 38 / 1000)}</td></tr></tfoot></table></div></div>`;
+  };
+
   const club = () => {
-    const b = budget(c, boost), line = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`;
     const about = { ground: 'More fans, so more money from home matches', training: 'Your players get better faster', youth: 'Better youngsters every season' };
-    return `<div class="lg-grid"><div><h3>Money</h3><ul class="lg-list">${line('In the bank', `<b>${cash(c.money)}</b>`)}${line('TV, every round', cash(b.tv))}${line('Tickets, home matches', cash(b.gate))}${line('Bonus for a win', cash(b.win))}${line('Wages, every round', `-${cash(b.wages)}`)}${line('Prize for winning the league', cash(prizeMoney(1, division(c))))}${line('Prize for 10th place', cash(prizeMoney(10, division(c))))}</ul></div>
-      <div><h3>Buildings</h3><ul class="lg-list offers">${Object.entries(UPGRADES).map(([k, name]) => { const cost = upgradeCost(c, k); return `<li><span><b>${name}, level ${c[k]}</b><br><small>${about[k]}</small></span><span>${cost === null ? 'Best there is' : `<button class="secondary" data-act="upgrade" data-id="${k}"${cost > c.money ? ' disabled' : ''}>Upgrade, ${cash(cost)}</button>`}</span></li>`; }).join('')}</ul></div>
+    return `<div class="lg-grid"><div><h3>Buildings</h3><ul class="lg-list offers">${Object.entries(UPGRADES).map(([k, name]) => { const cost = upgradeCost(c, k); return `<li><span><b>${name}, level ${c[k]}</b><br><small>${about[k]}</small></span><span>${cost === null ? 'Best there is' : `<button class="secondary" data-act="upgrade" data-id="${k}"${cost > spending(c) ? ' disabled' : ''}>Upgrade, ${cash(cost)}</button>`}</span></li>`; }).join('')}</ul></div>
       <div><h3>Training</h3><p class="note">The group you pick gets better faster. Fitness gives back more energy after a match.</p>${seg('focus', [['all', 'Everyone'], ['GK', 'Keepers'], ['DEF', 'Defence'], ['MID', 'Midfield'], ['FWD', 'Attack'], ['fitness', 'Fitness']], c.focus)}</div>
-      <div><h3>Your seasons</h3><ul class="lg-list">${[...c.past].reverse().slice(0, 12).map((s) => `<li><span>Season ${s.s}${s.div === 2 ? ', second division' : ''}<br><small>${prizes(s)}</small></span><span>${s.place === 1 ? '<b>Champions</b>' : ordinal(s.place)}</span></li>`).join('') || '<li>Your first season is still going</li>'}</ul></div></div>
+      <div class="all"><h3>Your seasons</h3><ul class="lg-list">${[...c.past].reverse().slice(0, 12).map((s) => `<li><span>Season ${s.s}${s.div === 2 ? ', second division' : ''}<br><small>${prizes(s)}</small></span><span>${s.place === 1 ? '<b>Champions</b>' : ordinal(s.place)}</span></li>`).join('') || '<li>Your first season is still going</li>'}</ul></div></div>
       ${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}`;
   };
 
@@ -195,7 +212,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const other = CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]);
   el.innerHTML = `<div class="row league-tabs"><label>League</label>${seg('league', other, pick.league)}</div>
     <div class="ca-head">${crest(us)}<div><h2>${CLUBS[us].name}</h2><p>${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}${l.round ? `, ${ordinal(position(l))}` : ''}</p></div>
-      <dl><div><dt>Money</dt><dd>${cash(c.money)}</dd></div><div><dt>Overall</dt><dd>${Math.round(strength(mine(c)))}</dd></div><div><dt>Can sign up to</dt><dd>${reach(c)}</dd></div></dl>${act('fresh', '', 'New career')}</div>
+      <dl><div><dt>To spend</dt><dd>${cash(spending(c))}</dd></div><div><dt>Overall</dt><dd>${Math.round(strength(mine(c)))}</dd></div><div><dt>Can sign up to</dt><dd>${reach(c)}</dd></div></dl>${act('fresh', '', 'New career')}</div>
     <div class="seg ca-tabs">${TABS.map(([k, name]) => `<button data-set="tab" data-to="${k}"${ui.tab === k ? ' class="on"' : ''}>${name}${k === 'deals' && c.offers.length ? ` (${c.offers.length})` : ''}</button>`).join('')}</div>
-    <div class="ca-body">${({ home, squad, deals, club, cups, table: standings })[ui.tab]()}</div>`;
+    <div class="ca-body">${({ home, squad, tactics, deals, money, club, cups, table: standings })[ui.tab]()}</div>`;
 }

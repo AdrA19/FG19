@@ -114,20 +114,28 @@ function showSpot(ghost, spot, cage, p) {
   em.className = spot.role; em.innerHTML = label(positionName({ role: spot.role, home: spot }, cage), p);
 }
 
-/** Just the shape of a game plan, for the menu: nobody has been picked yet. */
-export function renderShape(el, tactics, club, onMove, face, cage = false, stars = []) {
+/**
+ * Just the shape of a game plan, for the menu. people: who plays where, in a career; otherwise the usual eleven.
+ * onTrade(a, b): two of those people swap places, when one is dropped on the other.
+ */
+export function renderShape(el, tactics, club, onMove, face, cage = false, stars = [], people = null, onTrade = null) {
   const board = pitch(el, false, cage), names = squadNames(club.id), { five } = startersOf(tactics, cage, stars);
   slotsOf(tactics, cage).forEach((slot, i) => {
     const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), squad = five[i];
     n.className = 'tok';
-    n.innerHTML = smallCard({ name: names[squad], number: squadNumbers(club.id)[squad], squad, role: slot.role }, { at, role: slot.role, club, face });
-    n.title = WORD[at];
+    n.innerHTML = smallCard(people?.[i] || { name: names[squad], number: squadNumbers(club.id)[squad], squad, role: slot.role }, { at, role: slot.role, club, face });
+    n.title = WORD[at]; n.player = people?.[i];
     place(n, slot, cage);
-    if (i) {
+    if (i || onTrade) {
       draggable(n, {
         make: () => n.cloneNode(true),
         over: (ghost, x, y) => showSpot(ghost, spotAt(board, x, y, cage), cage),
-        drop: (x, y) => { const spot = spotAt(board, x, y, cage); if (spot) onMove(moved(tactics, cage, i, spot)); },
+        drop: (x, y) => {
+          const on = onTrade && [...board.querySelectorAll('.tok')].find((o) => { const [a, b] = middle(o); return o !== n && Math.hypot(a - x, b - y) < 24; });
+          if (on) { onTrade(n.player, on.player); return; }
+          const spot = i ? spotAt(board, x, y, cage) : null;
+          if (spot) onMove(moved(tactics, cage, i, spot));
+        },
       });
     }
     board.append(n);

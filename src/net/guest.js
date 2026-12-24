@@ -8,6 +8,7 @@ import { Player, ROLE, strideRate } from '../sim/player.js';
 import { V3, angleDiff } from '../sim/vec.js';
 import { G } from '../sim/constants.js';
 import { squadNames } from '../sim/teams.js';
+import { armband } from '../sim/squad.js';
 import { starAttrs } from '../sim/stars.js';
 import { readSnapshot, other, unpack, cleanPlan, num, angle, LOCAL } from './wire.js';
 
@@ -110,6 +111,7 @@ export class Replica extends Match {
       const gone = team.players.filter((p) => !here.includes(p));
       team.players = here;
       for (const p of gone) this.players.splice(this.players.indexOf(p), 1);
+      armband(this, team);
       if (changed.length) this.emit('squad', { team: team.id, changed });
       for (const p of gone) this.emit('squad', { team: team.id, changed: [], gone: p });
     }

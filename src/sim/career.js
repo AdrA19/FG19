@@ -5,7 +5,7 @@
 import { CLUBS, LEAGUES, makeName, ratedAttrs, NATURAL } from './teams.js';
 import { peopleOf, FACES } from './squads.js';
 import { makeRng } from './vec.js';
-import { FORMATIONS, positionName } from './tactics.js';
+import { FORMATIONS, NAMED, positionName } from './tactics.js';
 import { lineOf, off } from './places.js';
 import { newLeague, readLeague, finished, fixture, position, table } from './league.js';
 import { PRESS } from './press.js';
@@ -41,11 +41,11 @@ const clauseFor = (p, times) => price(valueOf(p) * times);
 // r: how good (0 to 99), t: how good they can get, a: age, w: wage, c: seasons left,
 // e: energy, m and g: matches and goals this season, k: number, l: for sale,
 // h: mood (0 to 100), u: wants to leave, gl: goals in the league, b: times best player of a match,
-// x: buyout clause. Whoever pays that in a transfer window gets them, whatever their club says.
+// y: seasons they have been at the club, x: buyout clause. Whoever pays that in a transfer window gets them, whatever their club says.
 function person(c, rng, { p, r, a, t }) {
   const from = countryOf(c.l.club) === 1 ? 'british' : 'spanish';
   const can = t ?? (a < 25 ? r + rng() * (26 - a) * 2.2 : r + rng() * 2);
-  const q = { id: c.ids++, n: makeName(rng, from), p, r, t: Math.round(clamp(can, r, TOP)), a, w: wageFor(r), c: 1 + Math.floor(rng() * 4), e: 100, inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: START_MOOD, u: false, k: 0, l: false, asked: 0 };
+  const q = { id: c.ids++, n: makeName(rng, from), p, r, t: Math.round(clamp(can, r, TOP)), a, w: wageFor(r), c: 1 + Math.floor(rng() * 4), e: 100, inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: START_MOOD, u: false, k: 0, l: false, asked: 0, y: 0 };
   return { ...q, x: clauseFor(q, 1.7 + rng()) };
 }
 function youngster(c, rng, p, r, more) { const a = 16 + Math.floor(rng() * 3); return person(c, rng, { p, r: Math.round(r), a, t: r + 10 + rng() * more }); }
@@ -58,6 +58,10 @@ export const mine = (c) => c.squads[c.l.club];
 /** How good someone plays: a bit better when happy, worse when not. (The other clubs' players are neither.) */
 const now = (p) => p.r + (p.h - START_MOOD) / 20;
 const mean = (list) => list.reduce((s, p) => s + now(p), 0) / (list.length || 1);
+/** Your captain, if you have named one. */
+export const captainOf = (c) => mine(c).find((p) => p.id === c.takers.captain) || null;
+/** What the captain does for everybody's mood after a match: most when happy and at the club for a season or more. */
+export function leads(c) { const p = captainOf(c); return !p ? 0 : p.u ? -1 : p.h < 55 ? 0 : p.y ? 1 : 0.5; }
 /** A keeper and the ten best of the rest. */
 function best(squad) {
   const by = [...squad].sort((a, b) => b.r - a.r);
@@ -248,13 +252,13 @@ function tell(c, text) { c.news.unshift({ s: c.l.season, r: c.l.round, t: text }
 
 export function newCareer({ club, legs = 2, seed = 1 }) {
   const c = { v: 1, named: true, seed, rolls: 0, n: 1, ids: 100, l: newLeague({ club, legs, seed }), squads: {}, free: [], found: [], scout: null, money: START_MONEY, rep: START_REP, board: 60, goal: 17, sacked: false, cup: null, euro: null, press: null, won: [], takers: {},
-    auto: true, eleven: [], bench: [], offers: [], talks: {}, no: {}, news: [], deals: [], past: [], last: null, focus: 'all', ground: 1, training: 1, youth: 1 };
+    auto: true, eleven: [], bench: [], offers: [], talks: {}, no: {}, news: [], deals: [], past: [], last: null, focus: 'all', ground: 1, training: 1, youth: 1, books: { now: {}, before: null } };
   const at = CLUBS[club].league;
   for (const id of [...LEAGUES[at].clubs, ...LEAGUES[at + 2].clubs]) c.squads[id] = firstSquad(c, id, id === club);
   freeAgents(c, dice(c));
   newCups(c, dice(c), []);
   c.goal = goalFor(c);
-  tell(c, `Welcome to ${CLUBS[club].name}. You have ${START_MONEY} million to spend and the transfer window is open.`);
+  tell(c, `Welcome to ${CLUBS[club].name}. You have ${START_MONEY} million in the bank and the transfer window is open.`);
   return c;
 }
 
@@ -334,7 +338,7 @@ const stamp = (c) => c.n; // matches played, so that something can last until th
 function moveTo(c, p, club) {
   for (const id of Object.keys(c.squads)) c.squads[id] = c.squads[id].filter((q) => q !== p);
   c.free = c.free.filter((q) => q !== p); c.found = c.found.filter((q) => q !== p);
-  Object.assign(p, { l: false, asked: 0, h: START_MOOD, u: false, x: clauseFor(p, 2.2) });
+  Object.assign(p, { l: false, asked: 0, y: 0, h: START_MOOD, u: false, x: clauseFor(p, 2.2) });
   if (club !== c.l.club) p.e = 100;
   if (club === null) { c.free.push(p); return; }
   if (club !== c.l.club) p.inj = p.ban = 0;
@@ -400,7 +404,7 @@ export function bid(c, id, fee) {
   const { p, club } = find(c, id), why = blocked(c, id), t = why ? null : talkOf(c, id);
   if (!t || t.fee !== null) return { text: why };
   if (!(fee > 0)) return { text: 'Type how much you offer.' };
-  if (fee > c.money) return { text: 'You don’t have that much.' };
+  if (fee > spending(c)) return { text: `That is over your spending budget of ${spending(c)} million.` };
   const their = CLUBS[club].name, clause = fee >= p.x, said = clause ? 'yes' : hear(t, dice(c), fee, t.ask, t.low);
   if (said === 'gone') { walkOut(c, id); return { text: `${their} have had enough and end the talks. Try again after your next match.` }; }
   if (said === 'hurt') return { text: `${their} are insulted. They still want ${t.ask} million.` };
@@ -416,7 +420,8 @@ export function offerTerms(c, id, { w, years, clause }) {
   if (!t || t.fee === null) return { text: why };
   if (!(w >= 1)) return { text: 'Type what you want to pay them a week.' };
   if (ours && (years < p.c || (years === p.c && w <= p.w))) return { text: `That is no better than the contract ${p.n} already has.` };
-  if (t.fee > c.money) return { text: 'You don’t have the money for the fee any more.' };
+  if (t.fee > spending(c)) return { text: `The fee of ${t.fee} million is over your spending budget now.` };
+  if (!ours && mine(c).length >= LEAST && wageBill(c) + w > wageBudget(c)) return { text: `That is over your wage budget: you pay ${wageBill(c)}K a week and may go up to ${wageBudget(c)}K. Offer less, or let someone go first.` };
   const ask = wageAsked(t, years, clause), part = ask / t.w, said = hear(t, dice(c), w, ask, t.lw * part);
   if (said === 'gone') { walkOut(c, id); return { text: `${p.n} has had enough and ends the talks. Try again after your next match.` }; }
   if (said === 'hurt') return { text: `${p.n} is insulted by that. They still want ${ask}K a week for this contract.` };
@@ -424,7 +429,7 @@ export function offerTerms(c, id, { w, years, clause }) {
   const { fee } = t, bought = !ours && club !== null && fee >= p.x;
   delete c.talks[id];
   if (!ours) {
-    c.money = cents(c.money - fee);
+    book(c, 'buys', -fee);
     noted(c, p, club, c.l.club, fee, bought);
     moveTo(c, p, c.l.club);
     if (club !== null) refill(c, dice(c), club, p);
@@ -455,7 +460,7 @@ function poached(c, rng) {
     const want = wanting(c, p);
     if (!want.length) continue;
     const to = any(rng, want), fee = p.x;
-    c.money = cents(c.money + fee);
+    book(c, 'sales', fee);
     c.offers = c.offers.filter((o) => o.id !== p.id);
     noted(c, p, c.l.club, to, fee, true);
     moveTo(c, p, to); trim(c, to, p);
@@ -489,7 +494,7 @@ export function answer(c, id, yes) {
   if (why) return why;
   c.offers = c.offers.filter((q) => q !== o);
   if (!yes) return `You turned ${CLUBS[o.club].name} down.`;
-  c.money = cents(c.money + o.fee);
+  book(c, 'sales', o.fee);
   noted(c, p, c.l.club, o.club, o.fee);
   moveTo(c, p, o.club); trim(c, o.club, p);
   tell(c, `${p.n} leaves for ${CLUBS[o.club].name}, who pay ${o.fee} million.`);
@@ -531,8 +536,8 @@ export const upgradeCost = (c, what) => [0, 8, 18, 35, 60][c[what]] ?? null; // 
 export function upgrade(c, what) {
   const cost = upgradeCost(c, what);
   if (cost === null) return 'It can’t get any better.';
-  if (cost > c.money) return 'You don’t have enough money for that.';
-  c.money = cents(c.money - cost); c[what]++;
+  if (cost > spending(c)) return 'That is over your spending budget.';
+  book(c, 'buildings', -cost); c[what]++;
   tell(c, `The ${UPGRADES[what].toLowerCase()} is now level ${c[what]}.`);
   return `${UPGRADES[what]}: level ${c[what]}.`;
 }
@@ -543,7 +548,21 @@ export const boostFor = (difficulty, keeper) => Math.min(PAYS[difficulty] ?? 1, 
 /** What comes in and goes out each round, in millions. Shorter seasons pay more a match. */
 export function budget(c, boost = 1) {
   const scale = 38 / c.l.rounds.length, pay = scale * boost * (division(c) === 1 ? 1 : 0.6); // less in the second division
-  return { tv: 0.4 * pay, gate: (0.5 + 0.25 * (c.ground - 1)) * pay, win: 0.3 * pay, wages: mine(c).reduce((s, p) => s + p.w, 0) / 1000 * scale };
+  return { tv: 0.4 * pay, gate: (0.5 + 0.25 * (c.ground - 1)) * pay, win: 0.3 * pay, wages: wageBill(c) / 1000 * scale };
+}
+/** What comes in and goes out, by kind, for this season and the last one. */
+export const BOOKS = { tickets: 'Tickets', tv: 'TV', wins: 'Win bonuses', prizes: 'Prize money', sales: 'Players sold', wages: 'Wages', buys: 'Players bought', buildings: 'Buildings', scouts: 'Scouting' };
+function book(c, kind, sum) { if (!sum) return; c.money = cents(c.money + sum); c.books.now[kind] = cents((c.books.now[kind] || 0) + sum); }
+/** Wages of the whole squad, in thousands a week. */
+export const wageBill = (c) => mine(c).reduce((s, p) => s + p.w, 0);
+/** What the board keeps back: the wages of the next four rounds, or eight when they are not happy with you. */
+export const keptBack = (c) => cents(budget(c).wages * (c.board < 40 ? 8 : 4));
+/** Your spending budget: for players, buildings and scouts. */
+export const spending = (c) => Math.max(0, cents(c.money - keptBack(c)));
+/** The most you may pay in wages a week, in thousands: what the club can afford, and no more than a big squad of players at your level costs. */
+export function wageBudget(c) {
+  const n = c.l.rounds.length, b = budget(c), round = b.tv + b.gate / 2 + b.win / 2 + (prizeMoney(c.goal, division(c)) + Math.max(0, c.money)) / n;
+  return Math.round(Math.min(round * n / 38 * 1000, 22 * wageFor(reach(c))) / 5) * 5;
 }
 export const prizeMoney = (place, div = 1) => (div === 1 ? Math.max(5, cents(45 - (place - 1) * 2.1)) : Math.max(2, 14 - place));
 
@@ -592,12 +611,13 @@ export function playCareer(c, at, result = null, boost = 1) {
   if (star) star.b++;
   for (const p of c.free) { p.inj = Math.max(0, p.inj - 1); p.ban = Math.max(0, p.ban - 1); }
   const hurt = result ? result.hurt : rng() < 0.12 ? [any(rng, eleven).id] : [], regular = [...mine(c)].sort((x, y) => y.r - x.r).slice(0, 14);
+  const lead = leads(c), captain = captainOf(c);
   for (const p of mine(c)) {
     const on = played.has(p.id);
     p.inj = Math.max(0, p.inj - 1); p.ban = Math.max(0, p.ban - 1);
     p.e = clamp(p.e + (on ? -7 : 24) + (c.focus === 'fitness' ? 3 : 0), 50, 100);
     if (on) p.m++;
-    p.h = clamp(p.h + (on ? 3 : p.inj || p.ban ? 0 : regular.includes(p) ? -5 : p.a <= 20 ? 0 : -2) + (win ? 1 : drew ? 0 : -1) + (p === star ? 5 : 0), 0, 100);
+    p.h = clamp(p.h + (on ? 3 : p.inj || p.ban ? 0 : regular.includes(p) ? -5 : p.a <= 20 ? 0 : -2) + (win ? 1 : drew ? 0 : -1) + (p === star ? 5 : 0) + (p === captain ? 0 : lead), 0, 100);
     if (p.h < 25 && !p.u) { p.u = true; tell(c, `${p.n} is unhappy at the club and asks to leave.`); } else if (p.h >= 50 && p.u) { p.u = false; tell(c, `${p.n} is happy here again.`); }
     if (hurt.includes(p.id)) { p.inj = 1 + Math.floor(rng() * 4); tell(c, `${p.n} is injured and misses ${p.inj} match${p.inj > 1 ? 'es' : ''}.`); }
     if (result?.red.includes(p.id)) { p.ban = 2; tell(c, `${p.n} is suspended for 2 matches.`); }
@@ -605,8 +625,10 @@ export function playCareer(c, at, result = null, boost = 1) {
   if (kind === 'league') for (const [id, squad] of Object.entries(c.squads)) for (const p of squad) grow(c, p, Number(id) === us ? played.has(p.id) : teams[id].includes(p), Number(id) === us);
   // Money, the board and your name.
   const pay = budget(c, boost), scale = 38 / l.rounds.length;
-  const income = (kind === 'league' ? pay.tv : 0) + (home ? pay.gate : 0) + (kind !== 'league' ? (step === 'T' ? (win ? paid : drew ? paid / 3 : 0) : goneOn(c, b) ? paid : 0) : win ? pay.win : drew ? pay.win / 3 : 0);
-  c.money = cents(c.money + income - (kind === 'league' ? pay.wages : 0));
+  const league = kind === 'league', comes = { tv: league ? pay.tv : 0, tickets: home ? pay.gate : 0, wins: !league ? 0 : win ? pay.win : drew ? pay.win / 3 : 0, prizes: league ? 0 : step === 'T' ? (win ? paid : drew ? paid / 3 : 0) : goneOn(c, b) ? paid : 0 };
+  const income = Object.values(comes).reduce((s, v) => s + v, 0);
+  for (const [k, v] of Object.entries(comes)) book(c, k, cents(v));
+  if (league) book(c, 'wages', -cents(pay.wages));
   c.last = { income: cents(income), wages: kind === 'league' ? cents(pay.wages) : 0 };
   c.board = clamp(c.board + (kind !== 'league' ? (win ? 3 : drew || bigger ? 0 : -2) : win ? (bigger ? 6 : 4) : drew ? (bigger ? 1.5 : -1) : bigger ? -1.5 : -4) - (c.money < 0 ? 3 : 0), 0, 100);
   c.rep = cents(clamp(c.rep + (win ? (kind === 'euro' ? 0.6 : 0.35) * boost : drew ? 0.08 * boost : -0.12) * scale, 62, 99));
@@ -659,7 +681,7 @@ function seasonOver(c) {
   const place = position(c.l), div = division(c), money = prizeMoney(place, div), clubs = inLeague(c), us = c.l.club;
   const down = div === 1 && place > clubs.length - MOVERS, up = div === 2 && place <= MOVERS;
   if (place === 1 && div === 1) c.l.titles++;
-  c.money = cents(c.money + money);
+  book(c, 'prizes', money);
   c.rep = cents(clamp(c.rep + (down ? -4 : up ? 3 : div === 2 ? 0 : place === 1 ? 4 : place <= 4 ? 2 : place <= clubs.length / 2 ? 1 : 0), 62, 99));
   // The prizes of the season, for anybody in the division.
   const all = clubs.flatMap((club) => c.squads[club].map((p) => ({ p, club }))), first = (points) => all.reduce((x, y) => (points(y.p) > points(x.p) ? y : x));
@@ -706,8 +728,8 @@ const SCOUT_TIME = 3, FOUND_FOR = 6; // matches
 /** Send your scout to look for young talents. line: 'GK', 'DEF', 'MID', 'FWD' or 'all'. */
 export function sendScout(c, line) {
   if (c.scout) return 'Your scout is still away.';
-  if (c.money < SCOUT_COST) return 'You don’t have enough money for that.';
-  c.money = cents(c.money - SCOUT_COST);
+  if (SCOUT_COST > spending(c)) return 'That is over your spending budget.';
+  book(c, 'scouts', -SCOUT_COST);
   c.scout = { line, left: SCOUT_TIME };
   return `Your scout is on the way and back in ${SCOUT_TIME} matches.`;
 }
@@ -733,11 +755,12 @@ export function nextCareerSeason(c, { legs = c.l.legs, seed }) {
   c.l = newLeague({ club: us, legs, seed, season: c.l.season + 1, titles: c.l.titles, clubs: top.includes(us) ? top : low });
   tell(c, `Up: ${two.slice(0, MOVERS).map((id) => CLUBS[id].name).join(', ')}. Down: ${one.slice(-MOVERS).map((id) => CLUBS[id].name).join(', ')}.`);
   c.offers = []; c.no = {}; c.talks = {}; c.last = null; c.press = null; c.n++;
+  c.books = { now: {}, before: c.books.now };
   freeAgents(c, rng);
   for (const id of Object.keys(c.squads).map(Number)) {
     const ours = id === us;
     for (const p of [...c.squads[id]]) {
-      p.a++; p.c--;
+      p.a++; p.c--; p.y = (p.y || 0) + 1;
       if (p.a >= 31) p.r = cents(Math.max(45, p.r - Math.min(3, (p.a - 30) * 0.6) * (0.5 + rng())));
       Object.assign(p, { e: 100, inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: p.u ? p.h : Math.max(p.h, 60), l: false, asked: 0 });
       if (!ours) { if (p.c <= 0) { p.c = 3; p.w = wageFor(p.r); p.x = clauseFor(p, 2.2); } if (p.a >= 36) { c.squads[id] = c.squads[id].filter((q) => q !== p); refill(c, rng, id, p); } continue; }
@@ -767,10 +790,11 @@ const num = (v, lo, hi, or = lo) => (Number.isFinite(v) ? clamp(v, lo, hi) : or)
 const plain = (s, n) => String(s ?? '').replace(/[<>&"`]/g, '').slice(0, n);
 function readPlayer(p) {
   if (!p || !POSITIONS.includes(p.p) || !Number.isInteger(p.id) || p.id < 100) return null;
-  const q = { id: p.id, n: plain(p.n, 24) || 'Player', p: p.p, r: num(p.r, 40, 99), t: num(p.t, 40, 99), a: int(p.a, 15, 45), w: int(p.w, 1, 9999), c: int(p.c, 0, 6), e: num(p.e, 0, 100, 100), inj: int(p.inj, 0, 9), ban: int(p.ban, 0, 9), m: int(p.m, 0, 99), g: int(p.g, 0, 999), gl: int(p.gl ?? p.g, 0, 999), b: int(p.b, 0, 99), h: num(p.h, 0, 100, START_MOOD), u: p.u === true, k: int(p.k, 1, 99), l: p.l === true, asked: int(p.asked, 0, 1e7) };
+  const q = { id: p.id, n: plain(p.n, 24) || 'Player', p: p.p, r: num(p.r, 40, 99), t: num(p.t, 40, 99), a: int(p.a, 15, 45), w: int(p.w, 1, 9999), c: int(p.c, 0, 6), e: num(p.e, 0, 100, 100), inj: int(p.inj, 0, 9), ban: int(p.ban, 0, 9), m: int(p.m, 0, 99), g: int(p.g, 0, 999), gl: int(p.gl ?? p.g, 0, 999), b: int(p.b, 0, 99), h: num(p.h, 0, 100, START_MOOD), u: p.u === true, k: int(p.k, 1, 99), l: p.l === true, asked: int(p.asked, 0, 1e7), y: int(p.y, 0, 30, 0) };
   const look = p.q && { skin: int(p.q.skin, 0, 2), hair: int(p.q.hair, 0, 4), ...(/^#[0-9a-f]{6}$/.test(p.q.hairColour) && { hairColour: p.q.hairColour }) };
   return { ...q, x: num(p.x, 0.1, 1e4, clauseFor(q, 2.2)), ...(look && { q: look }) };
 }
+const readBooks = (b) => Object.fromEntries(Object.keys(BOOKS).filter((k) => Number.isFinite(b?.[k])).map((k) => [k, num(b[k], -1e5, 1e5)]));
 /** A cup of a career, or null if it isn't whole. */
 function readCup(b, kind) {
   const whole = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
@@ -804,7 +828,7 @@ export function readCareer(d) {
   const list = (v) => (Array.isArray(v) ? v : []);
   const c = { v: 1, named: true, seed: int(d.seed, 0, 1e10), n: int(d.n, 1, 1e7, l.season * 100 + l.round), rolls: int(d.rolls, 0, 1e7), ids: Math.max(int(d.ids, 100, 1e9), ...all.map((p) => p.id + 1)), l, squads, free, found, scout: d.scout ? { line: ['GK', 'DEF', 'MID', 'FWD'].includes(d.scout.line) ? d.scout.line : 'all', left: int(d.scout.left, 1, 9) } : null, cup: readCup(d.cup, 'cup'), euro: readCup(d.euro, 'euro'),
     press: Number.isInteger(d.press?.i) && PRESS[d.press.i] ? { i: d.press.i, id: Number.isInteger(d.press.id) ? d.press.id : null } : null, won: [],
-    takers: Object.fromEntries(Object.entries(d.takers || {}).filter(([k, v]) => ['penalty', 'freekick', 'corner'].includes(k) && Number.isInteger(v))),
+    takers: Object.fromEntries(Object.entries(d.takers || {}).filter(([k, v]) => NAMED.includes(k) && Number.isInteger(v))),
     money: num(d.money, -1e4, 1e5, 0), rep: num(d.rep, 62, 99), board: num(d.board, 0, 100, 60), goal: int(d.goal, 1, 20, 17), sacked: d.sacked === true, auto: d.auto !== false, eleven: ids(d.eleven), bench: ids(d.bench),
     offers: list(d.offers).filter((o) => o && squads[l.club].some((p) => p.id === o.id) && Number(o.club) !== l.club && Object.hasOwn(squads, o.club) && Number.isFinite(o.fee)).map((o) => ({ id: o.id, club: Number(o.club), fee: num(o.fee, 0, 1e4), top: num(o.top, 0, 1e5, o.fee), left: int(o.left, 0, 2) })),
     talks: Object.fromEntries(Object.entries(d.talks || {}).filter(([k, t]) => t && all.some((p) => p.id === Number(k)) && ['at', 'ask', 'low', 'w', 'lw', 'y', 'left'].every((f) => Number.isFinite(t[f]) && t[f] >= 0) && (t.fee === null || Number.isFinite(t.fee)))
@@ -812,7 +836,7 @@ export function readCareer(d) {
     no: Object.fromEntries(Object.entries(d.no || {}).filter(([k, v]) => Number.isInteger(Number(k)) && Number.isInteger(v))), news: list(d.news).slice(0, 30).map((n) => ({ s: int(n?.s, 1, 9999), r: int(n?.r, 0, 99), t: plain(n?.t, 200) })),
     deals: list(d.deals).slice(0, 40).filter((m) => m && POSITIONS.includes(m.p) && [m.from, m.to].every((id) => id === null || Object.hasOwn(squads, id))).map((m) => ({ s: int(m.s, 1, 9999), r: int(m.r, 0, 99), n: plain(m.n, 24), p: m.p, v: int(m.v, 0, 99), from: m.from, to: m.to, fee: num(m.fee, 0, 1e4), clause: m.clause === true })),
     past: list(d.past).slice(-200).map((s) => ({ s: int(s?.s, 1, 9999), place: int(s?.place, 1, 20), div: s?.div === 2 ? 2 : 1, boot: plain(s?.boot, 40), star: plain(s?.star, 30), ours: [s?.ours?.[0] === true, s?.ours?.[1] === true] })), last: d.last ? { income: num(d.last.income, 0, 1e4), wages: num(d.last.wages, 0, 1e4) } : null,
-    focus: ['all', 'GK', 'DEF', 'MID', 'FWD', 'fitness'].includes(d.focus) ? d.focus : 'all', ground: int(d.ground, 1, 5), training: int(d.training, 1, 5), youth: int(d.youth, 1, 5) };
+    focus: ['all', 'GK', 'DEF', 'MID', 'FWD', 'fitness'].includes(d.focus) ? d.focus : 'all', ground: int(d.ground, 1, 5), training: int(d.training, 1, 5), youth: int(d.youth, 1, 5), books: { now: readBooks(d.books?.now), before: d.books?.before ? readBooks(d.books.before) : null } };
   if (d.named !== true) nameAll(c, LEAGUES[at].clubs);
   // From before there was a second division, or cups.
   const lacking = every.filter((id) => !squads[id]);

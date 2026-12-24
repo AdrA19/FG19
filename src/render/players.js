@@ -461,7 +461,7 @@ function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, short
   const dark = mat('#1b1b1b', 0.5);
   const glove = mat('#e9ff3b', 0.72);
   const under = mat(shirtColor, 0.7, { normalMap: foldsTexture(), normalScale: new THREE.Vector2(0.4, 0.4) }); // a few wear a base layer
-  const band = mat('#f7d21e', 0.8, { visible: !isGK && player.index === 6, side: THREE.DoubleSide }); // the captain
+  const band = mat('#f7d21e', 0.8, { visible: !!player.captain, side: THREE.DoubleSide }); // the captain
 
   return {
     shirt, sleeve, cuff, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
@@ -521,7 +521,8 @@ let muddied = -1; // when that was last done: for one of them per frame
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 export const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // seen by the sun only
-UNSEEN.userData.shared = blockMaterial.userData.shared = true; // everybody's: stays when somebody goes
+const BANDS = { blocks: new THREE.BoxGeometry(0.165, 0.045, 0.155), round: new THREE.CylinderGeometry(0.09, 0.09, 0.045, 10) }, BAND_MAT = lowShade(new THREE.MeshLambertMaterial({ color: '#f7d21e' })); // the captain's, on the simple models
+UNSEEN.userData.shared = blockMaterial.userData.shared = BAND_MAT.userData.shared = true; // everybody's: stays when somebody goes
 export class PlayerView {
   /** blocks: 'blocks' for the boxy ultra low model, 'round' for the round low one. */
   constructor(player, club, scene, blocks = false) {
@@ -571,8 +572,12 @@ export class PlayerView {
       this.lower = skinnedMesh(geo.lower, cloth);
       this.upper = skinnedMesh(geo.upper, cloth);
       this.hair = new THREE.Group();
+      this.armband = new THREE.Mesh(BANDS[blocks] || BANDS.blocks, BAND_MAT);
+      this.armband.position.set(0, -0.11, blocks === 'round' ? -0.05 : -0.06);
+      bones.arm0.add(this.armband);
     } else {
       const slots = kit(look);
+      this.armband = slots.band;
       this.lower = skinnedMesh(lowerBody(), LOWER_SLOTS.map((n) => slots[n]));
       const head = person.face;
       this.upper = skinnedMesh(upperWith(head, !!style.bald), UPPER_SLOTS.map((n) => slots[n]));
@@ -661,6 +666,7 @@ export class PlayerView {
     const p = this.p;
     const r = this.root;
     r.position.set(p.pos.x, p.pos.y, p.pos.z);
+    this.armband.visible = !!p.captain && this.upper.visible; // it may go to someone else
     if (cam && this.far && !this.eyes) { // how big they are on the screen decides
       const small = cam.position.distanceTo(r.position) * Math.tan(cam.fov * Math.PI / 360) > (this.small ? 8.5 : 9.5);
       if (small !== !!this.small) this.show(small);

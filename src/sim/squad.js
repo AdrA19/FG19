@@ -40,6 +40,21 @@ export function leaveOut(team, hurt, banned) {
   }
 }
 
+/**
+ * Who wears the armband: the one the game plan names if they are on the pitch,
+ * or whoever has had it so far. When the captain goes off, the best one left
+ * takes over. The team-mates near the captain get their energy back sooner (see match.js).
+ */
+export function armband(m, team) {
+  if (m.cage || m.opts.practice) return;
+  const on = team.players, was = team.captain ?? null, fresh = was === null || (m.half === 1 && m.clock === 0), by = (id) => on.find((p) => p.squad === id);
+  const good = (p) => Object.values(p.attrs).reduce((s, v) => s + (v || 0), 0);
+  const p = by(team.tactics.takers?.captain) || (fresh ? on.find((q) => q.index === 6) : by(was)) || on.filter((q) => q.role !== ROLE.GK).sort((a, b) => good(b) - good(a))[0] || on[0];
+  for (const q of on) q.captain = q === p;
+  team.captain = p?.squad ?? null;
+  if (!fresh && p && p.squad !== was) m.emit('captain', { team: team.id, name: p.name });
+}
+
 /** Changes cost nothing before the first kick-off, nor in the cage. */
 export const freeChanges = (m) => m.cage || (m.half === 1 && m.clock === 0);
 
@@ -56,6 +71,7 @@ export function swapPlayers(m, teamId, a, b) {
   const was = identity(a);
   if (team.players.includes(b)) {
     Object.assign(a, identity(b)); Object.assign(b, was);
+    armband(m, team);
     m.emit('squad', { team: teamId, changed: [a, b] });
     return null;
   }
@@ -65,6 +81,7 @@ export function swapPlayers(m, teamId, a, b) {
   Object.assign(a, b);
   if (free) team.bench[i] = was;
   else { team.bench.splice(i, 1); team.off.push(was); team.subs--; }
+  armband(m, team);
   m.emit('squad', { team: teamId, changed: [a], on: b.name, off: was.name });
   return null;
 }
@@ -120,5 +137,6 @@ export function sendOff(m, p) {
     const same = seat.opts.playerLock && m.atPosition(seat.opts.position, seat.opts.spot, team.id);
     m.setHuman(same && !m.people.includes(same) ? same : near, seat);
   }
+  armband(m, team);
   m.emit('squad', { team: team.id, changed, gone: out });
 }

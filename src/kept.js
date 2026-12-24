@@ -5,6 +5,8 @@
 import { CLUBS } from './sim/teams.js';
 import { V3, clamp, makeRng } from './sim/vec.js';
 import { cleanPlan } from './net/wire.js';
+import { NAMED } from './sim/tactics.js';
+import { armband } from './sim/squad.js';
 import { crest } from './crest.js';
 
 const KEY = 'fg19.matches.v1';
@@ -33,7 +35,7 @@ export function pack(m) {
     state: m.state === 'dead' ? 'restart' : m.state, restart: r && { type: r.type, team: r.team, at: flat(r.at) },
     ...Object.fromEntries(['time', 'clock', 'half', 'lost', 'added', 'takenAt', 'kickoffTeam', 'lastOwnerTeam', 'goals', 'cards', 'stats'].map((k) => [k, m[k]])), golden: !!m.golden,
     human: at(m.human), ball: { pos: flat(b.pos), vel: flat(b.vel), spin: flat(b.spin), owner: at(b.owner), last: at(b.lastTouch), held: b.owner?.holding === true },
-    teams: m.teams.map((t) => ({ score: t.score, attackDir: t.attackDir, subs: t.subs, tactics: t.tactics, bench: t.bench.map(who), off: t.off.map((p) => ({ ...who(p), red: p.red })),
+    teams: m.teams.map((t) => ({ score: t.score, attackDir: t.attackDir, subs: t.subs, captain: t.captain, tactics: t.tactics, bench: t.bench.map(who), off: t.off.map((p) => ({ ...who(p), red: p.red })),
       players: t.players.map((p) => ({ ...who(p), index: p.index, role: p.role, home: [p.home.x, p.home.z], pos: flat(p.pos), vel: flat(p.vel), yaw: p.yaw, winded: p.winded })) })),
   };
 }
@@ -49,10 +51,11 @@ export function unpack(m, d) {
       p.pos.set(pos[0], 0, pos[2]); p.vel.set(vel[0], 0, vel[2]);
       p.stun = p.trip = p.slide = p.dive = p.jumpV = p.celebrate = p.kickAnim = 0;
     });
-    Object.assign(t, { score: from.score, attackDir: from.attackDir, subs: from.subs, bench: from.bench, off: from.off });
+    Object.assign(t, { score: from.score, attackDir: from.attackDir, subs: from.subs, bench: from.bench, off: from.off, captain: from.captain });
     Object.assign(t.tactics, from.tactics);
   });
   for (const k of ['time', 'clock', 'half', 'added', 'takenAt', 'golden', 'goals', 'cards', 'stats', 'kickoffTeam', 'lastOwnerTeam']) m[k] = d[k];
+  for (const t of m.teams) armband(m, t);
   m.rng = makeRng(((m.opts.seed + Math.round(d.time * 120) * 7919) >>> 0) || 1);
   const at = (v) => (v && m.teams[v[0]].players[v[1]]) || null, b = m.ball, r = d.restart;
   m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position, m.opts.spot) : at(d.human) || m.striker(m.teams[0]));
@@ -89,8 +92,8 @@ function clean(d) {
     cards: list(d.cards, 40).map((c) => ({ team: side(c?.team), color: one(c?.color, ['yellow', 'red']), name: text(c?.name), minute: int(c?.minute, 0, 90), when: text(c?.when, 8) })),
     stats: [0, 1].map((i) => Object.fromEntries(['shots', 'onTarget', 'passes', 'possession', 'fouls'].map((k) => [k, num(d.stats?.[i]?.[k], 0, 1e5)]))),
     human: place(d.human), ball: { pos: xyz(d.ball?.pos), vel: xyz(d.ball?.vel), spin: xyz(d.ball?.spin, 400), owner: place(d.ball?.owner), last: place(d.ball?.last), held: d.ball?.held === true },
-    teams: d.teams.map((t, k) => ({ score: int(t.score, 0, 99), attackDir: t.attackDir === -1 ? -1 : 1, subs: int(t.subs, 0, 5), bench: list(t.bench, 12).map(person), off: list(t.off, 20).map((p) => ({ ...person(p), ...([true, 'banned'].includes(p?.red) && { red: p.red }) })),
-      tactics: { ...cleanPlan(t.tactics), takers: Object.fromEntries(Object.entries(t.tactics?.takers || {}).filter(([q, v]) => ['penalty', 'freekick', 'corner'].includes(q) && Number.isInteger(v))) },
+    teams: d.teams.map((t, k) => ({ score: int(t.score, 0, 99), attackDir: t.attackDir === -1 ? -1 : 1, subs: int(t.subs, 0, 5), captain: Number.isInteger(t.captain) ? t.captain : null, bench: list(t.bench, 12).map(person), off: list(t.off, 20).map((p) => ({ ...person(p), ...([true, 'banned'].includes(p?.red) && { red: p.red }) })),
+      tactics: { ...cleanPlan(t.tactics), takers: Object.fromEntries(Object.entries(t.tactics?.takers || {}).filter(([q, v]) => NAMED.includes(q) && Number.isInteger(v))) },
       players: t.players.map((p, i) => ({ ...person(p), index: int(p.index, 0, 10, i), role: one(p.role, i ? ['MID', 'GK', 'DEF', 'FWD'] : ['GK', 'MID', 'DEF', 'FWD']), home: [num(p.home?.[0], -60, 60), num(p.home?.[1], -40, 40)], pos: xyz(p.pos), vel: xyz(p.vel, 12), yaw: num(p.yaw, -1e3, 1e3, k ? Math.PI : 0), winded: p.winded === true })) })),
   };
 }

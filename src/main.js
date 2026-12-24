@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
 import { Ball } from './sim/ball.js';
-import { mainColour, CLUBS, isCasual, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS } from './sim/teams.js';
+import { mainColour, CLUBS, isCasual, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS, ratedAttrs } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
 import { buildWorld } from './render/world.js';
@@ -57,7 +57,7 @@ import { cleanPlan } from './net/wire.js';
 import { Tutorial } from './tutorial.js';
 import { Commentary } from './commentary.js';
 import { Pointer, Tour } from './tour.js';
-import { defaultTactics, FORMATIONS, slotsOf, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
+import { defaultTactics, slotsOf, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
 let errorGoes = 0;
@@ -1119,11 +1119,25 @@ function drawPlan() {
 const drawLeague = () => { leagueScreen($('league-body'), league, pick, openLeagues()); showKept($('league-body'), slotFor(true), '[data-do=play], [data-do=skip]'); };
 /** Someone in a career, in the shirt of their club; without a club, in yours. */
 const careerFace = (p, club) => faceOf(CLUBS[club ?? career.l.club])({ squad: p.id, number: p.k || 9, natural: p.p, name: p.n });
+/** The Tactics page of a career: your own people on the pitch, and the plan they follow. */
+function drawCareerPlan() {
+  const club = CLUBS[career.l.club], mine = settings.tactics, slots = slotsOf(mine), { eleven, bench } = lineup(career, myPlaces());
+  const card = (p, i) => ({ squad: p.id, number: p.k, name: p.n, natural: p.p, attrs: ratedAttrs(p.p, p.r, p.id), captain: p.id === career.takers.captain, ...(slots[i] && { role: slots[i].role, home: slots[i] }) }), people = eleven.map(card);
+  const plan = ({ takers, ...rest }) => {
+    if (takers) career.takers = { ...takers };
+    if (rest.formation) career.auto = true; // the best eleven for it
+    Object.assign(mine, rest); saveSettings(); saveCareer(); drawCareerPlan();
+  };
+  const trades = (a, b) => { careerSeen.note = trade(career, myPlaces(), a.squad, b.squad) || `${a.name} and ${b.name} have changed places.`; saveCareer(); drawCareer(); };
+  renderTacticsForm($('career-plan'), () => ({ ...mine, takers: career.takers }), plan, takersFrom(people, bench.map((p) => card(p)), false));
+  renderShape($('career-pitch'), mine, club, plan, faceOf(club), false, [], people, trades);
+}
 function drawCareer() {
   const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
-  $('career-files').hidden = !!career && !careerSeen.fresh && careerSeen.tab !== 'club'; // tidy: where the money is
-  Object.assign(careerSeen, { difficulty: settings.difficulty, keeper: settings.keeper, half: settings.half, formations: Object.keys(FORMATIONS), formation: settings.tactics.formation });
+  $('career-files').hidden = !!career && !careerSeen.fresh && careerSeen.tab !== 'club'; // tidy: on one page only
+  Object.assign(careerSeen, { difficulty: settings.difficulty, keeper: settings.keeper, half: settings.half });
   careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
+  if ($('career-pitch')) drawCareerPlan();
   if (!careerSeen.fresh) showKept($('career-body'), slotFor('career'), '[data-act=play], [data-act=skip]');
   if (at) document.querySelector(`#career-body .pcard[data-id="${at}"]`)?.focus({ preventScroll: true });
 }
@@ -1150,6 +1164,13 @@ function careerAct(act, id, el) {
       break;
     case 'swap': see.swap = id; see.pick = null; break;
     case 'sale': say(forSale(career, id)); break;
+    case 'captain': {
+      const { captain, ...rest } = career.takers, who = find(career, id).p;
+      career.takers = captain === id ? rest : { ...rest, captain: id };
+      say(captain === id ? `${who.n} is not the captain any more.` : `${who.n} is the captain.`);
+      break;
+    }
+    case 'wage': Object.assign(see, { tab: 'squad', pick: id, swap: null, terms: id }); openTerms(id); break;
     case 'terms': see.terms = see.terms === id ? null : id; if (see.terms) openTerms(id); break;
     case 'release':
       if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sure? Press again'; return; }
@@ -1183,6 +1204,7 @@ function careerAct(act, id, el) {
   }
   saveCareer(); drawCareer();
   if (['start', 'skip', 'next', 'reset', 'fresh', 'back'].includes(act)) $('menu').scrollTop = 0;
+  if (act === 'wage') document.querySelector(`#career-body .pcard[data-id="${id}"]`)?.scrollIntoView({ block: 'center' });
 }
 function initCareer() {
   const el = $('career-body'), note = $('career-file-note'), load = $('career-load'), file = $('career-file');
@@ -1194,7 +1216,7 @@ function initCareer() {
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
     if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
-    else if (['difficulty', 'keeper', 'half'].includes(set)) setOption(set, to); else if (set === 'formation') { settings.tactics.formation = to; settings.tactics.shape = null; career.auto = true; saveSettings(); saveCareer(); } else if (set === 'auto') {
+    else if (['difficulty', 'keeper', 'half'].includes(set)) setOption(set, to); else if (set === 'auto') {
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
@@ -1779,6 +1801,11 @@ function handleEvents() {
       case 'disallowed': calmDown(); if (hosts(e.team)) audio.boo(); else audio.goal(true); break;
       case 'call': toast('“Here!”', 0.7); break;
       case 'tactics': toast(e.text, 1.4); break;
+      case 'captain': { // after the news of who went off
+        const m = match;
+        setTimeout(() => { if (match === m) toast(`${m.teams[e.team].club.short}: ${e.name} is captain now`, 1.8); }, 1900);
+        break;
+      }
     }
   }
   for (const be of match.ball.events) {
@@ -2397,7 +2424,7 @@ function updateHUD(dt) {
   } else if (h) {
     write('pc-num', h.number);
     write('pc-name', h.name);
-    write('pc-pos', positionName(h, match.cage));
+    write('pc-pos', `${positionName(h, match.cage)}${h.captain ? ' (C)' : ''}`);
     if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
     if (isNew('bar', h.maxStamina)) $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
     const breath = Math.round(h.breath * 400) / 400, low = h.breath < 0.25;

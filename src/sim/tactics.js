@@ -47,6 +47,8 @@ export function defaultTactics() {
 }
 /** Who can be named for these in a plan's `takers`, by their place in the squad; nobody named: whoever it falls to. */
 export const SET_PIECES = ['penalty', 'freekick', 'corner'];
+/** Everyone a plan can name: those and the captain. */
+export const NAMED = [...SET_PIECES, 'captain'];
 
 export function describe(t, cage = false) {
   return `${cage ? '1-2-1' : t.formation}${(cage ? t.cageShape : t.shape) ? ' (your own)' : ''} · ${MENTALITY.find((m) => m.key === t.mentality).label} · ${t.buildup} · ${['low', 'mid', 'high'][t.press]} press`;

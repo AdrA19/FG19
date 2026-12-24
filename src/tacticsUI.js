@@ -2,7 +2,7 @@ import { FORMATIONS, MENTALITY, BUILDUP, PRESS, LINE, WIDTH, positionName } from
 
 // Builds the tactics form (used pre-match and in the mid-match panel).
 // `get()` returns the current tactics object; `set(patch)` applies a change.
-// `squad`: who can take set pieces, { on, bench } (see takersFrom); none in the cage.
+// `squad`: who can be captain and take set pieces, { on, bench } (see takersFrom); none in the cage.
 export function renderTacticsForm(container, get, set, squad = null) {
   container.innerHTML = '';
   const t = get();
@@ -39,24 +39,25 @@ export function renderTacticsForm(container, get, set, squad = null) {
   row('Width', seg('width', WIDTH.map((v, i) => [i, v]), Number));
   row('Crosses from wide', seg('crosses', [[true, 'On'], [false, 'Off']], (v) => v === true || v === 'true'));
   if (!squad) return;
-  for (const [key, label, stat, skill] of [['penalty', 'Penalty taker', 'shot', 'shooting'], ['freekick', 'Free kick taker', 'curl', 'curl'], ['corner', 'Corner taker', 'curl', 'curl']]) {
-    const pick = document.createElement('select'), best = (list) => (list[0]?.attrs ? [...list].sort((a, b) => b.attrs[stat] - a.attrs[stat]) : list);
-    const add = (to, list) => { for (const p of best(list)) to.append(new Option(`${p.number} ${p.name} (${p.at})${p.attrs ? `: ${Math.round(p.attrs[stat] * 100)} ${skill}` : ''}`, p.squad)); };
+  for (const [key, label, stat, skill] of [['captain', 'Captain'], ['penalty', 'Penalty taker', 'shot', 'shooting'], ['freekick', 'Free kick taker', 'curl', 'curl'], ['corner', 'Corner taker', 'curl', 'curl']]) {
+    const pick = document.createElement('select'), best = (list) => (stat && list[0]?.attrs ? [...list].sort((a, b) => b.attrs[stat] - a.attrs[stat]) : list);
+    const add = (to, list) => { for (const p of best(list)) to.append(new Option(`${p.number} ${p.name} (${p.at})${p.attrs && stat ? `: ${Math.round(p.attrs[stat] * 100)} ${skill}` : ''}`, p.squad)); };
     pick.setAttribute('aria-label', label);
     pick.append(new Option('Automatic', ''));
-    add(pick, squad.on);
-    if (squad.bench.length) { const g = document.createElement('optgroup'); g.label = 'On the bench'; add(g, squad.bench); pick.append(g); }
+    const can = (list) => (key === 'captain' ? list : list.filter((p) => p.at !== 'GK')), bench = can(squad.bench);
+    add(pick, can(squad.on));
+    if (bench.length) { const g = document.createElement('optgroup'); g.label = 'On the bench'; add(g, bench); pick.append(g); }
     pick.value = String(t.takers?.[key] ?? '');
     if (pick.selectedIndex < 0) pick.value = ''; // not here today
     pick.addEventListener('change', () => { const takers = { ...get().takers }; if (pick.value) takers[key] = Number(pick.value); else delete takers[key]; set({ takers }); });
-    row(label, pick);
+    row(label, pick, key === 'captain' ? 'Team-mates near the captain get their energy back a quarter faster. If the captain goes off, someone else takes the armband.' : '');
   }
   const n = document.createElement('div'); n.className = 'note';
-  n.textContent = 'Automatic: you, or whoever is nearest. Free kicks in your own half are always automatic.';
+  n.textContent = 'Automatic takers: you, or whoever is nearest. Free kicks in your own half are always automatic.';
   container.append(n);
 }
-/** Everyone who could take a set piece: not the keepers. `cage`: nobody. */
+/** Everyone who could be captain or take a set piece. `cage`: nobody. */
 export const takersFrom = (players, bench, cage) => {
-  const who = (list, at) => list.map((p) => ({ squad: p.squad, number: p.number, name: p.name, at: at(p), attrs: p.attrs })).filter((p) => p.at !== 'GK');
+  const who = (list, at) => list.map((p) => ({ squad: p.squad, number: p.number, name: p.name, at: at(p), attrs: p.attrs }));
   return cage ? null : { on: who(players, (p) => positionName(p)), bench: who(bench, (p) => p.natural) };
 };

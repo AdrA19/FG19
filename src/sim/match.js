@@ -9,7 +9,7 @@ import {
   CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
 import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
-import { makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
+import { armband, makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
 import { starAttrs } from './stars.js';
 import { injure, impact, strains } from './injuries.js';
@@ -30,6 +30,7 @@ const PRACTICE_SQUADS = {
   cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
 };
 // While one of these is set up the clock only creeps on; the rest is made up in added time (match minutes each).
+const LEADS = 15; // metres: this close to the captain energy comes back a quarter sooner
 const SET_PIECES = ['freekick', 'penalty', 'corner', 'goalkick', 'throw'], CREEP = 0.1;
 // After the whistle the ball runs on and everyone finds their place, before it
 // is put down (seconds).
@@ -142,6 +143,7 @@ export class Match {
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);
     }
+    for (const team of this.teams) armband(this, team);
     this.human = null;
     if (this.opts.humanTeam !== null && this.opts.humanTeam !== undefined) {
       this.setHuman(this.atPosition(this.opts.position, this.opts.spot));
@@ -517,6 +519,10 @@ export class Match {
   }
 
   stepPlayers(dt, frozen) {
+    if (this.tick % 30 === 0) for (const { players } of this.teams) {
+      const captain = players.find((p) => p.captain);
+      for (const p of players) p.lift = captain && p !== captain && p.pos.distXZ(captain.pos) < LEADS ? 1.25 : 1;
+    }
     for (const p of this.players) {
       if (frozen) { p.input.move.set(0, 0, 0); p.input.sprint = false; if (this.state === 'goal') revel(this, p); }
       const wasSliding = p.slide > 0;
@@ -1630,6 +1636,7 @@ export class Match {
     const before = t.tactics.formation;
     Object.assign(t.tactics, patch);
     if (t.tactics.formation !== before || 'shape' in patch || 'cageShape' in patch) { if (t.tactics.formation !== before) this.arrange(t); applyFormation(t); }
+    armband(this, t);
     // Someone else is to take the one that is waiting: they change places.
     const r = this.state === 'restart' && 'takers' in patch && this.restart?.team === teamId ? this.restart : null, now = r && this.namedTaker(r.type, teamId, r.at);
     if (now && now !== r.taker) { r.taker.pos.copy(now.pos); r.taker.holding = false; this.beginRestart(r.type, teamId, r.at, now); }

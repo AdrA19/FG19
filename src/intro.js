@@ -10,7 +10,7 @@ const WALK = 1.5, APART = 1.2; // m/s, and metres between two who walk behind ea
 const TAU = Math.PI * 2, BLINK = 0.2;
 const TALL = 2.7, WIDE = 4, OUT = 0.6; // the tunnel: how far it comes out past the boards
 const ease = (u) => u * u * (3 - 2 * u);
-const captain = (p) => (p.index === 6 ? 0 : p.role === 'GK' ? 1 : 2); // who goes first
+const captain = (p) => (p.captain ? 0 : p.role === 'GK' ? 1 : 2); // who goes first
 const inkOn = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#17181b' : '#ffffff'; };
 
 /** Above the tunnel: whose ground it is, or which nights these are. */
@@ -108,7 +108,7 @@ export class Intro {
   get words() {
     const [shot, u] = this.now;
     if (shot !== 1) return { key: `both ${shot}`, team: null, words: '' };
-    const n = u < 0.5 ? 0 : 1, team = this.teams[n], p = team.players.find((q) => q.index === 6);
+    const n = u < 0.5 ? 0 : 1, team = this.teams[n], p = team.players.find((q) => q.captain);
     return { key: `team ${n}`, team, words: p ? `Captain: ${p.number} ${p.name}` : '' };
   }
 

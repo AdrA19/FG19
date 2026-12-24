@@ -72,6 +72,7 @@ export class Player {
     this.noTouch = 0; // seconds before this player may touch the ball again
     this.turned = 0; // how much they have just turned with the ball (radians, soon forgotten)
     this.touchCd = 0; // time until the dribbler's next touch (animation and sound)
+    this.captain = false; this.lift = 1; // lift: how much sooner energy comes back, near the captain
     this.winded = false; // no energy left to sprint
     this.stun = 0; // after a failed tackle / being tackled
     this.trip = 0; // legs tied in knots by a dodge: seconds left
@@ -186,7 +187,7 @@ export class Player {
     // What it costs goes by position, and it comes back faster than it goes. The stamina stat is how much you have.
     const drain = COST.sprint * EFFORT.sprint[this.role] * this.pant;
     if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.stamina -= dt * drain;
-    else this.stamina += dt * drain * REFRESH;
+    else this.stamina += dt * drain * REFRESH * this.lift;
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.maxStamina); // all of it comes back
 

@@ -1,7 +1,7 @@
 // What goes over the line. `snapshot` is where everyone and the ball are,
 // thirty times a second and as small as it gets; the rest is plain objects.
 import { Player } from '../sim/player.js';
-import { FORMATIONS, MENTALITY, BUILDUP, SET_PIECES } from '../sim/tactics.js';
+import { FORMATIONS, MENTALITY, BUILDUP, NAMED } from '../sim/tactics.js';
 
 export const VERSION = 6; // two different ones don't play together
 const KINDS = ['shot', 'pass', 'lob', 'clear', 'touch', 'tackle', 'header', 'volley', 'throw'];
@@ -19,7 +19,7 @@ const FAR = 1e6; // no time or angle in a match is more than this
 /** An angle from the other side, within one turn; null if it is none. (Turning the short way round to a huge one would never end.) */
 export const angle = (v) => (Number.isFinite(v) && Math.abs(v) <= FAR ? turn(v) : null);
 /** Your own side of things: these happen there by themselves and are never sent. */
-export const LOCAL = new Set(['switch', 'dribble', 'call', 'reset', 'tactics']);
+export const LOCAL = new Set(['switch', 'dribble', 'call', 'reset', 'tactics', 'captain']);
 
 /** game: which match of the evening; ack: the last input of the friend's that is in here. */
 export function snapshot(m, game, ack) {
@@ -95,7 +95,7 @@ export function cleanPlan(t) {
   if (Object.hasOwn(BUILDUP, t.buildup)) out.buildup = t.buildup;
   for (const k of ['press', 'line', 'width']) if ([0, 1, 2].includes(t[k])) out[k] = t[k];
   if (typeof t.crosses === 'boolean') out.crosses = t.crosses;
-  if (t.takers && typeof t.takers === 'object') out.takers = Object.fromEntries(SET_PIECES.filter((k) => Number.isInteger(t.takers[k]) && t.takers[k] >= 0 && t.takers[k] < 30).map((k) => [k, t.takers[k]]));
+  if (t.takers && typeof t.takers === 'object') out.takers = Object.fromEntries(NAMED.filter((k) => Number.isInteger(t.takers[k]) && t.takers[k] >= 0 && t.takers[k] < 30).map((k) => [k, t.takers[k]]));
   for (const k of ['shape', 'cageShape']) {
     if (!(k in t)) continue;
     const s = t[k];
