@@ -3,13 +3,12 @@ import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from 
 import { drawLines } from './lines.js';
 import { cloudy, grain, numbers } from './grain.js';
 import { CROWD } from './crowd.js';
-import { AIR, lightGround, ramp, through, tone } from './air.js';
+import { lightGround, ramp, through, tone } from './air.js';
 import { HALF_L, HALF_W, GOAL_W, GOAL_H, BOX_DEPTH, BOX_W, CIRCLE_R, CAGE_H } from '../sim/constants.js';
 
 // The cage: a small court fenced in with mesh, on a roof high above the city.
 const PPM = 40;
 const MARGIN = 0.6;
-const white = new THREE.Color('#ffffff');
 
 function tex(c, repeat = false) {
   const t = new THREE.CanvasTexture(c);
@@ -178,7 +177,7 @@ export function buildCage(scene, glowTex) {
   const floor = std({ map: courtTexture(), roughnessMap: dullness(), roughness: 1 });
   floor.onBeforeCompile = (shader) => {
     drawLines(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, { half: 0.04, colour: [0.9, 0.88, 0.81], full: false });
-    lightGround(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, '0.0', 0.3); // rain and snow, under the lines
+    lightGround(shader, (HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2, 0.3); // under the lines
   };
   const court = add(new THREE.PlaneGeometry((HALF_L + MARGIN) * 2, (HALF_W + MARGIN) * 2), floor, 0, 0, 0);
   court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
@@ -327,15 +326,15 @@ export function buildCage(scene, glowTex) {
   return {
     /** k: 0 day to 1 night. */
     setEvening(k) {
-      const on = ramp(0.45, 0.6, k), { snow, wet } = AIR, lies = (c, much) => c.lerp(white, snow.value * much).multiplyScalar(1 - 0.25 * wet.value);
+      const on = ramp(0.45, 0.6, k);
       lampMat.emissiveIntensity = 3.5 * on;
       for (const g of glows) g.visible = on > 0.02;
       glowMat.opacity = on;
       beacon.opacity = through(k, 0.25, 0.6, 1);
       for (const f of facades) { f.emissiveIntensity = 0.8 * ramp(0.35, 0.65, k); tone(f.color, k, '#ffffff', '#b9a6a2', '#6d7486'); }
-      lies(tone(street.material.color, k, '#8a8780', '#6a625f', '#3b3d44'), 0.4);
-      lies(tone(deck.material.color, k, '#ffffff', '#d8ccc6', '#a9adb8'), 0);
-      lies(tone(leaves.color, k, '#6d8f4e', '#56683f', '#33452c'), 0.5);
+      tone(street.material.color, k, '#8a8780', '#6a625f', '#3b3d44');
+      tone(deck.material.color, k, '#ffffff', '#d8ccc6', '#a9adb8');
+      tone(leaves.color, k, '#6d8f4e', '#56683f', '#33452c');
     },
   };
 }

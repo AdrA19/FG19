@@ -21,7 +21,7 @@ A browser football game in plain JavaScript and Three.js, packed into one offlin
 - No new libraries, picture files or anything from the internet. Everything is painted in code.
 - During a match change uniforms only: no lights added or removed, no `needsUpdate` on materials.
 - On the pitch material the calls go blades, lines, shaders' piece, textures' piece (the last added runs first).
-- `AIR` (weather, time of day) is written in `src/render/air.js` and only read elsewhere.
+- There is no weather: the user had it taken out. The time of day comes from `airAt()` in `src/render/air.js`.
 - Shared textures are marked `userData.shared`. Players are drawn between two steps by `ahead()` in `src/main.js`.
 - Online: the host's browser runs the match. Check everything that comes in; raise `VERSION` in `src/net/wire.js` when old copies would no longer understand new ones.
 - New fields in saves need a default: old saves must keep loading.

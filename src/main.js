@@ -12,7 +12,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Shade } from './render/shade.js';
 import { GRAIN, people } from './render/light.js';
-import { AIR, ramp, weatherOf } from './render/air.js';
+import { ramp } from './render/air.js';
 import { calmDown, cheer, liven } from './render/crowd.js';
 import { wearDown } from './render/wear.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
@@ -69,7 +69,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', weather: 'auto', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -79,6 +79,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
   delete settings.volume;
 }
 if (!settings.shadersOff) { settings.shaders = 'off'; settings.shadersOff = true; } // they were on by themselves for a while, which is too much for many computers
+delete settings.weather; // there was a choice of it once
 if (settings.playlist) { if (!['both', 'home'].includes(settings.playlist)) settings.menuMusic = 'game'; delete settings.playlist; } // one setting for the menus and one for matches since
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
@@ -264,7 +265,7 @@ function applyQuality() {
   bloom.enabled = high;
   shade.enabled = shaders(); shade.sun = world.sun;
   retro.enabled = pixelMode();
-  shade.still = pixelMode(); AIR.thick.value = pixelMode() ? 3 : 1;
+  shade.still = pixelMode();
   // Smooth before shrinking to big pixels, or thin pitch lines break up. Only the target the scene is drawn in: see picture().
   const t = composer.renderTarget2;
   t.samples = pixelMode() ? 4 : high && devicePixelRatio >= 2 ? 0 : samples;
@@ -341,25 +342,20 @@ function applyTheme() {
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
   applyAir();
 }
-// The hour (0 day to 1 night) and the weather in the picture. A match in the light theme starts in the afternoon and ends under floodlights.
-const air = { hour: 0, kind: 'clear', seen: 0, fresh: 0, game: null }; // game: the match they are for, none in the menus, practice and the tutorial
+// The hour in the picture (0 day to 1 night). A match in the light theme starts in the afternoon and ends under floodlights.
+const air = { hour: 0, seen: 0, fresh: 0, game: null }; // game: the match it is for, none in the menus, practice and the tutorial
 function hourNow() {
   if (document.documentElement.dataset.look === 'dark') return 1;
   if (!air.game) return 0;
   const { half, clock, opts: { halfSeconds: long } } = air.game;
   return ramp(0.15, 1, ((half - 1) * long + Math.min(clock, long)) / (2 * long));
 }
-function weatherNow() {
-  if (tutorial) return 'clear';
-  if (settings.weather !== 'auto') return settings.weather;
-  return air.game && !duel ? weatherOf(air.game.opts.seed) : 'clear'; // the other side of an online match doesn't know the seed
-}
-/** Show them. slowly: only a little has changed since the last time. */
+/** Show it. slowly: only a little has changed since the last time. */
 function applyAir(slowly = false) {
-  const hour = hourNow(), kind = weatherNow(), step = slowly && kind === air.kind && Math.abs(hour - air.hour) < 0.1;
+  const hour = hourNow(), step = slowly && Math.abs(hour - air.hour) < 0.1;
   if (step && Math.abs(hour - air.hour) < 0.001) return;
-  air.hour = hour; air.kind = kind;
-  world.setAir(hour, kind, step);
+  air.hour = hour;
+  world.setAir(hour, step);
   const { night, sunUp } = world.air;
   shade.day = 1 - night; shade.sunUp = sunUp;
   bloom.threshold = 1.6 - 0.45 * night; // lamps glow, people don't
@@ -370,7 +366,7 @@ function followAir(now, atOnce = false) {
   if (!atOnce && now - air.seen < 250) return;
   air.seen = now;
   air.game = running && match && !tutorial && !match.opts.practice ? match : null;
-  applyAir(true); audio.sky = air.kind;
+  applyAir(true);
   if (now - air.fresh > 60000 && (!running || match.state !== 'play') && world.freshen?.()) air.fresh = now;
 }
 prefersDark.addEventListener('change', applyTheme);
@@ -495,17 +491,14 @@ function footSounds() {
   for (const p of match.players) {
     if (p.slide <= 0) sliding.delete(p);
     else {
-      if (!sliding.has(p)) { sliding.add(p); audio.slide(heard(p.pos)); splash(p, 14); }
-      splash(p, 1);
+      if (!sliding.has(p)) { sliding.add(p); audio.slide(heard(p.pos)); }
     }
   }
   if (!h) return;
   const n = Math.floor(h.animPhase / Math.PI), sp = h.vel.lenXZ();
-  if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) { audio.step(viewMode === 'fps' ? sp : 0); if (sp > 6) splash(h, 2); }
+  if (n !== lastStep && sp > 2 && h.onGround && h.slide <= 0) { audio.step(viewMode === 'fps' ? sp : 0); }
   lastStep = n;
 }
-/** Water or snow flies up from the ground, if there is any. */
-const splash = (p, n) => world.falling.splash(p.pos.x, p.pos.z, p.vel.x, p.vel.z, n);
 initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), view: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
@@ -708,8 +701,6 @@ function startIntro() {
   intro.start(); shown.intro = '';
   document.body.classList.add('intro');
   $('intro-title').textContent = intro.title; $('intro-skip').textContent = input.touch ? 'Tap to skip' : 'Press any key to skip';
-  const { box } = intro;
-  if (box) { AIR.dryAt.value.set(box.x, box.y, box.z); AIR.dryHalf.value.set(box.w, box.h, box.d); }
   hands.hide(); audio.cheer(); audio.react(0.8);
 }
 /** Over, skipped, or (`play` false) you left. The match begins as it would have without it. */
@@ -718,7 +709,6 @@ function endIntro(play = true) {
   const { pic } = intro;
   toLoad = toLoad.filter((t) => t !== pic);
   intro.free(); intro = null;
-  AIR.dryHalf.value.set(0, 0, 0);
   document.body.classList.remove('intro');
   $('cut').style.opacity = 0;
   if (!play) return;
@@ -875,8 +865,7 @@ function applySwitching() {
 }
 let redrawSheet = () => {}; // the open team sheet, after a change from elsewhere
 /** Who plays whom, on the team sheet before kick-off. */
-const SKY = { clear: 'clear', rain: 'rain', fog: 'fog', snow: 'snow, orange ball' };
-function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}${match.opts.practice ? '' : `. Weather: <b>${SKY[air.kind]}</b>`}`; }
+function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}`; }
 function toggleTactics(on) {
   if (!running || (on && match.state === 'fulltime')) return;
   if (live()) {
@@ -1538,7 +1527,6 @@ function initMenu() {
         if (key === 'commentary') showTalk();
         if (key === 'touchSize') showTalk();
         if (key === 'theme') applyTheme();
-        if (key === 'weather') { applyAir(); if (beforeKickoff) drawTie(); }
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
@@ -2661,7 +2649,7 @@ function frame(now) {
   if (running && match) updateReferee(dt);
   input.endFrame();
   world.skyTime.value = now / 1000;
-  followAir(now); world.falling.tick(sceneTime);
+  followAir(now);
   liven(paused ? 0 : dt, running ? Math.min(1.5, audio.excite) : 0); world.liven?.(); // the crowd
   wearDown(running ? match : demo, paused || replay?.on ? 0 : dt); // the pitch and the kits
   portraits.work(running && !paused ? 1 : 3);
@@ -2679,7 +2667,7 @@ function frame(now) {
     if (me) me.setFirstPerson(false);
     // Fill the frame, wherever the stylesheet puts it (GL counts y from the bottom).
     const r = feetRect ||= $('feetcam-frame').getBoundingClientRect(); // asked once: it makes the browser lay the page out
-    // Who is far away, the fans and the rain can't be made out in it.
+    // Who is far away and the fans can't be made out in it.
     const away = [...(world.extras || []), ...views.filter((v) => v.root.position.distanceTo(feetCam.position) > 30).map((v) => v.root)].filter((o) => o.visible);
     for (const o of away) o.visible = false;
     const x = r.left, y = innerHeight - r.bottom, w = r.width, hh = r.height;

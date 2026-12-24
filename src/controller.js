@@ -55,7 +55,7 @@ export class HumanController {
   /** What the three buttons do right now. */
   get actions() { return this.context === 'support' && this.m.opts.playerLock ? SOLO_SUPPORT : ACTIONS[this.context]; }
 
-  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
+  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend' (theirs, or up in the air). */
   readContext(h) {
     const m = this.m, b = m.ball, o = b.owner;
     if (['restart', 'dead'].includes(m.state) && m.restart) { // dead: the ball is still being put down
@@ -63,8 +63,11 @@ export class HumanController {
       return (m.restart.taker?.team ?? m.restart.team) === h.team ? 'support' : 'defend';
     }
     if (o) return o === h ? 'attack' : o.team === h.team ? 'support' : 'defend';
-    if (m.canReach(h)) return 'attack';
+    if (m.canReach(h) || m.flick?.p === h) return 'attack';
     if (m.lastOwnerTeam !== h.team) return 'defend';
+    // A ball in the air is nobody's (one that bounces up again too, so it doesn't change with every bounce),
+    // but not once it comes down right by you: then you are about to head or volley it.
+    if (b.pos.y + b.vel.y ** 2 / 19.6 > 0.75 && h.pos.distXZ(b.pos) > 3.5) return 'defend';
     // Our loose ball: yours if it was played to you or you are closest.
     if (m.passTarget) return m.passTarget === h ? 'attack' : 'support';
     const d = h.pos.distXZ(b.pos);
@@ -245,7 +248,7 @@ export class HumanController {
         if (this.context !== 'defend') continue;
       }
       if (action === 'press') this.startPress(h, slot);
-      else if (action === 'slide') this.slide(h);
+      else if (action === 'slide') { if (m.lastKick.player !== h || m.time - m.lastKick.time > 0.6) this.slide(h); } // nor is it a slide
       else if (action === 'switch') {
         // A late second press just after your own kick is not a switch.
         if (m.lastKick.player !== h || m.time - m.lastKick.time > 1) this.switchPlayer(h, fps);

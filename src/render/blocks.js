@@ -8,7 +8,7 @@ import { ROOF, STREET, FACADES, TOWERS, HUT, TANK, FANS, PLANTERS, bulbs } from 
 import { skinned, caster } from './body.js';
 import { plainBall } from './ball.js';
 import { shadowArea } from './world.js';
-import { SNOWBALL, Falling, airAt, setLight, through, tone, useAir } from './air.js';
+import { airAt, setLight, through, tone } from './air.js';
 import { contacts, darken, lowShade } from './light.js';
 import { CROWD } from './crowd.js';
 import { marksIn } from './wear.js';
@@ -37,25 +37,26 @@ function lively(shader) {
       }`);
   darken(shader);
 }
-/** Flat ground: squares (or soft patches) a bit lighter and darker, dry in front of the goals, and rain and snow on it. grass: 0 for a court. */
+const NOISE = `float airDice(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float airNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(airDice(i), airDice(i + vec2(1.0, 0.0)), f.x), mix(airDice(i + vec2(0.0, 1.0)), airDice(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+/** Flat ground: squares (or soft patches) a bit lighter and darker, dry in front of the goals. grass: 0 for a court. */
 function floorOf(round, grass) {
   const mat = new THREE.MeshLambertMaterial(), turf = { value: new THREE.Vector3(HALF_L, round ? 1 : 0, grass) };
   mat.onBeforeCompile = (shader) => {
-    useAir(shader);
     shader.uniforms.turf = turf;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPlace; uniform vec3 turf;')
+      .replace('#include <common>', `#include <common>\nvarying vec2 vPlace; uniform vec3 turf;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 across = fwidth(vPlace);
         float clear1 = 1.0 - smoothstep(0.12, 0.4, max(across.x, across.y)); // not where a square is only a few pixels
         float patch1 = turf.y > 0.5 ? airNoise(vPlace * 0.9) * 0.6 + airNoise(vPlace * 0.23) * 0.4 : airDice(floor(vPlace * 2.0) + 200.0);
         diffuseColor.rgb *= 1.0 + (patch1 - 0.5) * (turf.y > 0.5 ? 0.22 : 0.11) * clear1;
         vec2 goal1 = vec2(abs(vPlace.x) - turf.x + 2.0, vPlace.y) / vec2(4.5, 5.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(3.2, 0.95, 1.1), 0.5 * turf.z * exp(-dot(goal1, goal1)) * (0.4 + patch1));
-        weathered(diffuseColor.rgb, vPlace, 0.0);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(3.2, 0.95, 1.1), 0.5 * turf.z * exp(-dot(goal1, goal1)) * (0.4 + patch1));`);
   };
   return mat;
 }
@@ -273,15 +274,15 @@ export function buildBlockWorld(clubs, round = false) {
   scene.background = new THREE.Color();
   scene.fog = new THREE.Fog('#000000', 160, 420);
   const isCage = ARENA === 'cage', key = ([home, away]) => [home.id, ...[home, away].flatMap((c) => [mainColour(c), secondColour(c)])].join();
-  let venue = null, lines = null, dressed = null;
+  let venue = null, dressed = null;
   const build = (playing) => {
-    for (const old of [venue, lines]) if (old) { old.removeFromParent(); for (const m of old.children) { m.material.dispose(); m.geometry.dispose(); m.dispose(); } }
+    if (venue) { venue.removeFromParent(); for (const m of venue.children) { m.material.dispose(); m.geometry.dispose(); m.dispose(); } }
     const b = new Blocks(round);
     if (isCage) cage(b); else stadium(b, playing);
     goals(b);
-    const l = new Blocks(round); markings(l, '#ffffff'); // apart from the rest: they turn orange in snow
-    venue = b.mesh(); lines = l.mesh();
-    scene.add(venue, lines);
+    markings(b, '#ffffff');
+    venue = b.mesh();
+    scene.add(venue);
     dressed = key(playing);
   };
   build(clubs);
@@ -306,10 +307,9 @@ export function buildBlockWorld(clubs, round = false) {
   const air = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
   air.renderOrder = -3;
   scene.add(air);
-  const under = contacts(scene, [[45, 35, -30, 0.16]]), falling = new Falling(scene, round ? 700 : 400, !round);
-  let now = airAt(1, 'clear'), stands = false, casts = null;
-  const wide = () => stands && now.isSun && now.over < 0.5 && !isCage;
-  function paintLines() { for (const m of lines.children) m.material.color.set(now.snow ? '#e07a3a' : '#ffffff'); }
+  const under = contacts(scene, [[45, 35, -30, 0.16]]);
+  let now = airAt(1), stands = false, casts = null;
+  const wide = () => stands && now.isSun && !isCage;
   function shadows() { casts = wide(); shadowArea(sun, casts); for (const m of venue.children) m.castShadow = casts && m.name === 'near'; }
 
   const part = (geo, color, extra) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, fog: false, ...extra })); scene.add(m); return m; };
@@ -339,27 +339,22 @@ export function buildBlockWorld(clubs, round = false) {
 
   return {
     scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, skyTime: { value: 0 },
-    get lightFrom() { return now.from; }, get air() { return now; }, falling,
-    /** What a small picture can do without. */
-    get extras() { return [falling.group]; },
+    get lightFrom() { return now.from; }, get air() { return now; },
     /** Move to the home club's ground, with both sets of fans in their colours. */
-    setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); paintLines(); shadows(); } },
+    setClubs(playing) { if (!isCage && key(playing) !== dressed) { build(playing); shadows(); } },
     setStands(on) { stands = on; shadows(); },
     get wide() { return wide(); },
-    /** Between a day match (k = 0) and a night match (1), in this weather. slowly: a small step during a match. */
-    setAir(k, kind = 'clear', slowly = false) {
-      now = airAt(k, kind);
+    /** Between a day match (k = 0) and a night match (1). slowly: a small step during a match. */
+    setAir(k, slowly = false) {
+      now = airAt(k);
       const c = new THREE.Color(), { position: p, color } = dome.attributes;
-      for (let i = 0; i < p.count; i++) { const h = Math.max(0, p.getY(i) / 330); c.lerpColors(now.low, now.top, Math.min(1, h) ** 0.7).lerp(now.fog, now.murk * Math.max(0, 1 - h * 2)); color.setXYZ(i, c.r, c.g, c.b); }
+      for (let i = 0; i < p.count; i++) { const h = Math.max(0, p.getY(i) / 330); c.lerpColors(now.low, now.top, Math.min(1, h) ** 0.7); color.setXYZ(i, c.r, c.g, c.b); }
       color.needsUpdate = true;
-      tone(hemi.color, k, '#d3e5ff', '#cbbccb', '#92a8ea'); tone(hemi.groundColor, k, '#a9b892', '#7f7a62', '#3b5a44'); hemi.intensity = through(k, 1.4, 1.3, 1.05) * now.sky;
+      tone(hemi.color, k, '#d3e5ff', '#cbbccb', '#92a8ea'); tone(hemi.groundColor, k, '#a9b892', '#7f7a62', '#3b5a44'); hemi.intensity = through(k, 1.4, 1.3, 1.05);
       setLight(now, sun, scene.fog, through(k, 3.3, 3.3, 2.5));
       rim.color.set('#d7e5ff'); rim.intensity = 0.2 + now.lamps * 0.9;
       under.night = now.night;
-      clouds.visible = k < 0.7; for (const m of clouds.children) tone(m.material.color, k, '#ffffff', '#d8a68c', '#2a3350').lerp(now.fog, now.cover * 0.6);
-      paintLines();
-      for (const [i, m] of [ballMesh.material].flat().entries()) if (round || i > 1) m.color.set(now.snow ? SNOWBALL : '#ffffff');
-      falling.set(now);
+      clouds.visible = k < 0.7; for (const m of clouds.children) tone(m.material.color, k, '#ffffff', '#d8a68c', '#2a3350');
       if (!slowly || casts !== wide()) shadows();
     },
   };

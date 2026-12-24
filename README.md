@@ -39,6 +39,8 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
+A ball in the air belongs to nobody, so the buttons are the ones for defending: hold Pressure to run to where it comes down. When it drops right by you they are for kicking again, for a volley or a header.
+
 While you hold a kick, an orange line shows where the ball will go (it goes exactly there). Press either of the other two buttons to cancel it.
 
 **Every position has its strengths** (pace, shot, pass, curl, dribble, control, defend and stamina, shown on the player card; the numbers are highest at the best clubs and drop with a club's rating, except a striker's pace, which is 98 everywhere; defend also decides how fast someone is back up after a tackle; curl is how much a curved kick bends; control is how close the ball stays, how sharply they can turn before they lose it and how hard they are to tackle; stamina is how long the energy bar is). The best position at something has 99: wingers at pace, dribble and curl, strikers at shot, attacking midfielders at control, centre-backs at defend, central midfielders at pass and stamina. Better clubs have better numbers.
@@ -105,7 +107,6 @@ In Settings and on the pause screen:
 - If the graphics card can't keep up, the game draws fewer pixels by itself until it can.
 - **Pitch and shirts**: slides leave marks, grass gets trodden where most is played, and shirts get muddy when you slide, dive or fall.
 - **Crowd**: the fans of whoever scores jump up, with flags and scarves, smoke from flares after a goal (medium and high), and the away fans in a corner of their own.
-- **Weather**: Auto, Clear, Rain, Fog or Snow. Only looks and sound, the ball and the players stay the same. Auto picks one for each match, mostly clear, and the team sheet before kick-off says which; online, in practice and in the tutorial Auto is always clear. In snow the lines and the ball are orange.
 - **Time of day**: in the light theme a match starts in the afternoon and goes on into the evening, when the floodlights come on. The dark theme is night from the start.
 - If your computer can't keep up, the game first smooths edges a little less and then draws fewer pixels, and remembers that for each graphics level.
 - **Low (circles)**: simple round people, a round crowd and plain colours, with simple shadows, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.

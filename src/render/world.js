@@ -9,7 +9,7 @@ import { ballPictures } from './ball.js';
 import { drawLines } from './lines.js';
 import { cloudy, grain, numbers } from './grain.js';
 import { footfall, marksIn } from './wear.js';
-import { AIR, LIGHT, SNOWBALL, Falling, airAt, lightGround, setLight, through, tone, useAir } from './air.js';
+import { LIGHT, airAt, lightGround, setLight, through, tone } from './air.js';
 import { GRAIN, contacts } from './light.js';
 
 // Full pitch only (evaluated at load, when the full arena is active): x in [-EXT_X, EXT_X], z in [-EXT_Z, EXT_Z]
@@ -75,7 +75,6 @@ function grassDetailTexture() {
  * Leaves `gd` and `gd2` (blades close up and in tufts) and `worn` (0 to 1) for what comes after it.
  */
 function drawGrass(shader, uniforms) {
-  useAir(shader); // wet
   Object.assign(shader.uniforms, uniforms);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
@@ -97,7 +96,7 @@ function drawGrass(shader, uniforms) {
       diffuseColor.rgb *= 1.0 + 0.14 * stripe * inside.x * inside.y;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.9, 1.05, 0.7), 0.5 * blades.g);
       float worn = clamp(texture2D(wear, vMapUv).r * (0.1 + 1.7 * gd2), 0.0, 1.0);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.125, 0.085, 0.04) * (1.0 - 0.45 * wet), 0.5 * worn);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.125, 0.085, 0.04), 0.5 * worn);`);
 }
 
 /** String in squares, with knots: how much of each spot it covers. The picture is one square. */
@@ -142,7 +141,7 @@ function buildStadium(scene, renderer, clubs) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         diffuseColor.rgb *= 0.55 + 0.9 * gd * (0.75 + 0.5 * gd2);`);
     drawLines(shader, EXT_X * 2, EXT_Z * 2, { half: 0.06, colour: [1, 1, 1], full: true }); // under the blades of grass
-    lightGround(shader, EXT_X * 2, EXT_Z * 2, 'worn');
+    lightGround(shader, EXT_X * 2, EXT_Z * 2);
     drawGrass(shader, grass);
   };
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(EXT_X * 2, EXT_Z * 2), pitchMat);
@@ -188,12 +187,11 @@ function buildStadium(scene, renderer, clubs) {
     setEvening(k) {
       hour = k;
       ground.setEvening(k);
-      tone(apron.material.color, k, '#5d7a4c', '#4a5a3c', '#2a3b2a').lerp(white, AIR.snow.value * 0.45);
+      tone(apron.material.color, k, '#5d7a4c', '#4a5a3c', '#2a3b2a');
     },
   };
 }
 
-const white = new THREE.Color('#ffffff');
 
 /** Shadows of all that stands on the pitch, the stands around it too (`wide`), or only of what is near the ball. */
 export function shadowArea(sun, wide) {
@@ -209,16 +207,15 @@ export function buildWorld(renderer, clubs) {
   scene.background = new THREE.Color();
   scene.fog = new THREE.Fog('#000000', 160, 420);
 
-  // Sky dome: stars and a moon at night; sun and drifting clouds by day, more of them in bad weather (see setAir).
+  // Sky dome: stars and a moon at night; sun and drifting clouds by day (see setAir).
   const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: true, // for the colour of the fog: it is mixed in below
+    side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
-      top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 0 }, sunUp: { value: 0 }, cover: { value: 0 }, murk: { value: 0 }, time: { value: 0 },
-      fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 },
+      top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 0 }, sunUp: { value: 0 }, time: { value: 0 },
     },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform vec3 top, horizon, sunDir, fogColor; uniform float day, sunUp, cover, murk, time; varying vec3 vP;
+      uniform vec3 top, horizon, sunDir; uniform float day, sunUp, time; varying vec3 vP;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -231,21 +228,19 @@ export function buildWorld(renderer, clubs) {
         if (d.y > 0.02) {
           float s = max(dot(d, sunDir), 0.0);
           c += vec3(1.0, 0.9, 0.7) * (pow(s, 2500.0) * 6.0 + pow(s, 60.0) * 0.25) * sunUp;
-          c = mix(c, vec3(0.75, 0.77, 0.8), smoothstep(0.99984, 0.99989, dot(d, normalize(vec3(0.51, 0.60, -0.61)))) * (1.0 - day) * (1.0 - cover)); // the moon
+          c = mix(c, vec3(0.75, 0.77, 0.8), smoothstep(0.99984, 0.99989, dot(d, normalize(vec3(0.51, 0.60, -0.61)))) * (1.0 - day)); // the moon
           vec2 p = d.xz / (d.y + 0.25) * 2.2 + time * 0.006;
-          float n = cloud(p), thick = smoothstep(mix(0.5, 0.1, cover), mix(0.78, 0.6, cover), n) * smoothstep(0.02, 0.2, d.y);
+          float n = cloud(p), thick = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.2, d.y);
           if (thick > 0.0) {
             // A side towards the sun, and one in the shade of the rest of the cloud.
             float lit = clamp(0.62 + (n - cloud(p + sunDir.xz * 0.22)) * 3.0, 0.0, 1.0);
             vec3 bright = mix(vec3(0.88), horizon * 1.15, 1.0 - day), shade1 = mix(vec3(0.5, 0.56, 0.65), horizon * 0.55, 1.0 - day);
-            vec3 body = mix(mix(shade1, bright, lit), mix(top, horizon, 0.4 + 0.5 * lit), cover);
-            c = mix(c, body, thick * mix(0.35, 0.85, max(day, cover)));
+            c = mix(c, mix(shade1, bright, lit), thick * mix(0.35, 0.85, day));
           }
         }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, murk * (1.0 - smoothstep(0.0, 0.25 + murk, d.y)));
         #ifdef TONE_MAPPING
           gl_FragColor.rgb += ${GRAIN};
         #endif
@@ -276,7 +271,7 @@ export function buildWorld(renderer, clubs) {
   shadowArea(sun, false);
   scene.add(sun, sun.target);
   // Floodlight fill from the other corners (no shadows, keeps it cheap)
-  const fills = [], under1 = contacts(scene, [[45, 45, -30, 0.12], [-45, 45, -30, 0.09], [45, 45, 30, 0.09]]), falling = new Falling(scene, 2000); falling.only(0.6); // see setRich
+  const fills = [], under1 = contacts(scene, [[45, 45, -30, 0.12], [-45, 45, -30, 0.09], [45, 45, 30, 0.09]]);
   for (const [x, z, i] of [[45, -30, 0.7], [-45, -30, 0.5], [45, 30, 0.5]]) {
     const l = new THREE.DirectionalLight('#dfe8ff', i);
     l.position.set(x, 45, z);
@@ -375,8 +370,8 @@ export function buildWorld(renderer, clubs) {
   // What everything reflects a little of: the sky above and the grass below. Only in high.
   const around = new THREE.Scene(), under = new THREE.Mesh(new THREE.CircleGeometry(400, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
   under.position.y = -20; around.add(new THREE.Mesh(sky.geometry, skyMat), under);
-  let rich = false, now = airAt(1, 'clear'), seen = null, seenAt = 1, stands = false, casts = null;
-  const wide = () => stands && now.isSun && now.over < 0.5 && ARENA !== 'cage';
+  let rich = false, now = airAt(1), seen = null, seenAt = 1, stands = false, casts = null;
+  const wide = () => stands && now.isSun && ARENA !== 'cage';
   /** By day the stands and their roofs can throw their shadow on the pitch. */
   function shadows(all = true) {
     if (!all && casts === wide()) return;
@@ -387,7 +382,7 @@ export function buildWorld(renderer, clubs) {
   const bright = (k) => through(k, 1, 0.4, 0.1);
   function levels() {
     scene.environmentIntensity = through(now.k, 0.55, 0.65, 0.9) * Math.min(2, bright(now.k) / bright(seenAt));
-    hemi.intensity = through(now.k, 1.3, 1.15, 0.8) * now.sky * (rich ? 0.62 : 1);
+    hemi.intensity = through(now.k, 1.3, 1.15, 0.8) * (rich ? 0.62 : 1);
   }
   let maker = null;
   function reflect() {
@@ -396,23 +391,19 @@ export function buildWorld(renderer, clubs) {
     scene.environment = seen?.texture || null;
     levels();
   }
-  /** Between a day match (k = 0) and a night match under floodlights (1), in this weather. slowly: a small step during a match, the reflection waits for freshen(). */
-  function setAir(k, kind = 'clear', slowly = false) {
-    now = airAt(k, kind);
-    const { top, horizon, sunDir, day, sunUp, cover, murk } = skyMat.uniforms;
+  /** Between a day match (k = 0) and a night match under floodlights (1). slowly: a small step during a match, the reflection waits for freshen(). */
+  function setAir(k, slowly = false) {
+    now = airAt(k);
+    const { top, horizon, sunDir, day, sunUp } = skyMat.uniforms;
     top.value.copy(now.top); horizon.value.copy(now.low); sunDir.value.copy(now.sun).normalize();
-    day.value = 1 - now.night; sunUp.value = now.sunUp; cover.value = now.cover; murk.value = now.murk;
-    skyMat.uniforms.fogColor.value.copy(now.fog); // for the reflection, which is made without fog; three.js sets it for the picture itself
+    day.value = 1 - now.night; sunUp.value = now.sunUp;
     setLight(now, sun, scene.fog, through(k, 3.7, 3.7, 2.9));
     scene.background.copy(now.fog);
-    const starry = now.night * (1 - now.cover);
-    stars.visible = starry > 0.02; stars.material.color.copy(now.top).lerp(starlight, starry);
-    tone(hemi.color, k, '#cfe3ff', '#c9b8c8', '#9fb8f2'); tone(hemi.groundColor, k, '#a09f88', '#7a7260', '#2a3f2a').lerp(white, now.snow * 0.25);
+    stars.visible = now.night > 0.02; stars.material.color.copy(now.top).lerp(starlight, now.night);
+    tone(hemi.color, k, '#cfe3ff', '#c9b8c8', '#9fb8f2'); tone(hemi.groundColor, k, '#a09f88', '#7a7260', '#2a3f2a');
     for (const [l, i] of fills) l.intensity = i * (0.15 + now.lamps * 1.0);
     under1.night = now.night;
     tone(under.material.color, k, '#7d8770', '#59584c', '#1a2a20');
-    ballMesh.material.color.set(now.snow ? SNOWBALL : '#ffffff');
-    falling.set(now);
     if (slowly) levels(); else reflect();
     venue.setEvening(k);
     shadows(!slowly);
@@ -420,15 +411,15 @@ export function buildWorld(renderer, clubs) {
   setAir(1);
 
   return {
-    scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, falling, setAir, skyTime: skyMat.uniforms.time,
+    scene, sun, ballMesh, blob, ring, landing, marker, meRing, aimDot, setAir, skyTime: skyMat.uniforms.time,
     setClubs: venue.setClubs && ((c) => { venue.setClubs(c); shadows(); }),
     setStands(on) { stands = on; shadows(); }, get wide() { return wide(); }, get lightFrom() { return now.from; }, get air() { return now; },
-    setRich(on) { if (rich !== on) { rich = on; falling.only(on ? 1 : 0.6); reflect(); } },
+    setRich(on) { if (rich !== on) { rich = on; reflect(); } },
     /** Reflect the sky as it is now, if it has changed much: takes a moment, so only when the ball is dead. */
     freshen() { if (!rich || Math.abs(now.k - seenAt) < 0.3) return false; reflect(); return true; },
     /** Once a frame: what moves by itself in the stands. */
     liven() { venue.liven?.(); },
     /** What a small picture can do without. */
-    get extras() { return [falling.group, ...(venue.extras || [])]; },
+    get extras() { return venue.extras || []; },
   };
 }

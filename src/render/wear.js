@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { HALF_L, HALF_W, ARENA } from '../sim/constants.js';
-import { AIR } from './air.js';
 import { cloudy, numbers } from './grain.js';
 
 // What a match leaves behind: trodden grass, marks where people slid, and mud on
@@ -72,14 +71,14 @@ export function wearDown(match, dt) {
   }
   if (!match || dt <= 0) return;
   // So much for every metre that anybody runs that the end of a match looks the same, however long it is.
-  const grass = ARENA !== 'cage', much = (10.8 / match.opts.halfSeconds) * (1 + AIR.wet.value), mud = 1 - AIR.snow.value;
+  const grass = ARENA !== 'cage', much = (10.8 / match.opts.halfSeconds);
   for (const p of match.players) {
     let is = doing.get(p);
     if (!is) doing.set(p, is = { mark: null, slid: false, fell: false });
     const { x, y, z } = p.pos, speed = Math.hypot(p.vel.x, p.vel.z), down = p.slide > 0 || p.dive > 0, fell = p.trip > 0;
     if (grass) {
       const more = (down && !is.slid ? (p.slide > 0 ? 0.25 : 0.12) : 0) + (fell && !is.fell ? 0.15 : 0);
-      if (more) { const dirt = dirtOf(p); dirt.value = Math.min(1, dirt.value + more * mud); }
+      if (more) { const dirt = dirtOf(p); dirt.value = Math.min(1, dirt.value + more); }
       if (y < 0.05) tread(x, z, speed * dt * much);
     }
     is.slid = down; is.fell = fell;
@@ -88,8 +87,8 @@ export function wearDown(match, dt) {
     let m = is.mark;
     if (m && marks[m.at] === m && Math.hypot(x - m.tx, z - m.tz) < 2) { m.tx = x; m.tz = z; }
     else { // a new one, in the place of the oldest if there are too many
-      const tone = new THREE.Color(!grass ? '#1c1c1e' : mud < 0.7 ? '#4a7a3c' : MUD[Math.floor(Math.random() * MUD.length)]);
-      m = is.mark = { at: next, x, z, tx: x, tz: z, wide: 0.5 + Math.random() * 0.2, tone: tone.multiplyScalar(1 - 0.4 * AIR.wet.value) };
+      const tone = new THREE.Color(!grass ? '#1c1c1e' : MUD[Math.floor(Math.random() * MUD.length)]);
+      m = is.mark = { at: next, x, z, tx: x, tz: z, wide: 0.5 + Math.random() * 0.2, tone };
       marks[next] = m; next = (next + 1) % MOST;
     }
     for (const bed of beds) if (bed.userData.arena === ARENA) lay(bed, m.at);

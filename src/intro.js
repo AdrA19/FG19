@@ -37,7 +37,6 @@ export class Intro {
     if (this.cage) return;
     // A tunnel that is pulled out over the advertising boards. Its walls keep the sun out, and a black cloth hides what is behind it.
     const from = BOARD_Z - OUT, deep = OUT + 4, mid = from + deep / 2, Material = simple ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
-    this.box = { x: 0, y: TALL / 2, z: mid, w: WIDE / 2, h: TALL / 2, d: deep / 2 }; // no rain in here
     const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new Material({ color: '#2b2d31' }), 3), o = new THREE.Object3D();
     [[-WIDE / 2 - 0.06, TALL / 2, 0.12, TALL], [WIDE / 2 + 0.06, TALL / 2, 0.12, TALL], [0, TALL + 0.06, WIDE + 0.24, 0.12]].forEach(([x, y, w, h], i) => {
       o.position.set(x, y, mid); o.scale.set(w, h, deep); o.updateMatrix(); walls.setMatrixAt(i, o.matrix);

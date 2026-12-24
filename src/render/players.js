@@ -8,7 +8,6 @@ import { lowShade, softSkin } from './light.js';
 import { lookFor } from '../sim/squads.js';
 import { drawCrest } from '../crest.js';
 import { cloudy, numbers } from './grain.js';
-import { useAir } from './air.js';
 import { dirtOf } from './wear.js';
 import { mainColour } from '../sim/teams.js';
 import { positionName } from '../sim/tactics.js';
@@ -90,11 +89,10 @@ function knitTexture() {
     return [0.5 + (mud - 0.5) * 1.9, 0.5 + 0.4 * Math.sin((u * 64 + (Math.floor(v * 64) % 2) / 2) * Math.PI * 2), 0, 1];
   });
 }
-/** Threads, mud and rain on a material of a kit. dirt: { value }, from 0 to 1; across, down: how often that piece of cloth fits on it. */
+/** Threads and mud on a material of a kit. dirt: { value }, from 0 to 1; across, down: how often that piece of cloth fits on it. */
 function sewn(material, dirt, across, down, side) {
   const uniforms = { knit: { value: knitTexture() }, dirt, cloth1: { value: new THREE.Vector3(across, down, side) } };
   material.onBeforeCompile = (shader) => {
-    useAir(shader);
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D knit; uniform float dirt; uniform vec3 cloth1;')
@@ -108,7 +106,7 @@ function sewn(material, dirt, across, down, side) {
             vec2 on = vec2(0.5);
           #endif
           vec4 thread = texture2D(knit, on * cloth1.xy);
-          diffuseColor.rgb *= (1.0 + (thread.g - 0.5) * 0.15) * (1.0 - 0.22 * wet);
+          diffuseColor.rgb *= 1.0 + (thread.g - 0.5) * 0.15;
           // More of it lower down, and on the side they fell on.
           float much = dirt * clamp(0.95 - 0.5 * on.y + 0.2 * sin(on.x * 6.2832 + cloth1.z), 0.0, 1.0);
           float mud = smoothstep(1.0 - much, 1.25 - much, thread.r);

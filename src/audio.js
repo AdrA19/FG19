@@ -225,22 +225,6 @@ export class Audio {
     if (calm) calm.value = this.fans * (0.3 + tension * 0.12);
     if (loud) loud.value = this.fans * Math.min(0.6, Math.max(0, tension - 0.35) * 0.3 + this.excite * 0.3);
     if (this.fans === 1) this.sing(dt, tension);
-    this.blow();
-  }
-
-  /** Rain on the ground, or wind over the snow: noise, made the first time it is needed. `sky` is the weather. */
-  blow() {
-    const loud = { rain: 0.05, snow: 0.035 }[this.sky] || 0;
-    if (!this.air) {
-      if (!loud) return;
-      const { ctx } = this, noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = noise.getChannelData(0), tone = ctx.createBiquadFilter();
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      this.air = { ...this.bed({ buffer: noise }, 3.6, tone), tone };
-      tone.connect(this.crowd);
-    }
-    this.air.tone.type = this.sky === 'snow' ? 'lowpass' : 'highpass';
-    this.air.tone.frequency.value = this.sky === 'snow' ? 420 : 1600;
-    this.air.gain.gain.value = loud;
   }
 
   /** A stretch of crowd going round for ever. */
