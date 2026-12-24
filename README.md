@@ -38,7 +38,7 @@ You can change every club's name, kit, logo and chants, save replays, pick the w
 | T | Tactics |
 | Esc | Pause |
 
-On a phone, hold it sideways: the buttons are on the screen. All the controls are on the Controls page in the game.
+On a phone, hold it sideways: the buttons are on the screen. All the controls are in the game under *Settings, Controls*.
 
 If it runs slowly, pick a lower graphics level in Settings, under Picture.
 
