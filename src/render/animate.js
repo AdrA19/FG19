@@ -126,6 +126,8 @@ const PUFFED = {
 
 // With the meme sounds on: arms straight back in a sprint, for some of them.
 const NINJA = { a0o: 0.28, a0w: 0, a0s: -1.25, a0e: 0.04, a1o: 0.28, a1w: 0, a1s: -1.25, a1e: 0.04, sz: -0.3, cz: -0.22 };
+// Rolling over the grass, stretched out.
+const LOG = { by: 0.17, brz: -PI / 2, px: 0, py: 0, pz: 0, sx: 0, sy: 0, sz: 0, cx: 0, cy: 0, cz: 0, a0o: 0.1, a0w: 0, a0s: 2.9, a0e: 0.2, a1o: 0.1, a1w: 0, a1s: 2.9, a1e: 0.2, l0a: 0.04, l0h: 0, l0k: -0.1, l0f: -0.9, l1a: -0.04, l1h: 0, l1k: -0.1, l1f: -0.9 };
 
 export class Animator {
   constructor(player) {
@@ -206,7 +208,7 @@ export class Animator {
     const { from, turns } = this.rolls, all = from - 0.6, u = (from - p.stun - 0.25) / (all - 0.4);
     if (all < 0.9 || u <= 0 || u >= 1) return;
     const k = min(1, 6 * u, 6 * (1 - u));
-    out.brx += wrap(TAU * turns * u); out.brz = lerp(out.brz, -PI / 2, k); out.by = lerp(out.by, 0.24, k); out.sz = lerp(out.sz, 0, k); out.cz = lerp(out.cz, 0, k); // about the length of the body
+    out.brx += wrap(TAU * turns * u); mix(out, LOG, k); // about the length of the body
   }
 
   // Velocity in the player's own frame, acceleration and turning speed.
