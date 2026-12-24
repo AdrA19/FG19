@@ -213,7 +213,7 @@ body:not(.touch) .touch-only, .touch .keys-only { display: none; }
 .row:has([data-v=smart].on) + .switch-note [data-is=smart], .row:has([data-v=manual].on) + .switch-note [data-is=manual],
 .row:has([data-v=off].on) + .switch-note [data-is=off] { display: inline; }
 /* Rows that only apply to some modes */
-body:not([data-mode=practice]) [data-show=practice], body:not([data-mode=match]) [data-show=match], body:not([data-mode=cage]) [data-show=cage],
+body:not([data-mode=practice]) [data-show=practice], body:not(.keeping) [data-if=keeping], body[data-mode=practice].keeping [data-not=keeping], body:not([data-mode=match]) [data-show=match], body:not([data-mode=cage]) [data-show=cage],
 body[data-playing=practice] #scoreboard > :not(.clock), body[data-playing=practice] #tactic-tag { display: none; } /* no score to keep */
 body:not([data-playing=practice]) .practice-only, body:not([data-playing=practice]) #t-ball,
 .for-cage [data-tactic=Formation], .for-cage [data-tactic="Crosses from wide"], body[data-playing=cage] #tactics [data-tactic=Formation], body[data-playing=cage] #tactics [data-tactic="Crosses from wide"], #pause .menu-only, #tactics .menu-only,
@@ -353,7 +353,7 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 .scene .stand { fill: #8d8b84; } .scene .seats { stroke: #e9e6dc; stroke-width: 3; stroke-dasharray: 2.5 2.5; } .scene .dark { fill: #3d3d3a; } .scene .pole { stroke: #3d3d3a; stroke-width: 2; } .scene .lamp { fill: #f2dfa8; stroke: #3d3d3a; }
 .scene .kid { fill: #c6613f; } .scene .kid circle { fill: #e0b796; }
 .scene .new, .scene .new circle { fill: none; stroke: var(--text-3); stroke-width: 1.2; stroke-dasharray: 4 3; }
-.focus { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.focus { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .focus button { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 12px 6px; background: var(--white); color: var(--slate); border: 2px solid var(--light-gray); border-radius: 10px; font-family: var(--font); cursor: pointer; }
 .focus button:hover { border-color: var(--muted); } .focus button.on { border-color: var(--orange); } .focus svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; } .focus .on svg { color: var(--orange); }
 .focus b { font-size: 15px; } .focus small { font-size: 12.5px; color: var(--text-3); text-align: center; }
@@ -389,7 +389,6 @@ button.pcard { cursor: pointer; } button.pcard:hover, .pcard.on { box-shadow: 0 
 .pcard > .hurt, .pcard > .bk { position: absolute; top: 6px; right: 6px; }
 .pcard > b { box-sizing: border-box; width: 100%; padding: 5px 5px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(14px, calc((100cqw - 10px) * 1.42 / var(--n))); }
 .pcard > span { font-size: 13px; font-weight: 700; line-height: 1.3; color: #f0c98f; }
-.pcard u { width: calc(100% - 16px); height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; } .pcard s { display: block; height: 100%; background: #a9d68b; } .pcard s.low { background: #ff9d6b; }
 .pcard small { margin-top: 3px; font-size: 11px; line-height: 1.2; }
 .pinfo { grid-column: 1 / -1; padding: 14px 16px; background: var(--white); border: 1px solid var(--light-gray); border-radius: 9px; }
 .pinfo dl { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0 0 12px; } .pinfo dt { font-size: 13px; color: var(--text-3); } .pinfo dd { margin: 0; font-weight: 700; }

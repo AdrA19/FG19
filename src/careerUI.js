@@ -49,7 +49,6 @@ const FOCUS = [
   ['DEF', 'Defence', '+60%, others -10%', '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>'],
   ['MID', 'Midfield', '+60%, others -10%', '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>'],
   ['FWD', 'Attack', '+60%, others -10%', '<path d="M3 19V5h18v14M3 10h18M8 5v14M16 5v14"/><circle cx="12" cy="17" r="3.5" fill="currentColor"/>'],
-  ['fitness', 'Fitness', '+3 energy a match', '<path d="M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20zM5 12h4l2-3 2 5 2-2h4"/>'],
 ];
 /** A building as it is now. What the next level adds is dashed. */
 function scene(kind, level) {
@@ -161,8 +160,8 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const { eleven, bench } = lineup(c, places), rest = mine(c).filter((p) => !eleven.includes(p) && !bench.includes(p)).sort((a, b) => b.r - a.r);
     const card = (p, at) => {
       const on = ui.pick === p.id;
-      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `<u title="Energy ${Math.round(p.e)}%"><s style="width:${p.e}%"${p.e < 75 ? ' class="low"' : ''}></s></u>${p.l ? '<small>For sale</small>' : p.u ? '<small>Wants to leave</small>' : p === captainOf(c) ? '<small>Captain</small>' : !p.o && p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
-        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Energy', `${Math.round(p.e)}%`], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['At the club', p.o ? 'From the start' : p.y ? `${p.y} season${p.y === 1 ? '' : 's'}` : 'New'], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
+      return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `${p.l ? '<small>For sale</small>' : p.u ? '<small>Wants to leave</small>' : p === captainOf(c) ? '<small>Captain</small>' : !p.o && p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
+        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['At the club', p.o ? 'From the start' : p.y ? `${p.y} season${p.y === 1 ? '' : 's'}` : 'New'], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
         ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('captain', p.id, p === captainOf(c) ? 'Remove as captain' : 'Make captain')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('terms', p.id, ui.terms === p.id ? 'Stop talking' : 'Talk about a new contract')}${act('release', p.id, 'Let go for free')}</div>${ui.terms === p.id ? `<div class="talks">${talkOf(c, p.id) ? termsForm(p, talkOf(c, p.id)) : status(ui.note || blocked(c, p.id))}</div>` : ''}</div>` : ''}`;
     };
     const group = (title, list) => (list.length ? `<h3 class="more">${title}</h3><div class="pcards">${list.join('')}</div>` : '');

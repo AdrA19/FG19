@@ -40,14 +40,14 @@ const price = (v) => (v < 10 ? Math.max(0.1, Math.round(v * 10) / 10) : Math.rou
 const clauseFor = (p, times) => price(valueOf(p) * times);
 
 // r: how good (0 to 99), t: how good they can get, a: age, w: wage, c: seasons left,
-// e: energy, m and g: matches and goals this season, k: number, l: for sale,
+// m and g: matches and goals this season, k: number, l: for sale,
 // h: mood (0 to 100), u: wants to leave, gl: goals in the league, b: times best player of a match,
 // o: one of those you started with: they can get to 99, quicker than others, and stay loyal to you.
 // y: seasons they have been at the club, x: buyout clause. Whoever pays that in a transfer window gets them, whatever their club says.
 function person(c, rng, { p, r, a, t }) {
   const from = countryOf(c.l.club) === 1 ? 'british' : 'spanish';
   const can = t ?? (a < 25 ? r + rng() * (26 - a) * 2.2 : r + rng() * 2);
-  const q = { id: c.ids++, n: makeName(rng, from), p, r, t: Math.round(clamp(can, r, TOP)), a, w: wageFor(r), c: 1 + Math.floor(rng() * 4), e: 100, inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: START_MOOD, u: false, k: 0, l: false, asked: 0, y: 0 };
+  const q = { id: c.ids++, n: makeName(rng, from), p, r, t: Math.round(clamp(can, r, TOP)), a, w: wageFor(r), c: 1 + Math.floor(rng() * 4), inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: START_MOOD, u: false, k: 0, l: false, asked: 0, y: 0 };
   return { ...q, x: clauseFor(q, 1.7 + rng()) };
 }
 function youngster(c, rng, p, r, more) { const a = 16 + Math.floor(rng() * 3); return person(c, rng, { p, r: Math.round(r), a, t: r + 10 + rng() * more }); }
@@ -147,7 +147,7 @@ export function squadOf(c, id) {
   if (!guests.has(key)) {
     const known = known18(id), rng = makeRng(c.seed + id * 997 + c.l.season * 31), level = levelOf(id) + Math.min(9, c.l.season - 1), from = ['mixed', 'british', 'spanish'][CLUBS[id].league] || 'mixed';
     for (let i = 0; i < 8; i++) rng();
-    guests.set(key, PLACES.map((p, i) => ({ id: 1e6 + id * 100 + i, n: makeName(rng, from), p, r: clamp(Math.round(level + (FIRST(i) ? 2 : -4) + (rng() + rng() - 1) * 4), 50, 92), a: 26, h: START_MOOD, e: 100, inj: 0, ban: 0, g: 0, gl: 0, b: 0, k: NUMBERS[i], ...known(p) })));
+    guests.set(key, PLACES.map((p, i) => ({ id: 1e6 + id * 100 + i, n: makeName(rng, from), p, r: clamp(Math.round(level + (FIRST(i) ? 2 : -4) + (rng() + rng() - 1) * 4), 50, 92), a: 26, h: START_MOOD, inj: 0, ban: 0, g: 0, gl: 0, b: 0, k: NUMBERS[i], ...known(p) })));
   }
   for (const p of guests.get(key)) if (p.q) FACES.set(p.id, p.q);
   return guests.get(key);
@@ -286,7 +286,7 @@ const fitToPlay = (p) => !p.inj && !p.ban;
 function pickEleven(list, at) {
   const left = [...list];
   return at.map((pos) => {
-    const score = (p) => now(p) - off(p.p, pos) - (100 - p.e) * 0.12;
+    const score = (p) => now(p) - off(p.p, pos);
     const i = left.reduce((b, p, k) => (b < 0 || score(p) > score(left[b]) ? k : b), -1);
     return left.splice(i, 1)[0];
   }).filter(Boolean);
@@ -322,7 +322,7 @@ const theirPlaces = (club) => (FORMATIONS[CLUBS[club].plan.formation] || FORMATI
 export function matchSquads(c, at) {
   const f = nextMatch(c), foe = f.home === c.l.club ? f.away : f.home, theirs = squadOf(c, foe), us = lineup(c, at);
   const eleven = pickEleven(theirs, theirPlaces(foe)), them = [...eleven, ...pickBench(theirs.filter((p) => !eleven.includes(p)))];
-  return [[...us.eleven, ...us.bench], them].map((list) => list.map((p) => ({ id: p.id, name: p.n, number: p.k, natural: p.p, attrs: ratedAttrs(p.p, now(p), p.id), fit: 0.6 + 0.4 * p.e / 100 })));
+  return [[...us.eleven, ...us.bench], them].map((list) => list.map((p) => ({ id: p.id, name: p.n, number: p.k, natural: p.p, attrs: ratedAttrs(p.p, now(p), p.id), fit: 1 })));
 }
 
 // ------------------------------------------------------------- transfers
@@ -346,7 +346,7 @@ function moveTo(c, p, club) {
   for (const id of Object.keys(c.squads)) c.squads[id] = c.squads[id].filter((q) => q !== p);
   c.free = c.free.filter((q) => q !== p); c.found = c.found.filter((q) => q !== p);
   Object.assign(p, { l: false, asked: 0, y: 0, h: START_MOOD, u: false, x: clauseFor(p, 2.2) });
-  if (club !== c.l.club) { p.e = 100; if (p.o) { p.o = false; p.t = Math.round(clamp(p.r + 4, p.r, 99)); } }
+  if (club !== c.l.club) { if (p.o) { p.o = false; p.t = Math.round(clamp(p.r + 4, p.r, 99)); } }
   if (club === null) { c.free.push(p); return; }
   if (club !== c.l.club) p.inj = p.ban = 0;
   p.k = freeNumber(c.squads[club]);
@@ -649,7 +649,7 @@ export function playCareer(c, at, result = null, boost = 1) {
   } else playTies(c, b, rng, result);
   const paid = b && formOf(b).pays[b.round - 1], step = b && stepOf(b, b.round - 1);
   const [f, a] = home ? [my.hg, my.ag] : [my.ag, my.hg], win = f > a, drew = f === a, bigger = gapTo > 3;
-  // Legs, injuries, moods and getting better.
+  // Injuries, moods and getting better.
   const played = result ? new Set(result.played) : new Set(eleven.map((p) => p.id)), star = result && find(c, result.best)?.p;
   if (star) star.b++;
   for (const p of c.free) { p.inj = Math.max(0, p.inj - 1); p.ban = Math.max(0, p.ban - 1); }
@@ -658,7 +658,6 @@ export function playCareer(c, at, result = null, boost = 1) {
   for (const p of mine(c)) {
     const on = played.has(p.id);
     p.inj = Math.max(0, p.inj - 1); p.ban = Math.max(0, p.ban - 1);
-    p.e = clamp(p.e + (on ? -7 : 24) + (c.focus === 'fitness' ? 3 : 0), 50, 100);
     if (on) p.m++;
     p.h = clamp(p.h + (on ? 3 : p.inj || p.ban ? 0 : regular.includes(p) ? -5 : p.a <= 20 ? 0 : -2) + (win ? 1 : drew ? 0 : -1) + (p === star ? 5 : 0) + (p === captain ? 0 : lead), 0, 100);
     if (p.h < 25 && !p.u) { p.u = true; tell(c, `${p.n} is unhappy at the club and asks to leave.`); } else if (p.h >= 50 && p.u) { p.u = false; tell(c, `${p.n} is happy here again.`); }
@@ -809,7 +808,7 @@ export function nextCareerSeason(c, { legs = c.l.legs, seed }) {
       p.a++; p.c--; p.y = (p.y || 0) + 1;
       const peak = p.o ? 34 : 30;
       if (p.a > peak) p.r = cents(Math.max(45, p.r - Math.min(3, (p.a - peak) * 0.6) * (0.5 + rng())));
-      Object.assign(p, { e: 100, inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: p.u ? p.h : Math.max(p.h, 60), l: false, asked: 0 });
+      Object.assign(p, { inj: 0, ban: 0, m: 0, g: 0, gl: 0, b: 0, h: p.u ? p.h : Math.max(p.h, 60), l: false, asked: 0 });
       if (!ours) { if (p.c <= 0) { p.c = 3; p.w = wageFor(p.r); p.x = clauseFor(p, 2.2); } if (p.a >= 36) { c.squads[id] = c.squads[id].filter((q) => q !== p); refill(c, rng, id, p); } continue; }
       if (p.a >= 37 && !needed(c, p)) { c.squads[id] = c.squads[id].filter((q) => q !== p); tell(c, `${p.n} has stopped playing.`); } else if (p.c <= 0) {
         if (needed(c, p)) p.c = 1; else { moveTo(c, p, null); tell(c, `${p.n}’s contract ran out and they left.`); }
@@ -837,7 +836,7 @@ const num = (v, lo, hi, or = lo) => (Number.isFinite(v) ? clamp(v, lo, hi) : or)
 const plain = (s, n) => String(s ?? '').replace(/[<>&"`]/g, '').slice(0, n);
 function readPlayer(p) {
   if (!p || !POSITIONS.includes(p.p) || !Number.isInteger(p.id) || p.id < 100) return null;
-  const q = { id: p.id, n: plain(p.n, 24) || 'Player', p: p.p, r: num(p.r, 40, 99), t: num(p.t, 40, 99), a: int(p.a, 15, 45), w: int(p.w, 1, 9999), c: int(p.c, 0, 6), e: num(p.e, 0, 100, 100), inj: int(p.inj, 0, 9), ban: int(p.ban, 0, 9), m: int(p.m, 0, 99), g: int(p.g, 0, 999), gl: int(p.gl ?? p.g, 0, 999), b: int(p.b, 0, 99), h: num(p.h, 0, 100, START_MOOD), u: p.u === true, k: int(p.k, 1, 99), l: p.l === true, asked: int(p.asked, 0, 1e7), y: int(p.y, 0, 30, 0) };
+  const q = { id: p.id, n: plain(p.n, 24) || 'Player', p: p.p, r: num(p.r, 40, 99), t: num(p.t, 40, 99), a: int(p.a, 15, 45), w: int(p.w, 1, 9999), c: int(p.c, 0, 6), inj: int(p.inj, 0, 9), ban: int(p.ban, 0, 9), m: int(p.m, 0, 99), g: int(p.g, 0, 999), gl: int(p.gl ?? p.g, 0, 999), b: int(p.b, 0, 99), h: num(p.h, 0, 100, START_MOOD), u: p.u === true, k: int(p.k, 1, 99), l: p.l === true, asked: int(p.asked, 0, 1e7), y: int(p.y, 0, 30, 0) };
   const look = p.q && { skin: int(p.q.skin, 0, 2), hair: int(p.q.hair, 0, 4), ...(/^#[0-9a-f]{6}$/.test(p.q.hairColour) && { hairColour: p.q.hairColour }) };
   return { ...q, x: num(p.x, 0.1, 1e4, clauseFor(q, 2.2)), ...(p.o === true && { o: true }), ...(look && { q: look }) };
 }
@@ -883,7 +882,7 @@ export function readCareer(d) {
     no: Object.fromEntries(Object.entries(d.no || {}).filter(([k, v]) => Number.isInteger(Number(k)) && Number.isInteger(v))), news: list(d.news).slice(0, 30).map((n) => ({ s: int(n?.s, 1, 9999), r: int(n?.r, 0, 99), t: plain(n?.t, 200) })),
     deals: list(d.deals).slice(0, 40).filter((m) => m && POSITIONS.includes(m.p) && [m.from, m.to].every((id) => id === null || Object.hasOwn(squads, id))).map((m) => ({ s: int(m.s, 1, 9999), r: int(m.r, 0, 99), n: plain(m.n, 24), p: m.p, v: int(m.v, 0, 99), from: m.from, to: m.to, fee: num(m.fee, 0, 1e4), clause: m.clause === true })),
     past: list(d.past).slice(-200).map((s) => ({ s: int(s?.s, 1, 9999), place: int(s?.place, 1, 20), div: s?.div === 2 ? 2 : 1, boot: plain(s?.boot, 40), star: plain(s?.star, 30), ours: [s?.ours?.[0] === true, s?.ours?.[1] === true] })), last: d.last ? { income: num(d.last.income, 0, 1e4), wages: num(d.last.wages, 0, 1e4) } : null,
-    focus: ['all', 'GK', 'DEF', 'MID', 'FWD', 'fitness'].includes(d.focus) ? d.focus : 'all', ground: int(d.ground, 1, 5), training: int(d.training, 1, 5), youth: int(d.youth, 1, 5), books: { now: readBooks(d.books?.now), before: d.books?.before ? readBooks(d.books.before) : null },
+    focus: ['all', 'GK', 'DEF', 'MID', 'FWD'].includes(d.focus) ? d.focus : 'all', ground: int(d.ground, 1, 5), training: int(d.training, 1, 5), youth: int(d.youth, 1, 5), books: { now: readBooks(d.books?.now), before: d.books?.before ? readBooks(d.books.before) : null },
     first: true, level: d.level && Object.hasOwn(PAYS, d.level.difficulty) && Object.hasOwn(PAYS, d.level.keeper) ? { difficulty: d.level.difficulty, keeper: d.level.keeper } : null, run: { n: int(d.run?.n, 0, 99), points: num(d.run?.points, 0, 99), boost: num(d.run?.boost, 0, 198) } };
   if (d.first !== true) { // from before the first team was special: those with the first numbers your club gave out
     const from = 100 + LEAGUES[at].clubs.indexOf(l.club) * PLACES.length;

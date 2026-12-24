@@ -10,6 +10,7 @@ import {
 } from './constants.js';
 import { thinkTeam, penaltySpot, leapAt, distToSegment, interceptPoint } from './ai.js';
 import { startShootout, stepShootout, scored } from './shootout.js';
+import { startKeeping, stepKeeping, nextKick } from './keeping.js';
 import { armband, makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
 import { starAttrs } from './stars.js';
@@ -27,8 +28,8 @@ const RAINBOW = 6.6; // m/s upwards: well over a head two steps away
 const FLICK = 4.5; // m/s upwards: about waist high, a second in the air
 // Who takes part in practice (squad indices), by arena. Yours, then theirs.
 const PRACTICE_SQUADS = {
-  full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4] },
-  cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2] },
+  full: { mine: [0, 8, 9, 10], keeper: [0], defenders: [0, 1, 2, 3, 4], goal: [0, 6, 7, 8, 9, 10] },
+  cage: { mine: [0, 2, 3, 4], keeper: [0], defenders: [0, 1, 2], goal: [0, 1, 2, 3, 4] },
 };
 // While one of these is set up the clock only creeps on; the rest is made up in added time (match minutes each).
 const LEADS = 15; // metres: this close to the captain energy comes back a quarter sooner
@@ -74,7 +75,8 @@ export class Match {
       squads: null, // in a career: who plays, for each side (matchSquads in career.js)
       referee: false, // you have the whistle: the match gives nothing by itself, and is played rougher
       out: [], banned: [], // your players who are injured or suspended (places in the squad)
-      practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you
+      practice: null, // null | 'keeper' | 'defenders': no clock, ball comes back to you | 'goal': you are the keeper (sim/keeping.js)
+      kicks: 'both', // in goal: 'pens' | 'shots' | 'both'
     }, opts);
     setArena(this.opts.arena);
     this.cage = this.opts.arena === 'cage';
@@ -125,9 +127,9 @@ export class Match {
       const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
       const people = this.opts.squads?.[team.id].map((q) => ({ ...q, attrs: ours ? q.attrs : this.tuned(q.attrs) }));
       const lined = people ? null : startersOf(team.tactics, this.cage, stars); // who starts where; in a career that is settled already
-      const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
+      const inGoal = this.opts.practice === 'goal', picked = !this.opts.practice ? null : team.id !== this.opts.humanTeam ? squad[this.opts.practice] : inGoal ? [0] : squad.mine;
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
-        if (picked && !picked.includes(i) && !(this.cage && stars.includes(lined?.five[i]))) return;
+        if (picked && !picked.includes(i) && !(this.cage && !inGoal && stars.includes(lined?.five[i]))) return;
         const attrs = makeAttrs(positionName({ role: slot.role, home: slot }, this.cage), this.rng, quality);
         if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
         const at = lined ? lined.five[i] : i, name = names ? names[at] : makeName(this.rng);
@@ -300,6 +302,7 @@ export class Match {
 
   // Practice: you start in front of goal with the ball, everyone else around you.
   setupPractice() {
+    if (this.opts.practice === 'goal') { startKeeping(this); return; }
     const mine = this.teams[this.opts.humanTeam];
     const dir = mine.attackDir;
     for (const team of this.teams) {
@@ -322,6 +325,7 @@ export class Match {
   newBall() {
     const h = this.human;
     if (!this.opts.practice || !h) return;
+    if (this.keeping) { nextKick(this); return; }
     for (const p of this.players) { p.holding = false; p.ai.hold = 0; }
     h.stun = h.slide = h.dive = 0; h.noTouch = 0;
     h.pos.x = clamp(h.pos.x, -HALF_L + 1.5, HALF_L - 1.5);
@@ -434,6 +438,7 @@ export class Match {
     if (this.back || this.friend?.back) this.handBack();
 
     if (this.shootout && this.state !== 'fulltime') { stepShootout(this, dt); return; }
+    if (this.keeping) { stepKeeping(this, dt); return; }
     if (this.state === 'var') {
       this.stepPlayers(dt, true); this.rollOn(dt);
       if (this.stateTime > VAR_TIME) endReview(this);

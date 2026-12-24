@@ -514,7 +514,7 @@ const REACT = 0.35; // seconds to see where a free kick is going
  */
 export function penaltySpot(m, p, out) {
   const { team, taker } = m.restart, gx = m.attackGoalX(team), away = -Math.sign(gx);
-  if (m.shootout) { // everybody on the halfway line, and the other keeper beside the box
+  if (m.shootout || m.keeping) { // everybody on the halfway line, and the other keeper beside the box
     if (p.role === ROLE.GK) return p.team === team ? out.set(gx + away * BOX_DEPTH * 0.5, 0, BOX_W / 2 + 2) : null;
     return out.set(0, 0, (p.team ? 1 : -1) * (1.5 + m.teams[p.team].players.indexOf(p) * 1.1));
   }
@@ -535,11 +535,11 @@ function penaltyAim(m, team) {
   const wide = m.rng() < 0.12 ? 0.3 : GOAL_W / 2 - 0.35 - m.rng() * 0.9;
   return new V3(team.attackDir * HALF_L, 0.25 + m.rng() * 1.4, side * wide);
 }
-/** The shoot-out, while a penalty is on its way: the keeper goes for it, and everybody else watches. */
+/** The shoot-out and keeper practice, while a kick is on its way: the keeper goes for it, and everybody else watches. */
 export function standBy(m, team, dt) {
   for (const p of team.players) {
     if (p.isHuman) continue;
-    if (p.role === ROLE.GK && team.attackDir !== m.shootout.end) { keeperThink(m, team, p, dt); continue; }
+    if (p.role === ROLE.GK && team.attackDir !== (m.shootout || m.keeping).end) { keeperThink(m, team, p, dt); continue; }
     p.input.move.set(0, 0, 0); p.input.sprint = false; p.input.faceYaw = faceToward(p, m.ball.pos.x, m.ball.pos.z);
   }
 }
@@ -561,10 +561,10 @@ function restartThink(m, team, dt) {
         r.wait ||= TAKE.penalty + m.rng() * 1.2;
         if (m.stateTime < r.wait - 0.3 - m.diff.react) continue;
         r.aim ||= penaltyAim(m, team);
-        const off = clamp(Math.atan2(r.aim.z, PEN_SPOT) * 2.2, -1, 1);
-        p.input.faceYaw = Math.atan2(Math.sin(off), dir * Math.cos(off));
+        const far = HALF_L - r.at.x * dir, mid = Math.atan2(-r.at.z, far), off = clamp((Math.atan2(r.aim.z - r.at.z, far) - mid) * 2.2, -1, 1); // in keeper practice it can lie anywhere
+        p.input.faceYaw = Math.atan2(Math.sin(mid + off), dir * Math.cos(mid + off));
         p.input.move.set(0, 0, -Math.sign(off) * 0.2);
-        if (m.stateTime >= r.wait) m.kick(p, { kind: 'shot', power: 0.62, target: r.aim });
+        if (m.stateTime >= r.wait) m.kick(p, { kind: 'shot', power: r.power || 0.62, curl: r.curl || 0, target: r.aim });
         if (m.restart !== r) return;
         continue;
       }

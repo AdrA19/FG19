@@ -73,7 +73,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -635,7 +635,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   clearViews(); demo = null;
   setVenue();
   const opts = {
-    arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null),
+    arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null), kicks: settings.practiceKicks,
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
     ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), ...(careerGame ? careerLevel() : { difficulty: settings.difficulty, keeper: settings.keeper }), humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
@@ -655,8 +655,8 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   controller = new HumanController(match, input, settings);
   controller.auto = !lesson && settings.autoPlay === 'on';
   controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
-  controller.lets = settings.dives === 'auto';
-  controller.onLets = (on) => setOption('dives', on ? 'auto' : 'me');
+  controller.lets = settings.dives === 'auto' && !match.keeping; // you came to practise
+  controller.onLets = (on) => { if (!match.keeping) setOption('dives', on ? 'auto' : 'me'); };
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   quietUntil = 0; varHush = false; tidy();
@@ -1549,6 +1549,7 @@ function recordLeague() {
 function syncCage() { document.body.classList.toggle('own-match', running && !leagueGame && !cupGame && !duel && !match.cage && !match.opts.practice); document.body.classList.toggle('cage', running ? match.cage : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage')); }
 function syncMode() {
   document.body.dataset.mode = settings.mode;
+  document.body.classList.toggle('keeping', settings.practiceVs === 'goal');
   syncCage();
   $('start').textContent = settings.mode === 'practice' ? 'Start practice' : 'Kick off';
 }
@@ -1576,7 +1577,7 @@ function initMenu() {
         if (key === 'graphics' || key === 'pixel' || key === 'shaders') { applyQuality(); applyTheme(); }
         if (key === 'pixelSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
-        if (key === 'mode' || key === 'practiceOn') { syncMode(); drawPlay(); if (!running) setVenue(); }
+        if (key === 'mode' || key === 'practiceOn' || key === 'practiceVs') { syncMode(); drawPlay(); if (!running) setVenue(); }
         if (key === 'venue' && !running) startDemo();
       });
     }
@@ -1752,6 +1753,7 @@ function handleEvents() {
         const happy = hosts(e.team) === e.good, pens = match.pens, won = e.won && (pens[0] > pens[1] ? 0 : 1);
         if (e.won) { audio.goal(hosts(won)); cheer(hosts(won) ? 0 : 1); } else if (happy) audio.cheer(0.8); else if (e.good) audio.groan(); else audio.ooh();
         if (e.good || toastTimer < 0.3) toast(e.good ? 'GOAL!' : e.saved ? 'SAVED!' : 'MISSED!', 1.2); // or it says already how it was kept out
+        if (e.saved && match.keeping?.run % 5 === 0) toastNext = [`${match.keeping.run} IN A ROW!`, 1.4];
         if (e.won) toastNext = [won === 0 ? 'YOU WIN ON PENALTIES!' : `${match.teams[won].club.short} WIN ON PENALTIES`, 3];
         break;
       }
@@ -2441,7 +2443,7 @@ function updateHUD(dt) {
   const [a, b] = board();
   write('sb-score', `${a.score} - ${b.score}${match.opts.before ? ` (${bothLegs()})` : ''}`);
   write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`);
-  write('sb-clock', match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
+  write('sb-clock', match.keeping ? `Saved ${match.keeping.saved} of ${match.keeping.saved + match.keeping.goals}` : match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
   drawPens([a, b]);
   const h = match.human;
   const fps = viewMode === 'fps';
@@ -2502,7 +2504,7 @@ function updateHUD(dt) {
       hint = `${key(1)}: low to ${controller.passCandidate.number} · ${key(2)}: lofted`;
     } else if (h && match.ball.owner && match.ball.owner.team !== h.team && match.ball.owner.pos.distXZ(h.pos) < 2.2) {
       hint = `${key(0)}: tackle · ${key(1)}: slide`;
-    } else if (match.opts.practice && match.state === 'play' && h && match.ball.owner !== h) {
+    } else if (match.opts.practice && !match.keeping && match.state === 'play' && h && match.ball.owner !== h) {
       hint = input.touch ? 'New ball brings one to your feet' : 'B: new ball at your feet';
     }
     write('hint', hint);

@@ -68,9 +68,23 @@ function result(m, good) {
   m.emit('spot', { player, team: turn, good, saved: !good && m.ball.lastTouch?.role === ROLE.GK, won: decided(kicks) });
 }
 
+/** A kick at the goal on the `end` side, on its way: one step on. True or false once it is decided. */
+export function stepKick(m, dt, end) {
+  const b = m.ball;
+  for (const p of m.players) if (p.role !== ROLE.GK) p.noTouch = 1; // one touch each: no rebounds
+  m.controlBall(dt);
+  b.step(dt);
+  m.keeperSaves(dt);
+  m.bodyDeflections();
+  const { x, y, z } = b.pos, since = m.time - m.takenAt;
+  if (x * end > HALF_L + BALL_R) return Math.abs(z) < GOAL_W / 2 && y < GOAL_H && Math.abs(b.prev.z) < GOAL_W / 2;
+  if (b.owner || since > 5 || (since > 0.2 && b.vel.x * end < 0.3)) return false; // held, or not going there anymore
+  return undefined;
+}
+
 /** One step of it, in place of the match's own. */
 export function stepShootout(m, dt) {
-  const s = m.shootout, b = m.ball;
+  const s = m.shootout;
   if (m.state === 'goal') {
     m.stepPlayers(dt, true); m.rollOn(dt);
     if (m.stateTime > 3.6) m.blowUp();
@@ -91,14 +105,8 @@ export function stepShootout(m, dt) {
     return;
   }
   if (m.state === 'restart') { m.holdRestart(dt); return; }
-  for (const p of m.players) if (p.role !== ROLE.GK) p.noTouch = 1; // one touch each: no rebounds
-  m.controlBall(dt);
-  b.step(dt);
-  m.keeperSaves(dt);
-  m.bodyDeflections();
-  const { x, y, z } = b.pos, since = m.time - m.takenAt;
-  if (x * s.end > HALF_L + BALL_R) result(m, Math.abs(z) < GOAL_W / 2 && y < GOAL_H && Math.abs(b.prev.z) < GOAL_W / 2);
-  else if (b.owner || since > 5 || (since > 0.2 && b.vel.x * s.end < 0.3)) result(m, false); // held, or not going there anymore
+  const good = stepKick(m, dt, s.end);
+  if (good !== undefined) result(m, good);
 }
 /** For keeping a match that is left right now: a kick on its way counts as it was going to end. */
 export function keepShootout(m) {

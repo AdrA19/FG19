@@ -156,7 +156,7 @@
           <button data-mode="online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M3 12H21M12 3C8 8 8 16 12 21M12 3C16 8 16 16 12 21"/></svg><b>Online</b><span>Against a friend or anyone</span></button>
           <button data-mode="cup" data-cup="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>FG Cup</b><span>16 clubs, 11v11 knockout</span></button>
           <button data-mode="cup" data-cup="cage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg><b>Rooftop Cup</b><span>16 clubs, 5v5 knockout</span></button>
-          <button data-mode="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8"/></svg><b>Practice</b><span>No clock, endless balls</span></button>
+          <button data-mode="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8"/></svg><b>Practice</b><span>Shoot, or be the keeper</span></button>
           <button data-mode="ref"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H15L21 6V11H18A6 6 0 1 1 8 11H3ZM13 15A1.5 1.5 0 1 0 13 14.900"/></svg><b>Referee</b><span>You have the whistle</span></button>
           <button data-learn><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5V19C6 18 9 18 12 20C15 18 18 18 21 19V5C18 4 15 4 12 6ZM12 6V20"/></svg><b>Tutorial</b><span>Learn it step by step</span></button>
           </div>
@@ -171,15 +171,17 @@
           <div class="seg" data-opt="mode"><button data-v="match">Match 11v11</button><button data-v="cage">Cage 5v5</button><button data-v="practice">Practice</button></div></div>
         <div class="row" data-show="practice"><label>Practice on</label>
           <div class="seg" data-opt="practiceOn"><button data-v="full">Full pitch</button><button data-v="cage">Cage</button></div></div>
-        <div class="row" data-show="practice"><label>Practice against</label>
-          <div class="seg" data-opt="practiceVs"><button data-v="keeper">Keeper only</button><button data-v="defenders">Keeper + defenders</button></div></div>
+        <div class="row" data-show="practice"><label>What to practice</label>
+          <div class="seg" data-opt="practiceVs"><button data-v="keeper">Shooting</button><button data-v="defenders">Against defenders</button><button data-v="goal">Goalkeeping</button></div></div>
+        <div class="row" data-show="practice" data-if="keeping"><label>Kicks at you</label>
+          <div class="seg" data-opt="practiceKicks"><button data-v="pens">Penalties</button><button data-v="shots">Shots</button><button data-v="both">Both</button></div></div>
         <div class="row"><label for="club-home">Your club</label><span class="pick"><i id="pick-home"></i><select id="club-home"></select></span></div>
         <div class="row"><label for="club-away">Opponent</label><span class="pick"><i id="pick-away"></i><select id="club-away"></select></span></div>
         <div class="row" data-show="match"><label>Where</label>
           <div class="seg" data-opt="venue"><button data-v="home">Home</button><button data-v="away">Away</button></div></div>
         <div class="row"><label>Opponent level</label>
           <div class="seg" data-opt="difficulty"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
-        <div class="row"><label>Opponent keeper</label>
+        <div class="row" data-not="keeping"><label>Opponent keeper</label>
           <div class="seg" data-opt="keeper"><button data-v="amateur">Amateur</button><button data-v="normal">Normal</button><button data-v="pro">Pro</button><button data-v="world">World class</button></div></div>
         <p class="note">Every club you play for gets a player who is 99 at everything. Win a casual cup or the FG League and you get more: one on Normal, one or two on Pro, two on World class.</p>
         <div class="row" data-show="match"><label>Half length</label>

@@ -61,6 +61,7 @@ export class HumanController {
   /** You are the keeper, for a penalty: from when it is put down until it is over. */
   inGoal(h) {
     const { state, restart: r, lastKick: k, time } = this.m;
+    if (this.m.keeping) return h.role === 'GK'; // practice: all the time
     return h.role === 'GK' && (state === 'restart' ? r?.type === 'penalty' && r.team !== h.team : state === 'play' && k.set === 'penalty' && k.player?.team !== h.team && time - k.time < 1.1);
   }
   /**
@@ -74,7 +75,8 @@ export class HumanController {
     if (touch && Math.abs(push) > 0.3) return at.set(gx, fps && stick.y > 0.5 ? 1.9 : 0.6, Math.sign(push) * (GOAL_W / 2 - 0.5));
     if (!fps) return this.cursor ? at.set(gx, this.cursor.y || 0.4, this.cursor.z) : at;
     const o = this.eye(), d = this.lookDir(), out = -d.x * Math.sign(gx), t = out > 0.1 ? (PEN_SPOT * 0.7) / out : 99;
-    return at.set(gx, clamp(o.y + d.y * t, 0.2, GOAL_H), clamp(o.z + d.z * t, -GOAL_W / 2, GOAL_W / 2));
+    const ball = this.m.keeping?.at, side = ball ? ((ball.z - o.z) / Math.max(1, Math.abs(ball.x - o.x))) * out * t : 0; // a kick from the side: looking at the ball is no side yet
+    return at.set(gx, clamp(o.y + d.y * t, 0.2, GOAL_H), clamp(o.z + d.z * t - side, -GOAL_W / 2, GOAL_W / 2));
   }
 
   /** 'attack' (the ball is yours to play), 'support' (a teammate's), 'defend' (theirs, or up in the air) or 'goal'. */
