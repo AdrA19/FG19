@@ -175,7 +175,7 @@ function withoutBadge(data, n, layout, name) {
 export function readSheet(data, n) {
   const way = layoutOf(data, n), layout = LAYOUTS[way], parts = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, cutOut(data, n, layout.from[name], size)]));
   const dot = ([x, y]) => { const at = (Math.floor(y * n / 512) * n + Math.floor(x * n / 512)) * 4; return hex([data[at], data[at + 1], data[at + 2]]); };
-  const [main, other] = mainColours(parts.shirt), one = (p) => hex(mainColours(parts[p])[0][0]);
+  const [main, other] = mainColours(parts.shirt), one = (p) => hex(mainColours(parts[p]).sort((a, b) => b[1] - a[1])[0][0]); // what there really is most of
   const light = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11;
   // The number goes on the back in black or white, whichever stands out.
   const back = [0, 0, 0]; let count = 0;

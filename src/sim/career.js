@@ -103,7 +103,7 @@ function firstSquad(c, id, ours) {
 }
 /** Hands out a club's own people by position, { n, q: how they look }, until there are none left. */
 function known18(id) {
-  const left = (peopleOf(id) || []).map((who, i) => ({ ...who, name: CLUBS[id].players?.[i]?.name || who.name, at: NATURAL[i] }));
+  const left = (peopleOf(id) || []).map((who, i) => ({ ...who, at: NATURAL[i] })); // as they came: your 99 players are for casual matches
   return (p) => {
     let i = left.findIndex((q) => q.at === p);
     if (i < 0) i = left.findLastIndex((q) => (q.at === 'GK') === (p === 'GK') && lineOf(q.at) === lineOf(p) && (p === 'CAM' || p === 'LW')); // from the bench: the striker is still to come
@@ -131,6 +131,19 @@ function nameAll(c, clubs) {
   const now = (text) => { for (const [old, name] of was) if (name) text = text.replaceAll(old, name); return text; };
   for (const n of c.news) n.t = now(n.t);
   for (const d of c.deals) d.n = was.get(d.n) || d.n;
+}
+/** Careers used to start with the names you gave to your 99 players: whoever has one of those gets their own back. */
+function ownNames(c, clubs) {
+  const all = new Map([...Object.values(c.squads).flat(), ...c.free].map((p) => [p.id, p]));
+  clubs.forEach((club, k) => {
+    const yours = Object.values(CLUBS[club].players || {}).map((p) => p.name).filter(Boolean);
+    if (!yours.length) return;
+    const known = known18(club), rng = makeRng(c.seed + club);
+    PLACES.forEach((place, i) => {
+      const who = known(place), p = all.get(100 + k * PLACES.length + i);
+      if (p && yours.includes(p.n) && p.n !== who?.n) p.n = who?.n || makeName(rng, ['mixed', 'british', 'spanish'][CLUBS[club].league]);
+    });
+  });
 }
 /** Let everybody look like themselves: for the career on show. */
 export function showFaces(c) {
@@ -889,6 +902,7 @@ export function readCareer(d) {
     for (const p of mine(c)) if (p.id >= from && p.id < from + PLACES.length) Object.assign(p, FIRST_TEAM);
   }
   if (d.named !== true) nameAll(c, LEAGUES[at].clubs);
+  ownNames(c, LEAGUES[at].clubs);
   // From before there was a second division, or cups.
   const lacking = every.filter((id) => !squads[id]);
   for (const id of lacking) squads[id] = firstSquad(c, id, false);

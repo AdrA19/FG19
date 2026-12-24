@@ -2,6 +2,7 @@
 import { CLUBS, LEAGUES } from './sim/teams.js';
 import { crest } from './crest.js';
 import { medalIcon } from './medals.js';
+import { keptLine } from './kept.js';
 import { finished, position, table } from './sim/league.js';
 import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML } from './leagueUI.js';
 import { headlines } from './sim/headlines.js';
@@ -71,10 +72,10 @@ function seasonFacts(c) {
     ['Points a match', per(r.pts)], ['Goals a match', per(r.gf)], ['Matches left', l.rounds.length - l.round], ['Squad worth', cashIn(l.club)(mine(c).reduce((n, p) => n + valueOf(p), 0))]];
 }
 /** The way in on the home page: your best players, or what it is about. face(p, club): a picture of someone. */
-export function careerTile(c, face) {
+export function careerTile(c, face, left = null) {
   if (!c || c.sacked) return `<span class="ct-head"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></span><span class="crest-row">${CAREER_LEAGUES.flatMap((i) => LEAGUES[i].clubs.slice(0, 5)).map((i) => crest(i)).join('')}</span>`;
   const { l } = c, cash = cashIn(l.club);
-  return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}</span></span><span class="ct-money"><b>${cash(spending(c))}</b><span>to spend</span></span></span>
+  return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}${left ? `<b class="ct-left">Match to finish: ${keptLine(left)}</b>` : ''}</span></span><span class="ct-money"><b>${cash(spending(c))}</b><span>to spend</span></span></span>
     <span class="ct-mid"><span class="ct-two">${miniTable(l, 5)}<span class="ct-stats">${seasonFacts(c).slice(0, 4).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}
       <span class="w">The board wants<b>${goalText(c.goal)}</b><span class="meter${c.board < 30 ? ' low' : ''}" title="How happy they are: ${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></span></span></span></span></span>
     <span class="ct-players">${[...mine(c)].sort((a, b) => b.r - a.r).slice(0, 6).map((p) => playerCard(p, { price: cash(valueOf(p)), face: face(p, l.club) })).join('')}</span>`;
@@ -199,7 +200,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   };
 
   /** The pitch and the game plan: main.js fills them in. */
-  const tactics = () => `<p class="note" role="status">${ui.note || 'Drag a player to where you want them. Drop one on another, or click two, to swap them, subs too. Anyone else is on the Squad page. You use the same plan in your other 11v11 matches.'}</p>
+  const tactics = () => `<p class="note" role="status">${ui.note || 'Drag a player to where you want them. Drop one on another, or click two, to swap them, subs too. Anyone else is on the Squad page.'}</p>
     <div class="sheet-cols"><div class="pitch-side"><div id="career-pitch" class="team-pitch"></div><div id="career-bench" class="subs"></div></div><div id="career-plan" class="tactics-form"></div></div>`;
 
   /** Where the money comes from and goes to, and what everybody earns. */

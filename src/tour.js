@@ -31,7 +31,7 @@ export class Pointer {
 /** [page, what to point at, name, text, only if it is there] */
 export const STOPS = [
   ['home', '#menu nav', 'The pages', 'All the pages are up here. Play, Team and Settings have a few more under them. This tour opens them one by one. Try anything you see on the way, then press Next.'],
-  ['home', '.cta', 'Carry on playing', 'The orange button is the quickest way in: a match, or the next one of your career or season.'],
+  ['home', '.cta', 'Carry on playing', 'The orange button is the quickest way in: a match, or the next one of your season. Your career has its own box below.'],
   ['home', '.home-modes', 'Ways to play', 'Career is the big one: run a club and take it to the title. Casual is everything else: a quick league, two cups, playing online, single matches, the cage, being the referee and practice.'],
   ['home', '#get', 'Take it with you', 'This downloads the whole game as one file. It works without the internet.', true],
   ['career', '#career-body', 'Career', 'Pick a club in the Premier Division or the Liga Primera, buy and sell players, and play every match yourself. You always start with an equally weak squad and the same money, but that first team can get to 99. The more you win, the better the players who will join. You have one career in each league, and New career starts over.'],
@@ -58,9 +58,9 @@ export const STOPS = [
   ['clubs', '#clubs-body .row:has(> #cl-name)', 'Make a club yours', 'Choose any club, then change its name, logo and colours. It looks that way everywhere, and for friends you play online.'],
   ['clubs', '#clubs-body [data-onto=home]', 'Kits', 'Drop in a kit picture here for the home, away or goalkeeper kit, or pick the colours yourself at the bottom of the page.'],
   ['clubs', '#clubs-body [data-onto=chants]', 'Chants', 'Add songs of your own and your fans sing them at home.'],
-  ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win a casual cup or the FG League. Change their name, skin, face, hair, eyes and boots.'],
+  ['clubs', '#clubs-body h3', '99 players', 'Every club you have played for has one, and more if you win a casual cup or the FG League. Change their name, skin, face, hair, eyes and boots. They are for casual matches, not careers.'],
   ['plan', '#menu-pitch', 'Your line-up', 'Drag a card to move that player, or onto another card to swap them. The cards show what each one is good at. Your subs are next to the pitch.'],
-  ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, your captain, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan.'],
+  ['plan', '#menu-tactics', 'How your team plays', 'Formation, attacking or defending, passing style, pressing, your captain, and who takes your penalties, free kicks and corners. 11v11 and the cage each keep their own plan, and so does your career, on its own Tactics page.'],
   ['clips', '[data-for=clips]', 'Replays', 'Replays you save in a match are here, each with all its views. Watch them and download them all together or one by one.'],
   ['settings', '#settings-form .row:has([data-opt=view])', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],
   ['settings', '#settings-form .row:has([data-opt=switching])', 'Who you play as', 'Smart makes you whoever is closest to the ball. Manual only changes when you press Switch. With One player you keep one position all match and call for the ball.'],

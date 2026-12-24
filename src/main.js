@@ -39,7 +39,7 @@ import { EACH } from './sim/shootout.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position, topScorers } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, leagueName, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { RefGame } from './refmode.js';
 import { Kept, keptBox, keptLine, pack, plain, unpack } from './kept.js';
@@ -131,13 +131,23 @@ const CAREER_KEY = 'fg19.career.v1';
 const careers = {}; // by place in LEAGUES
 const careerPick = { league: CAREER_LEAGUES[0], club: LEAGUES[CAREER_LEAGUES[0]].clubs[0], legs: 2 };
 let career = null, careerSeen = careerView();
+/** What a career keeps for itself and shares with no other match: its game plan, the level you are choosing and how long a half is. Older ones start with what you had. */
+function ownWays(c, from = {}) {
+  const level = (k) => (['amateur', 'normal', 'pro', 'world'].includes(from.wish?.[k]) ? from.wish[k] : settings[k]);
+  c.plan = Object.assign(defaultTactics(), cleanPlan(from.plan || settings.tactics), { takers: {} });
+  c.wish = { difficulty: level('difficulty'), keeper: level('keeper') };
+  c.half = [120, 240, 360].includes(Number(from.half)) ? Number(from.half) : Number(settings.half);
+  return c;
+}
+/** A career from the browser or a file, or null. */
+const toCareer = (d) => { const c = readCareer(d); return c && ownWays(c, d); };
 function openCareer(i) {
   career = careers[i] || null; careerSeen = careerView(); showFaces(career);
   Object.assign(careerPick, { league: i, club: career ? career.l.club : LEAGUES[i].clubs[0], legs: career ? career.l.legs : 2 });
 }
 try {
   const saved = JSON.parse(localStorage.getItem(CAREER_KEY));
-  for (const i of CAREER_LEAGUES) { const c = readCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; else if (saved?.all?.[i]) putAside(CAREER_KEY); }
+  for (const i of CAREER_LEAGUES) { const c = toCareer(saved?.all?.[i]); if (c && CLUBS[c.l.club].league === i) careers[i] = c; else if (saved?.all?.[i]) putAside(CAREER_KEY); }
   openCareer(CAREER_LEAGUES.includes(saved?.at) ? saved.at : CAREER_LEAGUES[0]);
 } catch { putAside(CAREER_KEY); }
 function saveCareer() {
@@ -145,8 +155,8 @@ function saveCareer() {
   if (career) careers[careerPick.league] = career; else delete careers[careerPick.league];
   try { localStorage.setItem(CAREER_KEY, JSON.stringify({ at: careerPick.league, all: careers })); } catch { /* not saved */ }
 }
-/** The positions of your 11v11 formation, in order. */
-const myPlaces = () => slotsOf(settings.tactics).map((slot) => positionName({ role: slot.role, home: slot }));
+/** The positions of your formation in the career, in order. */
+const myPlaces = () => slotsOf(career?.plan || settings.tactics).map((slot) => positionName({ role: slot.role, home: slot }));
 function saveLeague() {
   if (league) seasons[leagueAt] = league; else delete seasons[leagueAt];
   try { localStorage.setItem(LEAGUES_KEY, JSON.stringify({ at: leagueAt, seasons })); } catch { /* not saved */ }
@@ -439,7 +449,7 @@ function pickedClubs() {
 function playAway() { return settings.mode === 'match' && settings.venue === 'away'; }
 /** Home and away, as dressed for it: the next league match, or the one on the Play page. */
 function nextClubs() {
-  const f = career && !career.sacked ? nextMatch(career) : league && fixture(league), [me, them] = pickedClubs();
+  const f = league && fixture(league), [me, them] = pickedClubs();
   return f ? kits(CLUBS[f.home], CLUBS[f.away]) : playAway() ? kits(them, me) : kits(me, them);
 }
 /** Low by the touchline, with the ball right of centre so the title has room. */
@@ -547,8 +557,8 @@ function keptIn(slot) {
   if (k && k.stamp !== stampOf(slot)) { kept.drop(slot); return null; } // that match is over in some other way
   return k || null;
 }
-/** The one you left last: [slot, it], or null. */
-const lastKept = () => Object.keys(kept.all).filter(keptIn).map((slot) => [slot, kept.all[slot]]).sort((a, b) => b[1].at - a[1].at)[0] || null;
+/** The one you left last, outside your career: [slot, it], or null. */
+const lastKept = () => Object.keys(kept.all).filter((slot) => !slot.startsWith('career') && keptIn(slot)).map((slot) => [slot, kept.all[slot]]).sort((a, b) => b[1].at - a[1].at)[0] || null;
 let keptAt = 0; // match time
 let keepSoon = false; // something happened that you can't leave behind: a card, a goal, an injury, a change
 /** Keep the match you are in. leaving: also in the middle of a goal or a VAR check, which are then settled at once. */
@@ -645,9 +655,9 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   const opts = {
     arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null), kicks: lesson ? 'pens' : settings.practiceKicks,
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
-    ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), ...(careerGame ? careerLevel() : { difficulty: settings.difficulty, keeper: settings.keeper }), humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
+    ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(careerGame ? career.half : arenaFor() === 'cage' ? settings.cageHalf : settings.half), ...(careerGame ? careerLevel() : { difficulty: settings.difficulty, keeper: settings.keeper }), humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
-    tactics: [{ ...planFor(arenaFor() === 'cage'), ...(careerGame && { takers: { ...career.takers } }) }, mode === 'match' || mode === 'league' ? clubs[1].plan : null],
+    tactics: [careerGame ? { ...career.plan, takers: { ...career.takers } } : { ...planFor(arenaFor() === 'cage') }, mode === 'match' || mode === 'league' ? clubs[1].plan : null],
   };
   if (duel) {
     const { arena, half: halfSeconds, difficulty, keeper, together } = duel, [a, b] = friendly.plans;
@@ -923,8 +933,8 @@ function toggleTactics(on) {
       if (patch.formation) redraw();
       if (!duel?.together || net?.host) {
         const { takers, ...rest } = patch;
-        if (careerGame && takers) { career.takers = { ...takers }; saveCareer(); } // people here, places in the squad elsewhere
-        Object.assign(planFor(match.cage), careerGame ? rest : patch); saveSettings();
+        if (careerGame) { if (takers) career.takers = { ...takers }; Object.assign(career.plan, rest); saveCareer(); } // a plan of its own
+        else { Object.assign(planFor(match.cage), patch); saveSettings(); }
       }
     };
     const form = () => renderTacticsForm($('game-tactics'), () => match.teams[0].tactics, plan, takersFrom(match.teams[0].players, match.teams[0].bench, match.cage || match.opts.practice));
@@ -1035,14 +1045,14 @@ function syncGet() { $('get').hidden = !canGet || !!settings.downloaded; for (co
 function drawHome() {
   syncGet();
   if (!career) { const other = CAREER_LEAGUES.find((i) => careers[i]); if (other) openCareer(other); }
-  $('home-career').innerHTML = careerTile(career, careerFace);
+  $('home-career').innerHTML = careerTile(career, careerFace, leftCareer());
   $('home-learn').hidden = !!(career || league || settings.learned?.length); // for who is new here
-  const on = career && !career.sacked ? career.l : league; // your career comes first
-  [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), on, on === career?.l ? { next: ((n) => n && { ...n, cup: n.kind === 'league' ? '' : cupName(career, n.kind) })(nextMatch(career)), name: leagueName(career) } : {});
-  if (on && on !== league) $('home-second').textContent = 'Career'; else if (!on) $('home-second').textContent = 'Start a career';
+  // All of the career is in its own box. The rest of the page is for casual matches.
+  [$('home-main').textContent, $('home-second').textContent] = homeLeague($('home-league'), league);
   const left = lastKept(); // a match you left comes before anything else
   delete $('home-second').dataset.sure;
   if (left) { $('home-main').textContent = `Carry on: ${keptLine(left[1])}`; $('home-second').textContent = 'Forfeit'; }
+  $('home-second').hidden = !$('home-second').textContent;
 }
 /** The pages that show clubs. */
 function drawScreen(screen) { ({ home: drawHome, play: drawPlay, ref: () => drawRefPage(false), career: drawCareer, league: drawLeague, cup: drawCup, online: drawOnline, plan: drawPlan, clubs: drawClubs })[screen]?.(); }
@@ -1130,7 +1140,7 @@ let planCage = settings.mode === 'cage'; // which team the Game plan screen show
 function drawPlan() {
   const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
   const club = CLUBS[settings.home] || CLUBS[0];
-  const stars = starsOf(club.id), subs = benchOf(mine, club, stars, planCage), left = Object.keys(kept.all).find((slot) => (slot === 'match' ? kept.all[slot].picked?.mode === 'cage' : slot === 'cup-cage') === planCage && keptIn(slot));
+  const stars = starsOf(club.id), subs = benchOf(mine, club, stars, planCage), left = Object.keys(kept.all).find((slot) => !slot.startsWith('career') && (slot === 'match' ? kept.all[slot].picked?.mode === 'cage' : slot === 'cup-cage') === planCage && keptIn(slot));
   $('plan-kept').innerHTML = left ? keptBox(left, kept.all[left], LOCKED) : '';
   $('menu-tactics').parentElement.inert = !!left;
   renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, stars), subs, planCage));
@@ -1143,24 +1153,24 @@ const drawLeague = () => { leagueScreen($('league-body'), league, pick, openLeag
 const careerFace = (p, club) => faceOf(CLUBS[club ?? career.l.club])({ squad: p.id, number: p.k || 9, natural: p.p, name: p.n });
 /** The Tactics page of a career: your own people on the pitch, and the plan they follow. */
 function drawCareerPlan() {
-  const club = CLUBS[career.l.club], mine = settings.tactics, slots = slotsOf(mine), { eleven, bench } = lineup(career, myPlaces());
+  const club = CLUBS[career.l.club], mine = career.plan, slots = slotsOf(mine), { eleven, bench } = lineup(career, myPlaces());
   const card = (p, i) => ({ squad: p.id, number: p.k, name: p.n, natural: p.p, attrs: ratedAttrs(p.p, p.r, p.id), captain: p.id === career.takers.captain, ...(slots[i] && { role: slots[i].role, home: slots[i] }) }), people = eleven.map(card), subs = bench.map((p) => card(p));
   const plan = ({ takers, ...rest }) => {
     if (takers) career.takers = { ...takers };
     if (rest.formation) career.auto = true; // the best eleven for it
-    Object.assign(mine, rest); saveSettings(); saveCareer(); drawCareerPlan();
+    Object.assign(mine, rest); saveCareer(); drawCareerPlan();
   };
   const trades = (a, b) => { careerSeen.note = trade(career, myPlaces(), a.squad, b.squad) || `${a.name} and ${b.name} have changed places.`; saveCareer(); drawCareer(); };
   renderTacticsForm($('career-plan'), () => ({ ...mine, takers: career.takers }), plan, takersFrom(people, subs, false));
   renderShape($('career-pitch'), $('career-bench'), mine, club, plan, faceOf(club), { people, subs, onTrade: trades });
 }
 /** The level of your career: chosen once a season, and fixed from its first kick-off. */
-const careerLevel = () => career.level || { difficulty: settings.difficulty, keeper: settings.keeper };
+const careerLevel = () => career.level || career.wish;
 const fixLevel = ({ difficulty, keeper }) => { career.level ||= { difficulty, keeper }; };
 function drawCareer() {
   const at = document.activeElement?.closest?.('#career-body [data-id]')?.dataset.id;
   $('career-files').hidden = !!career && !careerSeen.fresh && careerSeen.tab !== 'club'; // tidy: on one page only
-  Object.assign(careerSeen, { difficulty: settings.difficulty, keeper: settings.keeper, half: settings.half });
+  if (career) Object.assign(careerSeen, career.wish, { half: career.half });
   careerScreen($('career-body'), career, careerSeen, careerPick, myPlaces(), careerFace);
   if ($('career-pitch')) drawCareerPlan();
   const left = !careerSeen.fresh && ['squad', 'tactics', 'deals'].includes(careerSeen.tab) && leftCareer();
@@ -1189,7 +1199,7 @@ function careerAct(act, id, el) {
     case 'back': see.fresh = false; careerPick.club = career.l.club; careerPick.legs = career.l.legs; break;
     case 'start':
       if (career && !career.sacked && !el.dataset.sure) { el.dataset.sure = 1; el.textContent = `Really replace your career at ${CLUBS[career.l.club].name}? Press again`; return; }
-      career = newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() }); careerSeen = careerView(); break;
+      career = ownWays(newCareer({ club: careerPick.club, legs: careerPick.legs, seed: newSeed() })); careerSeen = careerView(); break;
     case 'play': prepareMatch('career'); return;
     case 'skip': fixLevel(careerLevel()); playCareer(career, myPlaces(), null, Math.min(1, boostFor(career.level.difficulty, career.level.keeper))); careerPrizes(); break;
     case 'next': nextCareerSeason(career, { legs: careerPick.legs, seed: newSeed() }); break;
@@ -1253,7 +1263,7 @@ function initCareer() {
     if (act) { careerAct(act, act === 'upgrade' ? id : Number(id), b); return; }
     careerSeen.note = '';
     if (set === 'league') { const { fresh } = careerSeen; openCareer(Number(to)); careerSeen.fresh = fresh && !!career; saveCareer(); } else if (set === 'club') careerPick.club = Number(to); else if (set === 'legs') careerPick.legs = Number(to);
-    else if (['difficulty', 'keeper', 'half'].includes(set)) { if (set === 'half' || !career.level) setOption(set, to); } else if (set === 'auto') {
+    else if (['difficulty', 'keeper', 'half'].includes(set)) { if (set === 'half') career.half = Number(to); else if (!career.level) career.wish[set] = to; saveCareer(); } else if (set === 'auto') {
       if (leftCareer()) { drawCareer(); $('menu').scrollTop = 0; return; }
       if (to === 'false' && career.auto) { const { eleven, bench } = matchTeam(); Object.assign(career, { eleven, bench, auto: false }); } else career.auto = to === 'true';
       saveCareer();
@@ -1285,7 +1295,7 @@ function initCareer() {
     const text = await file.files[0]?.text(), found = {};
     file.value = '';
     if (!text) return;
-    try { const { all } = JSON.parse(text); for (const i of CAREER_LEAGUES) { const c = readCareer(all?.[i]); if (c && CLUBS[c.l.club].league === i) found[i] = c; } } catch { /* not one of ours */ }
+    try { const { all } = JSON.parse(text); for (const i of CAREER_LEAGUES) { const c = toCareer(all?.[i]); if (c && CLUBS[c.l.club].league === i) found[i] = c; } } catch { /* not one of ours */ }
     if (!Object.keys(found).length) say('That file has no FG 19 career in it.');
     else if (Object.keys(found).some((i) => careers[i])) { ask(found); say('This will replace the career you have here. Press “Replace my careers” to go ahead.'); } else take(found);
   });
@@ -1536,13 +1546,13 @@ function initLeague() {
   $('home-main').addEventListener('click', () => {
     const left = lastKept();
     if (left) { returnTo(left[0]); return; }
-    if (career && !career.sacked) { if (finished(career.l)) show('career'); else prepareMatch('career'); } else if (!league) show('play');
+    if (!league) show('play');
     else if (finished(league)) { startNextSeason(); show('league'); } else prepareMatch(true);
   });
   $('home-second').addEventListener('click', (e) => {
     const left = lastKept();
     if (left) { if (sureForfeit(e.currentTarget, left[0])) returnTo(left[0], true); return; }
-    show((career && !career.sacked) || !league ? 'career' : 'league');
+    show('league');
   });
 }
 /** Full time in a career match: it counts from here, even if you close the page. */

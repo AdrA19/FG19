@@ -60,15 +60,15 @@ const status = (l) => (finished(l) ? `Season ${l.season} is over` : `Season ${l.
 const opponent = (l) => { const f = fixture(l); return f && { club: f.home === l.club ? f.away : f.home, home: f.home === l.club }; };
 
 /** What the homepage's two big buttons say, and its league card. In a career: `next` match, which may be for a cup, and the `name` of the division. */
-export function homeLeague(el, l, { next = null, name = l && LEAGUES[CLUBS[l.club].league].name } = {}) {
+export function homeLeague(el, l) {
   el.hidden = !l; // nothing to say yet: the career box below does
   if (!l) {
     el.innerHTML = '';
     return ['Play a match', ''];
   }
-  const o = next ? { club: next.home === l.club ? next.away : next.home, home: next.home === l.club } : opponent(l);
-  el.innerHTML = `<h2>${o ? `Next: ${CLUBS[o.club].name} ${o.home ? 'at home' : 'away'}` : position(l) === 1 ? 'Champions!' : `You finished ${ordinal(position(l))}`}</h2><p>${next?.cup ? `${next.cup}. ` : ''}${name}, ${status(l).toLowerCase()}</p>${tableHTML(l, { rows: 4, few: true, last: false })}`;
-  return [next?.cup ? 'Play the cup match' : o ? `Play round ${l.round + 1}` : 'Start next season', 'League table'];
+  const o = opponent(l), { name } = LEAGUES[CLUBS[l.club].league];
+  el.innerHTML = `<h2>${o ? `Next: ${CLUBS[o.club].name} ${o.home ? 'at home' : 'away'}` : position(l) === 1 ? 'Champions!' : `You finished ${ordinal(position(l))}`}</h2><p>${name}, ${status(l).toLowerCase()}</p>${tableHTML(l, { rows: 4, few: true, last: false })}`;
+  return [o ? `Play round ${l.round + 1}` : 'Start next season', 'League table'];
 }
 
 /** The League screen. `pick` is the club and length being chosen for a new league; `open` the leagues there are (the big two only with a season from before careers). */

@@ -24,7 +24,7 @@ export const PEOPLE = { skin: ['Light', 'Tan', 'Brown'], hair: ['Crop', 'Texture
 const SKINS = [LIGHT, TAN, BROWN];
 /** What someone looks like: the same in every match, with what you chose for them over it. From 100 on they are people in a career, who keep their face when they change clubs. */
 export function lookOf(club, squad, known = lookFor(club.id, squad)) {
-  const seed = Math.abs(Math.sin((squad >= 100 ? 0 : club.id * 31.7) + squad * 7.31) * 1000), own = { ...known, ...club.players?.[squad] };
+  const seed = Math.abs(Math.sin((squad >= 100 ? 0 : club.id * 31.7) + squad * 7.31) * 1000), own = { ...known, ...(squad < 100 && club.players?.[squad]) };
   const pick = (arr, k) => arr[Math.floor(seed * k) % arr.length];
   const skin = own.skin ?? SKINS.indexOf(pick(SKIN_MIX, 1.3)), dark = skin === 2;
   const hair = own.hair ?? HAIR_STYLES.indexOf(pick(dark ? DARK_STYLES : HAIR_STYLES, 5.3));
@@ -461,11 +461,10 @@ function kit({ player, club, art, isGK, seed, eyes, bootColor, shirtColor, short
   const boots = std({ map: bootTexture(bootColor, isDark(bootColor) ? '#f4f4f4' : '#141414'), roughness: 0.38 });
   const dark = mat('#1b1b1b', 0.5);
   const glove = mat('#e9ff3b', 0.72);
-  const under = mat(shirtColor, 0.7, { normalMap: foldsTexture(), normalScale: new THREE.Vector2(0.4, 0.4) }); // a few wear a base layer
   const band = mat('#f7d21e', 0.8, { visible: !!player.captain, side: THREE.DoubleSide }); // the captain
 
   return {
-    shirt, sleeve, cuff, trim, arm: isGK ? plainShirt : seed % 1 < 0.16 ? under : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
+    shirt, sleeve, cuff, trim, arm: isGK ? plainShirt : skin, hand: isGK ? glove : skin, skin, face, hair, band, strap: isGK ? dark : mat('#fff', 1, { visible: false }),
     shorts, pelvis: plainShorts, socks, sockTop: sockTrim, boots, sole: dark,
   };
 }
@@ -506,18 +505,6 @@ function joined(geo, mats) {
   out.setIndex(geo.index); out.groups = groups;
   return out;
 }
-const MUD = [0.105, 0.07, 0.036];
-/** Mud on somebody without pictures: in their colours, more of it lower down. k: 0 to 1. */
-function muddy(geo, k) {
-  const { position: p, color: c } = geo.attributes, clean = geo.userData.clean ||= c.array.slice(), n = c.itemSize;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), own = Math.abs(Math.sin(Math.floor(p.getX(i) * 9) * 12.9898 + Math.floor(y * 9) * 78.233 + Math.floor(p.getZ(i) * 9) * 37.719) * 43758.5453) % 1;
-    const a = y > 1.4 ? 0 : k * 0.65 * (0.25 + 0.75 * own) * (1 - y * 0.45);
-    for (let q = 0; q < 3; q++) c.array[i * n + q] = clean[i * n + q] * (1 - a) + MUD[q] * a;
-  }
-  c.needsUpdate = true;
-}
-let muddied = -1; // when that was last done: for one of them per frame
 
 const toChest = new THREE.Matrix4(), aim = new THREE.Vector3(), turn = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -563,7 +550,7 @@ export class PlayerView {
     if (blocks) {
       const trim = art ? art.collar : isGK ? '#191919' : club.trim, prints = art ? ['shirt', 'sleeve', 'shorts', 'socks'] : [];
       const geo = blockBody({
-        shirt: shirtColor, sleeve: arms(club, isGK, shirtColor), pelvis: shortsColor, trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
+        shirt: shirtColor, sleeve: arms(club, isGK, shirtColor), trim, skin: skinColor, hair: hairColor, dark: '#191919', arm: isGK ? shirtColor : skinColor,
         hand: isGK ? '#e9ff3b' : skinColor, shorts: shortsColor, socks: socksColor, boots: person.boots,
       }, blocks === 'round', prints, person.hair);
       const print = (map) => lowShade(new THREE.MeshLambertMaterial({ map, vertexColors: true }));
@@ -601,7 +588,6 @@ export class PlayerView {
     // Tall faces, some more than others.
     if (blocks) bones.head.scale.y = 1.12; else bones.head.scale.set(1, 1.04 + (seed * 6.7 % 1) * 0.07, 1.02 + (seed * 7.9 % 1) * 0.07);
     this.animator = new Animator(player);
-    this.dirt = blocks ? dirtOf(player) : null; this.stained = 0;
     this.last = null;
 
     this.colour = mainColour(club);
@@ -673,8 +659,6 @@ export class PlayerView {
       if (small !== !!this.small) this.show(small);
     }
     r.rotation.y = -p.yaw;
-    const dirty = this.dirt ? Math.ceil(this.dirt.value * 4 - 0.01) : 0;
-    if (dirty !== this.stained && muddied !== time) { muddied = time; this.stained = dirty; for (const g of this.own) muddy(g, dirty / 4); }
     const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, time - this.last));
     this.last = time;
     this.animator.eyes = this.eyes;

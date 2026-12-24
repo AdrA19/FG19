@@ -385,13 +385,15 @@ const crate = (w, h, d, ...at) => {
   return onKit(g, ...at);
 };
 const SHIRT = [0.612, -0.094, null], SLEEVE = [0.03, -0.216], SHORTS = [0.07, -0.301], SOCK = [-0.055, -0.445];
+/** The shirt is tucked in: its hem stays on the hips however the chest leans, or the shorts would come through it at every step. */
+const tucked = (x, y) => { const k = Math.max(0, Math.min(1, (-0.05 - y) / 0.18)); return [['hips', k], ['chest', 1 - k]]; };
 const upper = [
-  ['shirt', crate(0.25, 0.66, 0.42, 0.24, ...SHIRT), 'chest', all('chest'), [0, -0.03, 0]],
+  ['shirt', crate(0.25, 0.59, 0.42, 0.275, ...SHIRT), 'chest', tucked, [0, 0.005, 0]],
   ['trim', box(0.26, 0.05, 0.2), 'chest', all('chest'), [0, 0.31, 0]],
   ['skin', box(0.25, 0.27, 0.25), 'head', all('head'), [0, 0, 0]],
   ['skin', box(0.05, 0.06, 0.05), 'head', all('head'), [0.14, -0.02, 0]],
 ];
-const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 0]]];
+const lower = [];
 [-1, 1].forEach((side, i) => {
   upper.push(
     ['dark', box(0.02, 0.05, 0.05), 'head', all('head'), [0.125, 0.03, side * 0.06]],
@@ -401,6 +403,7 @@ const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 
     ['hand', box(0.11, 0.11, 0.11), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
   );
   lower.push(
+    ['shorts', crate(0.24, 0.12, 0.2, -0.005, ...SHORTS, i), 'hips', all('hips'), [0, -0.065, side * 0.1]], // the top of them, on the hips
     ['shorts', crate(0.23, 0.28, 0.18, -0.11, ...SHORTS, i), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
     ['skin', box(0.15, 0.24, 0.14), `leg${i}`, all(`leg${i}`), [0, -0.33, 0]],
     ['socks', crate(0.14, 0.4, 0.13, -0.2, ...SOCK, i), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],
@@ -408,7 +411,7 @@ const lower = [['pelvis', box(0.24, 0.2, 0.38), 'hips', all('hips'), [0, -0.02, 
     ['boots', box(0.1, 0.08, 0.13), `toe${i}`, all(`toe${i}`), [0.06, 0.015, 0]],
   );
 });
-const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots', 'pelvis'];
+const UPPER_SLOTS = ['shirt', 'trim', 'skin', 'hair', 'dark', 'arm', 'hand', 'sleeve'], LOWER_SLOTS = ['shorts', 'skin', 'socks', 'boots'];
 const tufts = (make, list) => list.map(([x, y, z]) => ['hair', make(), 'head', all('head'), [x, y, z]]);
 const flatTop = [['hair', box(0.28, 0.08, 0.28), 'head', all('head'), [-0.01, 0.15, 0]], ['hair', box(0.06, 0.2, 0.28), 'head', all('head'), [-0.13, 0.05, 0]]];
 /** Crop, textured, bun, dreads, bald: the order of HAIR in body.js. */
@@ -428,12 +431,12 @@ const bean = (w, h, d) => { const r = Math.max(w, d) / 2; return new THREE.Capsu
 const printed = (w, h, d, ...at) => onKit(bean(d, h, w).rotateY(Math.PI / 2), ...at);
 const cap = () => new THREE.SphereGeometry(0.152, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.47).rotateZ(0.42);
 const roundUpper = [
-  ['shirt', printed(0.29, 0.76, 0.46, 0.22, ...SHIRT), 'chest', all('chest'), [0, -0.05, 0]],
+  ['shirt', printed(0.29, 0.66, 0.46, 0.27, ...SHIRT), 'chest', tucked, [0, 0, 0]],
   ['trim', oval(0.19, 0.08, 0.2), 'chest', all('chest'), [0, 0.32, 0]],
   ['skin', oval(0.28, 0.3, 0.28), 'head', all('head'), [0, 0.005, 0]],
   ['skin', oval(0.055, 0.055, 0.055), 'head', all('head'), [0.142, -0.015, 0]],
 ];
-const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, -0.02, 0]]];
+const roundLower = [];
 [-1, 1].forEach((side, i) => {
   roundUpper.push(
     ['dark', oval(0.025, 0.045, 0.04), 'head', all('head'), [0.127, 0.03, side * 0.05]],
@@ -443,6 +446,7 @@ const roundLower = [['pelvis', oval(0.32, 0.32, 0.42), 'hips', all('hips'), [0, 
     ['hand', oval(0.13, 0.14, 0.12), `hand${i}`, all(`hand${i}`), [0, -0.04, side * 0.06]],
   );
   roundLower.push(
+    ['shorts', printed(0.28, 0.3, 0.24, 0.02, ...SHORTS, i), 'hips', all('hips'), [0, -0.04, side * 0.08]],
     ['shorts', printed(0.22, 0.34, 0.2, -0.11, ...SHORTS, i), `leg${i}`, all(`leg${i}`), [0, -0.11, 0]],
     ['skin', bean(0.15, 0.36, 0.15), `leg${i}`, all(`leg${i}`), [0, -0.31, 0]],
     ['socks', printed(0.135, 0.46, 0.135, -0.2, ...SOCK, i), `knee${i}`, all(`knee${i}`), [0, -0.2, 0]],

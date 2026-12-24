@@ -378,6 +378,25 @@ export function leapAt(gk, { t, side, y }) {
   gk.startDive(-Math.sin(gk.yaw) * s * fly, Math.cos(gk.yaw) * s * fly, lean, up > 0.05 ? Math.min(4.6, up / by + 4.9 * by) : 0.3);
 }
 
+/** How often a keeper goes long, by the way their team builds up. */
+const LONG = { possession: 0.15, balanced: 0.5, counter: 0.6, direct: 0.85 };
+/** Do they kick this one long? They decide once for each ball: more often when their defenders are being pressed. */
+function goesLong(m, team, gk) {
+  if (m.cage || m.opts.practice) return false;
+  const { ai } = gk, ball = m.restart || m.lastKick;
+  if (ai.longFor !== ball) {
+    const near = m.opponents(team.id).filter((q) => q.pos.distXZ(gk.pos) < 32).length;
+    ai.longFor = ball; ai.long = m.rng() < LONG[team.tactics.buildup] + (near > 2 ? 0.2 : near ? 0 : -0.1);
+  }
+  return ai.long;
+}
+/** Who gets a long one: up the pitch, onside and with the most room. */
+function longBall(m, team, gk) {
+  const dir = team.attackDir, line = offsideLineX(m, team), free = (q) => Math.min(9, nearestOpp(m, q).d) + q.pos.x * dir * 0.08;
+  const up = team.players.filter((q) => q !== gk && q.role !== ROLE.DEF && q.pos.distXZ(gk.pos) > 32 && !(q.pos.x * dir > line)).sort((p, q) => free(q) - free(p))[0];
+  return up ? { kind: 'lob', power: 0.9, target: up.pos.clone(), receiver: up } : { kind: 'clear', power: 1, target: new V3(dir * 5, 0, (m.rng() - 0.5) * 40) };
+}
+
 function keeperThink(m, team, gk, dt) {
   const b = m.ball;
   const dir = team.attackDir;
@@ -391,15 +410,13 @@ function keeperThink(m, team, gk, dt) {
     gk.input.move.set(Math.abs(more) < 0.3 ? 0 : dir * clamp(more, m.cage ? -0.6 : 0, 0.3), 0, m.cage && Math.abs(gk.pos.z) > 1 ? -Math.sign(gk.pos.z) * 0.4 : 0);
     gk.input.faceYaw = dir > 0 ? 0 : Math.PI;
     if (gk.holding && gk.ai.hold < 1.2) return;
+    if (goesLong(m, team, gk)) { if (!gk.holding || gk.ai.hold > 1.8) m.kick(gk, longBall(m, team, gk)); return; } // with a moment for the others to get up there
     // Give it to someone with room, or wait a moment for one. With the ball at our feet there is no waiting.
     const opt = bestPass(m, gk, team), near = opt && opt.mate.pos.distXZ(gk.pos) < 35;
     if (near && opt.kind === 'pass' && opt.lane > 3 && opt.open > 4) m.kick(gk, { kind: 'pass', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
     else if (near && opt.open > 7) m.kick(gk, { kind: 'lob', power: 0.6, target: opt.mate.pos.clone(), receiver: opt.mate });
     else if (!gk.holding || gk.ai.hold > (m.cage ? 1.8 : nearestOpp(m, gk).d < 6 ? 2.2 : 3.6)) {
-      // Long, to whoever up the pitch has the most room.
-      const free = (q) => nearestOpp(m, q).d - Math.abs(q.pos.x) * 0.05;
-      const up = team.players.filter((q) => q !== gk && q.role !== ROLE.DEF && q.pos.distXZ(gk.pos) > 25).sort((p, q) => free(q) - free(p))[0];
-      m.kick(gk, up ? { kind: 'lob', power: 0.9, target: up.pos.clone(), receiver: up } : { kind: 'clear', power: 1, target: new V3(dir * 5, 0, (m.rng() - 0.5) * 40) });
+      m.kick(gk, longBall(m, team, gk)); // nobody near is free
     }
     return;
   }
@@ -595,7 +612,8 @@ function restartThink(m, team, dt) {
       } else if (r.type === 'freekick' && !m.cage && Math.hypot(dir * HALF_L - r.at.x, r.at.z) < 28) {
         const t = shotTarget(m, team, p); t.y = 1.6 + m.rng() * 0.6;
         m.kick(p, { kind: 'shot', power: 0.78, target: t, curl: (r.at.z > 0 ? 1 : -1) * dir * 0.8 });
-      } else {
+      } else if (r.type === 'goalkick' && goesLong(m, team, p)) m.kick(p, longBall(m, team, p));
+      else {
         const opt = bestPass(m, p, team);
         if (opt) m.kick(p, { kind: r.type === 'throw' ? 'throw' : opt.kind, power: 0.5, target: opt.mate.pos.clone(), receiver: opt.mate });
         else m.kick(p, { kind: 'lob', power: 0.8, target: new V3(b.pos.x + dir * 25, 0, b.pos.z * 0.5) });
