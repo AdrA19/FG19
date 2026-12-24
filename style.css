@@ -830,7 +830,7 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
 
 /* Drawn every frame: moved without laying the page out or painting the rest again */
 #stamina-fill { transform-origin: left; }
-#ball-arrow, .goal-tag { will-change: transform; }
+#stamina-fill, #ball-arrow, .goal-tag { will-change: transform; }
 
 /* Online ranks */
 .rank { width: 32px; height: 40px; flex: none; } .medal-won .rank { width: 40px; height: 50px; }

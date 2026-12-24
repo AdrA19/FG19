@@ -2456,6 +2456,7 @@ function drawPens(teams) {
   const from = Math.max(0, Math.max(...s.kicks.map((k) => k.length)) - EACH); // sudden death: the last ones
   $('pens').innerHTML = teams.map((t) => `<div${t.id === s.turn ? ' class="on"' : ''}><b>${t.club.short}</b>${Array.from({ length: EACH }, (_, i) => { const k = s.kicks[t.id][from + i]; return k === undefined ? '<i></i>' : k ? '<i class="in" title="Scored"></i>' : '<i class="out" title="Not scored">×</i>'; }).join('')}<em>${match.pens[t.id]}</em></div>`).join('');
 }
+const energy = { of: null, at: 0, low: false }; // what the energy bar shows: of whom, how much, and is it orange
 function updateHUD(dt) {
   const [a, b] = board();
   write('sb-score', `${a.score} - ${b.score}${match.opts.before ? ` (${bothLegs()})` : ''}`);
@@ -2491,9 +2492,11 @@ function updateHUD(dt) {
     write('pc-pos', `${positionName(h, match.cage)}${h.captain ? ' (C)' : ''}`);
     if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
     if (isNew('bar', h.maxStamina)) $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
-    const breath = Math.round(h.breath * 400) / 400, low = h.breath < 0.25;
-    if (isNew('breath', breath)) $('stamina-fill').style.transform = `scaleX(${breath})`;
+    // Calm: it moves a percent at a time, and once orange it stays so until a good bit is back.
+    const left = h.breath, same = energy.of === h, low = left < (same && energy.low ? 0.33 : 0.25);
+    if (!same || Math.abs(left - energy.at) >= 0.01 || (left !== energy.at && (left === 0 || left === 1))) { energy.at = left; $('stamina-fill').style.transform = `scaleX(${left.toFixed(3)})`; }
     if (isNew('low', low)) $('stamina-fill').style.background = low ? '#D97757' : '#788C5D';
+    energy.of = h; energy.low = low;
   }
 
   toastTimer -= dt;

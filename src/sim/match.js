@@ -1641,7 +1641,8 @@ export class Match {
     // Your side's pass is on its way: one switch, to who it is for, and there you stay until somebody has the ball.
     const ours = !o && k.player?.team === h.team && b.lastTouch === k.player && this.time - k.time < 4;
     if (ours && (h === to || (to && to.role === ROLE.GK) || (h !== k.player && (seat.lastSwitch ?? -9) >= k.time && (!to || this.time - seat.lastSwitch < 1.2)))) { seat.nearer = null; return; }
-    let bd = mine - 1;
+    // Pressing, your team-mates are right there with you: only for a clear lead, or you would be somebody else every second.
+    let bd = mine - (o && h.input.pressing ? 2.5 : 1);
     for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
       if (taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3 || (ours && p === k.player)) continue;
       const d = p.pos.distXZ(b.pos);
