@@ -7,13 +7,13 @@ import { RUN_X, RUN_Z } from './sim/constants.js';
 const k = (s) => `<kbd>${s}</kbd>`;
 /** How a control is named: the key, or what to touch. */
 const names = (touch) => (touch
-  ? { move: 'Push the left stick', look: 'Drag on the right side of the screen', sprint: 'Push the stick past its ring', hard: k('Hard'), low: k('Low'), lofted: k('Lofted'), press: k('Pressure'), slide: k('Slide'), swap: k('Switch'), call: k('Call'), plan: k('Tactics'), lock: k('Lock on'), auto: k('Auto'), replay: k('Replay'), ball: k('New ball'), jump: k('Jump'), flick: k('Flick'), skill: k('Skill') }
-  : { move: `Use ${k('W')} ${k('A')} ${k('S')} ${k('D')}`, look: 'Move the mouse', sprint: `Hold ${k('Shift')} while you run`, hard: k('Left click'), low: k('Right click'), lofted: k('C'), press: k('Left click'), slide: k('Right click'), swap: k('C'), call: k('Right click'), plan: k('T'), lock: k('Tab'), auto: k('G'), replay: k('R'), ball: k('B'), jump: k('Space'), flick: k('Space'), skill: k('F') });
+  ? { move: 'Push the left stick', look: 'Drag on the right side of the screen', sprint: 'Push the stick past its ring', hard: k('Hard'), low: k('Low'), lofted: k('Lofted'), press: k('Pressure'), slide: k('Slide'), swap: k('Switch'), call: k('Call'), plan: k('Tactics'), lock: k('Lock on'), auto: k('Auto'), replay: k('Replay'), ball: k('New ball'), jump: k('Jump'), flick: k('Flick'), skill: k('Skill'), dive: k('Dive') }
+  : { move: `Use ${k('W')} ${k('A')} ${k('S')} ${k('D')}`, look: 'Move the mouse', sprint: `Hold ${k('Shift')} while you run`, hard: k('Left click'), low: k('Right click'), lofted: k('C'), press: k('Left click'), slide: k('Right click'), swap: k('C'), call: k('Right click'), plan: k('T'), lock: k('Tab'), auto: k('G'), replay: k('R'), ball: k('B'), jump: k('Space'), flick: k('Space'), skill: k('F'), dive: k('Left click') });
 
 /**
  * The chapters for the way you play: [name, lessons]. `do` returns how far along
  * you are, 0 to 1. `tip` shows when it takes you a while; `act` is the button on
- * the screen that lights up; `on` who you practise against.
+ * the screen that lights up; `on` who you practise against ('goal': you are the keeper).
  */
 function chapters({ touch, solo, fps }) {
   const n = names(touch), saw = (type, ok = () => true) => (t) => (t.seen.some((e) => e.type === type && ok(e)) ? 1 : 0);
@@ -38,7 +38,7 @@ function chapters({ touch, solo, fps }) {
     ['Getting around', [
       fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim. Look down and you see yourself.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
       { name: 'Move', text: `${n.move} to run.`, do: (t) => (t.sum += t.moved) / 10 },
-      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. It comes back faster than you use it. More stamina means a bigger bar.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
+      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. It comes back faster than you use it. More stamina means a bigger bar.${touch ? '' : ' Would you rather press Shift once than hold it? Choose that in Settings, under Sprint.'}`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
       !touch && { name: 'Zoom', text: `Turn the ${k('scroll wheel')} to zoom in and out.`, do: saw('zoom') },
       fps && { name: 'Lock on to the ball', text: `Press ${n.lock} and your eyes follow the ball. Look around yourself and the lock lets go for a moment. With the ball at your feet you always look freely. Press it again to let go.`, tip: 'It says “locked on the ball” under the crosshair while it is on.', start: (t) => t.serve(14, 3), do: (t) => { if ((t.lost += t.dt) > 4) t.serve(14, 3); return twice((q) => q.control.locked)(t); } },
       !touch && { name: 'Camera', text: `Press ${k('V')} for the TV view, and ${k('V')} again to come back.`, do: (t) => twice((q) => q.fps !== q.fpsAtStart)(t) },
@@ -64,15 +64,18 @@ function chapters({ touch, solo, fps }) {
       { name: 'Score', text: 'Now beat the goalkeeper. The corners are hardest to reach.', act: 0, ...atGoal, do: keep(saw('goal', (e) => e.team === 0)) },
     ]],
     ['Defending', [
-      { on: 'defenders', name: 'Pressure', text: `They have the ball. Hold ${n.press} to close them down and take it. Midfielders press with you, or the centre backs and the CDM if you are a defender${touch ? '' : `, and ${k('Shift')} makes you sprint`}. Close to the ball you tackle by yourself.`, act: 0, start: (t) => t.give(1, 9), do: (t) => { theirs(t); return saw('tackle', (e) => e.player.team === 0)(t); } },
-      { on: 'defenders', name: 'Slide tackle', text: `${n.slide} slides in. It reaches further but costs more energy. Miss the ball and hit the player, and it’s a foul, maybe a card. From behind is the riskiest.`, act: 1, start: (t) => t.give(1, 6), do: (t) => { theirs(t); return t.me.slide > 0 ? 1 : 0; } },
+      { on: 'defenders', name: 'Pressure', text: `They have the ball. Hold ${n.press} to close them down and take it. Midfielders press with you, or the centre backs and the CDM if you are a defender${touch ? '' : `, and ${k('Shift')} makes you sprint`}. Close to the ball you tackle by yourself, and it is easier with a teammate next to you.`, act: 0, start: (t) => t.give(1, 9), do: (t) => { theirs(t); return saw('tackle', (e) => e.player.team === 0)(t); } },
+      { on: 'defenders', name: 'Slide tackle', text: `${n.slide} slides in. Reach the ball and it always goes away from them, a few metres on. It costs more energy than a tackle. Miss the ball and hit the player, and it’s a foul. A hard slide can injure them, and that is always a card.`, act: 1, start: (t) => t.give(1, 6), do: (t) => { theirs(t); return t.me.slide > 0 ? 1 : 0; } },
       !solo && { on: 'defenders', name: 'Switch player', text: `Press ${n.swap} to become a teammate who is better placed.`, act: 2, start: (t) => t.give(1, 14), do: (t) => { theirs(t); return t.swapped ? 1 : 0; } },
+      read('High balls', `A ball in the air belongs to nobody. A mark on the grass shows where it will come down. Hold ${n.press} and you run there.`),
     ]],
     ['Set pieces', [
       { on: 'defenders', name: 'Free kick', text: `You get one after a foul. Shoot with ${n.hard}, or cross it with ${n.lofted}.${touch ? '' : ` ${k('Q')} and ${k('E')} bend it round people.`}`, ...piece('freekick', 24, 6, kicked('shot', 'lob', 'pass')) },
       { on: 'defenders', name: 'Corner', text: `Lift it in front of the goal with ${n.lofted}.`, act: 2, ...piece('corner', 0, 0, kicked('lob', 'pass', 'shot')) },
       { on: 'defenders', name: 'Throw-in', text: `The ball is in your hands. Aim at a teammate and throw with any kick button.`, ...piece('throw', 22, 99, kicked('throw')) },
       { name: 'Penalty', text: `Just you and the goalkeeper. Pick a corner and shoot with ${n.hard}.`, act: 0, ...piece('penalty', 0, 0, kicked('shot')) },
+      { on: 'goal', name: 'In goal', text: `At a penalty against you, you are the goalkeeper. The kicker turns to a corner just before the kick. ${touch ? `Push the stick to that side and tap ${n.dive}` : `Hold ${k('A')} or ${k('D')} for that side, or aim there, and press ${n.dive}`} to dive. Save one, or dive three times.`, tip: 'Watch the kicker, not the ball. Dive when they kick.', act: 0,
+        do: (t) => { if (t.control.lets) return 0; const dives = t.me.dive > 0; if (dives && !t.dived) t.sum++; t.dived = dives; return saw('spot', (e) => e.saved)(t) || t.sum / 3; } },
       read('Kick-offs and goal kicks', 'Whoever let the goal in kicks off. At a goal kick, and when a keeper has the ball in their hands, the other team walks away and has to wait until it is gone. The clock slows down until the ball is back in play.'),
     ]],
     ['Your team', [
@@ -82,16 +85,17 @@ function chapters({ touch, solo, fps }) {
       { name: 'Auto play', text: `Press ${n.auto} and the computer plays for you. Press it again, or just start playing, and it is off. It is in Settings too.`, ...withBall, do: (t) => twice((q) => q.control.auto)(t) },
       read('Game plan', 'In Tactics you also choose how you build up (possession, direct, counter), how hard you press, how high and how wide you play. Possession players come to the ball, direct ones run in behind.'),
       read('Captain and takers', 'At the bottom of the game plan you choose your captain: team-mates near them get their energy back faster. You also choose who takes your penalties, free kicks and corners. You can change that when one is given too: press ' + n.plan + ' before it is taken.'),
-      read('Substitutions', 'Next to the pitch in Tactics are your subs. Pick two players and they trade places. Bring on fresh legs when a green bar is short, or when someone is hurt.'),
+      read('Substitutions', 'Next to the pitch in Tactics are your subs. Pick two players and they trade places. Bring on fresh legs when a green bar is short, or when someone is injured. You have five changes in a match, and as many as you like in the cage.'),
       read('Positions and stats', 'Each position is good at something: strikers shoot, wingers are quick, midfielders pass and run all day, centre-backs tackle. Better clubs have better numbers. Above every head you see the number and position, in the team’s colours.'),
     ]],
     ['The match', [
       read('Offside and VAR', 'Don’t pass to a teammate who is behind the last defender. VAR checks the close ones, and penalties, and shows you the picture with the line.'),
-      read('Cards', 'Bad tackles get a yellow, very bad ones a red. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show here, on the player card.', '#player-card'),
-      read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. A knock wears off after 40 seconds; for an injury, change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
+      read('Cards', 'Bad tackles get a yellow, very bad ones a red. The referee on the pitch comes over and shows it. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show here, on the player card.', '#player-card'),
+      read('Injuries', 'A hard slide can hurt someone, and so can sprinting late in the match with no energy left. A red cross shows who it is, on both teams. They are only half as good at everything. A knock wears off after 40 seconds. After an injury, change them: they also miss the next match in a league, and sometimes more in a career. In single matches you can turn injuries and VAR off.'),
       read('Time', 'Every half has added time, and the referee waits until an attack is over: nobody blows while you are about to score. If a cup match is level at the end, there is a penalty shoot-out: five kicks each, then one each until somebody misses.', '#scoreboard'),
       read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. If you fall, it says “They broke your ankles!”. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
-      read('Goalkeepers', `The computer plays your keeper, but at a penalty against you, you are in goal. Watch the kicker turn to a corner, ${touch ? 'push the stick to that side and press Dive' : 'aim there and click to dive'}. Or let the AI do it: ${touch ? 'press AI dives' : 'right-click'}. You can even dribble round them or break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone. To train in goal: Practice, Goalkeeping.`),
+      read('Goalkeepers', `The computer plays your keeper, except at penalties. If you don’t want to dive yourself, ${touch ? 'press AI dives' : 'right-click'} then and the AI does it. You can dribble round their keeper, or even break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone. To train in goal: Practice, Goalkeeping.`),
+      read('Leaving a match', 'Leave in the middle and the match waits for you: same score, same players, same cards. Your team is locked until you finish it, so no swaps, transfers or new tactics. Or you forfeit it, and that is a defeat.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
     ['Replays', [

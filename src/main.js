@@ -615,7 +615,7 @@ function prepareMatch(forLeague = false) {
   if ((forLeague || settings.mode !== 'practice') && keptIn(slotFor(forLeague))) { returnTo(slotFor(forLeague)); return; } // never a new one over it: finish it, or forfeit
   startMatch(forLeague, !!forLeague || settings.mode !== 'practice');
 }
-/** lesson: who to practise against in the tutorial, 'keeper' or 'defenders'. back: a match you left (kept.js). */
+/** lesson: who to practise against in the tutorial, 'keeper' or 'defenders', or 'goal' to be the keeper. back: a match you left (kept.js). */
 function startMatch(forLeague = false, plan = false, lesson = null, friendly = null, back = null) {
   if (input.touch) wholeScreen();
   if (!friendly) leaveNet();
@@ -636,7 +636,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   clearViews(); demo = null;
   setVenue();
   const opts = {
-    arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null), kicks: settings.practiceKicks,
+    arena: arenaFor(), golden: cupGame || !!f?.golden, before: f?.before || null, stars: duel || careerGame ? [] : starsOf(me.id), squads: careerGame ? matchSquads(career, myPlaces()) : null, practice: lesson || (mode === 'practice' ? settings.practiceVs : null), kicks: lesson ? 'pens' : settings.practiceKicks,
     var: mode === 'league' || settings.var === 'on', injuries: mode === 'league' || settings.injuries === 'on', // always in the league and the 11v11 cup
     ...(f && !careerGame && { out: Object.keys(league.out || {}).map(Number), banned: Object.keys(league.banned || {}).map(Number) }), halfSeconds: Number(arenaFor() === 'cage' ? settings.cageHalf : settings.half), ...(careerGame ? careerLevel() : { difficulty: settings.difficulty, keeper: settings.keeper }), humanTeam: 0, first: boardFlip ? 1 : 0, // the home side kicks off
     playerLock: settings.switching === 'off', autoSwitch: settings.switching === 'smart', position: settings.switching === 'off' ? settings.position : 'ST', spot: settings.spot, clubs, seed: (Math.random() * 1e9) | 0,
