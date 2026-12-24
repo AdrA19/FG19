@@ -4,7 +4,7 @@ A browser football game in plain JavaScript and Three.js, packed into one offlin
 
 ## Branches
 - `source`: all the code. Work here.
-- `main`: one file, `index.html`, the finished game (GitHub Pages). Made with `npm run single`, then copied over. Nothing else goes there: the user wants a single HTML file.
+- `main`: the finished game in one file, `index.html` (GitHub Pages), and a README, which is `README.main.md` here. Made with `npm run single`, then copied over. Nothing else goes there: the user wants the game to be a single HTML file.
 
 ## What the user wants
 - Don't run the game, a browser or the tests unless they ask. Say plainly what was not tested.

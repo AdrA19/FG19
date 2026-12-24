@@ -174,7 +174,7 @@ GitHub Pages serves the root of `main`. Work here, on `source`, then put the res
 ```bash
 npm run single && npm test
 git worktree add ../site main
-cp index.html ../site/   # a checkout of main: then commit and push there
+cp index.html ../site/ && cp README.main.md ../site/README.md   # a checkout of main: then commit and push there
 ```
 
 Never merge `main` into this branch or this branch into `main`: `main` has none of these files. The `Tests` workflow runs `npm test` on every push here.
