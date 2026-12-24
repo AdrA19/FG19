@@ -267,17 +267,17 @@ export function careerScreen(el, c, ui, pick, places, face) {
       if (!b) {
         if (kind !== 'euro') return '';
         const top = division(c) === 1 ? table(l).slice(0, 4) : [];
-        return `<section class="cup"><div class="cup-head"><h3>European Nights</h3><span class="chip">Not in it</span></div>
-          ${top.length ? `<div class="four">${top.map((r, i) => `<span${r.club === us ? ' class="me"' : ''}><small>${ordinal(i + 1)}</small>${crest(r.club)}<b>${CLUBS[r.club].name}</b></span>`).join('')}</div>` : ''}<p class="note">${top.length ? 'The first four play in it next season.' : 'For the first four of the first division.'}</p></section>`;
+        return `<div class="cup"><div class="cup-head"><h3>European Nights</h3><span class="chip">Not in it</span></div>
+          ${top.length ? `<div class="four">${top.map((r, i) => `<span${r.club === us ? ' class="me"' : ''}><small>${ordinal(i + 1)}</small>${crest(r.club)}<b>${CLUBS[r.club].name}</b></span>`).join('')}</div>` : ''}<p class="note">${top.length ? 'The first four play in it next season.' : 'For the first four of the first division.'}</p></div>`;
       }
       const over = cupDone(b), tie = tieIn(c, b), phase = phaseOf(c, b), latest = over ? b.round - 1 : b.round, asked = Number(ui[`${kind}Round`] ?? latest), open = b.rounds[asked] ? asked : latest;
       const last = b.rounds.at(-1)[0], place = !over ? 0 : through(last) === us ? 1 : last.home === us || last.away === us ? 2 : 0;
       const ties = b.rounds[open].map((m, i) => [m, tieCard(b, open, m, i)]).sort(([x], [y]) => Number(y.home === us || y.away === us) - Number(x.home === us || x.away === us)).map(([, html]) => html).join('');
-      return `<section class="cup"><div class="cup-head"><h3>${cupName(c, kind)}</h3>${place ? medalIcon(place) : ''}<span class="chip${tie || place === 1 ? ' in' : ''}">${place === 1 ? 'You won it' : place === 2 ? 'You lost the final' : tie ? 'You are in' : 'You are out'}</span>${over && place !== 1 ? `<span class="won">${crest(through(last))}${CLUBS[through(last)].name} won</span>` : ''}
+      return `<div class="cup"><div class="cup-head"><h3>${cupName(c, kind)}</h3>${place ? medalIcon(place) : ''}<span class="chip${tie || place === 1 ? ' in' : ''}">${place === 1 ? 'You won it' : place === 2 ? 'You lost the final' : tie ? 'You are in' : 'You are out'}</span>${over && place !== 1 ? `<span class="won">${crest(through(last))}${CLUBS[through(last)].name} won</span>` : ''}
           <span class="medals">${medalIcon(1)}Winner${medalIcon(2)}Final${medalIcon(3)}Semi-final</span></div>
         ${cupPath(b, `${kind}Round`, open)}
         <h4>${roundName(b, open)}</h4><div class="cup-ties">${ties}</div>
-        ${phase && open < phase.rounds.length ? `<h4>Table</h4>${tableHTML(phase, { few: true, up: GO_ON })}<p class="note keys"><i class="up"></i>Quarter-finals</p>` : ''}</section>`;
+        ${phase && open < phase.rounds.length ? `<h4>Table</h4>${tableHTML(phase, { few: true, up: GO_ON })}<p class="note keys"><i class="up"></i>Quarter-finals</p>` : ''}</div>`;
     };
     return show('cup', c.cup) + show('euro', c.euro);
   };
