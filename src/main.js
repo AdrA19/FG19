@@ -909,7 +909,10 @@ function show(screen) {
   tour.went(screen);
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
+let canGet = false; // the game can be downloaded from here: see offerDownload
+function syncGet() { $('get').hidden = !canGet || !!settings.downloaded; for (const b of document.querySelectorAll('.file-buttons [data-get]')) b.hidden = !canGet; }
 function drawHome() {
+  syncGet();
   if (!career) { const other = CAREER_LEAGUES.find((i) => careers[i]); if (other) openCareer(other); }
   $('home-career').innerHTML = careerTile(career, careerFace);
   $('home-learn').hidden = !!(career || league || settings.learned?.length); // for who is new here
@@ -2623,18 +2626,23 @@ if (window.fg19copy && location.protocol !== 'file:') {
   if (window === top) navigator.serviceWorker?.getRegistrations?.().then((all) => { for (const r of all) if (new URL(r.scope).pathname === new URL('./', location.href).pathname) r.unregister(); }).catch(() => {});
   offerDownload();
 }
-/** A button on the home page that saves this very page as a file. */
+/** Buttons that save this very page as a file: on the home page until you have it, and always on the Controls page. */
 async function offerDownload() {
-  const btn = $('get'), text = btn.textContent;
-  if (/^(localhost|127\.|\[::1\])/.test(location.hostname) || matchMedia('(display-mode: standalone)').matches) return; // it is on your computer already
+  if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) return; // it is on your computer already
   const downloads = await window.claude?.use?.('downloads').catch(() => null); // in an artifact only Claude can save files
   if (!downloads && window !== top) return;
-  btn.hidden = false;
-  btn.addEventListener('click', async () => {
-    btn.textContent = 'Packing…';
-    try {
-      const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: `${folderName(c)}/${fileName(c)}`, blob: c.blob })));
-      await saveFile(data, 'FG 19.zip'); btn.textContent = text;
-    } catch { btn.textContent = 'Download was cancelled. Try again'; }
-  });
+  canGet = true; syncGet();
+  for (const btn of document.querySelectorAll('[data-get]')) {
+    const text = btn.textContent;
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = 'Packing…';
+      try {
+        const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: `${folderName(c)}/${fileName(c)}`, blob: c.blob })));
+        await saveFile(data, 'FG 19.zip');
+        settings.downloaded = true; saveSettings();
+        btn.textContent = 'Downloaded'; setTimeout(() => { btn.textContent = text; syncGet(); }, 2500);
+      } catch { btn.textContent = 'Download was cancelled. Try again'; }
+      btn.disabled = false;
+    });
+  }
 }
