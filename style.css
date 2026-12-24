@@ -685,7 +685,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 #settings-tabs { margin: 0 0 4px; } #settings-tabs button { flex: 1; padding: 10px 6px; font-size: 15px; text-align: center; }
 #settings-form h3 { margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--light-gray); font-size: 17px; font-weight: 700; } #settings-form [data-part-of] > h3:first-child, #settings-form #playlist > h3 { margin-top: 18px; }
 #settings-form .row { min-height: 34px; margin: 8px 0; } #settings-form .row label { flex: 1 1 auto; } #settings-form .row > .seg { flex: 0 1 auto; } #settings-form .row > input[type=range] { flex: 0 1 260px; min-width: 0; }
-#settings-form .note { margin: -2px 0 12px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
+#settings-form .note { margin: -2px 0 12px; } #settings-form :is(.playlist-buttons, .file-buttons) ~ .note { margin-top: 14px; } #settings-form .credits { margin: 22px 0 0; } #settings-form [data-part-of=memes] > .row { margin-top: 18px; }
 .pause-row { display: flex; flex-wrap: wrap; gap: 8px; } .pause-row button.secondary { flex: 1; }
 #playlist.empty #songs, #playlist.empty #songs-next, #playlist.empty #songs-repeat, #playlist.empty .row, #meme-songs.empty > ul, #meme-songs.empty #meme-songs-next, #meme-songs-note:empty { display: none; }
 :is(#songs, #meme-songs-list) { max-height: 220px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--light-gray); border-radius: 8px; }
