@@ -63,7 +63,7 @@ function launch(b, { speed, spin, grip = GRASS_GRIP }, yaw, elev) {
   const ce = Math.cos(elev);
   b.vel.set(Math.cos(yaw) * ce * speed, Math.sin(elev) * speed, Math.sin(yaw) * ce * speed);
   b.spin.copy(spin);
-  b.grip = grip;
+  b.grip = grip; b.slow = 0;
 }
 
 export class Match {
@@ -178,7 +178,7 @@ export class Match {
       this.pathTick = this.tick;
       if (!this.path) { this.path = []; for (let i = 0; i <= 30; i++) this.path.push(new V3()); }
       const sim = this.pathBall || (this.pathBall = new Ball());
-      sim.pos.copy(this.ball.pos); sim.prev.copy(this.ball.pos); sim.vel.copy(this.ball.vel); sim.spin.copy(this.ball.spin); sim.grip = this.ball.grip;
+      sim.pos.copy(this.ball.pos); sim.prev.copy(this.ball.pos); sim.vel.copy(this.ball.vel); sim.spin.copy(this.ball.spin); sim.grip = this.ball.grip; sim.slow = this.ball.slow;
       this.path[0].copy(sim.pos);
       for (let i = 1; i <= 30; i++) { sim.step(0.05); sim.step(0.05); this.path[i].copy(sim.pos); }
       sim.events.length = 0;
@@ -1004,7 +1004,7 @@ export class Match {
   touch(p) {
     const before = this.ball.lastTouch;
     if (before && before !== p) this.fedBy = { player: before, name: before.name, time: this.time }; // an assist, if a goal comes of it
-    this.ball.lastTouch = p;
+    this.ball.lastTouch = p; this.ball.slow = 0;
     this.touched[p.team] = { player: p, time: this.time };
   }
 
@@ -1354,9 +1354,10 @@ export class Match {
       if (!p.ai.slideTouched && b.pos.y < 0.6 && off(b.pos) < Math.max(0.34, 0.32 + 0.35 * p.attrs.defend + (p.isHuman ? 0.15 : 0) - skips) && !(o && o.holding)) {
         p.ai.slideTouched = true;
         b.owner = null;
-        const away = Math.max(10, p.vel.lenXZ() + 4); // faster than they slide, or they'd catch up with it and it would seem stuck to them
-        b.vel.set(f.x * away + (o ? o.vel.x * 0.25 : 0), 0.8, f.z * away + (o ? o.vel.z * 0.25 : 0));
-        this.touch(p); p.noTouch = Math.max(p.noTouch, 0.3);
+        const away = Math.max(7, p.vel.lenXZ() + 1); // a bit faster than they slide, or they'd catch up with it and it would seem stuck to them
+        b.vel.set(f.x * away, 0.8, f.z * away);
+        this.touch(p); b.slow = 4; // and it stops a few metres on
+        p.noTouch = Math.max(p.noTouch, 0.3);
         if (o && o.team !== p.team) { o.stun = 0.7 * o.getUp; o.noTouch = 0.6; }
         this.tackled(p, o, true);
         // Got the ball, but hurt them doing it: that is a foul too.

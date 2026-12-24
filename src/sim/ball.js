@@ -39,6 +39,7 @@ export class Ball {
     this.vel = new V3();
     this.spin = new V3(); // angular velocity, rad/s (world axes)
     this.grip = GRASS_GRIP; // how much sidespin bends it along the grass; set by each kick
+    this.slow = 0; // extra braking on the grass until the next touch (m/s^2): a ball knocked away by a slide doesn't run for ever
     this.owner = null; // player currently dribbling
     this.lastTouch = null; // last player to touch
     this.events = []; // 'bounce' | 'post' | 'net' | 'board' | 'cage', consumed by audio/match
@@ -48,7 +49,7 @@ export class Ball {
     this.pos.set(x, BALL_R, z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0, 0);
-    this.spin.set(0, 0, 0);
+    this.spin.set(0, 0, 0); this.slow = 0;
     this.owner = null;
   }
 
@@ -77,7 +78,7 @@ export class Ball {
       // Rolling resistance
       const h = v.lenXZ();
       if (h > 0) {
-        const dec = Math.min(h, (BALL_ROLL_DECEL + 0.05 * h) * dt);
+        const dec = Math.min(h, (BALL_ROLL_DECEL + this.slow + 0.05 * h) * dt);
         v.x -= (v.x / h) * dec;
         v.z -= (v.z / h) * dec;
       }
