@@ -207,7 +207,7 @@ const live = () => !!(duel && net);
 /** Where you came from, and go back to. */
 const origin = () => (duel ? 'online' : careerGame ? 'career' : leagueGame ? 'league' : cupGame ? 'cup' : 'home');
 let tutorial = null;
-const commentary = new Commentary($('commentary')), marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
+const commentary = new Commentary($('commentary'), (team, text) => replay?.spoke(team, text)), marker = new Pointer($('hud')), tour = new Tour($('tour'), (page) => show(page), () => startTutorial());
 const arenaFor = () => (refGame ? 'full' : duel ? duel.arena : cupGame ? cupKind : leagueGame || tutorial ? 'full' : settings.mode === 'cage' || (settings.mode === 'practice' && settings.practiceOn === 'cage') ? 'cage' : 'full');
 // High, medium (saved as 'low', as it was once called), low ('round': balls and tubes) and ultra low ('ultra': boxes).
 const blocky = () => ({ ultra: 'blocks', round: 'round' })[settings.graphics] || false;
@@ -2142,7 +2142,7 @@ async function finishFilm() {
 }
 function endReplay() {
   replay.on = false;
-  $('replay-word').classList.remove('show');
+  $('replay-word').classList.remove('show'); commentary.draw();
   if (filming) finishFilm();
   showFilming();
   input.releaseAll(); input.endFrame(); // the key that ended it is not a move
@@ -2183,6 +2183,7 @@ function replayCamera(angle) {
   camera.fov = fov;
   camera.updateProjectionMatrix();
 }
+const SILENCE = []; // the commentators are off
 function replayFrame(dt) {
   if (!paused) {
     const skip = input.btnHit(0) || input.btnHit(2);
@@ -2192,6 +2193,8 @@ function replayFrame(dt) {
   }
   const said = $('replay-word'), { word } = replay;
   said.classList.toggle('show', !!word); if (word) write('replay-word', word);
+  const talk = settings.commentary === 'off' ? SILENCE : replay.talking;
+  if (talk !== replay.drawn) { replay.drawn = talk; replay.cards = talk.map(({ team, text }) => ({ ...commentary.who(team), text })); commentary.draw(talk); }
   const step = paused ? 0 : dt * replay.speed;
   sceneTime += step;
   for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
@@ -2213,7 +2216,7 @@ function replayFrame(dt) {
       f.pace = (f.pace ?? 1 / 60) * 0.9 + dt * 0.1; f.turn++;
       const others = ANGLES.map((_, i) => i).filter((i) => i !== angle), often = f.pace > 0.03 ? 3 : f.pace > 0.019 ? 2 : 1;
       for (const [n, i] of others.entries()) if (!f.films[i].begun || f.turn % (others.length * often) === n * often) {
-        look(i); picture(); f.films[i].frame(replay.word);
+        look(i); picture(); f.films[i].frame(replay.word, replay.cards);
         renderer.shadowMap.autoUpdate = false; // the same moment from elsewhere: the shadows are drawn once, until frame() is done
       }
     }
@@ -2714,7 +2717,7 @@ function frame(now) {
   picture();
   renderer.shadowMap.autoUpdate = true;
   sweep();
-  if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word); }
+  if (filming && replay.on) { if (paused) for (const f of filming.films) f.hold(); else filming.films[angle].frame(replay.word, replay.cards); }
   if (tutorial && input.touch) feetCamOn = false; // the lesson is there
   const small = running && feetCamOn && !paused && !tacticsOpen && !whistled(); // not beside a panel
   if (isNew('feetcam', small)) { $('feetcam-frame').classList.toggle('hidden', !small); feetRect = null; }

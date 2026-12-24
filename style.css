@@ -113,7 +113,7 @@ body[data-view=broadcast] .fps-only, body:not([data-view=broadcast]) .cast-only 
 /* Replays: the match HUD steps aside. */
 #replay { display: none; position: fixed; inset: 0; padding: 16px; justify-content: space-between; align-items: flex-start; font-family: var(--font); }
 .replaying #replay { display: flex; }
-.replaying #hud { visibility: hidden; }
+.replaying #hud { visibility: hidden; } .replaying:not(:has(.overlay:not(.hidden))) #commentary { visibility: visible; } /* all but the commentators */
 #replay > b { padding: 6px 14px; border-radius: 8px; background: var(--orange); color: #fff; font-size: 18px; box-shadow: var(--card-shadow); }
 #replay div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 #replay button { min-height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font: 600 14px var(--font); color: var(--slate); background: var(--glass); border: 1px solid var(--light-gray); border-radius: 8px; box-shadow: var(--card-shadow); cursor: pointer; }

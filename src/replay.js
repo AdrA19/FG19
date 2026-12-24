@@ -1,6 +1,8 @@
 // Instant replay: remembers what the last few seconds looked like and shows
 // them again. The match itself is never rewound; for each replay frame the old
 // values are lent to the players and the ball, drawn, and taken back.
+import { STAYS, MOST } from './commentary.js';
+
 const SECONDS = 10, RATE = 60; // remembered time, frames per second
 const EVERY = 120 / RATE; // match ticks per frame
 const TAU = Math.PI * 2;
@@ -48,6 +50,8 @@ export class Replay {
     this.count = clip ? clip.frames.length : 0; // frames ever written
     this.sounds = clip?.sounds ?? []; // { t, clip } to be heard again
     this.words = clip?.words ?? []; // { t, text, secs } that stood on the screen
+    this.talk = clip?.talk ?? []; // { t, team, text } from the commentators
+    this.now = []; // those to be read at this moment
     this.on = false;
   }
 
@@ -60,6 +64,20 @@ export class Replay {
   }
   /** What stood on the screen at this moment of the replay, or ''. */
   get word() { return this.words.findLast((w) => w.t <= this.time && this.time < w.t + w.secs)?.text ?? ''; }
+
+  /** One of the commentators says this now. */
+  spoke(team, text) {
+    if (this.kept) return;
+    const { time } = this.m;
+    this.talk = this.talk.filter((l) => l.t > time - SECONDS - STAYS);
+    this.talk.push({ t: time, team, text });
+  }
+  /** What they had said at this moment of the replay. The same list until something changes. */
+  get talking() {
+    const now = this.talk.filter((l) => l.t <= this.time && this.time < l.t + STAYS).slice(-MOST);
+    if (now.length !== this.now.length || now.some((l, i) => l !== this.now[i])) this.now = now;
+    return this.now;
+  }
 
   /** This sound is playing now. */
   heard(clip) {
@@ -81,7 +99,7 @@ export class Replay {
       const f = this.at(n);
       if (f.t >= from && f.t <= to) frames.push({ t: f.t, eye: f.eye, num: f.num.slice(), etc: [...f.etc] });
     }
-    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), words: this.words.filter((w) => w.t >= from && w.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
+    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), words: this.words.filter((w) => w.t >= from && w.t <= to), talk: this.talk.filter((l) => l.t > from - STAYS && l.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
   }
 
   read(f) {

@@ -10,6 +10,32 @@ const ext = (type) => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
 /** The views: what they are called in file names and on the page. */
 export const VIEWS = { 'view-side': 'Side view', 'view-goal': 'Behind the goal', 'view-eye': 'Player’s eyes' };
 
+const sheets = new WeakMap(); // drawn once for all the films
+/** What the commentators say, one under the other: { name, colour, text } each. */
+function sheet(cards, font) {
+  if (sheets.has(cards)) return sheets.get(cards);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 320, LINE = 21, body = `16px ${font}`;
+  g.font = body;
+  const all = cards.map((card) => {
+    const lines = [''];
+    for (const word of card.text.split(' ')) { const more = `${lines.at(-1)} ${word}`.trim(); if (g.measureText(more).width > W - 32 && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = more; }
+    return { ...card, lines, tall: 32 + lines.length * LINE };
+  });
+  c.width = W; c.height = Math.max(1, all.reduce((h, a) => h + a.tall + 6, 0));
+  g.textBaseline = 'middle';
+  let y = 0;
+  for (const { name, colour, lines, tall } of all) {
+    g.fillStyle = 'rgba(25,25,25,0.78)'; g.fillRect(0, y, W, tall);
+    g.fillStyle = colour; g.fillRect(0, y, 5, tall);
+    g.font = `700 13px ${font}`; g.fillStyle = '#C9C7BD'; g.fillText(name, 16, y + 15);
+    g.font = body; g.fillStyle = '#FAF9F5';
+    lines.forEach((text, i) => g.fillText(text, 16, y + 35 + i * LINE));
+    y += tall + 6;
+  }
+  sheets.set(cards, c);
+  return c;
+}
+
 /** One clip being made: call frame() after every picture, then stop(). */
 export class Film {
   constructor({ source, sound, caption, sharp, font }) {
@@ -31,8 +57,8 @@ export class Film {
 
   /** Paused: that goes into the film as nothing at all. */
   hold() { if (this.rec.state === 'recording') this.rec.pause(); }
-  /** word: a comment that is on the screen. */
-  frame(word = '') {
+  /** word: a comment that is on the screen. cards: what the commentators say. */
+  frame(word = '', cards = null) {
     this.begun = true;
     if (this.rec.state === 'paused') this.rec.resume();
     const { g, canvas: c } = this;
@@ -42,6 +68,7 @@ export class Film {
     g.fillStyle = 'rgba(25,25,25,0.75)'; g.fillRect(22, y, w, 40);
     g.fillStyle = '#D97757'; g.fillRect(22, y, 5, 40);
     g.fillStyle = '#FAF9F5'; g.fillText(this.caption, 40, y + 21);
+    if (cards?.length) { const s = sheet(cards, this.font || 'Arial, sans-serif'), low = y - 10, tall = Math.min(s.height, low - c.height * 0.36); g.drawImage(s, 0, s.height - tall, s.width, tall, 22, low - tall, s.width, tall); } // over the caption, the latest at the bottom
     if (!word) return;
     let size = 50;
     const font = () => { g.font = `700 ${size}px ${this.font || 'Arial, sans-serif'}`; return g.measureText(word).width; };

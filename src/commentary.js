@@ -45,12 +45,14 @@ const LINES = {
   level: { good: ['{s}. The next goal is ours, I can smell it.', '{t} have been the better side. Clearly.', 'You can feel it coming for {t}.', '{o} are holding on. Just.', 'I’d put my house on {t} today.', 'One moment of magic, that’s all we need.', 'Lovely evening for a {t} win.'], bad: ['Tight game. We just need one chance.', 'Is it hot in here? I’m so nervous.', 'I’ve got no nails left.', 'Come on, {t}, give me something!', 'Nobody wants to lose this one.', 'It’s all very close out there.', 'I’d take one lucky goal right now.'] },
   tired: { good: ['{q} can hardly run anymore. Now, {t}!'], bad: ['{p} looks tired. A drink for that player!'] },
 };
-const WAIT = 3.2, STAYS = 9, MOST = 4; // seconds between two remarks; how long one stays; how many at once
+export const STAYS = 9, MOST = 4;
+const WAIT = 3.2; // seconds between two remarks. Above: how long one stays, and how many at once
 
 const last = (p) => (typeof p === 'string' ? p : p?.name || 'someone').replace(/^\S\.\s*/, '');
 
 export class Commentary {
-  constructor(el) { this.el = el; this.start(null, false); }
+  /** onSay(team, text) hears every remark as it appears. */
+  constructor(el, onSay = null) { this.el = el; this.onSay = onSay; this.start(null, false); }
   /** flip: the home side is the match's second team. */
   start(match, flip) {
     Object.assign(this, { match, flip, lines: [], queue: [], quiet: 0, calm: 0, used: [], turn: 0, began: false, since: 0, side: null, tired: new Set() });
@@ -134,18 +136,22 @@ export class Commentary {
       this.since = side === this.side ? this.since + dt : 0; this.side = side;
       if ((this.calm += dt) > 8 && this.quiet <= 0 && !m.opts.practice) this.chat();
     }
-    for (const q of [...this.queue]) if ((q.delay -= dt) <= 0) { this.queue.splice(this.queue.indexOf(q), 1); this.lines.push({ team: q.team, text: q.text, left: STAYS }); changed = true; }
+    for (const q of [...this.queue]) if ((q.delay -= dt) <= 0) { this.queue.splice(this.queue.indexOf(q), 1); this.lines.push({ team: q.team, text: q.text, left: STAYS }); this.onSay?.(q.team, q.text); changed = true; }
     for (const l of this.lines) l.left -= dt;
     const stay = this.lines.filter((l) => l.left > 0).slice(-MOST);
     if (stay.length !== this.lines.length) { this.lines = stay; changed = true; }
     if (changed) this.draw();
   }
 
-  draw() {
-    this.el.replaceChildren(...this.lines.map(({ team, text }) => {
-      const { club } = this.match.teams[team], line = document.createElement('p'), who = document.createElement('b');
-      line.style.setProperty('--c', club.main || club.shirt);
-      who.textContent = `${(team === 1) !== this.flip ? 'Away' : 'Home'} · ${club.short}`;
+  /** The name and colour of a team's commentator. */
+  who(team) { const { club } = this.match.teams[team]; return { name: `${(team === 1) !== this.flip ? 'Away' : 'Home'} · ${club.short}`, colour: club.main || club.shirt }; }
+
+  /** lines: others than those of now, in a replay. */
+  draw(lines = this.lines) {
+    this.el.replaceChildren(...lines.map(({ team, text }) => {
+      const { name, colour } = this.who(team), line = document.createElement('p'), who = document.createElement('b');
+      line.style.setProperty('--c', colour);
+      who.textContent = name;
       line.append(who, text);
       return line;
     }));
