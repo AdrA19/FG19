@@ -1034,7 +1034,7 @@ let starAt = null; // the 99 player being changed there
 let clubAt = 0, sureAt = -1e9; // the club on the Clubs page; when "reset all" was first clicked
 function drawClubs() {
   const at = document.activeElement?.id;
-  const club = CLUBS[clubAt], names = squadNames(clubAt), place = new Map([...lineUp(planFor(false), club, false).map((p) => [p.squad, positionName(p, false)]), ...benchOf(club).map((p) => [p.squad, p.natural])]), stars = starsOf(clubAt).map((squad) => {
+  const club = CLUBS[clubAt], names = squadNames(clubAt), place = new Map([...lineUp(planFor(false), club, false, starsOf(clubAt)).map((p) => [p.squad, positionName(p, false)]), ...benchOf(planFor(false), club, starsOf(clubAt)).map((p) => [p.squad, p.natural])]), stars = starsOf(clubAt).map((squad) => {
     const p = { squad, name: names[squad], at: place.get(squad), number: squadNumbers(clubAt)[squad], role: place.get(squad) === 'GK' ? 'GK' : 'MID' };
     return { ...p, face: portraits.html(p, club, blocky()) };
   }), on = stars.find((s) => s.squad === starAt) || stars.at(-1);
@@ -1114,7 +1114,7 @@ let planCage = settings.mode === 'cage'; // which team the Game plan screen show
 function drawPlan() {
   const mine = planFor(planCage), plan = (patch) => { Object.assign(mine, patch); saveSettings(); drawPlan(); };
   const club = CLUBS[settings.home] || CLUBS[0];
-  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, starsOf(club.id)), benchOf(club), planCage));
+  renderTacticsForm($('menu-tactics'), () => mine, plan, takersFrom(lineUp(mine, club, planCage, starsOf(club.id)), benchOf(mine, club, starsOf(club.id)), planCage));
   $('menu-tactics').classList.toggle('for-cage', planCage);
   for (const b of document.querySelectorAll('#plan-for button')) b.classList.toggle('on', (b.dataset.v === 'cage') === planCage);
   renderShape($('menu-pitch'), mine, club, plan, faceOf(club), planCage, starsOf(club.id));
@@ -2387,8 +2387,7 @@ function updateHUD(dt) {
     write('pc-pos', positionName(h, match.cage));
     if (statsOf !== h.attrs) { statsOf = h.attrs; drawStats($('pc-stats'), h.attrs); $('pc-face').innerHTML = faceOf(match.teams[h.team].club)(h); }
     if (isNew('bar', h.maxStamina)) $('stamina').style.width = `${(h.maxStamina / 1.3) * 100}%`; // a longer bar for those with more to give
-    const fit = Math.round(h.fit * 200) / 2, breath = Math.round(h.breath * 400) / 400, low = h.breath < 0.25;
-    if (isNew('fit', fit)) $('stamina').style.setProperty('--fit', `${fit}%`); // tired legs: it can't fill beyond here
+    const breath = Math.round(h.breath * 400) / 400, low = h.breath < 0.25;
     if (isNew('breath', breath)) $('stamina-fill').style.transform = `scaleX(${breath})`;
     if (isNew('low', low)) $('stamina-fill').style.background = low ? '#D97757' : '#788C5D';
   }

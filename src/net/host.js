@@ -54,7 +54,7 @@ export class Host {
       case 'tackle': if (mine) m.tackle(h); break;
       case 'slide': if (mine) { h.yaw = angle(c.yaw) ?? h.yaw; m.slideTackle(h); } break;
       case 'flick': if (mine) m.flickUp(h); break;
-      case 'skill': if (mine && [1, 2, 3].includes(c.kind) && Math.abs(c.side) === 1) m.skill(h, c.kind, c.side); break;
+      case 'skill': if (mine && [1, 2, 3, 4].includes(c.kind) && Math.abs(c.side) === 1) m.skill(h, c.kind, c.side); break;
       case 'jump': if (mine && m.state === 'play' && m.ball.owner !== h) m.jump(h); break;
       case 'ask': if (mine) m.requestPass(h); break;
       case 'switch': { const p = team.players.find((q) => q.id === c.to && q.role !== 'GK'); if (mine) m.switchToBest(p || null, friend); break; }

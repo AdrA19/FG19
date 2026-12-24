@@ -3,7 +3,7 @@
 import { Player } from '../sim/player.js';
 import { FORMATIONS, MENTALITY, BUILDUP, SET_PIECES } from '../sim/tactics.js';
 
-export const VERSION = 5; // two different ones don't play together
+export const VERSION = 6; // two different ones don't play together
 const KINDS = ['shot', 'pass', 'lob', 'clear', 'touch', 'tackle', 'header', 'volley', 'throw'];
 const HOLDING = [false, true, 'over'];
 // Per player: number, multiplier (as whole numbers they fit in two bytes each).
@@ -32,7 +32,7 @@ export function snapshot(m, game, ack) {
   for (const [j, v] of [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, spin.x, spin.y, spin.z].entries()) put(v, BALL[j][1]);
   for (const p of m.players) {
     put(p.id, 1);
-    put(Math.max(0, KINDS.indexOf(p.kickKind)) + 16 * HOLDING.indexOf(p.holding) + 64 * (p.kickSide > 0) + 128 * !!p.watch + 256 * p.cheer + 8192 * p.skillKind, 1);
+    put(Math.max(0, KINDS.indexOf(p.kickKind)) + 16 * HOLDING.indexOf(p.holding) + 64 * (p.kickSide > 0) + 128 * !!p.watch + 256 * p.cheer + 8192 * (p.skillKind & 3), 1); // two bits: a drag-back (4) goes as none with time left
     const of = { x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vz: p.vel.z, yaw: turn(p.yaw), dx: p.diveDir.x, dy: p.diveDir.y, dz: p.diveDir.z, slide: p.slide, dive: p.dive, stun: p.stun, trip: p.trip, kickAnim: p.kickAnim, celebrate: p.celebrate, jumpV: p.jumpV, stamina: p.stamina, skill: p.skill };
     for (const [k, by] of FIELDS) put(of[k], by);
   }
@@ -52,6 +52,7 @@ export function readSnapshot(buf, flip) {
     const p = { id: other(a[i++], flip) }, bits = a[i++];
     p.kickKind = KINDS[bits & 15] || 'shot'; p.holding = HOLDING[(bits >> 4) & 3] || false; p.kickSide = bits & 64 ? 1 : -1; p.watch = !!(bits & 128); p.cheer = (bits >> 8) & 31; p.skillKind = (bits >> 13) & 3;
     for (const [k, by] of FIELDS) p[k] = a[i++] / by;
+    if (!p.skillKind && p.skill) p.skillKind = 4;
     for (const k of ['x', 'z', 'vx', 'vz', 'dx', 'dz']) p[k] *= s;
     if (flip) p.yaw += Math.PI;
     out.players.push(p);

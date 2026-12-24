@@ -4,8 +4,7 @@ const { GK, DEF, MID, FWD } = ROLE;
 const s = (role, x, z) => ({ role, x, z });
 
 // Formation slots for a team attacking +x with the ball on the centre spot.
-// Slot i is always filled by player index i, so changing formation mid-match
-// just moves people (and can change their role).
+// Slot i is filled by the player with index i. Who that is, is worked out in places.js.
 export const FORMATIONS = {
   '4-3-3': [s(GK, -50, 0), s(DEF, -31, -21), s(DEF, -34, -7), s(DEF, -34, 7), s(DEF, -31, 21),
     s(MID, -16, -13), s(MID, -20, 0), s(MID, -16, 13), s(FWD, 2, -20), s(FWD, 6, 0), s(FWD, 2, 20)],
@@ -118,7 +117,7 @@ export function adaptAI(match, team) {
     t.mentality = want;
     t.press = want > 0 ? 2 : want < 0 ? 0 : team.plan?.press ?? 1;
     t.line = want > 0 ? 2 : want < 0 ? 0 : team.plan?.line ?? 1;
-    if (want === 2 && !team.slots && t.formation !== '4-2-3-1') { t.formation = '4-2-3-1'; applyFormation(team); }
+    if (want === 2 && !team.slots && t.formation !== '4-2-3-1') { t.formation = '4-2-3-1'; match.arrange(team); applyFormation(team); }
     match.emit('tactics', { team: team.id, text: `${team.club ? team.club.short : 'Opponent'}: ${MENTALITY.find((m) => m.key === want).label}` });
   }
 }

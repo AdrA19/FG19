@@ -2,7 +2,8 @@
 // bench beside it. Drag anyone to where you want them to play. Pick one, then
 // another (or drop one on the other), and they trade places.
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
-import { BENCH, SQUAD_NUMBERS, cageSquad, squadNames, squadNumbers } from './sim/teams.js';
+import { SQUAD_NUMBERS, squadNames, squadNumbers } from './sim/teams.js';
+import { startersOf } from './sim/places.js';
 import { freeChanges } from './sim/squad.js';
 import { WORD, smallCard, bigCard, label, rating, tier } from './cards.js';
 
@@ -115,9 +116,9 @@ function showSpot(ghost, spot, cage, p) {
 
 /** Just the shape of a game plan, for the menu: nobody has been picked yet. */
 export function renderShape(el, tactics, club, onMove, face, cage = false, stars = []) {
-  const board = pitch(el, false, cage), names = squadNames(club.id), { five } = cageSquad(stars);
+  const board = pitch(el, false, cage), names = squadNames(club.id), { five } = startersOf(tactics, cage, stars);
   slotsOf(tactics, cage).forEach((slot, i) => {
-    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), squad = cage ? five[i] : i;
+    const n = document.createElement('div'), at = positionName({ role: slot.role, home: slot }, cage), squad = five[i];
     n.className = 'tok';
     n.innerHTML = smallCard({ name: names[squad], number: squadNumbers(club.id)[squad], squad, role: slot.role }, { at, role: slot.role, club, face });
     n.title = WORD[at];
@@ -136,14 +137,14 @@ export function renderShape(el, tactics, club, onMove, face, cage = false, stars
 
 /** Everyone in a game plan, before there is a match. */
 export function lineUp(tactics, club, cage, stars = []) {
-  const names = squadNames(club.id), { five } = cageSquad(stars);
+  const names = squadNames(club.id), { five } = startersOf(tactics, cage, stars);
   return slotsOf(tactics, cage).map((home, index) => {
-    const squad = cage ? five[index] : index;
+    const squad = five[index];
     return { index, role: home.role, home, number: squadNumbers(club.id)[squad], squad, name: names[squad] };
   });
 }
 /** And the bench. */
-export const benchOf = (club) => { const names = squadNames(club.id); return BENCH.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number: squadNumbers(club.id)[squad], squad, name: names[squad] }; }); };
+export const benchOf = (tactics, club, stars = []) => { const names = squadNames(club.id); return startersOf(tactics, false, stars).bench.map(([natural, number]) => { const squad = SQUAD_NUMBERS.indexOf(number); return { natural, number: squadNumbers(club.id)[squad], squad, name: names[squad] }; }); };
 /** Who do you want to be? Click them on the pitch. */
 export function renderChoice(el, players, { mine, cage, club, face, onPick }) {
   const board = pitch(el, 'you', cage);

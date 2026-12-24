@@ -26,8 +26,8 @@ export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5
 /** Sent the wrong way by a dodge: how long until they are back up, and until they hit the grass. */
 export const TRIP_TIME = 1.7, TRIP_FALL = 0.32;
 export const DIVE_TIME = 0.85, DIVE_BASE = 0.3;
-/** Skill moves, by number: how long a step-over (1), a roulette (2) and a rainbow flick (3) take; the last until the ball is down again. */
-export const SKILL_TIME = [0, 0.45, 0.6, 1.45];
+/** Skill moves, by number: how long a step-over (1), a roulette (2), a rainbow flick (3, until the ball is down again) and a drag-back (4) take. */
+export const SKILL_TIME = [0, 0.45, 0.6, 1.45, 0.5];
 
 // Keepers' legs from hip to ankle: forward, up, to the side. Standing ready, and in a dive the upper leg and the lower one.
 const SET_LEG = [[0, 0.77, 0.092], [0.2, 0.42, 0.17], [0, 0.07, 0.24]];
@@ -44,7 +44,7 @@ export class Player {
     this.squad = squad; // who this is in the club's squad list; see squad.js
     this.natural = pos;
     this.yellow = 0; this.warned = false; this.goals = 0;
-    this.fit = 1; // legs left: drains over the match and caps stamina
+    this.fit = 1; // legs left: drains over the match; for changes, injuries and the next match of a career
     this.hurt = null; this.hurtFor = 0; // 'knock' (for so many seconds) or 'injury'; see injuries.js
     this.tire = 0; // fitness lost per second at a run
     this.pant = 1; // how hard sprinting is: more in the cage
@@ -104,10 +104,10 @@ export class Player {
   maxSpeed(hasBall) {
     const i = this.input;
     const skill = this.isHuman && this.skill !== 0 ? this.skillKind : 0; // yours cost a little speed
-    let s = i.sprint && !this.winded && skill !== 2 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
+    let s = i.sprint && !this.winded && skill !== 4 ? SPRINT_SPEED * (0.85 + 0.2 * this.attrs.pace) : JOG_SPEED;
     if (i.closeControl) s = 3.4;
     if (hasBall) s *= DRIBBLE_FACTOR;
-    if (skill === 1 || skill === 2) s *= 0.9;
+    if (skill === 1 || skill === 2) s *= skill === 1 ? 0.95 : 0.85;
     // Tired players are slower
     s *= 0.82 + 0.18 * Math.min(1, this.breath * 1.6);
     if (this.hurt) s *= this.hurt === 'injury' ? 0.7 : 0.85;
@@ -187,7 +187,7 @@ export class Player {
     if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.stamina -= dt * drain;
     else this.stamina += dt * drain;
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
-    this.stamina = clamp(this.stamina, 0, this.fit * this.maxStamina);
+    this.stamina = clamp(this.stamina, 0, this.maxStamina); // all of it comes back
 
     // Jump
     if (this.pos.y > 0 || this.jumpV > 0) {

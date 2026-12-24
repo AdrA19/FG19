@@ -6,6 +6,7 @@ import { CLUBS, LEAGUES, makeName, ratedAttrs, NATURAL } from './teams.js';
 import { peopleOf, FACES } from './squads.js';
 import { makeRng } from './vec.js';
 import { FORMATIONS, positionName } from './tactics.js';
+import { lineOf, off } from './places.js';
 import { newLeague, readLeague, finished, fixture, position, table } from './league.js';
 import { PRESS } from './press.js';
 
@@ -25,10 +26,7 @@ const cents = (v) => Math.round(v * 100) / 100;
 function dice(c) { const rng = makeRng(c.seed + ++c.rolls * 7919); for (let i = 0; i < 8; i++) rng(); return rng; }
 const any = (rng, list) => list[Math.floor(rng() * list.length)];
 
-export const lineOf = (pos) => (pos === 'GK' ? 'GK' : /B$/.test(pos) ? 'DEF' : /M$/.test(pos) ? 'MID' : 'FWD');
-const CLOSE = { LB: 'RB LM', RB: 'LB RM', LM: 'LW RM', RM: 'RW LM', LW: 'RW LM', RW: 'LW RM', CM: 'CDM CAM', CDM: 'CM', CAM: 'CM' };
-/** How much worse someone is thought to be away from their own position. */
-const off = (own, at) => (own === at ? 0 : own === 'GK' || at === 'GK' ? 45 : CLOSE[own]?.split(' ').includes(at) ? 2 : lineOf(own) === lineOf(at) ? 5 : 12);
+export { lineOf };
 
 const wageFor = (r) => Math.max(2, Math.round(8 * 1.125 ** (r - 62)));
 /** What someone is worth, in millions. */

@@ -36,6 +36,7 @@ export class HumanController {
     this.charge = null; // { action, slot, t }
     this.path = []; // where the kick being charged would go
     this.press = null; // { slot, near } while Pressure is held
+    this.wish = 0; // until when a skill move is still wanted
     this.held = null; // the slot Pressure was started with, until it is let go
     this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
@@ -229,7 +230,9 @@ export class HumanController {
     // With the ball you don't jump: it goes up instead, ready for a volley.
     if (inp.hit('Space')) { if (m.ball.owner === h || m.flick?.p === h) m.flickUp(h); else if (m.state === 'play') m.jump(h); }
 
-    if (inp.hit('KeyF')) this.skill(h);
+    // A skill move asked for a moment too early comes as soon as it can.
+    if (inp.hit('KeyF')) this.wish = m.time + 0.3;
+    if (this.wish > m.time) { if (this.skill(h)) this.wish = 0; }
 
     // The three action buttons. A button keeps the meaning it had when it was
     // pressed, so winning the ball mid-press never turns into a stray shot.
@@ -294,12 +297,13 @@ export class HumanController {
     if (this.charge && this.preview && this.path) this.preview(); else this.path.length = 0;
   }
 
-  /** A skill move. Which one goes by where you steer, seen from where you look: on (or nowhere) a step-over, to a side a roulette, back a rainbow flick. */
+  /** A skill move. Which one goes by where you steer, seen from where you look: nowhere a step-over, on a rainbow flick, to a side a roulette, back a drag-back. True if it came off. */
   skill(h) {
-    const { move } = h.input, to = move.lenXZ() > 0.3 ? angleDiff(this.yaw, Math.atan2(move.z, move.x)) : 0, far = Math.abs(to);
-    const kind = far > 2.2 ? 3 : far > 0.9 ? 2 : 1;
-    if (kind === 1) this.foot = -this.foot || 1; // left and right in turn
-    this.m.skill(h, kind, kind === 1 ? this.foot : to < 0 ? -1 : 1);
+    const { move } = h.input, steers = move.lenXZ() > 0.3, to = steers ? angleDiff(this.yaw, Math.atan2(move.z, move.x)) : 0, far = Math.abs(to);
+    const kind = !steers ? 1 : far > 2.2 ? 4 : far > 0.6 ? 2 : 3, foot = -this.foot || 1; // a step-over: left and right in turn
+    if (!this.m.skill(h, kind, kind === 1 ? foot : to < 0 ? -1 : 1)) return false;
+    if (kind === 1) this.foot = foot;
+    return true;
   }
 
   /** What a kick of this power would be, aimed where you are aiming now. */

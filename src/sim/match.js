@@ -1,7 +1,8 @@
 import { V3, clamp, makeRng, dirFromYaw, angleDiff } from './vec.js';
 import { Ball, solveElevation, GRASS_GRIP } from './ball.js';
 import { Player, ROLE, TRIP_TIME, DIVE_TIME, SKILL_TIME, fullStamina } from './player.js';
-import { cageSquad, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
+import { NATURAL, makeAttrs, makeName, squadNames, squadNumbers } from './teams.js';
+import { rearrange, startersOf } from './places.js';
 import { FORMATIONS, defaultTactics, applyFormation, adaptAI, MENTALITY, CAGE_FORMATION, playerAt, positionName } from './tactics.js';
 import {
   HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
@@ -120,14 +121,14 @@ export class Match {
       const squad = PRACTICE_SQUADS[this.opts.arena];
       const stars = team.id === this.opts.humanTeam ? this.opts.stars || [] : []; // 99 at everything (sim/stars.js)
       const people = this.opts.squads?.[team.id].map((q) => ({ ...q, attrs: ours ? q.attrs : this.tuned(q.attrs) }));
-      const cage = this.cage && cageSquad(stars);
+      const lined = people ? null : startersOf(team.tactics, this.cage, stars); // who starts where; in a career that is settled already
       const picked = !this.opts.practice ? null : team.id === this.opts.humanTeam ? squad.mine : squad[this.opts.practice];
       (team.slots || FORMATIONS[team.tactics.formation] || FORMATIONS['4-3-3']).forEach((slot, i) => {
-        if (picked && !picked.includes(i) && !(cage && stars.includes(cage.five[i]))) return;
+        if (picked && !picked.includes(i) && !(this.cage && stars.includes(lined?.five[i]))) return;
         const attrs = makeAttrs(positionName({ role: slot.role, home: slot }, this.cage), this.rng, quality);
         if (slot.role === ROLE.GK && !ours) attrs.keeper = Math.min(0.97, this.keeperDiff.gk + edge);
-        const at = cage ? cage.five[i] : i, name = names ? names[at] : makeName(this.rng);
-        const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: positionName({ role: slot.role, home: slot }, this.cage) });
+        const at = lined ? lined.five[i] : i, name = names ? names[at] : makeName(this.rng);
+        const p = new Player({ team: team.id, index: i, role: slot.role, number: numbers[at], home: { x: slot.x, z: slot.z }, name, attrs: stars.includes(at) ? starAttrs() : attrs, squad: at, pos: NATURAL[at] });
         const who = people?.[i];
         if (who) { Object.assign(p, { name: who.name, number: who.number, squad: who.id, natural: who.natural, attrs: { ...p.attrs, ...who.attrs }, fit: who.fit }); p.stamina = fullStamina(p.attrs) * who.fit; }
         if (!this.opts.practice) p.tire = (this.cage ? CAGE_TIRE : 0.8) / (2 * this.opts.halfSeconds);
@@ -136,7 +137,7 @@ export class Match {
         this.players.push(p);
       });
       if (people) team.bench = people.slice(11).map((q) => ({ name: q.name, number: q.number, squad: q.id, natural: q.natural, attrs: q.attrs, stamina: fullStamina(q.attrs) * q.fit, fit: q.fit, yellow: 0, warned: false, goals: 0, hurt: null, hurtFor: 0 }));
-      else if (!picked) team.bench = makeBench(this, team, quality, names, cage?.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
+      else if (!picked) team.bench = makeBench(this, team, quality, names, lined.bench, !ours && Math.min(0.97, this.keeperDiff.gk + edge));
       for (const p of team.bench) if (stars.includes(p.squad)) { p.attrs = starAttrs(); p.stamina = fullStamina(p.attrs); }
       applyFormation(team);
       if (team.id === this.opts.humanTeam && !picked && !this.cage) leaveOut(team, this.opts.out, this.opts.banned);
@@ -674,27 +675,37 @@ export class Match {
   }
   /**
    * A skill move with the ball at your feet: 1 step-over, 2 roulette, 3 rainbow
-   * flick; side: -1 left, 1 right. No luck in any of them. A step-over makes
+   * flick, 4 drag-back; side: -1 left, 1 right. No luck in any of them. A step-over makes
    * whoever is in front easier to send the wrong way with a cut right after it
    * (yourCut), a roulette keeps your body between them and the ball, and a
-   * rainbow lifts it over them, for whoever gets there first.
+   * rainbow lifts it over them, for whoever gets there first. A drag-back stops
+   * you dead with the ball under your sole: whoever comes running at you runs past.
    */
   skill(p, kind, side) {
     const b = this.ball, since = this.time - (p.skillAt ?? -9);
-    if (!SKILL_TIME[kind] || this.state !== 'play' || b.owner !== p || p.holding || p.skill !== 0 || since < 1 || !this.canFall(p)) return false;
+    if (!SKILL_TIME[kind] || this.state !== 'play' || b.owner !== p || p.holding || p.skill !== 0 || since < 0.8 || !this.canFall(p)) return false;
     p.skillKind = kind; p.skill = (side < 0 ? -1 : 1) * SKILL_TIME[kind]; p.skillAt = this.time;
     p.touchCd = kind === 3 ? 0 : SKILL_TIME[kind];
     if (p.isHuman) p.spend('tackle');
     if (kind === 1 && p.isHuman && since > 1.2) { // again and again fools nobody
-      for (const q of this.opponents(p.team)) if (q.pos.distXZ(p.pos) < 4 && this.inView(p, q) > 0.15 && this.canFall(q)) q.sold = { by: p, until: this.time + SKILL_TIME[1] + 0.7 };
+      for (const q of this.opponents(p.team)) if (q.pos.distXZ(p.pos) < 4 && this.inView(p, q) > 0.15 && this.canFall(q)) q.sold = { by: p, until: this.time + SKILL_TIME[1] + 0.9 };
+    }
+    const ahead = kind < 3 ? [] : this.opponents(p.team).filter((q) => q.pos.distXZ(p.pos) < 3.6 && this.inView(p, q) > 0.4 && this.canFall(q));
+    if (kind === 4) {
+      for (const q of ahead) { // too fast to stop: that is about when you do it
+        const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, on = (q.vel.x * dx + q.vel.z * dz) / (Math.hypot(dx, dz) || 1);
+        if (on > 2.5) { q.noTouch = Math.max(q.noTouch, 0.45); q.tackleCd = Math.max(q.tackleCd, 0.6); q.sold = { by: p, until: this.time + 1.3 }; }
+      }
+      p.vel.x *= 0.25; p.vel.z *= 0.25;
     }
     if (kind === 3) {
-      const f = dirFromYaw(p.yaw, tmpA), on = clamp(p.vel.x * f.x + p.vel.z * f.z, 4, 8);
+      const f = dirFromYaw(p.yaw, tmpA), on = clamp(p.vel.x * f.x + p.vel.z * f.z, 3.6, 6.6); // so that you can get there first
       b.owner = null;
       b.pos.set(p.pos.x - f.x * 0.15, BALL_R + 0.1, p.pos.z - f.z * 0.15); b.prev.copy(b.pos); // up off the heels
       b.vel.set(f.x * on, RAINBOW, f.z * on); b.spin.set(0, 0, 0);
       this.flick = { p, time: this.time };
       this.touch(p);
+      for (const q of ahead) { q.noTouch = Math.max(q.noTouch, 0.5); q.tackleCd = Math.max(q.tackleCd, 0.5); } // they watch it go over
     }
     this.emit('dribble', { player: p });
     return true;
@@ -725,7 +736,7 @@ export class Match {
     if (dt) { this.dodge(p, sp, dt); this.goRound(p, sp, dt); }
     // A good touch keeps it close; a poor one lets it run further ahead at speed.
     const loose = clamp(0.9 - p.attrs.control, 0, 0.5), ahead = p.input.closeControl ? 0.42 : 0.48 + Math.min(0.2, sp * 0.025) + loose * Math.min(1, sp / 7) * 0.55;
-    if (p.skillKind === 2 && p.skill !== 0) this.shield(p, f);
+    if (p.skill !== 0 && (p.skillKind === 2 || p.skillKind === 4)) this.shield(p, f);
     const ex = p.pos.x + f.x * ahead - b.pos.x, ez = p.pos.z + f.z * ahead - b.pos.z;
     const grip = 18 - loose * 14;
     b.vel.x = p.vel.x + ex * grip; b.vel.z = p.vel.z + ez * grip;
@@ -769,6 +780,7 @@ export class Match {
     this.wrongFoot(p, dt);
     const w = p.swerve, k = Math.min(1, dt / 0.16), l = w.lenXZ();
     w.x += (p.vel.x - w.x) * k; w.z += (p.vel.z - w.z) * k;
+    if (p.skillKind === 4 && p.skill !== 0) { w.copy(p.vel); return; } // stopping dead and turning back is no cut
     if (p.isHuman) { this.yourCut(p, sp, l); return; }
     if (sp < 3 || l < 3 || this.time < (p.cutAt ?? -9) + 0.9) return;
     const angle = turnOf(w.x / l, w.z / l, p.vel, sp);
@@ -812,7 +824,7 @@ export class Match {
       if (!lunged && !this.canFall(q)) continue;
       if (q.beaten?.by === p && this.time - q.beaten.behind < 0.8) continue; // chasing you until just now: turning round to them doesn't count
       const wrong = clamp((q.vel.x * c.x + q.vel.z * c.z) / 6, 0, 1); // running along with the feint
-      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + (q.sold?.by === p && this.time < q.sold.until ? 0.1 : 0);
+      const how = 0.35 * sharp + 0.3 * clamp((4 - d) / 2, 0, 1) + 0.15 * pace + 0.2 * wrong + (lunged ? 0.3 : 0) + (q.sold?.by === p && this.time < q.sold.until ? 0.15 : 0);
       if (how > most) { most = how; best = q; }
     }
     if (best) { p.feint = null; this.breakAnkles(best, p); }
@@ -846,7 +858,7 @@ export class Match {
     p.carryYaw = p.yaw; p.turning = turn;
     p.turned = p.turned * (1 - Math.min(1, dt / 0.6)) + turn;
     const limit = (1.6 + 9 * Math.max(0, p.attrs.control - 0.5)) * (1 - 0.25 * Math.min(1, sp / 8)) * (p.input.closeControl ? 1.5 : 1) * (p.isHuman ? 1 : 1.3);
-    if (p.turned < limit) return false;
+    if (p.turned < limit || p.skill !== 0) return false; // never in the middle of a skill move
     p.turned = 0; p.noTouch = 0.4;
     b.owner = null;
     // It rolls on the way it was going, away from the feet.
@@ -1193,7 +1205,7 @@ export class Match {
     const of = dirFromYaw(o.yaw, tmpA);
     tmpB.copy(p.pos).sub(o.pos); tmpB.y = 0; tmpB.normalize();
     const behind = of.dot(tmpB) < -0.4;
-    const edge = 0.52 + 0.6 * (p.attrs.defend - onBall(o)) - (behind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - (o.skillKind === 2 && o.skill !== 0 && !behind ? 0.2 : 0) - (d - 0.8) * 0.3;
+    const edge = 0.52 + 0.6 * (p.attrs.defend - onBall(o)) - (behind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - ([2, 4].includes(o.skillKind) && o.skill !== 0 && !behind ? 0.3 : 0) - (d - 0.8) * 0.3;
     return { behind, edge: edge - (p.isHuman ? 0.32 : 0.5) }; // yours get a helping hand
   }
 
@@ -1611,7 +1623,7 @@ export class Match {
     const t = this.teams[teamId];
     const before = t.tactics.formation;
     Object.assign(t.tactics, patch);
-    if (t.tactics.formation !== before || 'shape' in patch || 'cageShape' in patch) applyFormation(t);
+    if (t.tactics.formation !== before || 'shape' in patch || 'cageShape' in patch) { if (t.tactics.formation !== before) this.arrange(t); applyFormation(t); }
     // Someone else is to take the one that is waiting: they change places.
     const r = this.state === 'restart' && 'takers' in patch && this.restart?.team === teamId ? this.restart : null, now = r && this.namedTaker(r.type, teamId, r.at);
     if (now && now !== r.taker) { r.taker.pos.copy(now.pos); r.taker.holding = false; this.beginRestart(r.type, teamId, r.at, now); }
@@ -1619,6 +1631,12 @@ export class Match {
     else this.emit('tactics', { team: teamId, text: 'Tactics updated' });
   }
 
+  /** Another formation: everybody to the place that suits them. Before the match someone from the bench may start instead. */
+  arrange(t) {
+    if (this.cage || this.opts.practice) return;
+    const free = this.half === 1 && this.clock === 0;
+    rearrange(t, { stars: t.id === this.opts.humanTeam ? this.opts.stars || [] : [], swap: free ? (p, q) => this.swapPlayers(t.id, p, q) : null });
+  }
   /** Bring someone on, or swap two positions; see squad.js. */
   swapPlayers(teamId, a, b) { return swapPlayers(this, teamId, a, b); }
 

@@ -270,6 +270,7 @@ export class Replica extends Match {
   switchToBest(pick = null) { if (this.human && !this.opts.playerLock) this.ask('switch', { to: pick ? other(pick.id, this.flip) : -1 }); }
   setAuto(on) { super.setAuto(on); this.ask('auto', { on }); }
   setSwitching(opts) { Object.assign(this.opts, opts); this.ask('seat', { opts }); }
+  arrange() { /* the host decides who goes where, and says so */ }
   setTactics(team, patch) { super.setTactics(team, patch); this.ask('plan', { patch }); }
   swapPlayers(team, a, b) {
     const ref = (p) => (this.teams[team].players.includes(p) ? { p: other(p.id, this.flip) } : { b: p.squad }), refs = { a: ref(a), b: ref(b) }, wrong = super.swapPlayers(team, a, b);

@@ -287,7 +287,7 @@ export class Animator {
     mix(this.pose, cheerPose(whole && this.eyes ? 'pump' : kind, CHEER - this.p.celebrate, time), w);
   }
 
-  /** A step-over, a roulette or a rainbow flick (see Match.skill). */
+  /** A step-over, a roulette, a rainbow flick or a drag-back (see Match.skill). */
   skill(dt, free) {
     const p = this.p, out = this.pose, on = free && p.skill !== 0 && p.skillKind > 0;
     if (on) this.move = { kind: p.skillKind, side: p.skill < 0 ? 0 : 1, t: SKILL_TIME[p.skillKind] - abs(p.skill) };
@@ -307,6 +307,10 @@ export class Animator {
       q.by = -0.06 * up;
       q[`l${i}h`] = 0.75 * up; q[`l${i}k`] = -0.95 * up; q[`l${i}f`] = 0.1;
       q.sz = -0.2 * up; q.cz = -0.12 * up;
+    } else if (kind === 4) { // leaning back, the sole pulls the ball in
+      q.by = -0.07 * up;
+      q[`l${i}h`] = lerp(0.85, 0.25, smooth(0.2, 1, u)); q[`l${i}k`] = lerp(-0.7, -0.95, u); q[`l${i}f`] = 0.25;
+      q.sz = 0.14 * up; q.cz = 0.06 * up;
     } else { // the ball rolls up one heel and off the other foot, over the back
       q[`l${i}h`] = curve([[0, 0.1], [0.35, -0.5], [0.7, -0.75], [1, 0]], u);
       q[`l${i}k`] = curve([[0, -0.4], [0.35, -1.2], [0.7, -1.9], [1, -0.5]], u);
