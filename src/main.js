@@ -2497,7 +2497,7 @@ function updateHUD(dt) {
       hint = `Q / E: curve · ${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
     } else if (match.state === 'restart' && controller.context === 'goal') {
       hint = controller.auto ? 'Penalty against you…' : input.touch ? (controller.lets ? 'Your keeper dives alone' : 'Push the stick to a side, then Dive')
-        : controller.lets ? `Your keeper dives alone · ${key(1)}: do it yourself` : `${fps ? 'Look to a side' : 'Point in your goal'} · ${key(0)}: dive there · ${key(1)}: let the AI do it`;
+        : controller.lets ? `Your keeper dives alone · ${key(1)}: do it yourself` : `${fps ? 'Look to a side' : 'Point in your goal'}, or hold A or D · ${key(0)}: dive there · ${key(1)}: let the AI do it`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {

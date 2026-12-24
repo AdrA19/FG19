@@ -66,10 +66,15 @@ export class HumanController {
   }
   /**
    * In goal, where you would dive: the spot you look at, as if the goal stood in
-   * front of you; in broadcast view the one you point at. With touch the side
-   * you push the stick to goes first.
+   * front of you; in broadcast view the one you point at. The side you step or
+   * push the stick to goes first: right is `way`, 1 or -1 along the line.
    */
-  ownGoal(h, fps) {
+  ownGoal(h, fps, way = 0) {
+    const at = this.lookedAt(h, fps);
+    if (way && (at.z - h.pos.z) * way < 0.5) at.z = way * (GOAL_W / 2 - 0.5); // you go there, but look or point somewhere else
+    return at;
+  }
+  lookedAt(h, fps) {
     const { stick, touch } = this.input, gx = -this.m.attackGoalX(h.team), at = this.aimPoint.set(gx, 0.8, h.pos.z), push = h.input.move.z;
     this.aimValid = false; // nothing to mark on the pitch
     if (touch && Math.abs(push) > 0.3) return at.set(gx, fps && stick.y > 0.5 ? 1.9 : 0.6, Math.sign(push) * (GOAL_W / 2 - 0.5));
@@ -229,7 +234,8 @@ export class HumanController {
     }
 
     if (this.autoPlay(h, dt, fps)) return;
-    const goal = this.context === 'goal';
+    const goal = this.context === 'goal', right = h.pos.x < 0 ? 1 : -1; // in goal: which way along the line is to your right
+    let across = 0;
     if (goal && this.slotHit(1)) this.onLets?.(this.lets = !this.lets);
     if (!!this.lets !== !!m.lets) m.setLets(!!this.lets);
     if (goal && this.lets) { this.along(h, dt, fps); return; }
@@ -248,11 +254,13 @@ export class HumanController {
       const l = mv.lenXZ();
       if (l > 0) mv.scale((scale * Math.min(1, l)) / l);
       h.input.faceYaw = this.yaw;
+      across = rightKey;
     } else {
       // Broadcast camera looks toward -z: screen up = -z, screen right = +x
       const up = (inp.down('KeyW') || inp.down('ArrowUp') ? 1 : 0) - (inp.down('KeyS') || inp.down('ArrowDown') ? 1 : 0) + stick.y;
       const rt = (inp.down('KeyD') || inp.down('ArrowRight') ? 1 : 0) - (inp.down('KeyA') || inp.down('ArrowLeft') ? 1 : 0) + stick.x;
-      mv.set(rt, 0, -up);
+      if (goal) mv.set(0, 0, clamp(rt * right - up, -1, 1)); else mv.set(rt, 0, -up); // in goal left and right are your keeper's, along the line
+      across = rt || -up * right;
       const l = mv.lenXZ();
       if (l > 1) mv.scale(1 / l);
       h.input.faceYaw = null;
@@ -268,7 +276,7 @@ export class HumanController {
     h.input.pressing = this.held !== null && !goal;
     if (goal) {
       this.charge = this.press = this.buffered = this.held = this.passCandidate = null; this.path.length = 0;
-      const { y, z } = this.ownGoal(h, fps);
+      const { y, z } = this.ownGoal(h, fps, inp.touch || Math.abs(across) < 0.3 ? 0 : Math.sign(across) * right);
       if (this.slotHit(0) && (m.state === 'play' || m.stateTime > 0.6)) m.leap(h, z, y); // not with a click from before
       return;
     }
