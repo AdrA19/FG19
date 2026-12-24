@@ -494,8 +494,9 @@ export function upgrade(c, what) {
   return `${UPGRADES[what]}: level ${c[what]}.`;
 }
 const PAYS = { amateur: 0.6, normal: 1, pro: 1.4, world: 2 };
-/** What the level you play at does for your money and your name: the opponents count twice, their keeper once. */
-export const boostFor = (difficulty, keeper) => Math.round((2 * (PAYS[difficulty] ?? 1) + (PAYS[keeper] ?? 1)) / 3 * 100) / 100;
+const KEEPER_ALLOWS = { amateur: 0.6, normal: 1, pro: 2, world: 2 };
+/** What the level you play at does for your money and your name: that of the opponents, as long as their keeper is good enough. Pro and World class need a keeper on Pro or World class. */
+export const boostFor = (difficulty, keeper) => Math.min(PAYS[difficulty] ?? 1, KEEPER_ALLOWS[keeper] ?? 1);
 /** What comes in and goes out each round, in millions. Shorter seasons pay more a match. */
 export function budget(c, boost = 1) {
   const scale = 38 / c.l.rounds.length, pay = scale * boost * (division(c) === 1 ? 1 : 0.6); // less in the second division

@@ -91,7 +91,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <div class="row"><label>Opponents</label>${seg('difficulty', LEVELS, ui.difficulty)}</div>
       <div class="row"><label>Opponent keeper</label>${seg('keeper', LEVELS, ui.keeper)}</div>
       <div class="row"><label>Half length</label>${seg('half', [[120, '2 min'], [240, '4 min'], [360, '6 min']], ui.half)}</div>
-      <p class="note">The harder you play, the more you earn and the sooner stars want to join. At this level a home win brings in <b>${cash(win.tv + win.gate + win.win)}</b>, and stars notice you <b>${boost}x</b> as fast as on Normal.</p>`;
+      <p class="note">The harder you play, the more you earn and the sooner stars want to join. At this level a home win brings in <b>${cash(win.tv + win.gate + win.win)}</b>, and stars notice you <b>${boost}x</b> as fast as on Normal.${boost < boostFor(ui.difficulty, 'world') ? ` Put the opponent keeper on ${ui.difficulty === 'normal' ? 'Normal' : 'Pro'} or higher to get the full <b>${boostFor(ui.difficulty, 'world')}x</b>.` : ''}</p>`;
     return `<div class="lg-grid"><div>${press}${main}${f ? level : ''}
       <h3 class="more">The board</h3><p class="note">They want: <b>${goalText(c.goal)}</b></p><div class="row"><label>How happy they are</label><div class="meter${c.board < 30 ? ' low' : ''}" title="${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></div></div>
       ${c.board < 30 ? '<p class="note">Careful: if this runs out, you’re sacked.</p>' : ''}</div>${news()}</div>`;

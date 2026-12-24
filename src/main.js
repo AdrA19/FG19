@@ -57,7 +57,8 @@ import { Pointer, Tour } from './tour.js';
 import { defaultTactics, FORMATIONS, slotsOf, positionName, playerAt, describe, MENTALITY, SET_PIECES } from './sim/tactics.js';
 
 const $ = (id) => document.getElementById(id);
-window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); });
+let errorGoes = 0;
+window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); clearTimeout(errorGoes); errorGoes = setTimeout(() => el.classList.add('hidden'), 8000); }); // long enough to read, then out of the way
 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
@@ -560,8 +561,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
-  quietUntil = 0; varHush = false; bookingFor = varFor = 0; waiting = []; $('booking').classList.remove('show'); $('var').classList.remove('show');
-  document.body.classList.remove('replaying');
+  quietUntil = 0; varHush = false; tidy();
   viewMode = settings.view;
   nameBoard(); commentary.start(tutorial ? null : match, boardFlip);
   $('lesson').classList.toggle('hidden', !tutorial);
@@ -889,9 +889,7 @@ function show(screen) {
   endIntro(false);
   for (const f of filming?.films || []) f.stop();
   filming = null;
-  varLine.visible = false;
-  $('var').classList.remove('show');
-  document.body.classList.remove('replaying');
+  tidy();
   leagueGame = careerGame = cupGame = lessonsOpen = false; tutorial = duel = null; marker.to(null);
   syncCage();
   input.unlock();
@@ -1539,6 +1537,17 @@ initMenu();
 
 // ---------------------------------------------------------------- events
 let toastTimer = 0, toastNext = null; // toastNext: [text, dur], after the one that is on
+/** Nothing of the last match stays on the screen: not in the menus, and not in the next one. */
+function tidy() {
+  toastTimer = hintHold = bookingFor = varFor = 0; toastNext = null; waiting = []; varAt = null; feetCamOn = false;
+  for (const id of ['toast', 'booking', 'var']) $(id).classList.remove('show');
+  $('var').classList.remove('done');
+  for (const id of ['toast', 'hint', 'curl-ind']) $(id).textContent = '';
+  for (const id of ['net-trouble', 'feetcam-frame', 'auto-on', 'powerbar']) $(id).classList.add('hidden');
+  for (const k of ['feetcam', 'intro']) delete shown[k]; // they are looked at again
+  $('cut').style.opacity = 0; varLine.visible = false;
+  document.body.classList.remove('replaying');
+}
 function toast(text, dur = 1.6) {
   const el = $('toast');
   el.textContent = text; el.classList.add('show');
@@ -2564,6 +2573,7 @@ function drawRefPage(fresh) {
   $('ref-best').textContent = settings.refs?.games ? `Matches: ${settings.refs.games}. Your best mark: ${settings.refs.best ?? 'none yet'}.` : '';
 }
 function startReferee() {
+  tour.end(); tidy();
   audio.start(); applySettings();
   const clubs = kits(CLUBS[refPair[0]], CLUBS[refPair[1]]);
   const m = new Match({ arena: 'full', humanTeam: null, referee: true, injuries: true, halfSeconds: Number(settings.half), clubs, tactics: clubs.map((c) => c.plan), seed: newSeed() });
