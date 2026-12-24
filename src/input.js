@@ -25,7 +25,7 @@ export class Input {
     addEventListener('blur', () => { this.esc = false; this.releaseAll(); });
     // The click that only catches the mouse is not a shot. (Where it can't be caught, every click plays.)
     this.catching = () => false; this.noLock = false;
-    document.addEventListener('pointerlockerror', () => { if (!this.quiet) this.noLock = true; });
+    document.addEventListener('pointerlockerror', () => { if (!this.quiet && !this.tells) this.noLock = true; }); // tells: the request itself says how it went, see lock
     el.addEventListener('mousedown', (e) => { if (this.catching() && !this.noLock) { e.preventDefault(); return; } this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
     addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
     // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
@@ -70,10 +70,14 @@ export class Input {
     if (this.esc) { this.later = true; return; } // Esc is still held: the browser would take the mouse away again at once
     this.lockedAt = performance.now();
     this.quiet = quiet;
-    const plain = () => { try { const r = this.el.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* needs a user gesture */ } };
+    const no = () => { if (!quiet) this.noLock = true; };
+    const plain = () => { try { const r = this.el.requestPointerLock(); this.tells = !!r?.catch; if (r?.catch) r.catch(no); } catch { /* needs a user gesture */ } };
+    if (this.noRaw) { plain(); return; }
+    // First without the system's mouse acceleration. Not every browser can: that is no reason to give up, so only the plain request counts.
     try {
       const r = this.el.requestPointerLock({ unadjustedMovement: true });
-      if (r && r.catch) r.catch(plain);
+      this.tells = !!r?.catch;
+      if (r?.catch) r.catch((e) => { if (e?.name === 'NotSupportedError') this.noRaw = true; plain(); });
     } catch { plain(); }
   }
   unlock() { this.later = false; if (document.exitPointerLock) document.exitPointerLock(); }

@@ -48,7 +48,7 @@ export class RefGame {
   lockChanged(locked) {
     const now = performance.now(), held = this.caught ? now - this.caught : 0;
     this.caught = locked ? now : 0;
-    if (locked && this.still) this.input.unlock();
+    if (locked && (this.still || this.tv)) this.input.unlock(); // it came too late
     // Only when you really had it. After a pause browsers may give it late and take it back at once: that is not you asking for another pause.
     else if (!locked && !this.still && !this.tv && held > 400) this.pause(true);
   }
@@ -66,7 +66,11 @@ export class RefGame {
     this.el.classList.add('asking');
   }
   act(what) {
-    if (what.startsWith('card-')) { this.card = what.slice(5); this.ask(); return; }
+    if (what.startsWith('card-')) { // the buttons stay where they are, so that the next press can't miss
+      this.card = what.slice(5);
+      for (const b of this.el.querySelectorAll('[data-ref^="card-"]')) b.classList.toggle('on', b.dataset.ref === what);
+      return;
+    }
     if (what === 'again') this.again(); else if (what === 'leave') this.leave(); else if (what === 'resume') this.pause(false); else if (what === 'on') this.close(); else if (CALLS[what]) this.give(what);
   }
   close() { this.asking = false; this.el.classList.remove('asking'); this.input.releaseAll(); this.catchMouse(true); }
