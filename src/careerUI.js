@@ -7,7 +7,7 @@ import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML
 import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
-  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
+  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, forecast, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
 } from './sim/career.js';
 
 const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['deals', 'Transfers'], ['money', 'Finance'], ['club', 'Club'], ['cups', 'Cups'], ['table', 'Table']];
@@ -23,6 +23,21 @@ const cashIn = (club) => { const sign = CLUBS[club].league === 2 ? '€' : '£';
 function playerCard(p, { at = p.p, price, face, attrs = '', tag = 'span', cls = '', more = '' }) {
   const r = Math.round(p.r);
   return `<${tag} class="pcard ${r >= 80 ? 'gold' : r >= 70 ? 'silver' : 'bronze'}${cls}"${attrs}>${face}<em class="${lineOf(at)}"><strong>${r}</strong>${at}</em>${p.inj ? '<i class="hurt" title="Injured"></i>' : p.ban ? '<i class="bk red" title="Suspended"></i>' : ''}<b style="--n:${p.n.length}">${p.n}</b><span>${price}</span>${more}</${tag}>`;
+}
+const SLICE = { tv: 1, tickets: 2, wins: 3, prizes: 4, sales: 5, wages: 4, buys: 1, buildings: 5, scouts: 3 }; // the colour of each kind: always the same, whatever else there is
+/** A pie chart with a list beside it. parts: [kind, name, sum]; cash: writes a sum. */
+function pie(title, parts, cash) {
+  const shown = parts.filter(([, , v]) => v >= 0.005), all = shown.reduce((s, [, , v]) => s + v, 0), share = (v) => { const p = v / all * 100; return p < 1 ? 'under 1%' : `${Math.round(p)}%`; };
+  if (!all) return `<div><h4>${title}</h4><p class="note">Nothing yet</p></div>`;
+  let at = 0;
+  const spot = (u) => `${(50 + 48 * Math.sin(u * Math.PI * 2)).toFixed(2)} ${(50 - 48 * Math.cos(u * Math.PI * 2)).toFixed(2)}`;
+  const slices = shown.map(([k, name, v]) => {
+    const from = at, u = v / all, tip = `<title>${name}: ${cash(v)}, ${share(v)}</title>`;
+    at += u;
+    return u > 0.999 ? `<circle class="s${SLICE[k]}" cx="50" cy="50" r="48">${tip}</circle>` : `<path class="s${SLICE[k]}" d="M50 50L${spot(from)}A48 48 0 ${u > 0.5 ? 1 : 0} 1 ${spot(at)}Z">${tip}</path>`;
+  }).join('');
+  return `<div><h4>${title}: ${cash(all)}</h4><div class="pie"><svg viewBox="0 0 100 100" role="img" aria-label="${title}: ${shown.map(([, name, v]) => `${name} ${share(v)}`).join(', ')}">${slices}</svg>
+    <ul>${shown.map(([k, name, v]) => `<li><i class="s${SLICE[k]}"></i><span>${name}</span><b>${cash(v)}</b><small>${share(v)}</small></li>`).join('')}</ul></div></div>`;
 }
 /** Your season so far, for the home page and the overview. */
 function seasonFacts(c) {
@@ -167,10 +182,16 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const b = budget(c, boost), bill = wageBill(c), most = wageBudget(c), { now, before } = c.books, week = (k) => cash(k / 1000);
     const line = (k, v) => `<li><span>${k}</span><span>${v}</span></li>`, sum = (books) => Object.values(books).reduce((s, v) => s + v, 0);
     const row = (name, at) => `<tr><td>${name}</td><td>${cash(at(now))}</td>${before ? `<td>${cash(at(before))}</td>` : ''}</tr>`;
+    const f = forecast(c, boost), side = (sign) => Object.entries(BOOKS).map(([k, name]) => [k, name, (f.kinds[k] || 0) * sign]);
+    const outlook = `<h3 class="more">${f.left ? 'This season, predicted' : 'This season'}</h3>
+      <div class="sums"><div><small>You earn</small><b>${cash(f.earned)}</b></div><span>−</span><div><small>You spend</small><b>${cash(f.spent)}</b></div><span>=</span><div class="${f.profit < 0 ? 'loss' : 'gain'}"><small>${f.left ? 'Predicted ' : ''}${f.profit < 0 ? 'loss' : 'profit'}</small><b>${cash(Math.abs(f.profit))}</b></div></div>
+      <p class="note">${f.left ? `If you win about ${f.wins} of your last ${f.left} league match${f.left > 1 ? 'es' : ''} and finish ${ordinal(f.place)}, you end the season with <b>${cash(f.end)}</b> in the bank${f.end < 0 ? '. <b>That is debt: sell someone or cut wages</b>' : ''}. Cup prizes and transfers still to come aren’t counted.` : 'The season is over: this is how it turned out.'}</p>
+      <div class="pies">${pie('Money in', side(1), cash)}${pie('Money out', side(-1), cash)}</div>`;
     return `<dl class="season">${[['In the bank', cash(c.money)], ['Spending budget', cash(spending(c))], ['Wages a week', week(bill)], ['Wage budget a week', week(most)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <div class="row"><label>Wage budget used</label><div class="meter${bill > most * 0.9 ? ' low' : ''}" title="${week(bill)} of ${week(most)}"><i style="width:${Math.min(100, bill / most * 100)}%"></i></div></div>
       <p class="note">The spending budget is for players, buildings and scouts. The board keeps back ${cash(keptBack(c))} for wages${c.board < 40 ? ', more than usual because they are not happy with you' : ''}. Win more and the wage budget grows. It only counts for new players: your own can always get a new contract.</p>
-      <div class="lg-grid"><div><h3>Every round</h3><ul class="lg-list">${line('TV', cash(b.tv))}${line('Tickets, home matches', cash(b.gate))}${line('Bonus for a win', cash(b.win))}${line('Wages', cash(-b.wages))}</ul>
+      ${outlook}
+      <div class="lg-grid under"><div><h3>Every round</h3><ul class="lg-list">${line('TV', cash(b.tv))}${line('Tickets, home matches', cash(b.gate))}${line('Bonus for a win', cash(b.win))}${line('Wages', cash(-b.wages))}</ul>
         <h3 class="more">Your seasons in money</h3><table class="wages"><thead><tr><th>In and out</th><th>This season</th>${before ? '<th>Last season</th>' : ''}</tr></thead><tbody>${Object.entries(BOOKS).map(([k, name]) => row(name, (books) => books[k] || 0)).join('')}</tbody><tfoot>${row('Total', sum)}</tfoot></table>
         <h3 class="more">Prize money</h3><ul class="lg-list">${[...new Set([1, 4, 10, inLeague(c).length])].map((n) => line(n === 1 ? 'Winning the league' : `Finishing ${ordinal(n)}`, cash(prizeMoney(n, division(c)) * boost))).join('')}</ul></div>
       <div><h3>Everyone’s wages</h3><p class="note">Click a player to talk about a new contract.</p><table class="wages"><thead><tr><th>Player</th><th>Rating</th><th>Contract</th><th>A week</th><th>A season</th></tr></thead>

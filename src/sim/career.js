@@ -571,6 +571,33 @@ export function wageBudget(c) {
 }
 export const prizeMoney = (place, div = 1) => (div === 1 ? Math.max(5, cents(45 - (place - 1) * 2.1)) : Math.max(2, 14 - place));
 
+/**
+ * How the season's money will probably turn out: by kind, what has come in and gone
+ * out so far and what the matches left should bring. How often you win goes by your
+ * results so far and, early on, by how good both teams are. Cup prizes, transfers
+ * and buildings still to come are not guessed.
+ * Returns { kinds, earned, spent, profit, end (in the bank), place, wins, left }.
+ */
+export function forecast(c, boost = 1) {
+  const { l } = c, us = l.club, b = budget(c, boost), kinds = { ...c.books.now }, add = (k, v) => { kinds[k] = (kinds[k] || 0) + v; };
+  const rows = table(l), me = rows.find((r) => r.club === us), n = me.p, sure = n / (n + 8), all = new Map(inLeague(c).map((id) => [id, strength(c.squads[id])])), left = l.rounds.length - l.round;
+  let wins = 0, draws = 0;
+  for (let r = l.round; r < l.rounds.length; r++) {
+    const m = fixture(l, r);
+    if (!m) continue;
+    const home = m.home === us, gap = all.get(us) - all.get(home ? m.away : m.home), guess = clamp(0.37 + gap * 0.03 + (home ? 0.05 : -0.05), 0.08, 0.85), drawn = Math.min(0.26, 1 - guess);
+    wins += n ? guess * (1 - sure) + me.w / n * sure : guess; draws += n ? drawn * (1 - sure) + me.d / n * sure : drawn;
+    if (home) add('tickets', b.gate);
+  }
+  add('tv', left * b.tv); add('wins', wins * b.win + draws * b.win / 3); add('wages', -left * b.wages);
+  // Where you end up: where you are by now, or early on where your squad would be.
+  const now = rows.indexOf(me) + 1, rank = [...all.values()].filter((v) => v > all.get(us)).length + 1, place = Math.round(now * sure + rank * (1 - sure));
+  if (left) add('prizes', prizeMoney(place, division(c)) * (c.run.boost + left * boost) / (c.run.n + left));
+  const sum = (sign) => Object.values(kinds).reduce((s, v) => s + Math.max(0, v * sign), 0), earned = sum(1), spent = sum(-1);
+  const coming = earned - spent - Object.values(c.books.now).reduce((s, v) => s + v, 0);
+  return { kinds, earned, spent, profit: earned - spent, end: c.money + coming, place, wins: Math.round(wins), left };
+}
+
 /** They get better while they are young and play. In a season: about a third of what they still have in them. Yours go by your level too, and your first team keeps going for longer. */
 function grow(c, p, played, ours, boost) {
   if (p.a >= (p.o ? 36 : 30) || p.r >= p.t) return;
