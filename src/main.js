@@ -453,7 +453,7 @@ const playlist = new Playlist(() => {
 playlist.last = settings.song;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
-let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over; your own songs play on, softer
+let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over. Your own songs always play on
 const joke = (e) => {
   const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
   if (clip && (['var', 'fulltime'].includes(e.type) || e.text === 'HALF TIME')) quietUntil = performance.now() + 1000 * (clip.url ? clip.secs : clip.buffer.duration - (clip.at || 0)); // these have the stage to themselves
@@ -469,14 +469,14 @@ document.addEventListener('click', (e) => { if (e.target.closest?.('button') && 
 let varHush = false; // from a VAR check until play goes on: no meme song over its sound
 function updateMusic() {
   if (!audio.music) return;
-  if (refGame) { playlist.setLevel(0, audio.ctx, audio.master); audio.memeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // only the crowd
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = audio.nights.chip = pixelMode();
-  const mine = playlist.some && settings[running ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
+  const mine = playlist.some && settings[running || refGame ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
   const jokes = running && !tutorial && settings.matchMusic === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
-  const hymn = !!(intro?.on && intro.nights), over = performance.now() < quietUntil, quiet = over || hymn; // that walk-out has music of its own
-  playlist.setLevel(mine && !hymn ? settings.playlistVolume * (menus ? 0.9 : 0.6) * (over ? 0.3 : 1) : 0, audio.ctx, audio.master);
+  playlist.setLevel(mine ? settings.playlistVolume * (menus && !refGame ? 0.9 : 0.6) : 0, audio.ctx, audio.master); // nothing stops these or turns them down
+  if (refGame) { audio.memeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // else only the crowd
+  const quiet = performance.now() < quietUntil || !!(intro?.on && intro.nights); // that walk-out has music of its own
   if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
   audio.memeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
   audio.samba(quiet || mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
@@ -721,7 +721,7 @@ function endIntro(play = true) {
 const skipIntro = () => { if (intro?.on && !paused && intro.t > 0.3) endIntro(); };
 addEventListener('pointerup', skipIntro); // not the press: that would go on into the match
 function introFrame(dt) {
-  if (intro.nights) audio.hymn(intro.t, paused ? 0 : settings.music * 0.9);
+  if (intro.nights) audio.hymn(intro.t, paused || playlist.level ? 0 : settings.music * 0.9); // not over your own songs
   if (!paused) {
     if (!intro.advance(dt)) { endIntro(); $('cut').style.opacity = 1; return; } // black for this picture: the match is drawn from the next one on
     audio.update(dt, 0.2);
