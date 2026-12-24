@@ -1835,7 +1835,7 @@ function handleEvents() {
     }
   }
   for (const be of match.ball.events) {
-    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); comment('WOODWORK!', 1.2); }
+    if (be.type === 'post') { audio.post(heard(match.ball.pos)); audio.ooh(); joke(be); commentary.event(be); comment('WOODWORK!', 1.2); }
     else if (be.type === 'net') audio.net(heard(match.ball.pos));
     else if (be.type === 'cage') audio.fence(be.strength, heard(match.ball.pos));
     else if (be.type === 'bounce' && be.strength > 2) audio.bounce(be.strength, heard(match.ball.pos));
