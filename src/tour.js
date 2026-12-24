@@ -30,7 +30,7 @@ export class Pointer {
 
 /** [page, what to point at, name, text, only if it is there] */
 export const STOPS = [
-  ['home', '#menu nav', 'The pages', 'Everything has its own page up here. This tour opens them one by one. Try anything you see on the way, then press Next.'],
+  ['home', '#menu nav', 'The pages', 'All the pages are up here. Play, Team and Settings have a few more under them. This tour opens them one by one. Try anything you see on the way, then press Next.'],
   ['home', '.cta', 'Carry on playing', 'The orange button is the quickest way in: a match, or the next one of your career or season.'],
   ['home', '.home-modes', 'Ways to play', 'Career is the big one: run a club and take it to the title. Casual is everything else: a quick league, two cups, playing online, single matches, the cage, being the referee and practice.'],
   ['home', '#get', 'Take it with you', 'This downloads the whole game as one file. It works without the internet.', true],

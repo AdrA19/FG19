@@ -123,8 +123,11 @@
   <div id="menu" data-screen="home">
     <nav>
       <button class="brand" data-go="home">FG 19</button>
-      <button data-go="home">Home</button><button data-go="career">Career</button><button data-go="play">Play</button><button data-go="league">FG League</button><button data-go="cup">Cup</button><button data-go="online">Online</button><button data-go="clubs">Clubs</button><button data-go="plan">Game plan</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button>
+      <button data-go="home">Home</button><button data-go="career">Career</button><button data-go="play">Play</button><button data-go="clubs">Team</button><button data-go="clips">Replays</button><button data-go="settings">Settings</button>
     </nav>
+    <div class="sub seg" data-group="play" hidden><button data-go="play">Match</button><button data-go="league">FG League</button><button data-go="cup">Cups</button><button data-go="online">Online</button><button data-go="ref">Referee</button></div>
+    <div class="sub seg" data-group="clubs" hidden><button data-go="clubs">Clubs</button><button data-go="plan">Game plan</button></div>
+    <div class="sub seg" data-group="settings" hidden><button data-go="settings">Settings</button><button data-go="controls">Controls</button></div>
 
     <section class="home" data-for="home">
       <div class="hero">

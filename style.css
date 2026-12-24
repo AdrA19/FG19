@@ -263,6 +263,9 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #menu nav button { flex: none; min-height: 52px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; font: 600 16px var(--font); color: var(--text-3); cursor: pointer; }
 #menu nav button:hover { color: var(--slate); }
 #menu nav button[aria-current] { color: var(--slate); border-bottom-color: var(--orange); }
+.sub { flex: none; align-self: center; max-width: calc(100% - 24px); margin: 16px 0 -12px; overflow-x: auto; scrollbar-width: none; box-shadow: 0 6px 20px rgba(25, 25, 25, 0.22); } .sub[hidden] { display: none; }
+.sub button { flex: none; min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 600; } .pixel .sub button { font-size: 13.5px; } .sub button[aria-current] { background: var(--orange); color: var(--light); }
+@media (max-width: 560px) { #menu nav button { padding: 0 10px; } .sub button, .pixel .sub button { padding: 0 11px; font-size: 13px; } }
 #menu nav .brand { font-size: 21px; font-weight: 700; color: var(--slate); margin-right: auto; padding-left: 0; border-bottom-color: transparent !important; }
 
 .home { flex: 1 0 auto; grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 360px); gap: 24px; padding: clamp(20px, 4vh, 48px) max(4vw, 16px); background: linear-gradient(90deg, var(--ivory) 0, color-mix(in srgb, var(--ivory) 82%, transparent) 30%, transparent 62%); }

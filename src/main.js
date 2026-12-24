@@ -1002,7 +1002,10 @@ function show(screen) {
   $('menu').classList.remove('hidden');
   $('menu').dataset.screen = screen;
   $('menu').scrollTop = 0;
-  for (const b of document.querySelectorAll('#menu nav button')) { if (b.dataset.go === screen) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
+  // Some pages are part of a bigger one: that one is lit at the top, and its row of pages is under it.
+  const row = document.querySelector(`#menu .sub [data-go=${screen}]`)?.parentElement;
+  for (const s of document.querySelectorAll('#menu .sub')) s.hidden = s !== row;
+  for (const b of document.querySelectorAll('#menu nav button, #menu .sub button')) { if (b.dataset.go === screen || (row && !b.closest('.sub') && b.dataset.go === row.dataset.group)) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ inline: 'center', block: 'nearest' }); } else b.removeAttribute('aria-current'); }
   if (screen !== 'league') forgetFile();
   if (screen !== 'career') forgetCareerFile();
   if (careerSeen.fresh) openCareer(careerPick.league); // choosing a club for a new one is over
