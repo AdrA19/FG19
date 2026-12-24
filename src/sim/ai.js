@@ -677,7 +677,7 @@ export function thinkTeam(m, team, dt) {
   // It carries on while they pass it around.
   const theirs = owner ? owner.team !== team.id && !owner.holding : m.lastOwnerTeam === 1 - team.id;
   let line = null; // of the last defender but one
-  const rally = theirs && m.people.some((h) => h.team === team.id && h.isHuman && h.input.pressing);
+  const rally = theirs && m.hunting(team.id);
 
   // You are running at our goal with nobody in their way: stopping you comes before marking.
   const toGoal = owner ? Math.hypot(owner.pos.x + dir * HALF_L, owner.pos.z) : 99;
@@ -691,7 +691,8 @@ export function thinkTeam(m, team, dt) {
     const ranked = [];
     for (const p of team.players) {
       if (p.role === ROLE.GK) continue;
-      const t = owner ? (danger ? cutOff(p, owner, -dir, tmp) : p.pos.distXZ(owner.pos) / 7) : (interceptPoint(m, p, tmp), p.pos.distXZ(tmp) / 7);
+      let t = owner ? (danger || rally ? cutOff(p, owner, -dir, tmp) : p.pos.distXZ(owner.pos) / 7) : (interceptPoint(m, p, tmp), p.pos.distXZ(tmp) / 7);
+      if (rally && owner && (owner.pos.x - p.pos.x) * dir < -1) t += 1; // beaten already: rather somebody who is still in front
       ranked.push({ p, t });
     }
     ranked.sort((a, c) => a.t - c.t);
@@ -702,9 +703,10 @@ export function thinkTeam(m, team, dt) {
     const T = team.tactics;
     const ballL = b.pos.x * dir;
     if (rally) {
-      // The three nearest go, and keep going while it is passed around: one goal
-      // side, one from the other side, one across the easy pass.
-      presser = ai[0]?.p; presser2 = ai[1]?.p; cover = ai[2]?.p;
+      // Two go with you, and keep going while it is passed around: one gets in
+      // front of them, one closes the side you leave open. A third waits behind
+      // those, in case they get through. In the cage only one goes.
+      presser = ai[0]?.p; presser2 = m.cage || !owner ? null : ai[1]?.p; cover = ai[presser2 ? 2 : 1]?.p;
     } else if (owner && presser) {
       // How far up the pitch do we hunt the ball?
       const pressFrom = [-4, 18, 99][T.press] * K;
@@ -737,6 +739,7 @@ export function thinkTeam(m, team, dt) {
     for (const { p, at } of near.slice(0, owner && m.diff.decide < 0.2 ? 2 : 1)) stepping.set(p, at);
   }
 
+  const taken = new Set(); // while you press: who is marked already
   const held = m.keeperWithBall, away = held && held.team !== team.id ? held : null;
   for (const p of team.players) {
     if (p.isHuman) continue;
@@ -768,15 +771,17 @@ export function thinkTeam(m, team, dt) {
       continue;
     }
 
-    if (rally && (p === presser2 || p === cover)) {
-      if (owner) {
-        // Close right in; the third stands off a little, on the way back to their goal.
-        const off = p === cover ? 3 : p.pos.distXZ(owner.pos) > 3 ? 1 : 0.6;
-        tmp.set(owner.pos.x + owner.vel.x * 0.25 + dir * off, 0, owner.pos.z + owner.vel.z * 0.25 - Math.sign(owner.pos.z) * (p === cover ? 2 : 0));
-      } else interceptPoint(m, p, tmp);
-      const d = p.pos.distXZ(tmp);
-      moveTo(p, tmp.x, tmp.z, { sprint: d > 2.5, arrive: 0.6, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
-      if (owner) challenge(m, team, p, owner, dt);
+    if (rally && p === presser2) {
+      // Never through their back: a step on our goal's side of them, and on the side nobody closes yet.
+      const d = p.pos.distXZ(owner.pos);
+      if (d < 3 || cutOff(p, owner, -dir, tmp) >= 3) tmp.set(owner.pos.x + owner.vel.x * 0.25, 0, owner.pos.z + owner.vel.z * 0.25);
+      const gx = -dir * HALF_L - tmp.x, gl = Math.hypot(gx, tmp.z) || 1, ux = gx / gl, uz = -tmp.z / gl;
+      const you = m.people.find((h) => h.team === team.id && h.input.pressing), other = you && you.pos.distXZ(owner.pos) < 8 ? you : presser;
+      const side = uz * (owner.pos.x - other.pos.x) - ux * (owner.pos.z - other.pos.z); // which side of them the other one is on
+      if (!p.ai.flank || Math.abs(side) > 0.6) p.ai.flank = side < 0 ? -1 : 1; // no hopping from one to the other
+      const wide = d > 3 ? 1.6 : 0.6, off = d > 3 ? 1.4 : 0.4;
+      moveTo(p, tmp.x + ux * off + uz * p.ai.flank * wide, tmp.z + uz * off - ux * p.ai.flank * wide, { sprint: d > 2, arrive: 0.5, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
+      challenge(m, team, p, owner, dt);
       continue;
     }
     if (p === presser2 && owner) {
@@ -794,7 +799,7 @@ export function thinkTeam(m, team, dt) {
         const gdx = gx - ox, gdz = -oz; const gl = Math.hypot(gdx, gdz) || 1;
         const d = p.pos.distXZ(owner.pos);
         let tx = d > 2.2 ? ox + (gdx / gl) * 1.2 : ox, tz = d > 2.2 ? oz + (gdz / gl) * 1.2 : oz;
-        if (d > 3 && (danger || (owner.isHuman && owner.vel.lenXZ() > 3)) && cutOff(p, owner, -dir, tmp) < 3) { tx = tmp.x + (gdx / gl) * 0.8; tz = tmp.z + (gdz / gl) * 0.8; } // to where they are heading
+        if (d > 3 && (danger || rally || (owner.isHuman && owner.vel.lenXZ() > 3)) && cutOff(p, owner, -dir, tmp) < 3) { tx = tmp.x + (gdx / gl) * 0.8; tz = tmp.z + (gdz / gl) * 0.8; } // to where they are heading
         moveTo(p, tx, tz, { sprint: d > 1.4, arrive: 0.2, face: d < 4 ? faceToward(p, b.pos.x, b.pos.z) : null });
         challenge(m, team, p, owner, dt);
       } else {
@@ -843,19 +848,20 @@ export function thinkTeam(m, team, dt) {
     if (!ours) p.ai.run = 0;
     formationTarget(m, team, p, inPoss || p.ai.run > 0, tmp);
     let mark = null;
-    if (p.ai.run <= 0 && (ours || !owner?.isHuman || b.pos.distXZ(p.pos) > 28 * K)) roam(m, team, p, ours, line, dt, tmp); // no strolling about with you this close
-    if (rally) { // squeeze up around the ball, the back line less so
-      const k = p.role === ROLE.DEF ? 0.25 : 0.6;
-      tmp.x += (b.pos.x - tmp.x) * k; tmp.z += (b.pos.z - tmp.z) * k;
-    }
-    // Mark nearest attacker when defending in our half
-    if (!inPoss && p.role === ROLE.DEF) {
+    if (p.ai.run <= 0 && !rally && (ours || !owner?.isHuman || b.pos.distXZ(p.pos) > 28 * K)) roam(m, team, p, ours, line, dt, tmp); // no strolling about with you this close
+    if (rally) { tmp.x += (b.pos.x - tmp.x) * 0.25; tmp.z += (b.pos.z - tmp.z) * 0.25; } // up a bit, no swarm
+    // Mark nearest attacker when defending in our half. While you press, everybody takes one, so there is nobody to pass to.
+    if (!inPoss && (rally || p.role === ROLE.DEF)) {
       let md = (rally ? 14 : 9) * K;
       for (const o of m.opponents(team.id)) {
         const d = o.pos.distXZ(tmp);
-        if (d < md && o !== owner) { md = d; mark = o; }
+        if (d < md && o !== owner && !(rally && (taken.has(o) || o.role === ROLE.GK))) { md = d; mark = o; }
       }
-      if (mark) {
+      if (rally && mark) taken.add(mark);
+      if (rally && mark && p.role !== ROLE.DEF) { // in the way of the pass
+        const d = mark.pos.distXZ(b.pos) || 1, off = Math.min(2.5, d / 3);
+        tmp.set(mark.pos.x + ((b.pos.x - mark.pos.x) / d) * off, 0, mark.pos.z + ((b.pos.z - mark.pos.z) / d) * off);
+      } else if (mark) {
         const gx = -dir * HALF_L;
         tmp.x = mark.pos.x + Math.sign(gx - mark.pos.x) * 1.5;
         tmp.z = mark.pos.z * 0.9;

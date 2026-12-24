@@ -39,6 +39,8 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Right click / K | **Low**: ground pass to the ringed teammate | **Switch** to the teammate on the ball. Playing One player: **Call** for the ball | **Slide** tackle |
 | Middle click / C / L | **Lofted**: pass or cross | First-time lofted ball | **Switch** player |
 
+While you hold Pressure two team-mates go with you (one in the cage): one gets in front of the player on the ball, one closes the open side. A third waits behind them and the others mark, so there is nobody to pass to. Every team-mate right there with you makes the tackle easier.
+
 A ball in the air belongs to nobody, so the buttons are the ones for defending: hold Pressure to run to where it comes down. When it drops right by you they are for kicking again, for a volley or a header.
 
 While you hold a kick, an orange line shows where the ball will go (it goes exactly there). Press either of the other two buttons to cancel it.

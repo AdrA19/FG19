@@ -478,7 +478,11 @@ export class HumanController {
       if (o) to.copy(b.pos).addScaled(o.vel, t); else m.predictBall(t, to);
       if (Math.hypot(to.x - h.pos.x, to.z - h.pos.z) <= top * t + 0.6) break;
     }
-    if (o && d > 2.5) { // a little to our goal's side of the ball; close in, the ball itself
+    const run = o ? o.vel.lenXZ() : 0, dx = o ? h.pos.x - o.pos.x : 0, dz = o ? h.pos.z - o.pos.z : 0;
+    if (o && d <= 2.5 && run > 1.5 && o.vel.x * dx + o.vel.z * dz < -0.2 * run) { // at their back: up beside them first, on the side you are
+      const fx = o.vel.x / run, fz = o.vel.z / run, side = fx * dz - fz * dx < 0 ? -1 : 1;
+      to.set(o.pos.x + o.vel.x * 0.3 + fx * 0.8 - fz * side * 0.7, 0, o.pos.z + o.vel.z * 0.3 + fz * 0.8 + fx * side * 0.7);
+    } else if (o && d > 2.5) { // a little to our goal's side of the ball; close in, the ball itself
       const gx = goalX - to.x, gz = -to.z, gl = Math.hypot(gx, gz) || 1;
       to.x += (gx / gl) * 0.8; to.z += (gz / gl) * 0.8;
     }
@@ -509,7 +513,8 @@ export class HumanController {
     this.press.near += dt;
     const f = dirFromYaw(o.yaw);
     const behind = f.x * (h.pos.x - o.pos.x) + f.z * (h.pos.z - o.pos.z) < -0.4 * h.pos.distXZ(o.pos);
-    if (this.press.near > (behind ? 0.9 : 0.12) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
+    const wins = d < 1.3 && m.duel(h, o, d).edge > 0; // the right moment? Not for ever, though
+    if (this.press.near > (behind ? (wins ? 0.4 : 1.2) : wins ? 0.12 : 0.5) && h.tackleCd <= 0) { m.tackle(h); this.press.near = 0; }
   }
 
   /** Slide at the ball if it is roughly in front and near, else straight ahead. */

@@ -197,6 +197,8 @@ export class Match {
   get seats() { return this.friend ? [this, this.friend] : [this]; }
   /** The players that are someone's right now. */
   get people() { return this.seats.map((s) => s.human).filter(Boolean); }
+  /** Is somebody of this team holding Pressure? */
+  hunting(team) { return this.people.some((h) => h.team === team && h.isHuman && h.input.pressing); }
   /** Does a person run this team? */
   managed(team) { return team === this.opts.humanTeam || team === (this.friend ? this.friend.team : this.opts.friendTeam); }
   /** opts: { autoSwitch, playerLock, position, spot }, like your own in this.opts. */
@@ -1286,14 +1288,18 @@ export class Match {
   /**
    * How well `p` stands to take the ball off `o`, `d` from it: no dice. Close to
    * the ball, from the front and with a good defender it works; close control, a
-   * roulette or your back to them keeps it. More than 0: they get it.
+   * roulette or your back to them keeps it. While you hold Pressure, every
+   * team-mate right there with you makes it easier. More than 0: they get it.
    */
   duel(p, o, d) {
     const of = dirFromYaw(o.yaw, tmpA);
     tmpB.copy(p.pos).sub(o.pos); tmpB.y = 0; tmpB.normalize();
     const behind = of.dot(tmpB) < -0.4;
     const edge = 0.52 + 0.6 * (p.attrs.defend - onBall(o)) - (behind ? 0.2 : 0) - (o.input.closeControl ? 0.12 : 0) - ([2, 4].includes(o.skillKind) && o.skill !== 0 && !behind ? 0.3 : 0) - (d - 0.8) * 0.3;
-    return { behind, edge: edge - (p.isHuman ? 0.32 : 0.5) }; // yours get a helping hand
+    const hunt = this.hunting(p.team);
+    let mates = 0;
+    if (hunt) for (const q of this.teams[p.team].players) if (q !== p && q.stun <= 0 && q.role !== ROLE.GK && q.pos.distXZ(o.pos) < 2.4) mates++;
+    return { behind, edge: edge + Math.min(mates, 2) * 0.1 - (p.isHuman ? 0.32 : hunt ? 0.38 : 0.5) }; // yours get a helping hand
   }
 
   // Standing tackle (or poke at a loose ball).
