@@ -772,7 +772,8 @@ function applySwitching() {
 }
 let redrawSheet = () => {}; // the open team sheet, after a change from elsewhere
 /** Who plays whom, on the team sheet before kick-off. */
-function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}`; }
+const SKY = { clear: 'clear', rain: 'rain', fog: 'fog', snow: 'snow, orange ball' };
+function drawTie() { $('tactics-score').innerHTML = `<span class="v">${board().map((t) => `${crest(t.club.id)}${t.club.name}`).join(' <i>v</i> ')}</span>${match.cage ? '' : ` at ${board()[0].club.ground.name}`}${match.opts.practice ? '' : `. Weather: <b>${SKY[air.kind]}</b>`}`; }
 function toggleTactics(on) {
   if (!running || (on && match.state === 'fulltime')) return;
   if (live()) {
@@ -1414,7 +1415,7 @@ function initMenu() {
         if (key === 'commentary') showTalk();
         if (key === 'touchSize') showTalk();
         if (key === 'theme') applyTheme();
-        if (key === 'weather') applyAir();
+        if (key === 'weather') { applyAir(); if (beforeKickoff) drawTie(); }
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();

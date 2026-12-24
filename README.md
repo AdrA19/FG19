@@ -103,7 +103,7 @@ In Settings and on the pause screen:
 - If the graphics card can't keep up, the game draws fewer pixels by itself until it can.
 - **Pitch and shirts**: slides leave marks, grass gets trodden where most is played, and shirts get muddy when you slide, dive or fall.
 - **Crowd**: the fans of whoever scores jump up, with flags and scarves, smoke from flares after a goal (medium and high), and the away fans in a corner of their own.
-- **Weather**: Auto, Clear, Rain, Fog or Snow. Only looks and sound, the ball and the players stay the same. Auto picks one for each match, mostly clear; online, in practice and in the tutorial Auto is always clear. In snow the lines and the ball are orange.
+- **Weather**: Auto, Clear, Rain, Fog or Snow. Only looks and sound, the ball and the players stay the same. Auto picks one for each match, mostly clear, and the team sheet before kick-off says which; online, in practice and in the tutorial Auto is always clear. In snow the lines and the ball are orange.
 - **Time of day**: in the light theme a match starts in the afternoon and goes on into the evening, when the floodlights come on. The dark theme is night from the start.
 - If your computer can't keep up, the game first smooths edges a little less and then draws fewer pixels, and remembers that for each graphics level.
 - **Low (circles)**: simple round people, a round crowd and plain colours, with simple shadows, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.
