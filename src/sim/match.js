@@ -88,6 +88,7 @@ export class Match {
     this.half = 1;
     this.lost = 0; this.added = null; // added time: running total, then the minutes shown at the end of the half
     this.takenAt = -99; // the last corner, free kick or penalty
+    this.push = null; // the attack that is on when the time is up: { team, far, time }, how far it has come and when
     this.state = 'kickoff';
     this.stateTime = 0;
     this.events = [];
@@ -485,19 +486,39 @@ export class Match {
   }
 
   /**
-   * Blow up? Not while an attack is on: only once the side with the ball is in
-   * its own half, or the attack has had a few more minutes.
+   * Blow up? Not while something is about to happen: the time is up once the
+   * attack that is on has come to its end. That goes by what is going on, in
+   * real seconds, and not by the clock, which flies in a short half.
    */
   timeUp() {
     if (this.added === null) return false;
-    const minute = this.opts.halfSeconds / 45, over = this.clock - this.opts.halfSeconds - this.added * minute;
-    if (over < 0) return false;
+    const minute = this.opts.halfSeconds / 45;
+    if (this.clock - this.opts.halfSeconds - this.added * minute < 0) { this.push = null; return false; }
     const r = this.restart, team = r ? r.team : this.ball.owner?.team ?? this.lastOwnerTeam;
     if (r?.type === 'kickoff' || team === null || team === undefined) return true;
-    if ((r ? r.at.x : this.ball.pos.x) * this.teams[team].attackDir <= 0) return true;
-    // A corner, free kick or penalty is always taken, and seen through; so is a shot.
-    const seen = Math.max(this.takenAt, this.lastKick.kind === 'shot' ? this.lastKick.time - 2 : -99);
-    return over > 4 * minute && (r ? r.type === 'throw' : this.time - seen > 5);
+    // A corner, free kick or penalty is always taken, and seen through; so is a shot, with whatever comes off the keeper or the post.
+    if (r && r.type !== 'throw') { this.push = null; return r.at.x * this.teams[team].attackDir <= 0; }
+    if (this.time - Math.max(this.takenAt, this.lastKick.kind === 'shot' ? this.lastKick.time : -99) < 3 && !this.ball.owner?.holding) return false;
+    return !this.attacking(team, r);
+  }
+  /**
+   * Is this side going somewhere? In the last part of the pitch they are, for as
+   * long as they get closer or have only just got there. Further back as long as
+   * the ball keeps going forward, and in their own half only on a break: running
+   * at a few defenders, or a long ball on its way over them.
+   */
+  attacking(team, r = null) {
+    const { owner, pos, vel } = this.ball, dir = this.teams[team].attackDir;
+    const at = (r ? r.at.x : pos.x) * dir, ahead = r || owner ? at : at + vel.x * dir; // a loose ball: where it is in a second
+    if (this.push?.team !== team) this.push = { team, far: -HALF_L, time: this.time }; // somebody else's turn
+    const { push } = this;
+    if (r) push.time = this.time; else if (at > push.far + HALF_L * 0.03) { push.far = at; push.time = this.time; }
+    if (ahead <= 0) {
+      const theirs = this.teams[1 - team].players, back = theirs.filter((p) => p.role !== ROLE.GK && p.pos.x * dir > at).length;
+      return !!owner && !owner.holding && at > -HALF_L * 0.5 && owner.vel.x * dir > 3 && back <= theirs.length / 3;
+    }
+    if (r) return at > HALF_L * 0.35; // a throw-in close to their goal
+    return this.time - push.time < (at > HALF_L * 0.45 ? 10 : 5);
   }
 
   /** Is your side's shot on its way in, with nobody on it yet? */

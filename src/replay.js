@@ -51,6 +51,7 @@ export class Replay {
     this.sounds = clip?.sounds ?? []; // { t, clip } to be heard again
     this.words = clip?.words ?? []; // { t, text, secs } that stood on the screen
     this.talk = clip?.talk ?? []; // { t, team, text } from the commentators
+    this.refs = clip?.refs ?? []; // the referee, once a picture: see official.js
     this.now = []; // those to be read at this moment
     this.on = false;
   }
@@ -79,6 +80,21 @@ export class Replay {
     return this.now;
   }
 
+  /** The referee is here now. */
+  passed(s) {
+    if (this.kept || s.t <= (this.refs.at(-1)?.t ?? -1)) return;
+    this.refs.push({ ...s });
+    if (this.refs.length > 400 && this.refs[200].t < s.t - SECONDS) this.refs.splice(0, 200);
+  }
+  /** Where the referee was at this moment of the replay, or null. */
+  get referee() {
+    const i = this.refs.findLastIndex((s) => s.t <= this.time), a = this.refs[i], b = this.refs[i + 1];
+    if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 1.5) return a ?? null;
+    const k = (this.time - a.t) / (b.t - a.t), out = { ...a };
+    for (const v of ['x', 'z', 'vx', 'vz', 'yaw', 'phase', 'arm', 'lift']) out[v] += (b[v] - a[v]) * k;
+    return out;
+  }
+
   /** This sound is playing now. */
   heard(clip) {
     if (this.kept) return;
@@ -99,7 +115,7 @@ export class Replay {
       const f = this.at(n);
       if (f.t >= from && f.t <= to) frames.push({ t: f.t, eye: f.eye, num: f.num.slice(), etc: [...f.etc] });
     }
-    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), words: this.words.filter((w) => w.t >= from && w.t <= to), talk: this.talk.filter((l) => l.t > from - STAYS && l.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
+    return { frames, sounds: this.sounds.filter((s) => s.t >= from && s.t <= to), words: this.words.filter((w) => w.t >= from && w.t <= to), talk: this.talk.filter((l) => l.t > from - STAYS && l.t <= to), refs: this.refs.filter((s) => s.t >= from && s.t <= to), players: this.players, who: this.players.map(({ name, number, squad, natural, attrs }) => ({ name, number, squad, natural, attrs })) };
   }
 
   read(f) {

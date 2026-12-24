@@ -18,6 +18,8 @@ import { calmDown, cheer, liven } from './render/crowd.js';
 import { wearDown } from './render/wear.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { PlayerView, lookOf } from './render/players.js';
+import { Official } from './render/official.js';
+import { strict } from './sim/referee.js';
 import { Input } from './input.js';
 import { initTouch, wholeScreen } from './touch.js';
 import { hud } from './scale.js';
@@ -192,7 +194,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-people.shown = () => views; // whose feet touch the grass: see light.js
+const everyone = () => (official?.view ? [...views, official.view] : views);
+people.shown = everyone; // whose feet touch the grass: see light.js
 const FOV = 82; // first person, before zooming
 // One scene per arena, built the first time it is needed.
 const worlds = {};
@@ -390,6 +393,7 @@ function makeViews() {
   clearViews();
   const m = running ? match : demo;
   views = m ? m.players.map((p) => newView(p, m)) : [];
+  official = running && strict(match) && !match.opts.referee ? new Official(match, scene, blocky(), official?.m === match ? official.now : null) : null;
 }
 const newView = (p, m) => new PlayerView(p, m.teams[p.team].club, scene, blocky());
 const retired = []; // materials of players who are gone, disposed of a few pictures later: see PlayerView.drop
@@ -399,6 +403,7 @@ function sweep() { if (retired.length && ++retiredFor > 3) for (const m of retir
 function clearViews() {
   hands.hide(); world.ballMesh.visible = true;
   views.forEach(dropView);
+  if (official?.view) { dropView(official.view); official.view = null; }
   views = [];
 }
 /** Someone came on, swapped or was sent off: new faces and numbers. */
@@ -503,6 +508,7 @@ function footSounds() {
 initTouch(input, { pause: () => setPaused(true), tactics: () => toggleTactics(true), newBall: () => match?.newBall(), replay: () => watchReplay(), view: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })), look: () => viewMode === 'fps' });
 
 // ------------------------------------------------------------------- game
+let official = null; // the referee you see: official.js
 let match = null, controller = null, views = [], viewMode = settings.view;
 let running = false, paused = false;
 let replay = null, goalAt = null, missAt = -1; // goalAt: { time, scorer } of a goal still to be shown again; missAt: the last shot that went wide
@@ -735,6 +741,7 @@ function introFrame(dt) {
   try {
     intro.place(); intro.look(camera);
     for (const v of views) { v.setFirstPerson(false); v.update(camera, false, null, sceneTime, 0); }
+    official?.draw(null);
     drawBall(match.ball, 1, 0); aimSun(0, intro.light);
   } finally { replay.write(replay.live); }
   $('cut').style.opacity = intro.dark;
@@ -1752,6 +1759,7 @@ function handleEvents() {
         if (e.kind === 'kickoff') toast(e.team === 0 ? 'Your kick-off' : `${match.teams[e.team].club.short} kick-off`, 1.6);
         else if (e.kind !== 'penalty') { if (toastTimer > 0.3 && missAt === match.time) toastNext = [e.text, 1.2]; else toast(e.text, 1.2); }
         if (e.kind === 'goalkick' && match.lastKick.kind === 'shot' && match.time - match.lastKick.time < 3) audio.ooh(); // just wide
+        if (e.kind === 'freekick' || e.kind === 'penalty') official?.point(e);
         if (e.kind === 'freekick' && !hosts(e.team)) audio.boo();
         if (e.kind === 'corner' && hosts(e.team)) audio.cheer(0.4);
         if (e.kind === 'penalty') audio.react(1);
@@ -1776,7 +1784,7 @@ function handleEvents() {
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'card': {
         if (bookingFor > 0 && booked.type === 'injury') waiting.unshift(booked); // the card first
-        notice(e);
+        notice(e); official?.book(e);
         toKeep.push({ of: match.cards.at(-1), time: foulAt, focus: match.players.find((p) => p.team === e.team && p.name === e.name), about: `${e.color === 'red' ? 'Red' : 'Yellow'} card for ${e.name}` });
         audio.notes(e.color === 'red' ? [64, 58] : [69, 66], 0.14, 0.14);
         if (hosts(e.team)) audio.boo(); else if (e.color === 'red') audio.react(1);
@@ -2200,6 +2208,7 @@ function replayFrame(dt) {
   for (const o of [world.ring, world.landing, world.marker, world.meRing, world.aimDot, pathLine]) o.visible = false;
   feetCamOn = false;
   showLine(replay.line);
+  const whistler = replay.referee;
   replay.show(() => {
     drawBall(match.ball, 1, step);
     const look = (angle) => {
@@ -2209,6 +2218,7 @@ function replayFrame(dt) {
         v.setFirstPerson(angle === 2 && (eye ? v.p === eye.p || Math.hypot(v.p.pos.x - eye.x, v.p.pos.z - eye.z) < 0.6 : v.p === replay.focus));
         v.update(camera, false, match.ball.pos, sceneTime, 0);
       }
+      official?.draw(whistler, camera, match.ball.pos, sceneTime);
     };
     // The views you are not watching are filmed too: one of them each time, less often if the computer is slow.
     const f = filming;
@@ -2268,6 +2278,7 @@ function syncScene(dt) {
     v.update(camera, showLabel, match.ball.pos, sceneTime, isMe && controller.charge ? Math.max(0.05, controller.power) : 0);
     v.setHighlight(v.p === controller.passCandidate);
   }
+  if (official) { official.step(paused && !live() ? 0 : dt); official.draw(official.now, camera, match.ball.pos, sceneTime); replay.passed(official.now); }
   // A throw-in through your own eyes: your hands on the ball.
   const mine = fps && h?.holding === 'over';
   hands.update(world.ballMesh, blocky() === 'blocks', camera, mine, views.find((v) => v.p === h)?.skinColor ?? '#bb805a', dt);
@@ -2728,7 +2739,7 @@ function frame(now) {
     // Fill the frame, wherever the stylesheet puts it (GL counts y from the bottom).
     const r = feetRect ||= $('feetcam-frame').getBoundingClientRect(); // asked once: it makes the browser lay the page out
     // Who is far away and the fans can't be made out in it.
-    const away = [...(world.extras || []), ...views.filter((v) => v.root.position.distanceTo(feetCam.position) > 30).map((v) => v.root)].filter((o) => o.visible);
+    const away = [...(world.extras || []), ...everyone().filter((v) => v.root.position.distanceTo(feetCam.position) > 30).map((v) => v.root)].filter((o) => o.visible);
     for (const o of away) o.visible = false;
     const x = r.left, y = innerHeight - r.bottom, w = r.width, hh = r.height;
     renderer.setScissorTest(true);

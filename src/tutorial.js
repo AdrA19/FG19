@@ -89,7 +89,7 @@ function chapters({ touch, solo, fps }) {
       read('Offside and VAR', 'Don’t pass to a teammate who is behind the last defender. VAR checks the close ones, and penalties, and shows you the picture with the line.'),
       read('Cards', 'Bad tackles get a yellow, very bad ones a red. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show here, on the player card.', '#player-card'),
       read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. Change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
-      read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.', '#scoreboard'),
+      read('Time', 'Every half has added time, and the referee waits until an attack is over: nobody blows while you are about to score. If a cup match is level at the end, the next goal wins.', '#scoreboard'),
       read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. If you fall, it says “They broke your ankles!”. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
       read('Goalkeepers', 'The computer plays your keeper. You can even dribble round them or break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
