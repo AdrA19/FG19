@@ -3,7 +3,7 @@
 // price and a contract, and nobody is above 80 when it starts. Plain data, so it
 // can be saved as JSON. Money is in millions, wages in thousands a week.
 import { CLUBS, LEAGUES, makeName, ratedAttrs, NATURAL } from './teams.js';
-import { peopleOf, FACES } from './squads.js';
+import { peopleOf, peopleBefore, FACES } from './squads.js';
 import { makeRng } from './vec.js';
 import { FORMATIONS, NAMED, positionName } from './tactics.js';
 import { lineOf, off } from './places.js';
@@ -102,8 +102,8 @@ function firstSquad(c, id, ours) {
   });
 }
 /** Hands out a club's own people by position, { n, q: how they look }, until there are none left. */
-function known18(id) {
-  const left = (peopleOf(id) || []).map((who, i) => ({ ...who, at: NATURAL[i] })); // as they came: your 99 players are for casual matches
+function known18(id, list = peopleOf(id)) {
+  const left = (list || []).map((who, i) => ({ ...who, at: NATURAL[i] })); // as they came: your 99 players are for casual matches
   return (p) => {
     let i = left.findIndex((q) => q.at === p);
     if (i < 0) i = left.findLastIndex((q) => (q.at === 'GK') === (p === 'GK') && lineOf(q.at) === lineOf(p) && (p === 'CAM' || p === 'LW')); // from the bench: the striker is still to come
@@ -128,22 +128,42 @@ function nameAll(c, clubs) {
       Object.assign(p, who);
     });
   });
-  const now = (text) => { for (const [old, name] of was) if (name) text = text.replaceAll(old, name); return text; };
-  for (const n of c.news) n.t = now(n.t);
-  for (const d of c.deals) d.n = was.get(d.n) || d.n;
+  rename(c, was);
 }
-/** Careers used to start with the names you gave to your 99 players: whoever has one of those gets their own back. */
+/**
+ * Careers used to start with the names you gave to your 99 players. Whoever was there at the
+ * start and has a name that was never on their club's list gets the one from the list back.
+ */
 function ownNames(c, clubs) {
-  const all = new Map([...Object.values(c.squads).flat(), ...c.free].map((p) => [p.id, p]));
+  const all = new Map([...Object.values(c.squads).flat(), ...c.free].map((p) => [p.id, p])), taken = new Set([...all.values()].map((p) => p.n)), was = new Map();
   clubs.forEach((club, k) => {
-    const yours = Object.values(CLUBS[club].players || {}).map((p) => p.name).filter(Boolean);
-    if (!yours.length) return;
-    const known = known18(club), rng = makeRng(c.seed + club);
+    const list = peopleBefore(club);
+    if (!list) return;
+    const theirs = new Set([...list, ...(peopleOf(club) || [])].map((q) => q.name)), known = known18(club, list), rng = makeRng(c.seed + club);
     PLACES.forEach((place, i) => {
       const who = known(place), p = all.get(100 + k * PLACES.length + i);
-      if (p && yours.includes(p.n) && p.n !== who?.n) p.n = who?.n || makeName(rng, ['mixed', 'british', 'spanish'][CLUBS[club].league]);
+      if (!who || !p || theirs.has(p.n)) return;
+      const at = list.findIndex((q, j) => !taken.has(q.name) && lineOf(NATURAL[j]) === lineOf(place) && (NATURAL[j] === 'GK') === (place === 'GK')), own = !taken.has(who.n) ? who : at >= 0 ? { n: list[at].name, q: list[at].look } : { n: makeName(rng, ['mixed', 'british', 'spanish'][CLUBS[club].league]) };
+      was.set(p.n, was.has(p.n) ? null : own.n); taken.add(own.n);
+      Object.assign(p, own);
     });
   });
+  rename(c, was);
+}
+/** In what was written about them too. `was`: old name to new; null: there were two of them, so leave it. */
+function rename(c, was) {
+  const now = (text) => { for (const [old, name] of was) if (name && text) text = text.replace(new RegExp(`(?<!\\p{L})${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'gu'), () => name); return text; };
+  if (!was.size) return;
+  for (const n of c.news) n.t = now(n.t);
+  for (const d of c.deals) d.n = was.get(d.n) || d.n;
+  for (const y of c.past) { y.boot = now(y.boot); y.star = now(y.star); }
+}
+/** The names in a career match that was left, `m` from kept.js, as they are in the career now. */
+export function sameNames(c, m) {
+  const all = new Map(Object.values(c.squads).flat().map((p) => [p.id, p.n])), was = new Map();
+  for (const t of m.teams) for (const p of [...t.players, ...t.bench, ...t.off]) { const n = all.get(p.squad); if (n && n !== p.name) { was.set(p.name, n); p.name = n; } }
+  for (const g of m.goals) { g.name = was.get(g.name) || g.name; g.assist = was.get(g.assist) || g.assist; }
+  for (const d of m.cards) d.name = was.get(d.name) || d.name;
 }
 /** Let everybody look like themselves: for the career on show. */
 export function showFaces(c) {

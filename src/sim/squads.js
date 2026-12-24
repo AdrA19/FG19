@@ -1,3 +1,5 @@
+import { BEFORE } from './squadsBefore.js';
+
 // Who plays for the clubs of the big leagues and the two below them, as of December 2026:
 // nearly the names you know, and roughly their hair and skin. In this order: keeper, right back,
 // two centre backs, left back, midfielder, holding midfielder, midfielder, right
@@ -72,7 +74,7 @@ const LISTS = `
 `;
 const HAIR = 'ctudb', BLOND = '#d0a663';
 /** By club: { name, look: { skin, hair, hairColour } } for every place in the squad. */
-const PEOPLE = Object.fromEntries(LISTS.trim().split('\n').map((line) => {
+const read = (lists) => Object.fromEntries(lists.trim().split('\n').map((line) => {
   const [, id, rest] = line.match(/^(\d+) (.*)$/);
   const list = rest.split('|');
   for (const [i, j] of [[1, 4], [8, 10]]) [list[i], list[j]] = [list[j], list[i]]; // on the pitch the left side comes first
@@ -81,7 +83,11 @@ const PEOPLE = Object.fromEntries(LISTS.trim().split('\n').map((line) => {
     return { name, look: { skin: Number(skin), hair: HAIR.indexOf(hair), ...(fair && { hairColour: BLOND }) } };
   })];
 }));
+const PEOPLE = read(LISTS);
 export const peopleOf = (club) => PEOPLE[club] || null;
+let before = null;
+/** The same, as it was in careers begun before the squads were brought up to date. */
+export const peopleBefore = (club) => (before ||= read(BEFORE))[club] || null;
 /** How people in a career look who are somebody: by their id. */
 export const FACES = new Map();
 export const lookFor = (club, squad) => (squad >= 100 ? FACES.get(squad) : PEOPLE[club]?.[squad]?.look);

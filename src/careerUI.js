@@ -2,6 +2,7 @@
 import { CLUBS, LEAGUES } from './sim/teams.js';
 import { crest } from './crest.js';
 import { medalIcon } from './medals.js';
+import { cardName } from './cards.js';
 import { keptLine } from './kept.js';
 import { finished, position, table } from './sim/league.js';
 import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML } from './leagueUI.js';
@@ -24,7 +25,7 @@ const cashIn = (club) => { const sign = CLUBS[club].league === 2 ? '€' : '£';
 /** Someone's card: face, position and rating, and their name with what they are worth under it. */
 function playerCard(p, { at = p.p, price, face, attrs = '', tag = 'span', cls = '', more = '' }) {
   const r = Math.round(p.r);
-  return `<${tag} class="pcard ${r >= 80 ? 'gold' : r >= 70 ? 'silver' : 'bronze'}${cls}"${attrs}>${face}<em class="${lineOf(at)}"><strong>${r}</strong>${at}</em>${p.inj ? '<i class="hurt" title="Injured"></i>' : p.ban ? '<i class="bk red" title="Suspended"></i>' : ''}<b style="--n:${p.n.length}">${p.n}</b><span>${price}</span>${more}</${tag}>`;
+  return `<${tag} class="pcard ${r >= 80 ? 'gold' : r >= 70 ? 'silver' : 'bronze'}${cls}"${attrs}>${face}<em class="${lineOf(at)}"><strong>${r}</strong>${at}</em>${p.inj ? '<i class="hurt" title="Injured"></i>' : p.ban ? '<i class="bk red" title="Suspended"></i>' : ''}<b style="--n:${cardName(p.n).length}">${cardName(p.n)}</b><span>${price}</span>${more}</${tag}>`;
 }
 const SLICE = { tv: 1, tickets: 2, wins: 3, prizes: 4, sales: 5, wages: 4, buys: 1, buildings: 5, scouts: 3 }; // the colour of each kind: always the same, whatever else there is
 /** A pie chart with a list beside it. parts: [kind, name, sum]; cash: writes a sum. */

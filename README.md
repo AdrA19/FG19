@@ -162,7 +162,7 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `player.js`: acceleration/braking, turning, sprint and stamina, jumps, slides, keeper dives
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
   - `shootout.js`: the penalty shoot-out, in matches and for ties nobody plays
-  - `squads.js`: the players of the big leagues and the two below them (December 2026), their names, hair and skin
+  - `squads.js`: the players of the big leagues and the two below them (December 2026), their names, hair and skin; `squadsBefore.js`: the ones before, for careers that began with them
   - `teams.js`: the clubs, one line each, their grounds, their home and away kits, and who changes when the colours are alike
   - `league.js`: fixtures, results, table and scorers for a season; `headlines.js`: what the papers write about it
   - `places.js`: who plays where in each formation

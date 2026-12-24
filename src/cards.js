@@ -24,11 +24,13 @@ export const label = (at, p) => `${at}${p?.attrs ? `<strong>${rating(p, at)}</st
 /** The numbers in a row, as on the card in a match. */
 export const statRow = (attrs) => STATS.map(([k, key]) => { const v = pct(attrs[key]); return `<div><b class="${grade(v)}">${v}</b>${k}</div>`; }).join('');
 
+/** A name for a small card: a long one goes without its initial, so that it can still be read. */
+export const cardName = (name) => (name.length > 11 ? name.replace(/^\p{L}\. /u, '') : name);
 /** A small card: face, position and rating, name, their two best stats and how fresh they are. */
 export function smallCard(p, { at, role, club, face }) {
   const shirt = at === 'GK' ? club.gk : club.shirt;
   const best = p.attrs ? statsFor(at).map(([k, key]) => [k, pct(p.attrs[key])]).sort((a, b) => b[1] - a[1]).slice(0, 2) : [];
-  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span style="--n:${p.name.length}">${p.name}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
+  return `${face(p)}<em class="${role}">${label(at, p)}</em><b style="background:${shirt};color:${inkOn(shirt)}">${p.number}</b>${booked(p)}<span style="--n:${cardName(p.name).length}">${cardName(p.name)}</span>${best.length ? `<small>${best.map(([k, v]) => `<i>${k}</i>${v}`).join(' ')}</small>` : ''}${energy(p)}`;
 }
 
 /** The big one, for playing in position `at`. */

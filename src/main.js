@@ -39,7 +39,7 @@ import { EACH } from './sim/shootout.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position, topScorers } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, sameNames, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { RefGame } from './refmode.js';
 import { Kept, keptBox, keptLine, pack, plain, unpack } from './kept.js';
@@ -543,6 +543,7 @@ const ballQuat = new THREE.Quaternion();
 
 // ------------------------------------------------------- a match you left
 const kept = new Kept();
+for (const [slot, k] of Object.entries(kept.all)) { const c = slot.startsWith('career') && careers[slot.slice(6)]; if (c) sameNames(c, k.match); }
 // Injuries used to be far too common. Once, everybody who still has one from then is fit again: in careers, leagues and matches you left.
 try {
   if (!localStorage.getItem('fg19.healed')) {

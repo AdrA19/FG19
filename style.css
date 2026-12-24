@@ -390,7 +390,7 @@ button.pcard { cursor: pointer; } button.pcard:hover, .pcard.on { box-shadow: 0 
 .pcard em { position: absolute; left: 0; top: 0; min-width: 24px; padding: 4px 5px; font: 700 10px/1.1 var(--font); background: #191919; border-radius: 0 0 7px 0; } .pcard em strong { display: block; font-size: 16px; }
 .pcard em.FWD { background: #b8492a; } .pcard em.MID { background: #2f6690; } .pcard em.DEF { background: #4d5a2c; }
 .pcard > .hurt, .pcard > .bk { position: absolute; top: 6px; right: 6px; }
-.pcard > b { box-sizing: border-box; width: 100%; padding: 5px 5px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(14px, calc((100cqw - 10px) * 1.42 / var(--n))); }
+.pcard > b { box-sizing: border-box; width: 100%; padding: 5px 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(14px, calc((100cqw - 7px) * 1.62 / var(--n))); }
 .pcard > span { font-size: 13px; font-weight: 700; line-height: 1.3; color: #f0c98f; }
 .pcard small { margin-top: 3px; font-size: 11px; line-height: 1.2; }
 .pinfo { grid-column: 1 / -1; padding: 14px 16px; background: var(--white); border: 1px solid var(--light-gray); border-radius: 9px; }
@@ -546,7 +546,7 @@ body:not(.own-match) .own-rules { display: none; } /* league, cage and practice 
 .tok em.MID, .squad em.MID, .tp-key i.MID { background: #2f6690; }
 .tok em.DEF, .squad em.DEF, .tp-key i.DEF { background: #4d5a2c; }
 .tok > b, .squad button > b { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; font-size: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
-.tok > span, .squad button > span { box-sizing: border-box; width: 100%; padding: 3px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(12px, calc((100cqw - 10px) * 1.42 / var(--n))); } /* long names shrink to fit */
+.tok > span, .squad button > span { box-sizing: border-box; width: 100%; padding: 3px 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; font-size: min(12px, calc((100cqw - 5px) * 1.62 / var(--n))); } /* long names shrink to fit */
 .tok small, .squad small { font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .tok small i, .squad small i { margin-right: 2px; font-style: normal; font-weight: 400; font-size: 8px; opacity: 0.8; }
 .tok u, .squad u { width: calc(100% - 14px); height: 4px; margin-top: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
