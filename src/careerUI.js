@@ -7,10 +7,11 @@ import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML
 import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
-  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, forecast, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
+  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, forecast, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, stepsOf, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
 } from './sim/career.js';
+import { through } from './sim/shootout.js';
 
-const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['deals', 'Transfers'], ['money', 'Finance'], ['club', 'Club'], ['cups', 'Cups'], ['table', 'Table']];
+const TABS = [['home', 'Overview'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['deals', 'Transfers'], ['money', 'Finance'], ['club', 'Club'], ['table', 'Table'], ['cups', 'Cups']];
 const LINES = [['all', 'All'], ['GK', 'Keepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
 const SORTS = { r: 'Best', t: 'Most promising', price: 'Cheapest', a: 'Youngest' };
 const PAGE = 18;
@@ -38,6 +39,30 @@ function pie(title, parts, cash) {
   }).join('');
   return `<div><h4>${title}: ${cash(all)}</h4><div class="pie"><svg viewBox="0 0 100 100" role="img" aria-label="${title}: ${shown.map(([, name, v]) => `${name} ${share(v)}`).join(', ')}">${slices}</svg>
     <ul>${shown.map(([k, name, v]) => `<li><i class="s${SLICE[k]}"></i><span>${name}</span><b>${cash(v)}</b><small>${share(v)}</small></li>`).join('')}</ul></div></div>`;
+}
+const ARROW = '<svg class="to" viewBox="0 0 20 12" aria-label="then"><path d="M1 6h16M12 1l5 5-5 5"/></svg>';
+/** What to train: name, what it does, a small picture. */
+const FOCUS = [
+  ['all', 'Everyone', 'All +15%', '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-4 3-6 6-6s6 2 6 6M14.5 14.3c4-1 7.5 1.7 7.5 5.7"/>'],
+  ['GK', 'Keepers', '+60%, others -10%', '<path d="M7 21v-5l-3-4 2-1.5 2 2V5a1.5 1.5 0 0 1 3 0v5V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v10l-1 6z"/>'],
+  ['DEF', 'Defence', '+60%, others -10%', '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>'],
+  ['MID', 'Midfield', '+60%, others -10%', '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>'],
+  ['FWD', 'Attack', '+60%, others -10%', '<path d="M3 19V5h18v14M3 10h18M8 5v14M16 5v14"/><circle cx="12" cy="17" r="3.5" fill="currentColor"/>'],
+  ['fitness', 'Fitness', '+3 energy a match', '<path d="M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20zM5 12h4l2-3 2 5 2-2h4"/>'],
+];
+/** A building as it is now. What the next level adds is dashed. */
+function scene(kind, level) {
+  const part = (i, draw) => (i > level ? '' : draw(i === level ? 'new' : 'has')), five = [0, 1, 2, 3, 4];
+  const inside = {
+    // Row upon row of seats round the pitch; later floodlights, and at last a roof.
+    ground: () => five.map((i) => part(i, (k) => { const y = 68 - i * 11, w = 50 + i * 9; return `<path class="stand ${k}" d="M${100 - w} ${y + 10}l-7-10h${w * 2 + 14}l-7 10z"/>${k === 'has' ? `<path class="seats" d="M${97 - w} ${y + 5}H${103 + w}"/>` : ''}`; })).join('')
+      + (level > 4 ? `<path class="dark" d="M${36 - level * 5} ${74 - level * 11}h${128 + level * 10}l-5 5H${41 - level * 5}z"/>` : '') + (level > 2 ? [12, 188].map((x) => `<path class="pole" d="M${x} 80V14"/><rect class="lamp" x="${x - 9}" y="7" width="18" height="8" rx="1.5"/>`).join('') : '') + '<path class="grass" d="M34 80h132l16 16H18z"/><path class="line" d="M100 80v16M90 96a10 6 0 0 1 20 0"/>',
+    // One more pitch every time.
+    training: () => five.map((i) => part(i, (k) => { const x = 5 + i * 38.5; return `<rect class="pitch ${k}" x="${x}" y="30" width="36" height="58" rx="2"/>${k === 'has' ? `<path class="line" d="M${x} 59h36M${x + 11} 30v8h14v-8M${x + 11} 88v-8h14v8"/><circle class="line" cx="${x + 18}" cy="59" r="6"/>` : ''}`; })).join(''),
+    // One more talent every time.
+    youth: () => '<path class="grass" d="M0 84h200v12H0z"/>' + five.map((i) => part(i, (k) => { const x = 24 + i * 38; return `<g class="kid ${k}"><circle cx="${x}" cy="30" r="8"/><path d="M${x - 9} 41h18l7 9-5 4-3-3v14h-16v-14l-3 3-5-4zM${x - 7} 67h6v18h-6zM${x + 1} 67h6v18h-6z"/></g>`; })).join(''),
+  }[kind]();
+  return `<svg class="scene" viewBox="0 0 200 96" role="img" aria-label="Level ${level} of 5">${inside}</svg>`;
 }
 /** Your season so far, for the home page and the overview. */
 function seasonFacts(c) {
@@ -200,33 +225,61 @@ export function careerScreen(el, c, ui, pick, places, face) {
   };
 
   const club = () => {
-    const about = { ground: 'More fans, so more money from home matches', training: 'Your players get better faster', youth: 'Better youngsters every season' };
-    return `<div class="lg-grid"><div><h3>Buildings</h3><ul class="lg-list offers">${Object.entries(UPGRADES).map(([k, name]) => { const cost = upgradeCost(c, k); return `<li><span><b>${name}, level ${c[k]}</b><br><small>${about[k]}</small></span><span>${cost === null ? 'Best there is' : `<button class="secondary" data-act="upgrade" data-id="${k}"${cost > spending(c) ? ' disabled' : ''}>Upgrade, ${cash(cost)}</button>`}</span></li>`; }).join('')}</ul></div>
-      <div><h3>Training</h3><p class="note">The group you pick gets better faster. Fitness gives back more energy after a match.</p>${seg('focus', [['all', 'Everyone'], ['GK', 'Keepers'], ['DEF', 'Defence'], ['MID', 'Midfield'], ['FWD', 'Attack'], ['fitness', 'Fitness']], c.focus)}</div>
-      <div class="all"><h3>Your seasons</h3><ul class="lg-list">${[...c.past].reverse().slice(0, 12).map((s) => `<li><span>Season ${s.s}${s.div === 2 ? ', second division' : ''}<br><small>${prizes(s)}</small></span><span>${s.place === 1 ? '<b>Champions</b>' : ordinal(s.place)}</span></li>`).join('') || '<li>Your first season is still going</li>'}</ul></div></div>
-      ${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}`;
+    const { gate } = budget(c, boost), step = gate / (1 + c.ground), now = { ground: cash(gate), training: `+${12 * (c.training - 1)}%`, youth: 50 + c.youth * 2 }; // step: what one more level brings in
+    const next = { ground: cash(gate + step), training: `+${12 * c.training}%`, youth: 52 + c.youth * 2 }, what = { ground: 'tickets a home match', training: 'faster growth', youth: 'rating of new youngsters' };
+    const building = ([k, name]) => {
+      const cost = upgradeCost(c, k);
+      return `<div class="building">${scene(k, c[k])}<div class="b-name"><b>${name}</b><span>Level ${c[k]} of 5</span></div>
+        <p><b>${now[k]}</b>${cost === null ? '' : `${ARROW}<b class="next">${next[k]}</b>`}<small>${what[k]}</small></p>
+        ${cost === null ? '<span class="top">Best there is</span>' : `<button class="${cost > spending(c) ? 'secondary' : 'primary'}" data-act="upgrade" data-id="${k}"${cost > spending(c) ? ' disabled' : ''}>Upgrade <b>${cash(cost)}</b></button>`}</div>`;
+    };
+    const season = (place, title, text, tip = '') => `<div${tip ? ` title="${tip}"` : ''}>${place <= 3 && place && !text ? medalIcon(place) : `<strong>${place ? ordinal(place) : '-'}</strong>`}<b>${title}</b><small>${text || (place === 1 ? 'Champions' : ordinal(place))}</small></div>`;
+    return `${ui.note ? `<p class="note" role="status">${ui.note}</p>` : ''}<div class="buildings">${Object.entries(UPGRADES).map(building).join('')}</div>
+      <h3 class="more">Training</h3><div class="focus">${FOCUS.map(([v, name, text, icon]) => `<button data-set="focus" data-to="${v}"${c.focus === v ? ' class="on"' : ''} aria-pressed="${c.focus === v}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><b>${name}</b><small>${text}</small></button>`).join('')}</div>
+      <h3 class="more">Your seasons</h3><div class="shelf">${season(l.round ? position(l) : 0, `Season ${l.season}`, 'Now')}${[...c.past].reverse().slice(0, 11).map((s) => season(s.place, `Season ${s.s}`, s.div === 2 ? `${ordinal(s.place)}, division 2` : s.place > 3 ? 'Finished' : '', prizes(s))).join('')}</div>`;
   };
 
   /** What is at stake in a cup match. */
   function rules(f) {
-    if (f.before) return `You ${f.before[0] > f.before[1] ? 'won' : f.before[0] < f.before[1] ? 'lost' : 'drew'} the first leg ${f.before.join('-')}. The goals of both legs count together. If that’s level, the next goal wins.`;
-    if (f.golden) return 'Lose and you’re out. If it’s level at full time, the next goal wins.';
+    if (f.before) return `You ${f.before[0] > f.before[1] ? 'won' : f.before[0] < f.before[1] ? 'lost' : 'drew'} the first leg ${f.before.join('-')}. The goals of both legs count together. If that’s level, penalties decide.`;
+    if (f.golden) return 'Lose and you’re out. If it’s level at full time, penalties decide.';
     return f.b.table && f.b.round < phaseOf(c, f.b).rounds.length ? `${f.b.round ? `You are ${ordinal(position(phaseOf(c, f.b)))} in the table. ` : ''}The first ${GO_ON} go on after six matches.` : 'You play them twice, at home and away. The goals of both legs count together.';
+  }
+  /** One match of a cup: crests, names and the score. */
+  function tieCard(b, round, m, i) {
+    const done = round < b.round, was = firstLeg(b, round, i), sum = done && was ? total(m, was) : null, won = done && !(b.table && round < phaseOf(c, b).rounds.length) && !roundName(b, round).endsWith('first leg') ? through(m, sum || undefined) : null;
+    const side = (id) => `<span class="${won !== null && won !== id ? 'gone' : ''}${id === us ? ' us' : ''}">${crest(id)}<b>${CLUBS[id].name}</b></span>`;
+    const under = [m.pens && `Pens ${m.pens.join(' - ')}`, sum ? `${sum.join(' - ')} over both` : was && `First leg ${was.ag} - ${was.hg}`].filter(Boolean);
+    return `<div class="cup-tie${m.home === us || m.away === us ? ' me' : ''}">${side(m.home)}<div><strong>${done ? `${m.hg} - ${m.ag}` : 'v'}</strong>${under.map((t) => `<small>${t}</small>`).join('')}</div>${side(m.away)}</div>`;
+  }
+  /** Your way through a cup, a step for each round. Click one to see all its matches. */
+  function cupPath(b, set, open) {
+    return `<div class="path">${stepsOf(b).map((_, r) => {
+      const m = b.rounds[r]?.find((q) => q.home === us || q.away === us), done = r < b.round, name = roundName(b, r), home = m?.home === us;
+      const label = name.startsWith('League') ? `Match ${r + 1}` : name.replace('-final', '').replace(', first leg', ' 1').replace(', second leg', ' 2');
+      const sign = !m || !done ? 0 : m.pens ? (through(m) === us ? 1 : -1) : Math.sign(m.hg - m.ag) * (home ? 1 : -1), foe = m && CLUBS[home ? m.away : m.home].name;
+      const cls = [r === open && 'on', !m && 'none', m && !done && 'next', done && m && (sign > 0 ? 'w' : sign < 0 ? 'l' : 'd')].filter(Boolean).join(' ');
+      return `<button data-set="${set}" data-to="${r}" class="${cls}" aria-pressed="${r === open}"${b.rounds[r] ? '' : ' disabled'} title="${name}${foe ? `: ${foe}` : ''}"><small>${label}</small><i>${m ? crest(home ? m.away : m.home) : ''}</i><b>${!m ? '' : done ? (home ? `${m.hg} - ${m.ag}` : `${m.ag} - ${m.hg}`) : 'Next'}</b></button>`;
+    }).join('')}</div>`;
   }
   const cups = () => {
     const show = (kind, b) => {
-      if (!b) return kind === 'euro' ? '<div><h3>European Nights</h3><p class="note">Finish in the first four of the first division to play the best clubs from abroad next season: six matches in a table, then ties at home and away.</p></div>' : '';
-      const over = cupDone(b), tie = tieIn(c, b), last = b.round - 1, first = b.rounds[over ? last : b.round], phase = phaseOf(c, b), started = phase && b.round >= phase.rounds.length;
-      const list = (round) => `<ul class="lg-list">${b.rounds[round].map((m, i) => {
-        const done = round < b.round, was = firstLeg(b, round, i), legs = !was ? '' : done ? `${total(m, was).join(' - ')} over both` : `first leg ${was.ag} - ${was.hg}`;
-        return `<li${m.home === us || m.away === us ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}${m.golden ? ' <small>golden goal</small>' : ''}</span><span>${legs ? `<small>${legs}</small> ` : ''}${done ? `${m.hg} - ${m.ag}` : ''}</span></li>`;
-      }).join('')}</ul>`;
-      const standing = phase ? `<h4>Table</h4>${tableHTML(phase, { few: true, up: GO_ON })}<p class="note keys"><i class="up"></i>The first ${GO_ON} go on to the quarter-finals.</p>` : '';
-      const winner = over && (first[0].hg > first[0].ag ? first[0].home : first[0].away);
-      return `<div><h3>${cupName(c, kind)}</h3><p class="note">${over ? `${CLUBS[winner].name} won it.` : tie ? 'You are still in.' : 'You are out.'} Winner’s medal: gold, the other finalist: silver, the losing semi-finalists: bronze.</p>
-        ${started ? '' : standing}${over ? '' : `<h4>${roundName(b)}, next</h4>${list(b.round)}`}${last >= 0 ? `<h4>${roundName(b, last)}, results</h4>${list(last)}` : ''}${started ? standing : ''}</div>`;
+      if (!b) {
+        if (kind !== 'euro') return '';
+        const top = division(c) === 1 ? table(l).slice(0, 4) : [];
+        return `<section class="cup"><div class="cup-head"><h3>European Nights</h3><span class="chip">Not in it</span></div>
+          ${top.length ? `<div class="four">${top.map((r, i) => `<span${r.club === us ? ' class="me"' : ''}><small>${ordinal(i + 1)}</small>${crest(r.club)}<b>${CLUBS[r.club].name}</b></span>`).join('')}</div>` : ''}<p class="note">${top.length ? 'The first four play in it next season.' : 'For the first four of the first division.'}</p></section>`;
+      }
+      const over = cupDone(b), tie = tieIn(c, b), phase = phaseOf(c, b), latest = over ? b.round - 1 : b.round, asked = Number(ui[`${kind}Round`] ?? latest), open = b.rounds[asked] ? asked : latest;
+      const last = b.rounds.at(-1)[0], place = !over ? 0 : through(last) === us ? 1 : last.home === us || last.away === us ? 2 : 0;
+      const ties = b.rounds[open].map((m, i) => [m, tieCard(b, open, m, i)]).sort(([x], [y]) => Number(y.home === us || y.away === us) - Number(x.home === us || x.away === us)).map(([, html]) => html).join('');
+      return `<section class="cup"><div class="cup-head"><h3>${cupName(c, kind)}</h3>${place ? medalIcon(place) : ''}<span class="chip${tie || place === 1 ? ' in' : ''}">${place === 1 ? 'You won it' : place === 2 ? 'You lost the final' : tie ? 'You are in' : 'You are out'}</span>${over && place !== 1 ? `<span class="won">${crest(through(last))}${CLUBS[through(last)].name} won</span>` : ''}
+          <span class="medals">${medalIcon(1)}Winner${medalIcon(2)}Final${medalIcon(3)}Semi-final</span></div>
+        ${cupPath(b, `${kind}Round`, open)}
+        <h4>${roundName(b, open)}</h4><div class="cup-ties">${ties}</div>
+        ${phase && open < phase.rounds.length ? `<h4>Table</h4>${tableHTML(phase, { few: true, up: GO_ON })}<p class="note keys"><i class="up"></i>Quarter-finals</p>` : ''}</section>`;
     };
-    return `<div class="lg-grid">${show('cup', c.cup)}${show('euro', c.euro)}</div>`;
+    return show('cup', c.cup) + show('euro', c.euro);
   };
   const standings = () => `<h3>Table</h3>${tableHTML(l, zones)}<p class="note keys">${division(c) === 1 ? `<i class="up"></i>The first four play European Nights next season. <i class="down"></i>The last ${MOVERS} go down to the second division.` : `<i class="up"></i>The first ${MOVERS} go up to the first division.`}</p>
     <div class="lg-grid under"><div>${l.round ? `<h3>Round ${l.round} results</h3>${resultsHTML(l)}` : `<h3>Round 1 matches</h3>${comingHTML(l)}`}</div><div><h3>Top scorers</h3><ul class="lg-list">${careerScorers(c, 10).map((s) => `<li${s.club === us ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul></div></div>`;

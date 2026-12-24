@@ -17,7 +17,6 @@ export function goalShout(match, { team, scorer }) {
   const us = match.teams[team].score, them = match.teams[1 - team].score;
   const k = match.lastKick, own = k.player === scorer ? k : null, { y, z } = match.ball.pos;
   if (scorer.goals === 3) return 'HAT-TRICK!';
-  if (match.golden) return 'GOLDEN GOAL!';
   if (own?.set === 'penalty') return pick(['FROM THE SPOT!', 'PENALTY SCORED!']);
   if (own?.set === 'freekick') return pick(['WHAT A FREE KICK!', 'STRAIGHT IN!']);
   if (own?.volley) return pick(['WHAT A VOLLEY!', 'VOLLEYED IN!', 'ON THE VOLLEY!']);

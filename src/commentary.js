@@ -27,6 +27,10 @@ const LINES = {
   yellow: { good: ['Yellow for {q}. About time!', 'Into the book goes {q}. Quite right.'], bad: ['A yellow for that? {p} barely touched anyone!', 'The referee is having a bad day.'] },
   red: { good: ['RED! Off you go, {q}!', '{q} is off! {o} are a player down!'], bad: ['Never a red! Never! Poor {p}!', '{p} is sent off. This is a scandal.'] },
   penalty: { good: ['PENALTY! Yes! Clear as day!', 'Penalty to {t}! I can hardly breathe.'], bad: ['Penalty? For THAT?', 'Oh, come on. That’s a dive.'] },
+  shootout: { good: ['Penalties! {t} will hold their nerve. I won’t.', 'It all comes down to penalties. Come on, {t}!'], bad: ['Penalties. I need to sit down.', 'A shoot-out. My poor heart.'] },
+  spot_in: { good: ['{p} scores! Easy!', 'Right in the corner, {p}!', 'Ice cold from {p}!'], bad: ['In. The keeper was close.', '{p} scores. Fine.'] },
+  spot_out: { good: ['{p} misses! Oh, thank you!', 'Not in! Yes!'], bad: ['Oh, {p}! Not now!', '{p} misses. I can’t look.'] },
+  spot_won: { good: ['{t} WIN IT ON PENALTIES! {s}! Unbelievable!', 'IT’S OVER! {s} on penalties! I’m crying!'], bad: ['Out on penalties, {s}. The cruellest way.', '{s} on penalties. I’m going home.'] },
   freekick: { good: ['Free kick to {t}. This is a good spot.', 'A foul, and {t} get the free kick.'], bad: ['Free kick to {o}. Soft, if you ask me.', 'That’s never a foul.'] },
   corner: { good: ['Corner for {t}. Everybody up!', 'A corner. I have a good feeling.'], bad: ['Corner to {o}. Mark your player!', 'Clear this one, please.'] },
   offside: { good: ['Offside! Keep your eyes open, {o}!', 'Flag’s up! Perfect line by {t}.'], bad: ['Offside? By a toenail!', 'Onside for me. By a mile.'] },
@@ -85,7 +89,7 @@ export class Commentary {
     switch (e.type) {
       case 'restart':
         if (e.kind === 'kickoff') { if (!this.began) { this.began = true; this.half = m.half; this.say('start', this.flip ? 1 : 0, {}, true); } else if (m.half !== this.half) { this.half = m.half; this.lines = []; this.draw(); this.say('second', this.flip ? 1 : 0, {}, true); } }
-        else if (e.kind === 'penalty') this.say('penalty', e.team, {}, true);
+        else if (e.kind === 'penalty') { if (!m.shootout) this.say('penalty', e.team, {}, true); }
         else if (e.kind === 'freekick' || e.kind === 'corner') this.say(e.kind, e.team);
         break;
       case 'goal': {
@@ -94,7 +98,11 @@ export class Commentary {
         this.say(own ? 'own' : late ? 'late' : mine === theirs ? 'equaliser' : e.scorer.goals > 1 ? 'second_goal' : mine - theirs >= 4 ? 'rout' : 'goal', e.team, words, true);
         break;
       }
-      case 'shot': this.say(m.lastKick?.volley ? 'volley' : 'shot', team, { p: last(p) }); break;
+      case 'spot': // a kick of a shoot-out
+        if (e.won || e.saved) break; // the end comes with the whistle, a save with the save
+        this.quiet = Math.min(this.quiet, 0); this.say(e.good ? 'spot_in' : 'spot_out', e.good ? team : 1 - team, { p: last(p) });
+        break;
+      case 'shot': if (m.shootout) break; this.say(m.lastKick?.volley ? 'volley' : 'shot', team, { p: last(p) }); break;
       case 'miss': this.quiet = Math.min(this.quiet, 0); this.say(e.by < 1.5 ? 'close' : 'miss', 1 - team, { p: last(p) }); break;
       case 'save': { // picking up a ball that rolls by is no save
         const k = m.lastKick;
@@ -109,10 +117,13 @@ export class Commentary {
       case 'var': this.quiet = 0; this.say('var', m.state === 'var' && p && /offside|goal/i.test(e.text) ? p.team : 1 - (p?.team ?? 0)); break;
       case 'disallowed': this.say('disallowed', 1 - e.team, {}, true); break;
       case 'toast':
-        if (e.text === 'OFFSIDE' && m.restart) this.say('offside', m.restart.team);
+        if (e.text === 'PENALTY SHOOT-OUT') this.say('shootout', this.flip ? 1 : 0, {}, true);
+        else if (e.text === 'OFFSIDE' && m.restart) this.say('offside', m.restart.team);
         else if (e.text === 'HALF TIME') this.say(a === b ? 'half_level' : 'half_up', a === b ? (this.flip ? 1 : 0) : a > b ? 0 : 1, {}, true);
         break;
-      case 'fulltime': this.say(a === b ? 'full_level' : 'full_up', a === b ? (this.flip ? 1 : 0) : a > b ? 0 : 1, {}, true); break;
+      case 'fulltime':
+        if (m.pens) { const won = m.margin > 0 ? 0 : 1; this.say('spot_won', won, { s: (this.flip ? [...m.pens].reverse() : m.pens).join('-') }, true); break; }
+        this.say(a === b ? 'full_level' : 'full_up', a === b ? (this.flip ? 1 : 0) : a > b ? 0 : 1, {}, true); break;
     }
   }
 

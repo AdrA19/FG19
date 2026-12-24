@@ -4,6 +4,7 @@
 // can be saved as JSON.
 import { CLUBS, isCasual } from './teams.js';
 import { makeRng } from './vec.js';
+import { shootOut, through, isPens } from './shootout.js';
 
 export const ROUNDS = ['Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'];
 const SIZE = 16;
@@ -21,10 +22,10 @@ export function newCup({ kind = 'cage', club, seed = 1, wins = 0, number = 1 }) 
 
 /** Is this really a saved cup? */
 export const isCup = (c) => !!c && c.v === 1 && !!CLUBS[c.club] && Array.isArray(c.rounds) && c.round >= 0 && c.round <= ROUNDS.length && c.rounds.length === Math.min(c.round + 1, ROUNDS.length)
-  && c.rounds.every((ms, r) => Array.isArray(ms) && (ms.length === SIZE / 2 ** (r + 1) || (r === 3 && ms.length === 2)) && ms.every((m) => m && CLUBS[m.home] && CLUBS[m.away] && (r >= c.round || (m.hg >= 0 && m.ag >= 0 && m.hg !== m.ag))));
+  && c.rounds.every((ms, r) => Array.isArray(ms) && (ms.length === SIZE / 2 ** (r + 1) || (r === 3 && ms.length === 2)) && ms.every((m) => m && CLUBS[m.home] && CLUBS[m.away] && (r >= c.round || (m.hg >= 0 && m.ag >= 0 && (m.hg !== m.ag || isPens(m.pens))))));
 
-export const winner = (m) => (m.hg > m.ag ? m.home : m.away);
-const loser = (m) => (m.hg > m.ag ? m.away : m.home);
+export const winner = (m) => through(m);
+const loser = (m) => (winner(m) === m.home ? m.away : m.home);
 const plays = (m, club) => m.home === club || m.away === club;
 export const cupOver = (c) => c.round >= ROUNDS.length;
 export const champion = (c) => (cupOver(c) ? winner(c.rounds.at(-1)[0]) : null);
@@ -46,8 +47,8 @@ export function cupPlace(c) {
 }
 
 /**
- * Finish the round. mine: { for, against, golden } from your match; without it
- * that one is worked out too. Once you're out the rest is played to the end.
+ * Finish the round. mine: { for, against, pens } from your match, pens: [yours, theirs]
+ * if it was level; without it that one is worked out too. Once you're out the rest is played to the end.
  */
 export function playCupRound(c, mine = null) {
   if (cupOver(c)) return;
@@ -58,16 +59,16 @@ export function playCupRound(c, mine = null) {
     if (mine && m === my) {
       const home = m.home === c.club;
       m.hg = home ? mine.for : mine.against; m.ag = home ? mine.against : mine.for;
-      if (mine.golden) m.golden = true;
+      if (m.hg === m.ag) m.pens = !isPens(mine.pens) ? shootOut(rng) : home ? [...mine.pens] : [...mine.pens].reverse();
       continue;
     }
     const gap = (CLUBS[m.home].rating - CLUBS[m.away].rating) * 0.05;
     m.hg = goals(usual * Math.exp(gap)); m.ag = goals(usual * Math.exp(-gap));
-    if (m.hg === m.ag) { m.golden = true; if (rng() < 1 / (1 + Math.exp(-2 * gap))) m.hg++; else m.ag++; } // next goal wins
+    if (m.hg === m.ag) m.pens = shootOut(rng, gap);
   }
-  const through = c.rounds[c.round].map(winner), out = c.round === 2 ? c.rounds[2].map(loser) : [];
+  const on = c.rounds[c.round].map(winner), out = c.round === 2 ? c.rounds[2].map(loser) : [];
   c.round++;
-  if (!cupOver(c)) { c.rounds.push(pairs([...through, ...out])); if (!myTie(c)) playCupRound(c); } else if (champion(c) === c.club) c.wins++;
+  if (!cupOver(c)) { c.rounds.push(pairs([...on, ...out])); if (!myTie(c)) playCupRound(c); } else if (champion(c) === c.club) c.wins++;
 }
 
 /** Same club, a new draw. */

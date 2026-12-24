@@ -9,6 +9,7 @@ import { FORMATIONS, NAMED, positionName } from './tactics.js';
 import { lineOf, off } from './places.js';
 import { newLeague, readLeague, finished, fixture, position, table } from './league.js';
 import { PRESS } from './press.js';
+import { shootOut, through, isPens } from './shootout.js';
 
 export const CAREER_LEAGUES = [1, 2]; // places in LEAGUES
 export const START_MONEY = 20, BASE_MAX = 80, MOST = 30, LEAST = 16; // the size of your squad
@@ -170,6 +171,8 @@ const stepOf = (b, round = b.round) => formOf(b).steps[round];
 const decides = (step) => step === 'K' || step === '2';
 export const cupName = (c, kind) => (kind === 'euro' ? 'European Nights' : countryOf(c.l.club) === 1 ? 'Crown Cup' : 'Copa Corona');
 const ROUND = ['Final', 'Semi-final', 'Quarter-final', 'Last 16', 'Last 32'];
+/** Its rounds, a letter each: T in the table, K one match, 1 and 2 the two legs. */
+export const stepsOf = (b) => [...formOf(b).steps];
 export function roundName(b, round = b.round) {
   const { steps } = formOf(b), step = steps[round];
   if (step === 'T') return `League phase, match ${round + 1} of ${PHASE}`;
@@ -219,16 +222,15 @@ function playTies(c, b, rng, result = null) {
   const my = tieIn(c, b), step = stepOf(b), ties = b.rounds[b.round];
   for (const [i, m] of ties.entries()) {
     const level = () => { const [x, y] = total(m, firstLeg(b, b.round, i)); return decides(step) && x === y; };
-    if (m === my && result) { const home = m.home === c.l.club; m.hg = home ? result.for : result.against; m.ag = home ? result.against : result.for; }
+    if (m === my && result) { const home = m.home === c.l.club; m.hg = home ? result.for : result.against; m.ag = home ? result.against : result.for; if (level()) m.pens = !isPens(result.pens) ? shootOut(rng) : home ? [...result.pens] : [...result.pens].reverse(); }
     else {
       const [h, a] = [m.home, m.away].map((id) => best(id === c.l.club ? mine(c).filter(fitToPlay) : squadOf(c, id))), gap = (mean(h) - mean(a)) * 0.07;
       m.hg = goals(rng, 1.45 * Math.exp(gap)); m.ag = goals(rng, 1.15 * Math.exp(-gap));
       score(rng, h, m.hg); score(rng, a, m.ag);
-      if (level() && rng() < 1 / (1 + Math.exp(-2 * gap))) { m.hg++; m.golden = true; }
+      if (level()) m.pens = shootOut(rng, gap);
     }
-    if (level()) { m.ag++; m.golden = true; }
   }
-  const through = ties.map((m, i) => { const [x, y] = total(m, firstLeg(b, b.round, i)); return x > y ? m.home : m.away; });
+  const on = ties.map((m, i) => through(m, total(m, firstLeg(b, b.round, i))));
   b.round++;
   if (step === '1') b.rounds.push(ties.map((m) => ({ home: m.away, away: m.home })));
   else if (step === 'T') {
@@ -236,7 +238,7 @@ function playTies(c, b, rng, result = null) {
     // First against eighth and so on, the better one at home in the second leg. The first two can only meet in the final.
     const t = table(phaseOf(c, b)).map((r) => r.club);
     b.rounds.push([[7, 0], [4, 3], [6, 1], [5, 2]].map(([home, away]) => ({ home: t[home], away: t[away] })));
-  } else if (!cupDone(b)) b.rounds.push(pair(through)); else tell(c, `${CLUBS[through[0]].name} win ${b.k === 'euro' ? 'the final of European Nights' : `the ${cupName(c, 'cup')}`}.`);
+  } else if (!cupDone(b)) b.rounds.push(pair(on)); else tell(c, `${CLUBS[on[0]].name} win ${b.k === 'euro' ? 'the final of European Nights' : `the ${cupName(c, 'cup')}`}.`);
 }
 /** The cup rounds without you, once their time has come. */
 function catchUp(c, rng) { for (const b of cupsOf(c)) while (!cupDone(b) && !tieIn(c, b) && (c.l.round >= dueAt(c, b) || finished(c.l))) playTies(c, b, rng); }
@@ -624,7 +626,7 @@ function score(rng, team, n, league = false) {
 /**
  * Finish your next match, and the league round with it if it is a league match.
  * at: your formation's positions. result: { for, against, scorers, played, hurt,
- * red, best } from your match, all ids; without it yours is worked out too.
+ * red, best, pens } from your match, all ids (pens: [yours, theirs] if it took a shoot-out); without it yours is worked out too.
  * boost: from boostFor. Returns a line about it for the full-time screen.
  */
 export function playCareer(c, at, result = null, boost = 1) {
@@ -698,7 +700,7 @@ export function playCareer(c, at, result = null, boost = 1) {
 function goneOn(c, b) {
   if (!cupDone(b)) return !!tieIn(c, b);
   const [m] = b.rounds.at(-1);
-  return (m.hg > m.ag ? m.home : m.away) === c.l.club;
+  return through(m) === c.l.club;
 }
 /** Your cup match is over: on to the next round, a medal, or out. */
 function cupAfter(c, b) {
@@ -714,9 +716,9 @@ function cupAfter(c, b) {
   const place = b.round === last ? (on ? 1 : 2) : !on && b.round === last - 1 ? 3 : 0, i = b.rounds[b.round - 1].findIndex((m) => m.home === c.l.club || m.away === c.l.club);
   if (place) c.won.push({ key: b.k === 'euro' ? 'euro' : KEYS[countryOf(c.l.club)].cup, place });
   if (place === 1) { c.rep = cents(clamp(c.rep + (b.k === 'euro' ? 5 : 2), 62, 99)); c.board = clamp(c.board + 20, 0, 100); }
-  const goals = [...total(b.rounds[b.round - 1][i], firstLeg(b, b.round - 1, i))].sort((x, y) => (on ? y - x : x - y)).join('-');
-  const both = step === '2' ? `, ${goals} over both legs` : '';
-  const text = place === 1 ? `You win ${name}!` : on ? `You are through${both}: ${ROUND[[...formOf(b).steps.slice(b.round)].filter(decides).length - 1].toLowerCase()} next.` : `You are out of ${name}${both}${place === 2 ? ', after losing the final' : ''}.`;
+  const tie = b.rounds[b.round - 1][i], yours = (list) => [...list].sort((x, y) => (on ? y - x : x - y)).join('-');
+  const both = `${step === '2' ? `, ${yours(total(tie, firstLeg(b, b.round - 1, i)))} over both legs` : ''}${tie.pens ? `, ${yours(tie.pens)} on penalties` : ''}`;
+  const text = place === 1 ? `You win ${name}${tie.pens ? both : ''}!` : on ? `You are through${both}: ${ROUND[[...formOf(b).steps.slice(b.round)].filter(decides).length - 1].toLowerCase()} next.` : `You are out of ${name}${both}${place === 2 ? ', after losing the final' : ''}.`;
   tell(c, text);
   return text;
 }
@@ -853,10 +855,10 @@ function readCup(b, kind) {
     const clubs = new Set(ms.flatMap((m) => [m.home, m.away])), all = b.rounds[0].flatMap((m) => [m.home, m.away]);
     if (clubs.size !== left || ![...clubs].every((id) => all.includes(id))) return null;
     if (steps[r] === '2' && !ms.every((m, i) => m.home === b.rounds[r - 1][i].away && m.away === b.rounds[r - 1][i].home)) return null;
-    if (played && decides(steps[r]) && ms.some((m, i) => { const [x, y] = total(m, firstLeg({ ...d, rounds: b.rounds }, r, i)); return x === y; })) return null;
+    if (played && decides(steps[r]) && ms.some((m, i) => { const [x, y] = total(m, firstLeg({ ...d, rounds: b.rounds }, r, i)); return x === y && !isPens(m.pens); })) return null;
     if (steps[r] === 'T' ? r === PHASE - 1 : decides(steps[r])) left = steps[r] === 'T' ? GO_ON : left / 2;
   }
-  return { ...d, rounds: b.rounds.map((ms, r) => ms.map((m) => ({ home: m.home, away: m.away, ...(r < b.round && { hg: m.hg, ag: m.ag, golden: m.golden === true }) }))) };
+  return { ...d, rounds: b.rounds.map((ms, r) => ms.map((m) => ({ home: m.home, away: m.away, ...(r < b.round && { hg: m.hg, ag: m.ag, ...(isPens(m.pens) && { pens: [m.pens[0], m.pens[1]] }) }) }))) };
 }
 /** A career from the browser or a file, copied field by field. Null if it isn't a complete one. */
 export function readCareer(d) {

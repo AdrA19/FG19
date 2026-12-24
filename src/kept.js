@@ -7,6 +7,7 @@ import { V3, clamp, makeRng } from './sim/vec.js';
 import { cleanPlan } from './net/wire.js';
 import { NAMED } from './sim/tactics.js';
 import { armband } from './sim/squad.js';
+import { startShootout, keepShootout } from './sim/shootout.js';
 import { crest } from './crest.js';
 
 const KEY = 'fg19.matches.v1';
@@ -18,13 +19,9 @@ export const plain = (m) => ['play', 'restart', 'dead', 'halftime'].includes(m.s
 
 /** What is being looked at is decided now, as it would have been in a moment. */
 function settle(m) {
-  const { golden } = m;
-  m.golden = false; // or the decision itself would end the match
   if (m.goalCheck) { const check = m.goalCheck; m.goalCheck = null; check(); }
   if (m.state === 'var' && m.review) { const { finish } = m.review; m.review = null; finish(); }
-  m.golden = golden;
   m.events = m.events.filter((e) => e.type !== 'var'); // no check to be shown any more
-  if (golden && !m.level()) { m.state = 'goal'; m.stateTime = 0; } // the golden goal stands: that was it
 }
 /** The match as plain data, or null if there is nothing left to play. */
 export function pack(m) {
@@ -33,8 +30,8 @@ export function pack(m) {
   const at = (p) => (p && m.players.includes(p) ? [p.team, m.teams[p.team].players.indexOf(p)] : null), who = (p) => Object.fromEntries(WHO.map((k) => [k, p[k]])), { ball: b, restart: r } = m;
   return {
     state: m.state === 'dead' ? 'restart' : m.state, restart: r && { type: r.type, team: r.team, at: flat(r.at) },
-    ...Object.fromEntries(['time', 'clock', 'half', 'lost', 'added', 'takenAt', 'kickoffTeam', 'lastOwnerTeam', 'goals', 'cards', 'stats'].map((k) => [k, m[k]])), golden: !!m.golden,
-    human: at(m.human), ball: { pos: flat(b.pos), vel: flat(b.vel), spin: flat(b.spin), owner: at(b.owner), last: at(b.lastTouch), held: b.owner?.holding === true },
+    ...Object.fromEntries(['time', 'clock', 'half', 'lost', 'added', 'takenAt', 'kickoffTeam', 'lastOwnerTeam', 'goals', 'cards', 'stats'].map((k) => [k, m[k]])), shootout: m.shootout ? keepShootout(m) : null,
+    human: at(m.back || m.human), ball: { pos: flat(b.pos), vel: flat(b.vel), spin: flat(b.spin), owner: at(b.owner), last: at(b.lastTouch), held: b.owner?.holding === true },
     teams: m.teams.map((t) => ({ score: t.score, attackDir: t.attackDir, subs: t.subs, captain: t.captain, tactics: t.tactics, bench: t.bench.map(who), off: t.off.map((p) => ({ ...who(p), red: p.red })),
       players: t.players.map((p) => ({ ...who(p), index: p.index, role: p.role, home: [p.home.x, p.home.z], pos: flat(p.pos), vel: flat(p.vel), yaw: p.yaw, winded: p.winded })) })),
   };
@@ -54,13 +51,14 @@ export function unpack(m, d) {
     Object.assign(t, { score: from.score, attackDir: from.attackDir, subs: from.subs, bench: from.bench, off: from.off, captain: from.captain });
     Object.assign(t.tactics, from.tactics);
   });
-  for (const k of ['time', 'clock', 'half', 'added', 'takenAt', 'golden', 'goals', 'cards', 'stats', 'kickoffTeam', 'lastOwnerTeam']) m[k] = d[k];
+  for (const k of ['time', 'clock', 'half', 'added', 'takenAt', 'goals', 'cards', 'stats', 'kickoffTeam', 'lastOwnerTeam']) m[k] = d[k];
   for (const t of m.teams) armband(m, t);
   m.rng = makeRng(((m.opts.seed + Math.round(d.time * 120) * 7919) >>> 0) || 1);
   const at = (v) => (v && m.teams[v[0]].players[v[1]]) || null, b = m.ball, r = d.restart;
-  m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position, m.opts.spot) : at(d.human) || m.striker(m.teams[0]));
+  m.setHuman(m.opts.playerLock ? m.atPosition(m.opts.position, m.opts.spot) : (d.human?.[1] && at(d.human)) || m.striker(m.teams[0]));
   m.events = [];
-  if (d.state === 'halftime') { m.state = 'halftime'; m.stateTime = 0; m.restart = null; } else if (d.state === 'goal' && d.golden) { m.state = 'goal'; m.stateTime = 9; m.restart = null; } // over as soon as it goes on
+  if (d.shootout || (d.golden && m.level())) startShootout(m, d.shootout || {}); // golden: kept when the next goal still won
+  else if (d.state === 'halftime') { m.state = 'halftime'; m.stateTime = 0; m.restart = null; }
   else if (d.state === 'goal' || (r && r.type === 'kickoff')) m.setupKickoff(r ? r.team : d.kickoffTeam);
   else if (r) m.award(r.type, r.team, new V3(...r.at));
   else {
@@ -87,7 +85,7 @@ function clean(d) {
   const r = d.restart, side = (v, or = 0) => one(v, [or, 1 - or]);
   return {
     state: one(d.state, ['play', 'restart', 'goal', 'halftime']), restart: r && d.state === 'restart' ? { type: one(r.type, ['freekick', 'penalty', 'corner', 'goalkick', 'throw', 'kickoff']), team: side(r.team), at: xyz(r.at) } : null,
-    time: num(d.time, 0, 1e5), clock: num(d.clock, 0, 1e4), half: side(d.half - 1) + 1, lost: num(d.lost, 0, 20), added: d.added === null ? null : int(d.added, 1, 7, 1), takenAt: num(d.takenAt, -99, 1e5, -99), golden: d.golden === true, kickoffTeam: side(d.kickoffTeam), lastOwnerTeam: side(d.lastOwnerTeam),
+    time: num(d.time, 0, 1e5), clock: num(d.clock, 0, 1e4), half: side(d.half - 1) + 1, lost: num(d.lost, 0, 20), added: d.added === null ? null : int(d.added, 1, 7, 1), takenAt: num(d.takenAt, -99, 1e5, -99), golden: d.golden === true, shootout: Array.isArray(d.shootout?.kicks) ? { kicks: [0, 1].map((i) => list(d.shootout.kicks[i], 60).map((k) => k === true)), first: side(d.shootout.first) } : null, kickoffTeam: side(d.kickoffTeam), lastOwnerTeam: side(d.lastOwnerTeam),
     goals: list(d.goals, 99).map((g) => ({ team: side(g?.team), index: Number.isInteger(g?.index) ? g.index : null, minute: int(g?.minute, 0, 90), when: text(g?.when, 8), name: g?.name ? text(g.name) : null, assist: g?.assist ? text(g.assist) : null })),
     cards: list(d.cards, 40).map((c) => ({ team: side(c?.team), color: one(c?.color, ['yellow', 'red']), name: text(c?.name), minute: int(c?.minute, 0, 90), when: text(c?.when, 8) })),
     stats: [0, 1].map((i) => Object.fromEntries(['shots', 'onTarget', 'passes', 'possession', 'fouls'].map((k) => [k, num(d.stats?.[i]?.[k], 0, 1e5)]))),
@@ -119,9 +117,9 @@ export class Kept {
   drop(slot) { if (this.all[slot]) { delete this.all[slot]; this.save(); } }
 }
 /** MCI 1 - 0 LIV, 37', home side first. */
-export function keptLine({ clubs, flip, match: { teams, state }, minute }) {
+export function keptLine({ clubs, flip, match: { teams, state, shootout }, minute }) {
   const [a, b] = flip ? [1, 0] : [0, 1];
-  return `${CLUBS[clubs[a]].short} ${teams[a].score} - ${teams[b].score} ${CLUBS[clubs[b]].short}, ${state === 'halftime' ? 'half time' : minute}`;
+  return `${CLUBS[clubs[a]].short} ${teams[a].score} - ${teams[b].score} ${CLUBS[clubs[b]].short}, ${shootout ? 'penalties' : state === 'halftime' ? 'half time' : minute}`;
 }
 /** The box in place of the Play button: go on with it, or give it up. */
 export const keptBox = (slot, k, note = '') => `<div class="kept"><p>${crest(k.clubs[k.flip ? 1 : 0])}<b>${keptLine(k)}</b>${crest(k.clubs[k.flip ? 0 : 1])}</p>${note && `<p class="note">${note}</p>`}<button class="primary" data-kept="${slot}">Carry on with the match</button><button class="secondary" data-forfeit="${slot}">Forfeit</button></div>`;

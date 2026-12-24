@@ -26,6 +26,7 @@ export function momentOf(e, score = [0, 0]) {
   const mine = (p) => p?.team === 0;
   switch (e.type) {
     case 'goal': return e.own ? 'owngoal' : e.team === 0 ? 'goal' : 'conceded';
+    case 'spot': return e.good ? (e.team === 0 ? 'goal' : 'conceded') : e.saved ? null : e.team === 0 ? 'miss' : 'theirmiss'; // in a shoot-out
     case 'miss': return mine(e.player) ? 'miss' : 'theirmiss';
     case 'save': return mine(e.player) ? 'save' : 'saved';
     case 'tackle': return !e.from || e.from.team === e.player.team ? null : e.by && mine(e.player) ? (e.slide ? 'slide' : 'tackle') : e.off && mine(e.from) ? (e.slide ? 'slid' : 'tackled') : null;

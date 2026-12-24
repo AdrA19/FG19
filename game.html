@@ -37,6 +37,7 @@
       <span class="team" id="sb-away">AWAY</span><i id="sc-away"></i>
       <span class="clock" id="sb-clock">0'</span>
     </div>
+    <div id="pens" class="hidden" role="status" aria-label="Penalty shoot-out"></div>
     <div id="lesson" class="hidden"><small></small><b></b><p></p><i></i><u><s></s></u><div><button class="ls-skip" tabindex="-1"></button><button class="ls-menu" tabindex="-1"></button></div></div>
     <div id="commentary" role="log" aria-label="Commentators"></div>
     <div id="goal-mine" class="goal-tag">Your goal</div>
@@ -113,6 +114,15 @@
         <div class="ctl"><kbd>R-click</kbd>Slide tackle</div>
         <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
         <div class="ctl"><kbd>Space</kbd>Jump, header</div>
+      </div>
+      <div class="when" data-ctx="goal">
+        <div class="group">You are in goal</div>
+        <div class="ctl fps-only"><kbd>Mouse</kbd>Look to a side</div>
+        <div class="ctl cast-only"><kbd>Mouse</kbd>Point in your goal</div>
+        <div class="ctl"><kbd>L-click</kbd>Dive there</div>
+        <div class="ctl"><kbd>A / D</kbd>Step to a side</div>
+        <div class="ctl"><kbd>R-click</kbd>You or the AI dives</div>
+        <p>Watch the kicker: their body turns to the corner just before the kick.</p>
       </div>
       <div class="keys">
         <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>G</kbd> Auto play</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
@@ -268,6 +278,8 @@
           <div class="row"><label>Auto play</label>
             <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
           <p class="note">The computer plays until you move or kick.<span class="keys-only"> <b>G</b> turns it on and off.</span></p>
+          <div class="row"><label>Penalties against you</label>
+            <div class="seg" data-opt="dives"><button data-v="me">I dive</button><button data-v="auto">AI keeper</button></div></div>
           <div class="row keys-only"><label>Sprint</label>
             <div class="seg" data-opt="sprint"><button data-v="hold">Hold Shift</button><button data-v="press">Press once</button></div></div>
           <p class="note keys-only">Do 1 to 5 not work while you sprint? Some keyboards can’t take that many keys at once. Pick “Press once”.</p>

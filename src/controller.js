@@ -1,5 +1,5 @@
 import { V3, clamp, dirFromYaw, angleDiff } from './sim/vec.js';
-import { HEAD_H, GOAL_W, GOAL_H, HALF_L, HALF_W } from './sim/constants.js';
+import { HEAD_H, GOAL_W, GOAL_H, HALF_L, HALF_W, PEN_SPOT } from './sim/constants.js';
 
 const CHARGE_TIME = 0.55; // seconds to full power
 const BUFFER_TIME = 0.8; // a kick released just before the ball arrives still happens
@@ -16,6 +16,7 @@ export const ACTIONS = {
   attack: ['shot', 'pass', 'lob'],
   support: ['shot', 'switch', 'lob'],
   defend: ['press', 'slide', 'switch'],
+  goal: ['dive', 'lets', null], // a penalty against you
 };
 // Playing one player only, you can't switch to whoever has it: call for it instead.
 const SOLO_SUPPORT = ['shot', 'call', 'lob'];
@@ -57,9 +58,29 @@ export class HumanController {
   /** What the three buttons do right now. */
   get actions() { return this.context === 'support' && this.m.opts.playerLock ? SOLO_SUPPORT : ACTIONS[this.context]; }
 
-  /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend' (theirs, or up in the air). */
+  /** You are the keeper, for a penalty: from when it is put down until it is over. */
+  inGoal(h) {
+    const { state, restart: r, lastKick: k, time } = this.m;
+    return h.role === 'GK' && (state === 'restart' ? r?.type === 'penalty' && r.team !== h.team : state === 'play' && k.set === 'penalty' && k.player?.team !== h.team && time - k.time < 1.1);
+  }
+  /**
+   * In goal, where you would dive: the spot you look at, as if the goal stood in
+   * front of you; in broadcast view the one you point at. With touch the side
+   * you push the stick to goes first.
+   */
+  ownGoal(h, fps) {
+    const { stick, touch } = this.input, gx = -this.m.attackGoalX(h.team), at = this.aimPoint.set(gx, 0.8, h.pos.z), push = h.input.move.z;
+    this.aimValid = false; // nothing to mark on the pitch
+    if (touch && Math.abs(push) > 0.3) return at.set(gx, fps && stick.y > 0.5 ? 1.9 : 0.6, Math.sign(push) * (GOAL_W / 2 - 0.5));
+    if (!fps) return this.cursor ? at.set(gx, this.cursor.y || 0.4, this.cursor.z) : at;
+    const o = this.eye(), d = this.lookDir(), out = -d.x * Math.sign(gx), t = out > 0.1 ? (PEN_SPOT * 0.7) / out : 99;
+    return at.set(gx, clamp(o.y + d.y * t, 0.2, GOAL_H), clamp(o.z + d.z * t, -GOAL_W / 2, GOAL_W / 2));
+  }
+
+  /** 'attack' (the ball is yours to play), 'support' (a teammate's), 'defend' (theirs, or up in the air) or 'goal'. */
   readContext(h) {
     const m = this.m, b = m.ball, o = b.owner;
+    if (this.inGoal(h)) return 'goal';
     if (['restart', 'dead'].includes(m.state) && m.restart) { // dead: the ball is still being put down
       if (m.restart.taker === h) return 'attack';
       return (m.restart.taker?.team ?? m.restart.team) === h.team ? 'support' : 'defend';
@@ -132,7 +153,7 @@ export class HumanController {
   }
 
   /** Locked on to the ball: not while it is yours or you line up a kick, then you need to look where it should go. */
-  ballToWatch(h) { return !this.hasBall(h) && !this.charge && !this.buffered; }
+  ballToWatch(h) { return this.context !== 'goal' && !this.hasBall(h) && !this.charge && !this.buffered; }
   /** You have it: at your feet, up in the air off them, or a set piece to take. */
   hasBall(h) {
     const m = this.m;
@@ -166,13 +187,16 @@ export class HumanController {
     else if (this.handsOff) { this.auto = this.handsOff = false; this.onAuto?.(false); }
     const on = !!this.auto;
     if (on !== !!m.auto) m.setAuto(on);
-    if (!on) return false;
+    if (on) this.along(h, dt, fps);
+    return on;
+  }
+  /** The computer moves this player: you only watch. */
+  along(h, dt, fps) {
     this.charge = this.press = this.buffered = this.held = this.passCandidate = null; this.path.length = 0;
-    if (!fps) { this.yaw = h.yaw; this.computeAim(false); return true; }
+    if (!fps) { this.yaw = h.yaw; this.computeAim(false); return; }
     // You look where they look, unless you look around yourself.
     if (!this.follows && !this.input.mouse.dx) { const k = 1 - Math.exp(-7 * dt); this.yaw += angleDiff(this.yaw, h.yaw) * k; this.pitch += (-0.08 - this.pitch) * k; }
     this.computeAim(true);
-    return true;
   }
 
   update(dt, fps) {
@@ -203,6 +227,10 @@ export class HumanController {
     }
 
     if (this.autoPlay(h, dt, fps)) return;
+    const goal = this.context === 'goal';
+    if (goal && this.slotHit(1)) this.onLets?.(this.lets = !this.lets);
+    if (!!this.lets !== !!m.lets) m.setLets(!!this.lets);
+    if (goal && this.lets) { this.along(h, dt, fps); return; }
 
     // Movement
     const stick = inp.stick;
@@ -235,7 +263,13 @@ export class HumanController {
     h.input.closeControl = inp.down('KeyX') || (inp.touch && !!stick.close);
 
     if (this.held !== null && !this.slotDown(this.held)) this.held = null;
-    h.input.pressing = this.held !== null;
+    h.input.pressing = this.held !== null && !goal;
+    if (goal) {
+      this.charge = this.press = this.buffered = this.held = this.passCandidate = null; this.path.length = 0;
+      const { y, z } = this.ownGoal(h, fps);
+      if (this.slotHit(0) && (m.state === 'play' || m.stateTime > 0.6)) m.leap(h, z, y); // not with a click from before
+      return;
+    }
     const aim = this.computeAim(fps);
     const playing = m.state === 'play' || (m.state === 'restart' && m.restart && m.restart.taker === h);
     if (!playing) { this.path.length = 0; this.charge = null; this.press = null; this.buffered = null; this.passCandidate = null; return; }

@@ -28,7 +28,7 @@ export class Host {
   /** Before the match moves on: their player does what they want. */
   before(now) {
     const { friend } = this.m, h = friend?.human, a = this.input;
-    if (!h || friend.auto) { this.kick = null; return; }
+    if (!h || !h.isHuman) { this.kick = null; return; }
     if (!a || now - a.at > 0.5) { h.input.move.set(0, 0, 0); h.input.sprint = h.input.pressing = false; } // nothing heard: stand still
     else if (a.id === h.id) {
       const l = Math.max(1, Math.hypot(a.x, a.z));
@@ -59,6 +59,8 @@ export class Host {
       case 'ask': if (mine) m.requestPass(h); break;
       case 'switch': { const p = team.players.find((q) => q.id === c.to && q.role !== 'GK'); if (mine) m.switchToBest(p || null, friend); break; }
       case 'auto': m.setAuto(!!c.on, friend); break;
+      case 'leap': if (mine) m.leap(h, num(c.z, -9, 9), num(c.y, 0, 4)); break;
+      case 'lets': m.setLets(!!c.on, friend); break;
       case 'seat': m.setSwitching(cleanSeat(c.opts), friend); break;
       case 'plan': m.setTactics(friend.team, cleanPlan(c.patch)); break;
       case 'swap': {
@@ -94,7 +96,7 @@ export class Host {
     }
     const r = m.restart, k = m.lastKick;
     const meta = {
-      state: m.state, half: m.half, added: m.added, golden: !!m.golden, scores: m.teams.map((t) => t.score), dirs: m.teams.map((t) => t.attackDir),
+      state: m.state, half: m.half, added: m.added, scores: m.teams.map((t) => t.score), dirs: m.teams.map((t) => t.attackDir),
       restart: r && { type: r.type, team: r.team, at: where(r.at), taker: refOf(r.taker) }, target: refOf(m.passTarget), last: m.lastOwnerTeam ?? null, touch: refOf(m.ball.lastTouch),
       kick: { time: k.time, player: refOf(k.player), kind: k.kind, speed: k.speed, volley: !!k.volley, set: k.set || null, from: k.from }, you: refOf(m.friend?.human), them: refOf(m.human), goals: m.goals, cards: m.cards,
     }, text = JSON.stringify(meta);

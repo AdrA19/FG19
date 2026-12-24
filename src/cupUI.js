@@ -6,14 +6,14 @@ import { medalIcon } from './medals.js';
 
 /** kind: what the cup is called and what to know about it. */
 export const CUPS = {
-  full: { name: 'FG Cup', size: '11v11', about: '16 clubs, 11v11 on the full pitch, four wins to lift it.', rules: 'League rules: offside, free kicks, penalties, cards, VAR and injuries. Cards and injuries don’t carry over to the next match. If it’s level at full time, the next goal wins.' },
-  cage: { name: 'Rooftop Cup', size: '5v5', about: '16 clubs, 5v5 in the cage, four wins to lift it.', rules: 'Cage rules: no offside, fouls, penalties, VAR or injuries. If it’s level at full time, the next goal wins.' },
+  full: { name: 'FG Cup', size: '11v11', about: '16 clubs, 11v11 on the full pitch, four wins to lift it.', rules: 'League rules: offside, free kicks, penalties, cards, VAR and injuries. Cards and injuries don’t carry over to the next match. If it’s level at full time, penalties decide.' },
+  cage: { name: 'Rooftop Cup', size: '5v5', about: '16 clubs, 5v5 in the cage, four wins to lift it.', rules: 'Cage rules: no offside, fouls, penalties, VAR or injuries. If it’s level at full time, penalties decide.' },
 };
 const one = (round) => ['the round of 16', 'the quarter-finals', 'the semi-finals', 'the final'][round];
 
 function bracket(c) {
   const side = (m, club, goals, r) => `<span class="${r < c.round ? (winner(m) === club ? 'through' : 'gone') : ''}${club === c.club ? ' me' : ''}">${crest(club)}<b>${CLUBS[club].name}</b><i>${goals ?? ''}</i></span>`;
-  const tie = (m, r) => (m ? `<div class="tie">${side(m, m.home, m.hg, r)}${side(m, m.away, m.ag, r)}${m.golden ? '<small>Golden goal</small>' : ''}</div>` : '<div class="tie"><span class="open">To be decided</span><span class="open">To be decided</span></div>');
+  const tie = (m, r) => (m ? `<div class="tie">${side(m, m.home, m.hg, r)}${side(m, m.away, m.ag, r)}${m.pens ? `<small>${m.pens.join(' - ')} on penalties</small>` : ''}</div>` : '<div class="tie"><span class="open">To be decided</span><span class="open">To be decided</span></div>');
   const third = thirdTie(c) || !c.rounds[3] ? `<div class="third"><h3>Third place</h3>${tie(thirdTie(c), 3)}</div>` : '';
   return `<div class="bracket">${ROUNDS.map((name, r) => `<div><h3>${name}</h3><div>${Array.from({ length: 8 >> r }, (_, i) => tie(c.rounds[r]?.[i], r)).join('')}</div>${r === 3 ? third : ''}</div>`).join('')}</div>`;
 }
@@ -36,7 +36,7 @@ export function cupScreen(el, kind, c, pick) {
   let main;
   if (tie) {
     main = `<h3>${bronze ? 'The match for third place' : c.round === 3 ? 'The final' : `Next: ${what}`}</h3><div class="versus">${side(tie.home, `Overall ${teamOverall(tie.home)}`)}<span>v</span>${side(tie.away, `Overall ${teamOverall(tie.away)}`)}</div>
-      <p class="note">${bronze ? 'You lost the semi-final, but there is still a bronze medal to win.' : c.round === 3 ? 'Gold for the winner, silver for the other.' : c.round === 2 ? 'Win and you’re in the final. Lose and you play for third place.' : 'Lose and you’re out.'} If it’s level at full time, the next goal wins.</p>
+      <p class="note">${bronze ? 'You lost the semi-final, but there is still a bronze medal to win.' : c.round === 3 ? 'Gold for the winner, silver for the other.' : c.round === 2 ? 'Win and you’re in the final. Lose and you play for third place.' : 'Lose and you’re out.'} If it’s level at full time, penalties decide.</p>
       <div class="cup-buttons"><button class="primary" data-do="play">Play ${what}</button><button class="secondary" data-do="skip">Skip it, just give me a result</button></div>
       <div class="cup-buttons"><button class="secondary" data-do="choose">Change team</button><button class="secondary" data-do="exit">Exit the cup</button></div>`;
   } else {

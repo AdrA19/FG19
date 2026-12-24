@@ -98,7 +98,7 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   playRound(l); assert.deepEqual([l.out, l.banned], [{}, {}]);
 }
 
-// The cup: sixteen clubs, four rounds, one winner; out is out, and a level match goes on until someone scores.
+// The cup: sixteen clubs, four rounds, one winner; out is out, and a level match goes to penalties.
 {
   const { newCup, nextCup, isCup, myTie, playCupRound, cupOver, champion, knockedOut } = await import('../src/sim/cup.js');
   let won = 0;
@@ -117,12 +117,12 @@ console.log('league ok', pts.map((p, i) => `${CLUBS[i].short} ${p.toFixed(1)}`).
   const goals = (q) => q.rounds[0].reduce((sum, m) => sum + m.hg + m.ag, 0);
   assert.ok(isCup(big) && nextCup(big, 2).kind === 'full' && nextCup(small, 2).kind === 'cage' && goals(big) < goals(small));
   const c = newCup({ club: 3, seed: 9 });
-  for (let i = 0; i < 4; i++) playCupRound(c, { for: 2, against: 1, golden: i === 3 });
-  assert.ok(champion(c) === 3 && c.rounds[3][0].golden && nextCup(c, 5).wins === 1 && nextCup(c, 5).number === 2);
+  for (let i = 0; i < 4; i++) playCupRound(c, i === 3 ? { for: 1, against: 1, pens: [4, 3] } : { for: 2, against: 1 });
+  assert.ok(champion(c) === 3 && c.rounds[3][0].pens && isCup(JSON.parse(JSON.stringify(c))) && nextCup(c, 5).wins === 1 && nextCup(c, 5).number === 2);
 
   const g = new Match({ arena: 'cage', humanTeam: null, golden: true, halfSeconds: 20, clubs: [CLUBS[1], CLUBS[2]], seed: 6 });
-  for (let i = 0; i < 120 * 1800 && g.state !== 'fulltime'; i++) { if (!g.golden && g.teams[0].score !== g.teams[1].score) g.teams[0].score = g.teams[1].score = 0; g.update(1 / 120); }
-  assert.ok(g.golden && g.state === 'fulltime' && Math.abs(g.teams[0].score - g.teams[1].score) === 1, `golden goal: ${g.state} ${g.teams.map((t) => t.score)}`);
+  for (let i = 0; i < 120 * 1800 && g.state !== 'fulltime'; i++) { if (!g.shootout && g.teams[0].score !== g.teams[1].score) g.teams[0].score = g.teams[1].score = 0; g.update(1 / 120); }
+  assert.ok(g.state === 'fulltime' && g.teams[0].score === g.teams[1].score && g.pens && g.pens[0] !== g.pens[1], `shoot-out: ${g.state} ${g.pens}`);
   new Match({});
 }
 

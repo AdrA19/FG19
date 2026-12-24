@@ -8,7 +8,8 @@ import {
   HALF_L, HALF_W, PEN_SPOT, GOAL_W, GOAL_H, BALL_R, PLAYER_R, HEAD_H, BOX_DEPTH, BOX_W,
   CIRCLE_R, FK_DIST, RUN_X, RUN_Z, SCALE, BALL_ROLL_DECEL, BALL_MAGNUS, G, SIM_DT, setArena,
 } from './constants.js';
-import { thinkTeam, penaltySpot, distToSegment, interceptPoint } from './ai.js';
+import { thinkTeam, penaltySpot, leapAt, distToSegment, interceptPoint } from './ai.js';
+import { startShootout, stepShootout, scored } from './shootout.js';
 import { armband, makeBench, swapPlayers, leaveOut, aiSubs, SUBS } from './squad.js';
 import { celebrate, revel } from './celebrate.js';
 import { starAttrs } from './stars.js';
@@ -208,13 +209,54 @@ export class Match {
     if (seat.human === p || (p && this.people.includes(p))) return;
     if (seat.human) { seat.human.isHuman = false; seat.human.input.faceYaw = null; seat.human.input.pressing = false; }
     seat.human = p;
-    if (p) { p.isHuman = !seat.auto; p.jumpV = Math.min(0, p.jumpV); this.emit('switch', { player: p }); } // a jump they had just begun is not yours: back down
+    if (p) { p.isHuman = this.plays(p, seat); p.jumpV = Math.min(0, p.jumpV); this.emit('switch', { player: p }); } // a jump they had just begun is not yours: back down
   }
+  /** Do you move them yourself? Not with Auto play on, nor in goal if you leave that to the keeper. */
+  plays(p, seat) { return !seat.auto && !(seat.lets && p.role === ROLE.GK); }
   /** Auto play: the computer moves your player, whoever that is. */
-  setAuto(on, seat = this) {
-    seat.auto = on;
+  setAuto(on, seat = this) { seat.auto = on; this.yield(seat); }
+  /** A penalty against you: the keeper dives by themselves. */
+  setLets(on, seat = this) { seat.lets = on; if (seat.human?.role === ROLE.GK) this.yield(seat); }
+  yield(seat) {
     const p = seat.human;
-    if (p) { p.isHuman = !on; p.input.faceYaw = null; p.input.pressing = false; }
+    if (p) { p.isHuman = this.plays(p, seat); p.input.faceYaw = null; p.input.pressing = false; }
+  }
+
+  // ------------------------------------------------------------ in goal
+  /** A penalty against this seat's team: they are the keeper until it is over. */
+  keepGoal(seat, against) {
+    const h = seat.human, gk = h && this.teams[h.team].players[0];
+    if (!h || h.team === against || seat.back || gk.role !== ROLE.GK || this.people.includes(gk)) return;
+    seat.back = h;
+    this.setHuman(gk, seat);
+  }
+  /** ...and then somebody on the pitch again. now: whether it is over or not. */
+  handBack(now = false) {
+    const { state, restart: r, lastKick: k } = this;
+    for (const s of this.seats) {
+      if (!s.back) continue;
+      const gk = s.human, waits = r?.type === 'penalty' && r.team !== gk?.team && (state === 'restart' || state === 'dead');
+      if (!now && (waits || this.shootout || (state === 'play' && !this.ball.owner && k.set === 'penalty' && this.time - k.time < 1.1) || (state === 'goal' && this.stateTime < 1.2))) continue;
+      const { back } = s, here = this.players.includes(back) && !this.people.includes(back);
+      s.back = null;
+      const to = here && (s.opts.playerLock || this.shootout) ? back : (gk && this.bestSwitch([], gk.team)) || (here ? back : null);
+      if (to) this.autoTo(to, s);
+    }
+  }
+  /** Can they dive now, for a penalty? */
+  canLeap(gk) {
+    const { state, restart: r, lastKick: k } = this;
+    return gk.role === ROLE.GK && gk.dive <= 0 && gk.stun <= 0 && gk.onGround
+      && (state === 'restart' ? r?.type === 'penalty' && r.team !== gk.team : state === 'play' && k.set === 'penalty' && this.time - k.time < 1.1);
+  }
+  /** Dive for this spot in your goal. The middle: stay on your feet, or jump for a high one. */
+  leap(gk, z, y) {
+    if (!this.canLeap(gk)) return false;
+    gk.yaw = gk.pos.x > 0 ? Math.PI : 0; // square to the goal, wherever you look
+    const side = (z - gk.pos.z) * Math.cos(gk.yaw);
+    if (Math.abs(side) < 0.45) { if (y > 1.7) gk.jump(); return true; }
+    leapAt(gk, { t: 0.3, side, y: clamp(y, 0.2, 2.3) });
+    return true;
   }
 
   goalX(teamId) { return -this.teams[teamId].attackDir * HALF_L; } // own goal line x
@@ -224,6 +266,7 @@ export class Match {
   // ------------------------------------------------------------------ setup
   setupKickoff(teamId) {
     if (this.opts.practice) { this.setupPractice(); return; }
+    this.handBack(true);
     this.kickoffTeam = teamId;
     this.ball.reset(0, 0);
     this.touched = []; this.played = [];
@@ -335,6 +378,7 @@ export class Match {
     if (this.opts.practice && !this.drilling) { this.newBall(); return; }
     this.state = 'restart';
     this.stateTime = 0;
+    if (type !== 'penalty') this.handBack(true);
     this.passTarget = null;
     this.offsideFlags.clear();
     this.tight = this.missed = this.onside = null;
@@ -349,8 +393,8 @@ export class Match {
     toward.normalizeXZ();
     taker.pos.set(clamp(at.x - toward.x * 0.7, -RUN_X, RUN_X), 0, clamp(at.z - toward.z * 0.7, -RUN_Z, RUN_Z));
     taker.vel.set(0, 0, 0); taker.jumpV = 0;
-    // You are the player on the ball, so yours to take, unless you play one player only.
-    const next = this.seats.filter((s) => !s.opts.playerLock && s.human?.team === teamId).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
+    // You are the player on the ball, so yours to take, unless you play one player only. In a shoot-out you take all of your side's.
+    const next = this.seats.filter((s) => (this.shootout || !s.opts.playerLock) && s.human?.team === teamId).sort((a, c) => a.human.pos.distXZ(at) - c.human.pos.distXZ(at))[0];
     if (next && taker.role !== ROLE.GK) this.setHuman(taker, next);
     taker.yaw = Math.atan2(toward.z, toward.x);
     this.restart = { type, team: teamId, at: at.clone(), taker };
@@ -367,6 +411,7 @@ export class Match {
         p.vel.set(0, 0, 0);
         p.yaw = Math.atan2(at.z - p.pos.z, at.x - p.pos.x);
       }
+      for (const s of this.seats) this.keepGoal(s, teamId);
     }
   }
 
@@ -386,7 +431,9 @@ export class Match {
     this.tick = (this.tick || 0) + 1;
     this.time += dt;
     this.stateTime += dt;
+    if (this.back || this.friend?.back) this.handBack();
 
+    if (this.shootout && this.state !== 'fulltime') { stepShootout(this, dt); return; }
     if (this.state === 'var') {
       this.stepPlayers(dt, true); this.rollOn(dt);
       if (this.stateTime > VAR_TIME) endReview(this);
@@ -394,7 +441,7 @@ export class Match {
     }
     if (this.state === 'goal') {
       if (this.goalCheck && this.stateTime > 1.6) { const check = this.goalCheck; this.goalCheck = null; check(); return; }
-      if (this.stateTime > (this.opts.practice ? 1.6 : 4.4)) { if (this.golden) { this.blowUp(); return; } this.setupKickoff(this.kickoffTeam); }
+      if (this.stateTime > (this.opts.practice ? 1.6 : 4.4)) this.setupKickoff(this.kickoffTeam);
       this.stepPlayers(dt, true);
       this.ball.step(dt);
       return;
@@ -419,11 +466,9 @@ export class Match {
         this.added = clamp(Math.round(1 + this.lost), 1, 7);
         this.emit('toast', { text: `+${this.added} ADDED TIME` });
       }
-      if (!this.golden && this.timeUp()) {
-        if (this.half === 2 && this.opts.golden && this.level()) { // a cup needs a winner: play on
-          this.golden = true;
-          this.emit('toast', { text: 'NEXT GOAL WINS' });
-        } else { this.blowUp(); return; }
+      if (this.timeUp()) { // a cup needs a winner
+        if (this.half === 2 && this.opts.golden && this.level()) startShootout(this); else this.blowUp();
+        return;
       }
     }
 
@@ -476,8 +521,13 @@ export class Match {
 
   /** Level, with the goals of the first leg if there was one (opts.before: by team). */
   level() { const [a, b] = this.opts.before || [0, 0]; return this.teams[0].score + a === this.teams[1].score + b; }
+  /** Goals in the penalty shoot-out, by team, or null if there was none. */
+  get pens() { return this.shootout ? scored(this.shootout.kicks) : null; }
+  /** How far ahead team 0 is: in penalties if there was a shoot-out, else in goals. */
+  get margin() { const [a, b] = this.pens || this.teams.map((t) => t.score); return a - b; }
   /** The end of a half. */
   blowUp() {
+    this.handBack(true);
     this.emit('whistle', { long: true });
     this.state = this.half === 1 ? 'halftime' : 'fulltime'; this.stateTime = 0; this.restart = null;
     for (const p of this.players) if (p.holding === 'over') p.holding = false; // no time for that throw
@@ -624,7 +674,8 @@ export class Match {
     if (r.type === 'penalty') {
       const gk = this.teams[1 - r.team].players[0];
       const gx = this.attackGoalX(r.team), edge = BOX_DEPTH + 0.4;
-      gk.pos.x = gx - Math.sign(gx) * 0.25;
+      gk.pos.x = gx - Math.sign(gx) * 0.25; // on the line, and between the posts
+      gk.pos.z = clamp(gk.pos.z, -GOAL_W / 2 + 0.4, GOAL_W / 2 - 0.4);
       for (const p of this.players) { // nobody else in the box, you included
         if (p !== t && p !== gk && Math.abs(p.pos.x - gx) < edge && Math.abs(p.pos.z) < BOX_W / 2 + 0.4) p.pos.x = gx - Math.sign(gx) * edge;
       }
@@ -1211,7 +1262,7 @@ export class Match {
     this.lastKick = { time: this.time, player: p, kind: header ? 'header' : kind, speed, shot: kind === 'shot', volley: k.volley, set: isRestart ? this.restart.type : null, from: Math.hypot(this.attackGoalX(p.team) - b.pos.x, b.pos.z) };
     this.passTarget = spec.receiver || null;
     if (kind === 'shot') {
-      this.stats[p.team].shots++;
+      if (!this.shootout) this.stats[p.team].shots++;
       this.emit('shot', { player: p, speed });
     } else if (spec.receiver) this.stats[p.team].passes++;
     this.emit('kick', { player: p, strength: speed, kind, volley: k.volley, header });
@@ -1365,7 +1416,7 @@ export class Match {
         const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.32 * clamp(1.85 - 1.6 * skill, 0.3, 1) + (dh > 0.35 ? 0.03 : 0);
         const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98) - late;
         // No dice: what gets through the gloves is hit hard, from close, or just within their reach.
-        if (pSave >= (this.cage ? 0.64 : 0.8)) {
+        if (gk.isHuman || pSave >= (this.cage ? 0.64 : 0.8)) { // yours keep what they get a glove to
           this.touch(gk);
           const catchable = !low && spd < 10 + 11 * skill;
           if (catchable) {
@@ -1501,7 +1552,7 @@ export class Match {
     const k = this.lastKick;
     if (!k.shot || k.player.team !== teamId) return;
     k.shot = false;
-    this.stats[teamId].onTarget++;
+    if (!this.shootout) this.stats[teamId].onTarget++;
   }
 
   scoreGoal(teamId) {
@@ -1565,7 +1616,7 @@ export class Match {
   // to be clear for a moment, so control does not flicker between two side by side.
   autoSwitch(seat = this) {
     const h = seat.human, b = this.ball, o = b.owner, taken = this.friend ? this.people : [h];
-    if (!h || seat.opts.playerLock || !seat.opts.autoSwitch || this.state !== 'play' || (this.flick?.p === h && this.overhead(h))) return;
+    if (!h || seat.back || seat.opts.playerLock || !seat.opts.autoSwitch || this.state !== 'play' || (this.flick?.p === h && this.overhead(h))) return;
     if (o && !taken.includes(o) && o.team === h.team && o.role !== ROLE.GK) {
       // Two of you on one team: it goes to whoever is nearer.
       if (this.friend && this.people.some((q) => q !== h && q.team === h.team && q.pos.distXZ(o.pos) < h.pos.distXZ(o.pos))) return;
@@ -1707,6 +1758,7 @@ export class Match {
 
   /** The running clock: 12:34, and 45:00 +1:20 in added time. */
   get clockText() {
+    if (this.shootout) return 'Penalties';
     const s = Math.floor((this.clock / this.opts.halfSeconds) * 2700), start = this.half === 2 ? 2700 : 0;
     const show = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     return show(start + Math.min(s, 2700)) + (this.added === null || s < 2700 ? '' : ` +${show(s - 2700).replace(/^0/, '')}`);

@@ -35,6 +35,7 @@ import { renderTacticsForm, takersFrom } from './tacticsUI.js';
 import { renderSquad, renderShape, renderChoice, lineUp, benchOf } from './squadUI.js';
 import { newCup, nextCup, isCup, myTie, thirdTie, playCupRound, champion, cupPlace } from './sim/cup.js';
 import { cupScreen, cupResult } from './cupUI.js';
+import { EACH } from './sim/shootout.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position, topScorers } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
@@ -72,7 +73,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -461,7 +462,7 @@ const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').tex
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
 let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over. Your own songs always play on
 const joke = (e) => {
-  const clip = settings.memes === 'on' && memes.event(e, [match.teams[0].score, match.teams[1].score]);
+  const clip = settings.memes === 'on' && !(match.shootout && e.type === 'restart') && memes.event(e, match.pens || match.teams.map((t) => t.score));
   if (clip && (['var', 'fulltime'].includes(e.type) || e.text === 'HALF TIME')) quietUntil = performance.now() + 1000 * (clip.url ? clip.secs : clip.buffer.duration - (clip.at || 0)); // these have the stage to themselves
   if (clip && e.type !== 'var') replay?.heard(clip); // not the check itself: the replay of it follows at once. in the replay too, and so in what you record of it
 };
@@ -515,7 +516,7 @@ let replay = null, goalAt = null, missAt = -1; // goalAt: { time, scorer } of a 
 let varAt = null; // { time, player, line } of what the video referee is looking at
 let statsOf = null; // whose numbers the player card shows
 let bookingFor = 0, booked = null, waiting = [], varFor = 0; // seconds the card or injury (more may be waiting) and the VAR banner stay up
-const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0 }; // cut: jump straight there next frame
+const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0, dive: new THREE.Vector3(), tilt: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
 // ------------------------------------------------------- a match you left
@@ -572,7 +573,7 @@ function forfeit() {
   if (them.score - us.score < by) { us.score = 0; them.score = by; match.goals = []; for (const p of [...us.players, ...us.off, ...us.bench]) p.goals = 0; }
   if (replay.on) endReplay();
   match.drainEvents(); tidy();
-  Object.assign(match, { forfeit: true, golden: false, review: null, goalCheck: null, restart: null, state: 'fulltime', stateTime: 0 });
+  Object.assign(match, { forfeit: true, shootout: null, review: null, goalCheck: null, restart: null, state: 'fulltime', stateTime: 0 });
   match.emit('fulltime');
   paused = false; $('pause').classList.add('hidden'); input.unlock();
 }
@@ -654,6 +655,8 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   controller = new HumanController(match, input, settings);
   controller.auto = !lesson && settings.autoPlay === 'on';
   controller.onMove = (type, kick) => joke({ type, kick }); // charge and release: once each, however long you hold it
+  controller.lets = settings.dives === 'auto';
+  controller.onLets = (on) => setOption('dives', on ? 'auto' : 'me');
   controller.onAuto = (on) => { if (!tutorial) setOption('autoPlay', on ? 'on' : 'off'); };
   replay = new Replay(match); goalAt = varAt = null; statsOf = null; clips.clear(); toKeep = [];
   quietUntil = 0; varHush = false; tidy();
@@ -825,7 +828,7 @@ const board = () => (boardFlip ? [match.teams[1], match.teams[0]] : match.teams)
 const hosts = (team) => team === (boardFlip ? 1 : 0);
 /** Goals over both legs, as the board has them, if this is a second one. */
 const bothLegs = () => match.opts.before && board().map((t) => t.score + match.opts.before[t.id]).join(' - ');
-const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.score} - ${b.score} ${b.club.short}`; };
+const scoreLine = () => { const [a, b] = board(); return `${a.club.short} ${a.score} - ${b.score} ${b.club.short}${match.pens ? ` (${match.pens[a.id]} - ${match.pens[b.id]} pens)` : ''}`; };
 
 function setPaused(on) {
   if (!running || (on && match.state === 'fulltime')) return;
@@ -1232,7 +1235,7 @@ function initCareer() {
       saveCareer();
     } else if (set === 'focus') { career.focus = to; saveCareer(); } else {
       careerSeen[set] = set === 'page' ? Number(to) : to;
-      if (set === 'tab') Object.assign(careerSeen, { page: 0, pick: null, swap: null, deal: null, terms: null, more: null });
+      if (set === 'tab') Object.assign(careerSeen, { page: 0, pick: null, swap: null, deal: null, terms: null, more: null, cupRound: null, euroRound: null });
       if (['line', 'sort', 'who'].includes(set)) Object.assign(careerSeen, { page: 0, deal: null });
     }
     drawCareer();
@@ -1460,7 +1463,7 @@ function initCup() {
 /** Full time in a cup match: it counts from here, even if you close the page. */
 function recordCup() {
   const [a, b] = match.teams;
-  playCupRound(cup, { for: a.score, against: b.score, golden: match.golden });
+  playCupRound(cup, { for: a.score, against: b.score, pens: match.pens });
   cupMedal();
   saveCup();
 }
@@ -1524,7 +1527,7 @@ function recordCareer() {
   const best = playerOfTheMatch(true);
   fixLevel(match.opts);
   careerLine = playCareer(career, myPlaces(), {
-    for: us.score, against: match.teams[1].score, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
+    for: us.score, against: match.teams[1].score, pens: match.pens, scorers: match.goals.filter((g) => g.index !== null).map((g) => g.index),
     played: ids(there), hurt: ids(all.filter((p) => p.hurt === 'injury')), red: ids(us.off.filter((p) => p.red === true)), best,
   }, boostFor(match.opts.difficulty, match.opts.keeper));
   careerPrizes();
@@ -1561,6 +1564,7 @@ function initMenu() {
       b.classList.toggle('on', String(settings[key]) === b.dataset.v);
       b.addEventListener('click', () => {
         setOption(key, b.dataset.v);
+        if (key === 'dives' && running) controller.lets = settings.dives === 'auto';
         if (key === 'autoPlay' && running && !tutorial) controller.auto = settings.autoPlay === 'on';
         if (key === 'memes') showMemes();
         if (key === 'commentary') showTalk();
@@ -1744,6 +1748,13 @@ function handleEvents() {
         if (!hosts(e.player.team)) audio.cheer(0.35); else if (e.by < 1.5) audio.ooh(); else audio.groan();
         break;
       case 'save': audio.glove(heard(match.ball.pos)); if (hosts(e.player.team)) audio.cheer(); else audio.ooh(); audio.react(0.4); comment(saveShout(e.caught, match.lastKick.speed), 1); break;
+      case 'spot': { // a kick of the shoot-out
+        const happy = hosts(e.team) === e.good, pens = match.pens, won = e.won && (pens[0] > pens[1] ? 0 : 1);
+        if (e.won) { audio.goal(hosts(won)); cheer(hosts(won) ? 0 : 1); } else if (happy) audio.cheer(0.8); else if (e.good) audio.groan(); else audio.ooh();
+        if (e.good || toastTimer < 0.3) toast(e.good ? 'GOAL!' : e.saved ? 'SAVED!' : 'MISSED!', 1.2); // or it says already how it was kept out
+        if (e.won) toastNext = [won === 0 ? 'YOU WIN ON PENALTIES!' : `${match.teams[won].club.short} WIN ON PENALTIES`, 3];
+        break;
+      }
       case 'goal': {
         audio.goal(hosts(e.team)); cheer(hosts(e.team) ? 0 : 1);
         const club = match.teams[e.team].club;
@@ -1767,7 +1778,7 @@ function handleEvents() {
       case 'toast': toast(e.text, 2.2); if (e.text === 'HALF TIME') audio.applause(); break;
       case 'fulltime': {
         if (!duel) kept.drop(slotNow());
-        audio.applause(6); audio.result(match.teams[0].score - match.teams[1].score);
+        audio.applause(6); audio.result(match.margin);
         if (careerGame) recordCareer(); else if (leagueGame) recordLeague();
         if (cupGame) recordCup();
         winPrize();
@@ -1833,7 +1844,7 @@ function handleEvents() {
 /** Goals count most, then assists; between equals, the winners' and then the earlier one. */
 /** Their name, or with `who` their place in the squad (in a career: their id). */
 function playerOfTheMatch(who = false) {
-  const points = new Map(), lead = match.teams[0].score - match.teams[1].score;
+  const points = new Map(), lead = match.margin;
   const add = (team, name, n) => { const k = `${team}:${name}`; points.set(k, (points.get(k) || (lead && (lead > 0) === (team === 0) ? 0.5 : 0)) + n); };
   for (const g of match.goals) {
     if (g.index !== null) add(g.team, g.name, 2);
@@ -1891,7 +1902,7 @@ function cursorSpot() {
   camera.updateMatrixWorld();
   ray.setFromCamera(tmpV2.set((input.cursor.x / innerWidth) * 2 - 1, 1 - (input.cursor.y / innerHeight) * 2, 0), camera);
   const { origin: o, direction: d } = ray.ray;
-  const gx = match.attackGoalX(match.human.team);
+  const gx = match.attackGoalX(match.human.team) * (controller.context === 'goal' ? -1 : 1); // in goal it is your own
   if (Math.abs(d.x) > 1e-4) {
     const t = (gx - o.x) / d.x, y = o.y + d.y * t, z = o.z + d.z * t;
     if (t > 0 && y > 0.05 && y < GOAL_H && Math.abs(z) < GOAL_W / 2) return cursorAt.set(gx, y, z);
@@ -1932,6 +1943,7 @@ function stepGlide(dt) {
   glide.k = u * u * (3 - 2 * u);
   drawnHuman = match.human;
 }
+const diveFeet = new THREE.Vector3(), diveHands = new THREE.Vector3();
 function updateCamera(dt) {
   stepGlide(dt);
   const h = match.human;
@@ -1950,8 +1962,12 @@ function updateCamera(dt) {
     let y = h.pos.y + HEAD_H - 0.06 + bob;
     if (h.slide > 0) y -= 0.9;
     tmpV.set(h.pos.x + f.x * 0.12 - f.z * sway, y, h.pos.z + f.z * 0.12 + f.x * sway);
+    // Diving in goal: your eyes go along with your body, and come back up with it.
+    if (h.stretch(diveFeet, diveHands)) { camState.dive.copy(diveHands).sub(diveFeet).multiplyScalar(0.75).add(diveFeet).sub(tmpV); camState.dive.y = Math.max(camState.dive.y, 0.3 - y); camState.tilt = calm.matches ? 0 : -h.diveSide * 0.3 * Math.min(1, camState.dive.length()); }
+    else { const k = Math.exp(-7 * dt); camState.dive.multiplyScalar(k); camState.tilt *= k; }
+    tmpV.add(camState.dive);
     camera.position.copy(tmpV);
-    camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : 0);
+    camera.rotation.set(controller.pitch, -controller.yaw - Math.PI / 2, h.slide > 0 ? 0.15 : camState.tilt);
     if (glide.t < 1) {
       const { who, at, over, from, k } = glide, r = camera.rotation, turn = r.y - glide.y;
       // It leaves from someone who is still running.
@@ -2361,7 +2377,7 @@ function updateFeetCam() {
   feetCamOn = true;
 }
 const mm = $('minimap').getContext('2d');
-const ACTION_LABEL = { shot: 'Hard', pass: 'Low', lob: 'Lofted', press: 'Pressure', slide: 'Slide', switch: 'Switch', call: 'Call' };
+const ACTION_LABEL = { shot: 'Hard', pass: 'Low', lob: 'Lofted', press: 'Pressure', slide: 'Slide', switch: 'Switch', call: 'Call', dive: 'Dive', lets: 'AI dives' };
 const actionBtns = [...document.querySelectorAll('.act')];
 /** How the hint names an action button: the key, or its label on touch. */
 const key = (slot) => (input.touch ? ACTION_LABEL[controller.actions[slot]] : ['L-click', 'R-click', 'C'][slot]);
@@ -2382,11 +2398,11 @@ function updateActions(h) {
     const pressing = controller.press?.slot === slot;
     // While held, the button shows what it is doing, not the new context.
     const action = c ? c.action : pressing ? 'press' : controller.actions[slot];
-    const label = up && action === 'shot' ? 'Volley' : ACTION_LABEL[action];
-    if (el.dataset.action !== action) el.dataset.action = action;
+    const label = up && action === 'shot' ? 'Volley' : action === 'lets' && controller.lets ? 'I dive' : ACTION_LABEL[action] || '';
+    if (el.dataset.action !== String(action)) el.dataset.action = action;
     if (el.children[1].textContent !== label) el.children[1].textContent = label;
     el.classList.toggle('down', !!c || pressing || controller.slotDown(slot));
-    el.classList.toggle('off', action === 'switch' && match.opts.playerLock);
+    el.classList.toggle('off', !action || (action === 'dive' && !!controller.lets) || (action === 'switch' && match.opts.playerLock));
     const fill = c ? controller.power : 0;
     if (isNew(slot, fill)) el.style.setProperty('--p', fill);
   }
@@ -2412,11 +2428,21 @@ function write(id, text) { const el = $(id), t = String(text); if (el.textConten
 const shown = {};
 /** Is it another value than the last time? For numbers that end up in a style. */
 const isNew = (what, v) => shown[what] !== v && (shown[what] = v, true);
+/** The shoot-out, kick by kick, under the score. */
+function drawPens(teams) {
+  const s = match.shootout, key = s ? s.kicks.map((k) => k.map(Number).join('')).join() + s.turn : '';
+  if (!isNew('pens', key)) return;
+  $('pens').classList.toggle('hidden', !s);
+  if (!s) return;
+  const from = Math.max(0, Math.max(...s.kicks.map((k) => k.length)) - EACH); // sudden death: the last ones
+  $('pens').innerHTML = teams.map((t) => `<div${t.id === s.turn ? ' class="on"' : ''}><b>${t.club.short}</b>${Array.from({ length: EACH }, (_, i) => { const k = s.kicks[t.id][from + i]; return k === undefined ? '<i></i>' : k ? '<i class="in" title="Scored"></i>' : '<i class="out" title="Not scored">×</i>'; }).join('')}<em>${match.pens[t.id]}</em></div>`).join('');
+}
 function updateHUD(dt) {
   const [a, b] = board();
   write('sb-score', `${a.score} - ${b.score}${match.opts.before ? ` (${bothLegs()})` : ''}`);
   write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`);
   write('sb-clock', match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
+  drawPens([a, b]);
   const h = match.human;
   const fps = viewMode === 'fps';
   if (document.body.dataset.view !== viewMode) document.body.dataset.view = viewMode;
@@ -2464,9 +2490,12 @@ function updateHUD(dt) {
     if (input.catching() && !input.noLock) hint = 'Click to look around with the mouse';
     else if (match.state === 'restart' && r && r.taker === h && !controller.charge) {
       const names = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick', freekick: 'Free kick', penalty: 'Penalty', kickoff: 'Kick-off' };
-      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted${SET_PIECES.includes(r.type) && !match.cage && !match.opts.practice ? ' · T: change taker' : ''}`}`;
+      hint = `${names[r.type]} — ${r.type === 'throw' ? `${key(1)} or ${key(2)} to throw` : input.touch ? 'Hard, Low or Lofted' : `${key(0)} hard · ${key(1)} low · ${key(2)} lofted${SET_PIECES.includes(r.type) && !match.cage && !match.opts.practice && !match.shootout ? ' · T: change taker' : ''}`}`;
     } else if (controller.charge && !input.touch) {
       hint = `Q / E: curve · ${[0, 1, 2].filter((n) => n !== controller.charge.slot).map(key).join(' or ')}: cancel`;
+    } else if (match.state === 'restart' && controller.context === 'goal') {
+      hint = controller.auto ? 'Penalty against you…' : input.touch ? (controller.lets ? 'Your keeper dives alone' : 'Push the stick to a side, then Dive')
+        : controller.lets ? `Your keeper dives alone · ${key(1)}: do it yourself` : `${fps ? 'Look to a side' : 'Point in your goal'} · ${key(0)}: dive there · ${key(1)}: let the AI do it`;
     } else if (match.state === 'restart' && r && r.type === 'penalty' && r.taker.team !== h?.team) {
       hint = 'Penalty against you…';
     } else if (h && match.ball.owner === h && controller.passCandidate && !controller.charge) {
@@ -2506,7 +2535,7 @@ function updateHUD(dt) {
   // Which goal is whose: a tag over each, as long as it is in view.
   for (const [id, gx] of [['goal-mine', match.goalX(0)], ['goal-theirs', match.attackGoalX(0)]]) {
     const el = $(id);
-    if (!settings.sides || ['goal', 'var', 'halftime', 'fulltime'].includes(match.state)) { el.classList.add('hidden'); continue; }
+    if (!settings.sides || match.shootout || ['goal', 'var', 'halftime', 'fulltime'].includes(match.state)) { el.classList.add('hidden'); continue; }
     tmpV.set(gx, GOAL_H + 0.9, 0);
     const far = camera.position.distanceTo(tmpV);
     tmpV.project(camera);

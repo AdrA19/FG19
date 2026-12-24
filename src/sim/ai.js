@@ -357,7 +357,7 @@ function passing(m, gk) {
   return { t, side: (tmp2.z - gk.pos.z) * fx - (tmp2.x - gk.pos.x) * fz + (gk.ai.missZ || 0), y: Math.max(0.15, tmp2.y + (gk.ai.missY || 0)) };
 }
 /** Dive so that the gloves, or the body if it is close, are where the ball will be. */
-function leapAt(gk, { t, side, y }) {
+export function leapAt(gk, { t, side, y }) {
   const REACH = 1.8, by = Math.max(t, 0.12), wide = Math.abs(side), s = Math.sign(side);
   const fly = clamp((wide - REACH) / (by * (1 - 1.1 * by)), 0.8, 4.6 + 3 * gk.attrs.keeper); // the feet only make up what the arms can't
   const inReach = Math.max(0.3, wide - fly * by * (1 - 1.1 * by)), up = clamp(y - 1.15, 0, 1.1);
@@ -513,8 +513,12 @@ const REACT = 0.35; // seconds to see where a free kick is going
  * and the arc, the taker's own defenders back near halfway. Null for keepers.
  */
 export function penaltySpot(m, p, out) {
-  if (p.role === ROLE.GK) return null;
   const { team, taker } = m.restart, gx = m.attackGoalX(team), away = -Math.sign(gx);
+  if (m.shootout) { // everybody on the halfway line, and the other keeper beside the box
+    if (p.role === ROLE.GK) return p.team === team ? out.set(gx + away * BOX_DEPTH * 0.5, 0, BOX_W / 2 + 2) : null;
+    return out.set(0, 0, (p.team ? 1 : -1) * (1.5 + m.teams[p.team].players.indexOf(p) * 1.1));
+  }
+  if (p.role === ROLE.GK) return null;
   const stays = (q) => q.team === team && q.role === ROLE.DEF;
   if (stays(p)) return out.set(-away * 4 * K, 0, p.home.z * 0.7 * m.teams[team].attackDir);
   const line = (id) => m.teams[id].players.filter((q) => q !== taker && q.role !== ROLE.GK && !stays(q));
@@ -525,8 +529,23 @@ export function penaltySpot(m, p, out) {
   return out.set(gx + away * (BOX_DEPTH + (Math.abs(z) < CIRCLE_R ? CIRCLE_R * 0.52 : 1.5)), 0, z);
 }
 
+/** A corner for a penalty: the open side if the keeper leaves one, else either. Now and then straight down the middle. */
+function penaltyAim(m, team) {
+  const gk = m.teams[1 - team.id].players[0], side = Math.abs(gk.pos.z) > 0.5 ? -Math.sign(gk.pos.z) : m.rng() < 0.5 ? -1 : 1;
+  const wide = m.rng() < 0.12 ? 0.3 : GOAL_W / 2 - 0.35 - m.rng() * 0.9;
+  return new V3(team.attackDir * HALF_L, 0.25 + m.rng() * 1.4, side * wide);
+}
+/** The shoot-out, while a penalty is on its way: the keeper goes for it, and everybody else watches. */
+export function standBy(m, team, dt) {
+  for (const p of team.players) {
+    if (p.isHuman) continue;
+    if (p.role === ROLE.GK && team.attackDir !== m.shootout.end) { keeperThink(m, team, p, dt); continue; }
+    p.input.move.set(0, 0, 0); p.input.sprint = false; p.input.faceYaw = faceToward(p, m.ball.pos.x, m.ball.pos.z);
+  }
+}
+
 // How long a computer player takes over it, once the ball is down (seconds).
-const TAKE = { kickoff: 1, throw: 2, corner: 3.2, freekick: 3.2, goalkick: 3, penalty: 3.4 };
+const TAKE = { kickoff: 1, throw: 2, corner: 3.2, freekick: 3.2, goalkick: 3, penalty: 3 };
 function restartThink(m, team, dt) {
   const r = m.restart;
   const b = m.ball;
@@ -537,13 +556,22 @@ function restartThink(m, team, dt) {
       p.input.move.set(0, 0, 0);
       p.input.faceYaw = null;
       if (m.state === 'dead') { moveTo(p, r.at.x, r.at.z, { arrive: 1.5, rest: 1 }); continue; } // walks over to where it will be
+      if (r.type === 'penalty') {
+        // They make up their mind a moment before, and it shows: the body turns to that corner and leans the other way. A good one shows it later.
+        r.wait ||= TAKE.penalty + m.rng() * 1.2;
+        if (m.stateTime < r.wait - 0.3 - m.diff.react) continue;
+        r.aim ||= penaltyAim(m, team);
+        const off = clamp(Math.atan2(r.aim.z, PEN_SPOT) * 2.2, -1, 1);
+        p.input.faceYaw = Math.atan2(Math.sin(off), dir * Math.cos(off));
+        p.input.move.set(0, 0, -Math.sign(off) * 0.2);
+        if (m.stateTime >= r.wait) m.kick(p, { kind: 'shot', power: 0.62, target: r.aim });
+        if (m.restart !== r) return;
+        continue;
+      }
       if (m.stateTime < TAKE[r.type]) continue;
       if (r.type === 'goalkick' && !m.cage && m.stateTime < 6 && m.opponents(team.id).some((q) => Math.abs(q.pos.x + dir * HALF_L) < BOX_DEPTH && Math.abs(q.pos.z) < BOX_W / 2)) continue; // wait for the box to empty
       // Execute
-      if (r.type === 'penalty') {
-        const t = shotTarget(m, team, p); t.y = 0.3 + m.rng() * 1.2;
-        m.kick(p, { kind: 'shot', power: 0.75, target: t });
-      } else if (r.type === 'kickoff') {
+      if (r.type === 'kickoff') {
         const mate = team.players.find((q) => q !== p && q.index === 6) || team.players.find((q) => q !== p && q.role !== ROLE.GK);
         m.kick(p, { kind: 'pass', power: 0.4, target: mate.pos.clone(), receiver: mate });
       } else if (r.type === 'corner') {

@@ -18,7 +18,7 @@ const STATES = ['kickoff', 'play', 'dead', 'restart', ...FROZEN];
 const BY = new Set(['kick', 'spill', 'ankles', 'tackle', 'shot', 'miss', 'save']), OF = new Set(['goal', 'restart', 'card', 'injury', 'squad', 'disallowed']);
 const TIMERS = ['slide', 'dive', 'stun', 'trip', 'kickAnim', 'celebrate', 'skill'];
 // What a match says on the screen. From a stranger you read nothing else, so a new text in the sim has to be added here too.
-const SAID = new Set([...Object.values(LABELS), 'HALF TIME', 'FULL TIME', 'NEXT GOAL WINS', 'OFFSIDE', 'FOUL', 'FOUL: LAST WARNING', 'FOUL ON THE KEEPER',
+const SAID = new Set([...Object.values(LABELS), 'HALF TIME', 'FULL TIME', 'OFFSIDE', 'FOUL', 'FOUL: LAST WARNING', 'FOUL ON THE KEEPER',
   'Possible penalty', 'Possible red card', 'Possible offside', 'Possible foul before the goal', 'Offside', 'No goal: offside', 'Goal stands: onside', 'No goal: foul in the build-up', 'Goal stands: fair challenge',
   'Penalty given', 'No penalty: outside the box', 'Red card', 'No card: just a foul', 'Yellow card', 'Yellow card, not red']);
 const said = (text) => String(text ?? '').split(' · ').every((t) => SAID.has(t) || /^\+\d{1,2} ADDED TIME$/.test(t));
@@ -120,7 +120,7 @@ export class Replica extends Match {
 
   setMeta(m, since) {
     if (m.state !== this.state || !!m.restart !== !!this.restart) this.stateTime = num(since, 0, FAR_OFF);
-    this.state = STATES.includes(m.state) ? m.state : 'play'; this.half = m.half === 2 ? 2 : 1; this.added = m.added === null ? null : num(m.added, 0, 99, null); this.golden = !!m.golden;
+    this.state = STATES.includes(m.state) ? m.state : 'play'; this.half = m.half === 2 ? 2 : 1; this.added = m.added === null ? null : num(m.added, 0, 99, null);
     for (const t of this.teams) { t.score = whole(m.scores?.[this.side(t.id)], 0, 99, t.score); t.attackDir = (m.dirs?.[this.side(t.id)] < 0 ? -1 : 1) * (this.flip ? -1 : 1); }
     const r = m.restart, s = this.flip ? -1 : 1, taker = r && Object.hasOwn(LABELS, r.type) ? this.find(r.taker) : null;
     this.restart = taker ? { type: r.type, team: taker.team, at: new V3(num(r.at?.[0], -60, 60) * s, 0, num(r.at?.[1], -60, 60) * s), taker } : null;
@@ -153,7 +153,7 @@ export class Replica extends Match {
     // The ball and the others are shown where they will be by the time what you do gets there.
     this.lead = this.state === 'play' ? Math.min(0.15, this.trip) : 0;
     const quiet = s.ack < this.quiet && now < this.quietUntil; // it doesn't know yet what you just did
-    const me = this.auto ? null : this.human;
+    const me = this.human?.isHuman ? this.human : null;
     for (const q of s.players) {
       const p = this.byId.get(q.id);
       if (!p) continue;
@@ -196,7 +196,7 @@ export class Replica extends Match {
     this.tick = (this.tick || 0) + 1;
     this.time += dt; this.stateTime += dt;
     if (this.state === 'play') this.clock += dt;
-    const frozen = FROZEN.includes(this.state), b = this.ball, me = this.auto ? null : this.human, k = 1 - Math.exp(-dt * 18);
+    const frozen = FROZEN.includes(this.state), b = this.ball, me = this.human?.isHuman ? this.human : null, k = 1 - Math.exp(-dt * 18);
     for (const p of this.players) {
       p.from.copy(p.pos);
       if (p === me) {
@@ -271,6 +271,9 @@ export class Replica extends Match {
   requestPass(p) { super.requestPass(p); this.ask('ask'); }
   switchToBest(pick = null) { if (this.human && !this.opts.playerLock) this.ask('switch', { to: pick ? other(pick.id, this.flip) : -1 }); }
   setAuto(on) { super.setAuto(on); this.ask('auto', { on }); }
+  setLets(on) { super.setLets(on); this.ask('lets', { on }); }
+  handBack() { /* the host says who you are */ }
+  leap(p, z, y) { const did = p === this.human && super.leap(p, z, y); if (did) { this.ask('leap', { z: this.flip ? -z : z, y }); this.hush(); } return did; }
   setSwitching(opts) { Object.assign(this.opts, opts); this.ask('seat', { opts }); }
   arrange() { /* the host decides who goes where, and says so */ }
   setTactics(team, patch) { super.setTactics(team, patch); this.ask('plan', { patch }); }
