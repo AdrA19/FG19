@@ -38,7 +38,7 @@ function chapters({ touch, solo, fps }) {
     ['Getting around', [
       fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim. Look down and you see yourself.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
       { name: 'Move', text: `${n.move} to run.`, do: (t) => (t.sum += t.moved) / 10 },
-      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. It comes back as fast as you used it. More stamina means a bigger bar.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
+      { name: 'Sprint', text: `${n.sprint}. It uses energy: the green bar on your card. It comes back faster than you use it. More stamina means a bigger bar.`, mark: '#player-card', do: (t) => (t.sum += t.me.input.sprint && t.speed > 5.5 ? t.dt : 0) / 1.4 },
       !touch && { name: 'Zoom', text: `Turn the ${k('scroll wheel')} to zoom in and out.`, do: saw('zoom') },
       fps && { name: 'Lock on to the ball', text: `Press ${n.lock} and your eyes follow the ball. Look around yourself and the lock lets go for a moment. With the ball at your feet you always look freely. Press it again to let go.`, tip: 'It says “locked on the ball” under the crosshair while it is on.', start: (t) => t.serve(14, 3), do: (t) => { if ((t.lost += t.dt) > 4) t.serve(14, 3); return twice((q) => q.control.locked)(t); } },
       !touch && { name: 'Camera', text: `Press ${k('V')} for the TV view, and ${k('V')} again to come back.`, do: (t) => twice((q) => q.fps !== q.fpsAtStart)(t) },
@@ -91,7 +91,7 @@ function chapters({ touch, solo, fps }) {
       read('Injuries', 'A white square with a red cross means that player is hurt and only half as good. Change them. In the league they are fit again after a match. You can turn injuries and VAR off for single matches in Settings.'),
       read('Time', 'Every half has added time, and the referee waits until an attack is over. If a cup match is level at the end, the next goal wins.', '#scoreboard'),
       read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. If you fall, it says “They broke your ankles!”. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
-      read('Goalkeepers', 'The computer plays your keeper. You can even dribble round them. Breaking their ankles is hard: do a step-over first, then cut sharply.'),
+      read('Goalkeepers', 'The computer plays your keeper. You can even dribble round them or break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
     ['Replays', [

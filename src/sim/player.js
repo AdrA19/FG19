@@ -19,6 +19,7 @@ const COST = { sprint: 0.026, tackle: 0.03, slide: 0.09 };
 const EFFORT = { sprint: { GK: 1, DEF: 1, MID: 0.9, FWD: 0.8 }, tackle: { GK: 1, DEF: 0.75, MID: 1, FWD: 1.1 } };
 /** Out of energy: how much of what their legs have left has to be back before they sprint again with Shift still down. */
 const DRY = 0.05, REST = 0.1;
+const REFRESH = 1.5; // energy comes back this many times as fast as a sprint takes it
 /** How much energy someone has when fresh: 1 for an average stamina of 0.8. */
 export const fullStamina = (attrs) => clamp(1 + 1.5 * (attrs.stamina - 0.8), 0.5, 1.3);
 
@@ -182,10 +183,10 @@ export class Player {
 
     // Stamina
     const sp = v.lenXZ();
-    // What it costs goes by position, and it comes back exactly as fast as it goes. The stamina stat is how much you have.
+    // What it costs goes by position, and it comes back faster than it goes. The stamina stat is how much you have.
     const drain = COST.sprint * EFFORT.sprint[this.role] * this.pant;
     if (this.input.sprint && !this.winded && sp > JOG_SPEED * 0.9) this.stamina -= dt * drain;
-    else this.stamina += dt * drain;
+    else this.stamina += dt * drain * REFRESH;
     this.fit = Math.max(0.4, this.fit - (dt * this.tire * sp) / 7);
     this.stamina = clamp(this.stamina, 0, this.maxStamina); // all of it comes back
 
