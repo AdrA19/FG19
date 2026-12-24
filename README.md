@@ -22,7 +22,7 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 | Q / E (hold) | Curve the next kick left / right: it swings out and bends back to where you aim. The line shows it |
 | Space | With the ball: flick it up, then kick before it lands for a volley (press again on its way down to keep it up). Without it: jump, for headers |
 | F | With the ball, a skill move, by where you steer: on its own a step-over (a cut right after it works better), with W a rainbow flick (over whoever is in front), with A or D a roulette (your body stays in front of the ball), with S a drag-back (you stop dead and whoever comes running at you runs past). No luck in any of them, and they work online |
-| 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack |
+| 1 – 5 | Quick mentality: park the bus, defensive, balanced, attacking, all-out attack (also on the number pad). If they don't work while you sprint, your keyboard can't take that many keys at once: set *Settings > Sprint* to *Press once* |
 | T | Tactics panel (pauses the match) |
 | G | Auto play: the computer plays for you. Move or kick and it switches off, or press it again. Also in Settings; left on, it is on in your next match too |
 | Tab | First person: lock your view on to the ball, press again to unlock. Move the mouse and you look somewhere else for as long as you like; stop, and your eyes go back to the ball. With it at your feet, or while you line up a kick, the lock leaves you alone |

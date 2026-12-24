@@ -331,7 +331,7 @@ export function buildBlockWorld(clubs, round = false) {
   const marker = part(round ? new THREE.SphereGeometry(0.22, 14, 10) : new THREE.BoxGeometry(0.35, 0.35, 0.35), '#D97757');
   marker.rotation.set(Math.PI / 4, 0, Math.PI / 4);
   const meRing = flat(part(frame(0.6, 0.12), '#FAF9F5', clear));
-  const landing = part(frame(1, 0.16), '#FAF9F5', { ...clear, opacity: 0.85 }); // where a high ball comes down
+  const landing = part(frame(1, 0.3), '#FAF9F5', { ...clear, opacity: 0.85 }); // where a high ball comes down
   landing.rotation.x = -Math.PI / 2; landing.visible = false;
   const aimDot = part(frame(0.2, 0.08), '#ffffff', { ...clear, opacity: 0.8, depthTest: false });
   aimDot.renderOrder = 10;

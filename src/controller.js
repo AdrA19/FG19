@@ -41,6 +41,7 @@ export class HumanController {
     this.context = 'attack';
     this.buffered = null; // { action, power, curl, until }
     this.lastHuman = null;
+    this.running = false; // sprinting, if one press of Shift is enough: see settings.sprint
     this.astray = 0; // locked on the ball: how much you look somewhere else, 0 to 1
     this.cursor = null; // broadcast view: the spot on the pitch (or goal) under the mouse
     this.aimPoint = new V3();
@@ -227,7 +228,10 @@ export class HumanController {
       h.input.faceYaw = null;
       this.yaw = h.yaw;
     }
-    h.input.sprint = inp.down('ShiftLeft') || inp.down('ShiftRight') || stick.sprint;
+    const shift = inp.down('ShiftLeft') || inp.down('ShiftRight');
+    if (inp.hit('ShiftLeft') || inp.hit('ShiftRight')) this.running = !this.running; // one press starts it, another or standing still ends it
+    if (!shift && !mv.lenXZ()) this.running = false;
+    h.input.sprint = (this.settings.sprint === 'press' ? this.running : shift) || stick.sprint;
     h.input.closeControl = inp.down('KeyX') || (inp.touch && !!stick.close);
 
     if (this.held !== null && !this.slotDown(this.held)) this.held = null;

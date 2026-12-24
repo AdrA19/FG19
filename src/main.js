@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Match } from './sim/match.js';
+import { Ball } from './sim/ball.js';
 import { mainColour, CLUBS, isCasual, LEAGUES, LEAGUE_ORDER, kits, typicalAttrs, teamOverall, squadNames, squadNumbers, SQUAD_NUMBERS } from './sim/teams.js';
 import { HALF_L, HALF_W, HEAD_H, SIM_DT, BALL_R, BOX_DEPTH, BOX_W, CIRCLE_R, SCALE, GOAL_W, GOAL_H, setArena } from './sim/constants.js';
 import { dirFromYaw, clamp } from './sim/vec.js';
@@ -69,7 +70,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -945,7 +946,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyR' && !paused && !e.repeat) { watchReplay(); return; }
-  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+  const digit = Number(/^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1] || 0) - 1;
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
   if (e.code === 'Escape') { escape(); return; }
   if (e.code === 'KeyP') setPaused(!paused);
@@ -2273,12 +2274,29 @@ function syncScene(dt) {
 let hintHold = 0;
 // Touch cam: small picture-in-picture over the shoulder when the ball is at
 // your feet but below the first-person view.
-/** Where a ball in the air comes down, if it is worth running to: not your own shots, nor one that is nearly there. */
+const fall = { of: null, kick: null, touch: null, over: true, at: null, next: 0, x: 0, z: 0 }, falling = new Ball(); // the high ball that is on its way
+/**
+ * Where a ball in the air comes down, if it is worth running to: not your own
+ * shots, nor one that is nearly there. Worked out in the steps the ball itself
+ * takes, and only for the first time it lands, so that the spot stands still.
+ */
 function landing() {
   const b = match.ball, k = match.lastKick;
-  if (match.state !== 'play' || b.owner || b.pos.y < 1.2 || !['lob', 'clear', 'throw'].includes(k?.kind)) return null;
-  for (let t = 0.2; t < 3; t += 0.1) if (match.predictBall(t, tmpV).y < 0.4) return tmpV;
-  return null;
+  if (match.state !== 'play' || b.owner || !['lob', 'clear', 'throw'].includes(k?.kind)) { fall.kick = null; return null; }
+  if (fall.of !== match || fall.kick !== k.time || fall.touch !== b.lastTouch) Object.assign(fall, { of: match, kick: k.time, touch: b.lastTouch, over: false, at: null, next: 0 });
+  if (b.pos.y < 1.2 && b.vel.y <= 0) fall.over = true;
+  if (fall.over || b.pos.y < 1.2) return null;
+  if (match.time >= fall.next) {
+    fall.next = match.time + 0.25;
+    for (const key of ['pos', 'prev', 'vel', 'spin']) falling[key].copy(b[key]);
+    falling.grip = b.grip;
+    let n = 0;
+    while (n++ < 600 && !(falling.vel.y < 0 && falling.pos.y < 0.4)) falling.step(SIM_DT);
+    falling.events.length = 0;
+    const { x, z } = falling.pos;
+    if (n > 600) fall.at = null; else if (!fall.at || Math.hypot(x - fall.x, z - fall.z) > 0.3) { fall.x = x; fall.z = z; fall.at = fall; }
+  }
+  return fall.at;
 }
 const feetCam = new THREE.PerspectiveCamera(55, 300 / 170, 0.05, 300);
 let feetCamOn = false, feetRect = null; // where its frame is
@@ -2620,9 +2638,12 @@ function frame(now) {
     const settling = match.settling;
     $('cut').style.opacity = match.state === 'dead' ? Math.max(0, 1 - settling / 0.3) : match.state === 'restart' && !['kickoff', 'throw'].includes(match.restart.type) ? Math.max(0, 1 - match.stateTime / 0.3) : 0;
     // A high ball: where it comes down, to be there in time.
-    const fall = landing(), me = match.human, mx = me?.pos.x, my = me?.pos.y, mz = me?.pos.z;
-    world.landing.visible = !!fall;
-    if (fall) world.landing.position.set(fall.x, 0.03, fall.z);
+    const spot = landing(), me = match.human, mx = me?.pos.x, my = me?.pos.y, mz = me?.pos.z;
+    world.landing.visible = !!spot;
+    if (spot) { // bigger further off, or the line gets too thin to be drawn whole
+      world.landing.position.set(spot.x, 0.04, spot.z);
+      world.landing.scale.setScalar(viewMode === 'fps' ? clamp(Math.hypot(spot.x - camera.position.x, spot.z - camera.position.z) * 0.06, 1, 3) : 1);
+    }
     ahead(match, () => {
       updateCamera(dt);
       const { position: at, rotation: r } = camera;

@@ -338,7 +338,7 @@ export function buildWorld(renderer, clubs) {
   ring.visible = false;
   scene.add(ring);
   // Where a high ball comes down
-  const landing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color: '#FAF9F5', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  const landing = new THREE.Mesh(new THREE.RingGeometry(0.68, 1, 40), new THREE.MeshBasicMaterial({ color: '#FAF9F5', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
   landing.rotation.x = -Math.PI / 2;
   landing.visible = false;
   scene.add(landing);
