@@ -694,18 +694,18 @@ export class Match {
     if (kind === 4) {
       for (const q of ahead) { // too fast to stop: that is about when you do it
         const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, on = (q.vel.x * dx + q.vel.z * dz) / (Math.hypot(dx, dz) || 1);
-        if (on > 2.5) { q.noTouch = Math.max(q.noTouch, 0.45); q.tackleCd = Math.max(q.tackleCd, 0.6); q.sold = { by: p, until: this.time + 1.3 }; }
+        if (on > 2.5) { q.noTouch = Math.max(q.noTouch, 1.1); q.tackleCd = Math.max(q.tackleCd, 1.3); q.sold = { by: p, until: this.time + 1.3 }; }
       }
       p.vel.x *= 0.25; p.vel.z *= 0.25;
     }
     if (kind === 3) {
-      const f = dirFromYaw(p.yaw, tmpA), on = clamp(p.vel.x * f.x + p.vel.z * f.z, 3.6, 6.6); // so that you can get there first
+      const f = dirFromYaw(p.yaw, tmpA), on = clamp((p.vel.x * f.x + p.vel.z * f.z) * (p.input.sprint ? 1.12 : 1), 3.6, 7.4); // so that you can get there first
       b.owner = null;
       b.pos.set(p.pos.x - f.x * 0.15, BALL_R + 0.1, p.pos.z - f.z * 0.15); b.prev.copy(b.pos); // up off the heels
       b.vel.set(f.x * on, RAINBOW, f.z * on); b.spin.set(0, 0, 0);
       this.flick = { p, time: this.time };
       this.touch(p);
-      for (const q of ahead) { q.noTouch = Math.max(q.noTouch, 0.5); q.tackleCd = Math.max(q.tackleCd, 0.5); } // they watch it go over
+      for (const q of ahead) { q.noTouch = Math.max(q.noTouch, 1.3); q.tackleCd = Math.max(q.tackleCd, 1.3); } // they watch it go over, and have to turn
     }
     this.emit('dribble', { player: p });
     return true;
@@ -1168,7 +1168,7 @@ export class Match {
     if (b.pos.y < BALL_R) b.pos.y = BALL_R;
 
     p.skill = 0;
-    p.noTouch = 0.28;
+    p.noTouch = spec.receiver && spec.receiver !== p ? 0.8 : 0.28; // a pass is for somebody else: they don't take it back at once
     p.kickAnim = 1;
     p.kickKind = header ? 'header' : k.volley && kind === 'shot' ? 'volley' : kind;
     this.flick = null;
@@ -1527,12 +1527,14 @@ export class Match {
       return;
     }
     if (o === h || h.slide > 0 || this.goingIn(h.team) || (o && o.team === h.team)) { seat.nearer = null; return; }
-    const mine = h.pos.distXZ(b.pos);
+    const mine = h.pos.distXZ(b.pos), k = this.lastKick, to = !o && this.passTarget;
     let best = null;
-    const to = !o && this.passTarget;
+    // Your side's pass is on its way: one switch, to who it is for, and there you stay until somebody has the ball.
+    const ours = !o && k.player?.team === h.team && b.lastTouch === k.player && this.time - k.time < 4;
+    if (ours && (h === to || (to && to.role === ROLE.GK) || (h !== k.player && (seat.lastSwitch ?? -9) >= k.time && (!to || this.time - seat.lastSwitch < 1.2)))) { seat.nearer = null; return; }
     let bd = mine - 1;
     for (const p of to && to.team === h.team && to.role !== ROLE.GK ? [to] : this.teams[h.team].players) {
-      if (taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3) continue;
+      if (taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3 || (ours && p === k.player)) continue;
       const d = p.pos.distXZ(b.pos);
       // Straight back to the last one only for a clear reason.
       if (d < (p === seat.leftPlayer && this.time - seat.lastSwitch < 1 ? Math.min(bd, mine - 2.5) : bd)) { bd = d; best = p; }
@@ -1540,8 +1542,8 @@ export class Match {
     // A loose ball a teammate is running for and will get to before you: you are them on the way there, not at the touch.
     if (!o && !best) {
       const eager = h.vel.x * (b.pos.x - h.pos.x) + h.vel.z * (b.pos.z - h.pos.z) > 0 ? 0 : 0.3, yours = interceptPoint(this, h, tmpA) + eager;
-      for (const p of [this.passTarget, this.teams[h.team].chaser]) {
-        if (!p || p.team !== h.team || taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3 || (p === seat.leftPlayer && this.time - seat.lastSwitch < 1)) continue;
+      for (const p of ours && to ? [to] : [this.passTarget, this.teams[h.team].chaser]) {
+        if (!p || (ours && p === k.player) || p.team !== h.team || taken.includes(p) || p.role === ROLE.GK || p.slide > 0 || p.stun > 0.3 || (p === seat.leftPlayer && this.time - seat.lastSwitch < 1)) continue;
         const t = interceptPoint(this, p, tmpA);
         if (t < Math.min(0.75, yours - 0.1)) { best = p; break; }
       }

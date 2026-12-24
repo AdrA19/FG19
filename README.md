@@ -157,7 +157,8 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `match.js`: dribbling, first touch, tackles and fouls, keeper saves, offside, throw-ins, corners, goal kicks, free kicks, penalties, halves
   - `squads.js`: the players of the two big leagues, their names, hair and skin
   - `teams.js`: the clubs, one line each, their grounds, and who changes kit when the colours are alike
-  - `league.js`: fixtures, results, table and scorers for a season
+  - `league.js`: fixtures, results, table and scorers for a season; `headlines.js`: what the papers write about it
+  - `places.js`: who plays where in each formation
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/net/`: playing online. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.

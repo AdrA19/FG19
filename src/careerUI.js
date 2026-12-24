@@ -3,7 +3,8 @@ import { CLUBS, LEAGUES } from './sim/teams.js';
 import { crest } from './crest.js';
 import { medalIcon } from './medals.js';
 import { finished, position, table } from './sim/league.js';
-import { shirt, ordinal, tableHTML, resultsHTML } from './leagueUI.js';
+import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML } from './leagueUI.js';
+import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
   upgradeCost, budget, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, cupDone, tieIn, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
@@ -23,12 +24,19 @@ function playerCard(p, { at = p.p, price, face, attrs = '', tag = 'span', cls = 
   const r = Math.round(p.r);
   return `<${tag} class="pcard ${r >= 80 ? 'gold' : r >= 70 ? 'silver' : 'bronze'}${cls}"${attrs}>${face}<em class="${lineOf(at)}"><strong>${r}</strong>${at}</em>${p.inj ? '<i class="hurt" title="Injured"></i>' : p.ban ? '<i class="bk red" title="Suspended"></i>' : ''}<b style="--n:${p.n.length}">${p.n}</b><span>${price}</span>${more}</${tag}>`;
 }
+/** Your season so far, for the home page and the overview. */
+function seasonFacts(c) {
+  const { l } = c, r = table(l).find((x) => x.club === l.club), top = [...mine(c)].sort((a, b) => (b.gl || 0) - (a.gl || 0))[0], per = (n) => (r.p ? (n / r.p).toFixed(1) : '0');
+  return [['Place', l.round ? ordinal(position(l)) : 'Not yet'], ['Won, drawn, lost', `${r.w}-${r.d}-${r.l}`], ['Goals', `${r.gf} : ${r.ga}`], ['Top scorer', top?.gl ? `${top.n} ${top.gl}` : 'Nobody yet'],
+    ['Points a match', per(r.pts)], ['Goals a match', per(r.gf)], ['Matches left', l.rounds.length - l.round], ['Squad worth', cashIn(l.club)(mine(c).reduce((n, p) => n + valueOf(p), 0))]];
+}
 /** The way in on the home page: your best players, or what it is about. face(p, club): a picture of someone. */
 export function careerTile(c, face) {
   if (!c || c.sacked) return `<span class="ct-head"><b>Career</b><span>Run a small club in the Premier Division or the Liga Primera. Sign players, win matches and become champions.</span></span><span class="crest-row">${CAREER_LEAGUES.flatMap((i) => LEAGUES[i].clubs.slice(0, 5)).map((i) => crest(i)).join('')}</span>`;
   const { l } = c, cash = cashIn(l.club);
   return `<span class="ct-head">${crest(l.club)}<span><b>Career</b><span>${CLUBS[l.club].name}, ${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}</span></span><span class="ct-money"><b>${cash(c.money)}</b><span>to spend</span></span></span>
-    <span class="ct-board"><span>The board wants<b>${goalText(c.goal)}</b></span><span>How happy they are<span class="meter${c.board < 30 ? ' low' : ''}"><i style="width:${c.board}%"></i></span></span></span>
+    <span class="ct-mid"><span class="ct-two">${miniTable(l, 5)}<span class="ct-stats">${seasonFacts(c).slice(0, 4).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}
+      <span class="w">The board wants<b>${goalText(c.goal)}</b><span class="meter${c.board < 30 ? ' low' : ''}" title="How happy they are: ${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></span></span></span></span></span>
     <span class="ct-players">${[...mine(c)].sort((a, b) => b.r - a.r).slice(0, 6).map((p) => playerCard(p, { price: cash(valueOf(p)), face: face(p, l.club) })).join('')}</span>`;
 }
 
@@ -97,7 +105,15 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <h3 class="more">The board</h3><p class="note">They want: <b>${goalText(c.goal)}</b></p><div class="row"><label>How happy they are</label><div class="meter${c.board < 30 ? ' low' : ''}" title="${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></div></div>
       ${c.board < 30 ? '<p class="note">Careful: if this runs out, you’re sacked.</p>' : ''}</div>${news()}</div>`;
   };
-  const news = () => `<div><h3>News</h3><ul class="lg-list">${c.news.slice(0, 12).map((n) => `<li><span>${n.t}</span><small>S${n.s} R${n.r}</small></li>`).join('')}</ul></div>`;
+  const zones = division(c) === 1 ? { up: 4, down: MOVERS } : { up: MOVERS };
+  /** The right half of the overview: the papers, the table around you, your season and what comes next. */
+  const news = () => {
+    const next = l.rounds.slice(l.round, l.round + 4).map((ms, i) => ({ r: l.round + 1 + i, m: ms.find((m) => m.home === us || m.away === us) })).filter(({ m }) => m), rows = table(l), form = rows.find((r) => r.club === us).form;
+    return `<div><h3>News</h3><ul class="lg-list">${headlines(c, 4).map((t) => `<li><span>${t}</span></li>`).join('')}${c.news.slice(0, 5).map((n) => `<li class="ours"><span>${n.t}</span><small>S${n.s} R${n.r}</small></li>`).join('')}</ul>
+      <h3 class="more">Table</h3>${tableHTML(l, { rows: 6, few: true, ...zones })}
+      <h3 class="more">Your season${form.length ? lastFive(form) : ''}</h3><dl class="season">${seasonFacts(c).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${next.length ? `<h3 class="more">Coming up</h3><ul class="lg-list">${next.map(({ r, m }) => { const foe = m.home === us ? m.away : m.home; return `<li><span>${crest(foe)}${CLUBS[foe].name} <small>${m.home === us ? 'at home' : 'away'}${l.round ? `, ${ordinal(rows.findIndex((x) => x.club === foe) + 1)}` : ''}</small></span><small>Round ${r}</small></li>`; }).join('')}</ul>` : ''}</div>`;
+  };
 
   const squad = () => {
     const { eleven, bench } = lineup(c, places), rest = mine(c).filter((p) => !eleven.includes(p) && !bench.includes(p)).sort((a, b) => b.r - a.r);
@@ -163,7 +179,8 @@ export function careerScreen(el, c, ui, pick, places, face) {
     };
     return `<div class="lg-grid">${show('cup', c.cup)}${show('euro', c.euro)}</div>`;
   };
-  const standings = () => `<div class="lg-grid"><div><h3>Table</h3>${tableHTML(l)}<p class="note">${division(c) === 1 ? `The first four play European Nights next season. The last ${MOVERS} go down to the second division.` : `The first ${MOVERS} go up to the first division.`}</p></div><div>${l.round ? `<h3>Round ${l.round} results</h3>${resultsHTML(l)}` : ''}<h3 class="more">Top scorers</h3><ul class="lg-list">${careerScorers(c, 8).map((s) => `<li${s.club === us ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul></div></div>`;
+  const standings = () => `<h3>Table</h3>${tableHTML(l, zones)}<p class="note keys">${division(c) === 1 ? `<i class="up"></i>The first four play European Nights next season. <i class="down"></i>The last ${MOVERS} go down to the second division.` : `<i class="up"></i>The first ${MOVERS} go up to the first division.`}</p>
+    <div class="lg-grid under"><div>${l.round ? `<h3>Round ${l.round} results</h3>${resultsHTML(l)}` : `<h3>Round 1 matches</h3>${comingHTML(l)}`}</div><div><h3>Top scorers</h3><ul class="lg-list">${careerScorers(c, 10).map((s) => `<li${s.club === us ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul></div></div>`;
 
   const other = CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]);
   el.innerHTML = `<div class="row league-tabs"><label>League</label>${seg('league', other, pick.league)}</div>

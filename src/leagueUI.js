@@ -5,7 +5,6 @@ import { crest } from './crest.js';
 import { fixture, finished, table, topScorers, position, missing } from './sim/league.js';
 
 export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
-const RESULT = { w: 'W', d: 'D', l: 'L' };
 
 let shirts = 0;
 /** A club's shirt as a small picture. */
@@ -23,19 +22,38 @@ export function shirt(club) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><clipPath id="${id}"><path d="${body}"/></clipPath><g clip-path="url(#${id})"><rect width="64" height="64" fill="${c.shirt}"/>${art}</g><path d="${body}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 }
 
-export function tableHTML(l, { short = false } = {}) {
-  let rows = table(l).map((r, i) => ({ ...r, pos: i + 1 }));
-  if (short) { // four rows, with you among them
-    const me = rows.findIndex((r) => r.club === l.club);
-    const from = Math.min(Math.max(0, me - 2), rows.length - 4);
-    rows = rows.slice(from, from + 4);
-  }
-  const cells = short ? ['p', 'gd', 'pts'] : ['p', 'w', 'd', 'l', 'gf', 'ga', 'gd', 'pts'];
-  const names = { p: 'P', w: 'W', d: 'D', l: 'L', gf: 'GF', ga: 'GA', gd: 'GD', pts: 'Pts' };
-  const cls = (k) => (['gf', 'ga'].includes(k) ? ' class="wide"' : '');
-  return `<table class="league"><tr><th></th><th class="club">Club</th>${cells.map((k) => `<th${cls(k)}>${names[k]}</th>`).join('')}</tr>${rows.map((r) => `<tr${r.club === l.club ? ' class="me"' : ''}><td>${r.pos}</td><td class="club">${crest(r.club)}${CLUBS[r.club].name}</td>${cells.map((k) => `<td${cls(k)}>${k === 'gd' && r.gd > 0 ? '+' : ''}${r[k]}</td>`).join('')}</tr>`).join('')}</table>`;
+const MARK = { w: ['Won', 'M4.5 8.3l2.3 2.3 4.7-5'], d: ['Drew', 'M4.8 8h6.4'], l: ['Lost', 'M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4'] };
+/** The last five results as little circles, the latest one last and with a ring around it. */
+export function lastFive(form) {
+  const f = form.slice(-5);
+  return `<span class="last5" role="img" aria-label="${f.length ? f.map((r) => MARK[r][0]).join(', ') : 'No matches yet'}">${'<i></i>'.repeat(5 - f.length)}${f.map((r, i) => `<i class="${r}${i === f.length - 1 ? ' now' : ''}" title="${MARK[r][0]}"><svg viewBox="0 0 16 16"><path d="${MARK[r][1]}"/></svg></i>`).join('')}</span>`;
 }
+/** `n` rows of the table with you among them. */
+export function aroundYou(l, n) {
+  const rows = table(l).map((r, i) => ({ ...r, pos: i + 1 })), me = rows.findIndex((r) => r.club === l.club);
+  const from = Math.max(0, Math.min(me - Math.floor(n / 2), rows.length - n));
+  return rows.slice(from, from + n);
+}
+const signed = (n) => (n > 0 ? `+${n}` : n);
 
+/**
+ * The table. rows: only so many, with you among them. few: only the columns that
+ * matter most. last: with everyone's last five results. up, down: how many places
+ * at the top and at the bottom have a coloured edge.
+ */
+export function tableHTML(l, { rows: n = 0, few = false, last = true, up = 0, down = 0 } = {}) {
+  const all = l.rounds[0].length * 2, rows = aroundYou(l, n || all);
+  const cells = few ? ['p', 'gd', 'pts'] : ['p', 'w', 'd', 'l', 'gf', 'ga', 'gd', 'pts'];
+  const names = { p: ['MP', 'Matches played'], w: ['W', 'Won'], d: ['D', 'Drawn'], l: ['L', 'Lost'], gf: ['GF', 'Goals for'], ga: ['GA', 'Goals against'], gd: ['GD', 'Goal difference'], pts: ['Pts', 'Points'] };
+  const cls = (k) => (k === 'pts' ? ' class="pts"' : ['w', 'd', 'l', 'gf', 'ga'].includes(k) ? ' class="wide"' : '');
+  const edge = (r) => [r.club === l.club ? 'me' : '', r.pos <= up ? 'up' : r.pos > all - down ? 'down' : ''].filter(Boolean).join(' ');
+  return `<table class="league${few ? ' few' : ''}"><tr><th></th><th class="club">Club</th>${cells.map((k) => `<th${cls(k)} title="${names[k][1]}">${names[k][0]}</th>`).join('')}${last ? '<th class="l5">Last 5</th>' : ''}</tr>${rows.map((r) => `<tr class="${edge(r)}"><td>${r.pos}</td><td class="club">${crest(r.club)}${CLUBS[r.club].name}</td>${cells.map((k) => `<td${cls(k)}>${k === 'gd' ? signed(r.gd) : r[k]}</td>`).join('')}${last ? `<td class="l5">${lastFive(r.form)}</td>` : ''}</tr>`).join('')}</table>`;
+}
+/** The table in a button, where there is no room for a real one: `n` rows. */
+export const miniTable = (l, n) => `<span class="mini">${aroundYou(l, n).map((r) => `<span${r.club === l.club ? ' class="me"' : ''}><span>${r.pos}</span>${crest(r.club)}<span class="n">${CLUBS[r.club].name}</span><span class="g">${signed(r.gd)}</span><b>${r.pts}</b>${lastFive(r.form)}</span>`).join('')}</span>`;
+
+/** The matches of the next round. */
+export const comingHTML = (l) => `<ul class="lg-list">${l.rounds[l.round].map((m) => `<li${m.home === l.club || m.away === l.club ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}</span></li>`).join('')}</ul>`;
 /** The results of the last round. */
 export const resultsHTML = (l) => `<ul class="lg-list">${l.rounds[l.round - 1].map((m) => `<li${m.home === l.club || m.away === l.club ? ' class="me"' : ''}><span>${CLUBS[m.home].name} v ${CLUBS[m.away].name}</span><span>${m.hg} - ${m.ag}</span></li>`).join('')}</ul>`;
 const status = (l) => (finished(l) ? `Season ${l.season} is over` : `Season ${l.season}, round ${l.round + 1} of ${l.rounds.length}`);
@@ -49,7 +67,7 @@ export function homeLeague(el, l, { next = null, name = l && LEAGUES[CLUBS[l.clu
     return ['Play a match', ''];
   }
   const o = next ? { club: next.home === l.club ? next.away : next.home, home: next.home === l.club } : opponent(l);
-  el.innerHTML = `<h2>${o ? `Next: ${CLUBS[o.club].name} ${o.home ? 'at home' : 'away'}` : position(l) === 1 ? 'Champions!' : `You finished ${ordinal(position(l))}`}</h2><p>${next?.cup ? `${next.cup}. ` : ''}${name}, ${status(l).toLowerCase()}</p>${tableHTML(l, { short: true })}`;
+  el.innerHTML = `<h2>${o ? `Next: ${CLUBS[o.club].name} ${o.home ? 'at home' : 'away'}` : position(l) === 1 ? 'Champions!' : `You finished ${ordinal(position(l))}`}</h2><p>${next?.cup ? `${next.cup}. ` : ''}${name}, ${status(l).toLowerCase()}</p>${tableHTML(l, { rows: 4, few: true, last: false })}`;
   return [next?.cup ? 'Play the cup match' : o ? `Play round ${l.round + 1}` : 'Start next season', 'League table'];
 }
 
@@ -79,11 +97,8 @@ export function leagueScreen(el, l, pick, open) {
       ${pos <= 3 ? `<div class="medal-won">${medalIcon(pos)}<b>You finished ${ordinal(pos)}</b></div>` : ''}<p class="note">You finished ${ordinal(pos)}. ${l.titles ? `Titles so far: ${l.titles}.` : 'No title yet.'}</p>${legs(pick.legs)}
       <button class="primary" data-do="next">Start season ${l.season + 1}</button>`;
   }
-  const form = table(l).find((r) => r.club === l.club).form.slice(-5);
-  el.innerHTML = `${tabs}<div class="lg-head"><h2>${me.name}</h2><p>${leagueName}, ${status(l).toLowerCase()}${played && o ? `, you’re ${ordinal(pos)}` : ''}${l.titles && o ? `. Titles: ${l.titles}` : ''}</p>
-    ${form.length ? `<div class="form" aria-label="Recent results">${form.map((r) => `<i class="${r}">${RESULT[r]}</i>`).join('')}</div>` : ''}</div>
-    <div class="lg-grid"><div>${main}</div><div><h3>Table</h3>${tableHTML(l)}</div>
-    ${played ? `<div><h3>Round ${l.round} results</h3>${resultsHTML(l)}</div>
-    <div><h3>Top scorers</h3><ul class="lg-list">${scorers.map((s) => `<li${s.club === l.club ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul></div>` : ''}
+  el.innerHTML = `${tabs}<div class="lg-head"><h2>${me.name}</h2><p>${leagueName}, ${status(l).toLowerCase()}${played && o ? `, you’re ${ordinal(pos)}` : ''}${l.titles && o ? `. Titles: ${l.titles}` : ''}</p></div>
+    <div class="lg-grid"><div>${main}</div><div>${played ? `<h3>Round ${l.round} results</h3>${resultsHTML(l)}<h3 class="more">Top scorers</h3><ul class="lg-list">${scorers.map((s) => `<li${s.club === l.club ? ' class="me"' : ''}><span>${s.name} <small>${CLUBS[s.club].name}</small></span><span>${s.goals}</span></li>`).join('') || '<li>No goals yet</li>'}</ul>` : `<h3>Round 1 matches</h3>${comingHTML(l)}`}</div>
+    <div class="all"><h3>Table</h3>${tableHTML(l)}</div>
     </div><button class="link" data-do="reset">Start this league again with another club</button>`;
 }

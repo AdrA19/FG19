@@ -8,8 +8,8 @@ export const lineOf = (pos) => (pos === 'GK' ? 'GK' : /B$/.test(pos) ? 'DEF' : /
 const CLOSE = { LB: 'RB LM', RB: 'LB RM', LM: 'LW RM', RM: 'RW LM', LW: 'RW LM', RW: 'LW RM', CM: 'CDM CAM', CDM: 'CM', CAM: 'CM' };
 /** How much worse someone is thought to be away from their own position. */
 export const off = (own, at) => (own === at ? 0 : own === 'GK' || at === 'GK' ? 45 : CLOSE[own]?.split(' ').includes(at) ? 2 : lineOf(own) === lineOf(at) ? 5 : 12);
-/** The same for a slot: the left side is no place for a right winger if there is somebody else, but a winger can be the second striker. */
-const misfit = (own, at) => (at === 'ST' && lineOf(own) === 'FWD' && own !== 'ST' ? 2 : off(own, at));
+/** The same for a slot: the left side is no place for a right winger if there is somebody else, but a winger can be the second striker. A defender goes up front last of all. */
+const misfit = (own, at) => (at === 'ST' && lineOf(own) === 'FWD' && own !== 'ST' ? 2 : off(own, at) + (['DEFFWD', 'FWDDEF'].includes(lineOf(own) + lineOf(at)) ? 18 : 0));
 const nameOf = (slot) => positionName({ role: slot.role, home: slot });
 
 /** One person for each slot, with the smallest total of cost(person, slot). There are at least as many people as slots. Returns the person of each slot. */
