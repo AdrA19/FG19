@@ -57,9 +57,9 @@ export class HumanController {
   /** 'attack' (the ball is yours to play), 'support' (a teammate's) or 'defend'. */
   readContext(h) {
     const m = this.m, b = m.ball, o = b.owner;
-    if (m.state === 'restart' && m.restart) {
+    if (['restart', 'dead'].includes(m.state) && m.restart) { // dead: the ball is still being put down
       if (m.restart.taker === h) return 'attack';
-      return m.restart.taker && m.restart.taker.team === h.team ? 'support' : 'defend';
+      return (m.restart.taker?.team ?? m.restart.team) === h.team ? 'support' : 'defend';
     }
     if (o) return o === h ? 'attack' : o.team === h.team ? 'support' : 'defend';
     if (m.canReach(h)) return 'attack';

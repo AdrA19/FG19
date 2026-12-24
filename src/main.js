@@ -2320,7 +2320,7 @@ function updateHUD(dt) {
   // Which goal is whose: a tag over each, as long as it is in view.
   for (const [id, gx] of [['goal-mine', match.goalX(0)], ['goal-theirs', match.attackGoalX(0)]]) {
     const el = $(id);
-    if (!settings.sides) { el.classList.add('hidden'); continue; }
+    if (!settings.sides || ['goal', 'var', 'halftime', 'fulltime'].includes(match.state)) { el.classList.add('hidden'); continue; }
     tmpV.set(gx, GOAL_H + 0.9, 0);
     const far = camera.position.distanceTo(tmpV);
     tmpV.project(camera);

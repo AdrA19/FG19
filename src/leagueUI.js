@@ -1,5 +1,5 @@
 // Draws the league: the card on the homepage and the League screen.
-import { CLUBS, LEAGUES, LEAGUE_ORDER, teamOverall } from './sim/teams.js';
+import { CLUBS, LEAGUES, teamOverall } from './sim/teams.js';
 import { medalIcon } from './medals.js';
 import { crest } from './crest.js';
 import { fixture, finished, table, topScorers, position, missing } from './sim/league.js';
@@ -43,9 +43,10 @@ const opponent = (l) => { const f = fixture(l); return f && { club: f.home === l
 
 /** What the homepage's two big buttons say, and its league card. In a career: `next` match, which may be for a cup, and the `name` of the division. */
 export function homeLeague(el, l, { next = null, name = l && LEAGUES[CLUBS[l.club].league].name } = {}) {
+  el.hidden = !l; // nothing to say yet: the career box below does
   if (!l) {
-    el.innerHTML = `<h2>Start a career</h2><p>Take a small club to the title, or play a casual season in the ${LEAGUES[0].name}. Both are saved after every match.</p><div class="crest-row">${LEAGUE_ORDER.flatMap((i) => LEAGUES[i].clubs.slice(0, 3)).slice(0, 8).map(crest).join('')}</div>`;
-    return ['Play a match', 'Start a league'];
+    el.innerHTML = '';
+    return ['Play a match', ''];
   }
   const o = next ? { club: next.home === l.club ? next.away : next.home, home: next.home === l.club } : opponent(l);
   el.innerHTML = `<h2>${o ? `Next: ${CLUBS[o.club].name} ${o.home ? 'at home' : 'away'}` : position(l) === 1 ? 'Champions!' : `You finished ${ordinal(position(l))}`}</h2><p>${next?.cup ? `${next.cup}. ` : ''}${name}, ${status(l).toLowerCase()}</p>${tableHTML(l, { short: true })}`;

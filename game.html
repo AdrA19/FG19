@@ -240,12 +240,12 @@
 
     <section class="sheet wide" data-for="clips">
         <h2>Saved replays</h2>
-        <p class="note">Goals are shown again by themselves, and R replays the last few seconds. Press Save while it runs and it is here afterwards, from every view. Open a replay to watch or download its videos. They stay in this browser.</p>
+        <p class="note">Goals are shown again by themselves, and <span class="keys-only">R</span><span class="touch-only">the Replay button</span> replays the last few seconds. Press Save while it runs and it is here afterwards, from every view. Open a replay to watch or download its videos. They stay in this browser.</p>
         <div id="clips"></div>
     </section>
 
     <section class="sheet" data-for="settings">
-        <div class="head-row"><h2>Settings</h2><button class="secondary" data-go="plan">Tactics</button></div>
+        <div class="head-row"><h2>Settings</h2><button class="secondary" data-go="plan">Game plan</button></div>
         <div id="settings-form">
         <div class="seg" id="settings-tabs" role="tablist" aria-label="Settings"><button role="tab" data-part="game">Game</button><button role="tab" data-part="picture">Picture</button><button role="tab" data-part="sound">Sound</button><button role="tab" data-part="memes">Memes</button></div>
         <div data-part-of="game">
@@ -259,8 +259,8 @@
           <div class="row solo-only"><label>What they’re good at</label><div id="position-stats" class="stats"></div></div>
           <div class="row"><label>Auto play</label>
             <div class="seg" data-opt="autoPlay"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-          <p class="note">The computer plays until you move or kick. <b>G</b> turns it on and off.</p>
-          <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
+          <p class="note">The computer plays until you move or kick.<span class="keys-only"> <b>G</b> turns it on and off.</span></p>
+          <div class="row"><label for="sens">Look sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
           <div class="row"><label>Invert up and down</label>
             <div class="seg" data-opt="invertY"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
           <div class="row touch-only"><label>Button size</label>

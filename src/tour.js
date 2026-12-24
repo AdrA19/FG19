@@ -30,12 +30,12 @@ export const STOPS = [
   ['home', '.home-modes', 'Ways to play', 'Career is the big one: run a club and take it to the title. Casual is everything else: a quick league, two cups, playing online, single matches, the cage and practice.'],
   ['home', '#get', 'Take it with you', 'This downloads the whole game as one file. It works without the internet.', true],
   ['career', '#career-body', 'Career', 'Pick a club in the Premier Division or the Liga Primera, buy and sell players, and play every match yourself. You always start with an equally weak squad and the same money. The more you win, the better the players who will join. You have one career in each league, and New career starts over.'],
-  ['career', '#career-body .ca-tabs [data-to=home]', 'Overview', 'Your next match, the news, what the board wants and your level. A harder level pays more and brings better players sooner. Sometimes the press asks you something: your answer changes how the board and the players feel. If the board loses its patience, you’re sacked.', true],
-  ['career', '#career-body .ca-tabs [data-to=squad]', 'Squad', 'Click a player to swap them, sell them or talk about a new contract. Rest tired ones, and don’t leave good ones out for long: unhappy players play worse and ask to leave. A low buyout clause means another club can take them.', true],
-  ['career', '#career-body .ca-tabs [data-to=deals]', 'Transfers', 'Buying takes two steps: agree a price with the club, then a contract with the player. Offer less than they ask, but not far too little, or they lose patience. Pay the buyout clause and the club can’t say no. Windows are open in summer and winter, free agents can always join, and a scout finds young talents.', true],
-  ['career', '#career-body .ca-tabs [data-to=club]', 'Club', 'Where your money comes from and goes to. Make the stadium, the training ground and the youth academy better, and choose who trains hardest.', true],
-  ['career', '#career-body .ca-tabs [data-to=cups]', 'Cups', 'Everybody plays the national cup during the season. Finish in the first four and you play European Nights next season. Lose once and you’re out.', true],
-  ['career', '#career-body .ca-tabs [data-to=table]', 'Table', 'The last three go down to the second division, and its first three come up. Every season there is a golden boot and a player of the season.', true],
+  ['career', '#career-body .ca-tabs [data-to=home]', 'Overview', 'Your next match, the news, what the board wants and your level. A harder level pays more and brings better players sooner. Sometimes the press asks you something: your answer changes how the board and the players feel. If the board loses its patience, you’re sacked.', '#home-career .ct-players'],
+  ['career', '#career-body .ca-tabs [data-to=squad]', 'Squad', 'Click a player to swap them, sell them or talk about a new contract. Rest tired ones, and don’t leave good ones out for long: unhappy players play worse and ask to leave. A low buyout clause means another club can take them.', '#home-career .ct-players'],
+  ['career', '#career-body .ca-tabs [data-to=deals]', 'Transfers', 'Buying takes two steps: agree a price with the club, then a contract with the player. Offer less than they ask, but not far too little, or they lose patience. Pay the buyout clause and the club can’t say no. Windows are open in summer and winter, free agents can always join, and a scout finds young talents.', '#home-career .ct-players'],
+  ['career', '#career-body .ca-tabs [data-to=club]', 'Club', 'Where your money comes from and goes to. Make the stadium, the training ground and the youth academy better, and choose who trains hardest.', '#home-career .ct-players'],
+  ['career', '#career-body .ca-tabs [data-to=cups]', 'Cups', 'Everybody plays the national cup during the season. Finish in the first four and you play European Nights next season. Lose once and you’re out.', '#home-career .ct-players'],
+  ['career', '#career-body .ca-tabs [data-to=table]', 'Table', 'The last three go down to the second division, and its first three come up. Every season there is a golden boot and a player of the season.', '#home-career .ct-players'],
   ['play', '[data-for=play] [data-opt=mode]', 'Single matches', 'Match is 11v11 with all the rules. Cage is 5v5 on a rooftop: the ball never goes out, so play it off the walls, and there are no offsides, free kicks or injuries. Practice has no clock.'],
   ['play', '.row:has(> .pick #club-home)', 'Choose your club', 'The number next to a club is how good it is overall. Better clubs have quicker, stronger players. Under it you choose who you play, and home or away.'],
   ['play', '[data-for=play] .row:has([data-opt=difficulty])', 'How hard it is', 'There are two levels: one for the opponents and one for their goalkeeper. Start on Amateur, and go up when you win easily.'],
@@ -68,7 +68,12 @@ export const STOPS = [
 ];
 
 /** The ones for something that is hidden don't count. (What is not there at all comes when its page opens.) */
-const here = ([, at, , , maybe]) => { const e = maybe && document.querySelector(at); return !e || (getComputedStyle(e).display !== 'none' && !e.hidden); };
+/** A selector instead of true: only when that is there, on whatever page. */
+const here = ([, at, , , maybe]) => {
+  if (typeof maybe === 'string') return !!document.querySelector(maybe);
+  const e = maybe && document.querySelector(at);
+  return !e || (getComputedStyle(e).display !== 'none' && !e.hidden);
+};
 export class Tour {
   /** show(page): open a page of the menu; lessons(): the part on the pitch. */
   constructor(el, show, lessons) {
@@ -113,6 +118,7 @@ export class Tour {
     this.el.querySelector('nav').innerHTML = last ? '<button data-tour="play" class="go">Play a match</button><button data-tour="lessons">Practise the lessons</button><button data-tour="end">Close</button>'
       : `<button data-tour="next" class="go">Next</button>${to ? '<button data-tour="back">Back</button>' : ''}<button data-tour="end">End the tour</button>`;
     this.pointer.to(at);
+    document.body.style.setProperty('--tour', `${innerHeight - this.el.querySelector('div').getBoundingClientRect().top + 12}px`);
     this.see(Pointer.find(at));
     this.el.querySelector('.go').focus({ preventScroll: true });
   }

@@ -154,7 +154,7 @@ export async function clipsScreen(el, key = null) {
   el.replaceChildren();
   if (open) { inside(el, open); return; }
   if (row) el.append(row);
-  if (!all.length) el.append(make('p', 'Nothing saved yet. Press Save while a replay is running (or F on the keyboard) and it will be here, with every view of it.', 'note'));
+  if (!all.length) el.append(make('p', 'Nothing saved yet. Press Save while a replay is running and it will be here, with every view of it.', 'note'));
   for (const { key: k, name, views } of all) {
     const b = button('', 'replay-folder', () => clipsScreen(el, k));
     b.append(video(views[0], { tabIndex: -1 }), make('b', name), make('span', about(views[0])), make('span', `${views.length} ${views.length > 1 ? 'views' : 'view'}, ${size(views)}`));
