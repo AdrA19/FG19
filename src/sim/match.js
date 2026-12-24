@@ -681,8 +681,8 @@ export class Match {
       if (p === up && (b.vel.y > 0 || b.pos.y > 0.34)) continue; // let it come down first
       const high = p === to && ['lob', 'clear'].includes(this.lastKick.kind); // a long ball meant for them: they have watched it all the way, and take it on the chest or at a stretch
       const reachY = (keeperHands ? 2.4 : up && p !== up ? 0.8 : high ? 1.7 : 1.3) + p.pos.y;
-      if (foot < (high ? 1.3 : 0.78) && b.pos.y < reachY) {
-        const score = foot - 0.1 * p.attrs.control - (high ? 0.6 : 0); // the nearest foot, or the better touch if it is close
+      if (foot < (high ? 1.3 : keeperHands ? 1.05 : 0.78) && b.pos.y < reachY) { // arms reach further than legs
+        const score = foot - 0.1 * p.attrs.control - (high ? 0.6 : keeperHands ? 0.25 : 0); // the nearest foot, or the better touch if it is close
         if (score < bestD) { bestD = score; best = p; }
       }
     }
@@ -1317,6 +1317,22 @@ export class Match {
   foul(by, on, how) { foul(this, by, on, how); }
 
   // ------------------------------------------------------------ goalkeeping
+  /**
+   * A keeper goes for the ball at someone's feet, with the hands. No dice: a good
+   * keeper has it, unless you cut away or do a skill move at that very moment.
+   */
+  smother(gk) {
+    const b = this.ball, o = b.owner, d = gk.pos.distXZ(b.pos);
+    if (this.state !== 'play' || !o || o.team === gk.team || o.holding || d > 1.5 || b.pos.y > 1 || !this.inOwnBox(gk)) return false;
+    gk.tackleCd = 0.9;
+    const skips = (this.time - (o.cutAt ?? -9) < 0.45 ? 0.3 : 0) + (o.skill !== 0 ? 0.3 : 0) + (o.input.closeControl ? 0.08 : 0);
+    if (0.75 + 0.6 * (gk.attrs.keeper - onBall(o)) - skips - Math.max(0, d - 0.9) * 0.3 < 0.55) return false; // round them
+    this.touch(gk); this.passTarget = null;
+    b.owner = gk; gk.holding = true; gk.ai.hold = 0;
+    o.stun = Math.max(o.stun, 0.25); o.noTouch = 0.6;
+    this.emit('save', { player: gk, caught: true });
+    return true;
+  }
   keeperSaves() {
     const b = this.ball;
     if (b.owner) return;
@@ -1338,15 +1354,15 @@ export class Match {
       let dh, touching, low = false; // low: at the legs, which stop it but don't catch it
       if (diving) {
         low = nearest(b.pos, tmpA, tmpB, tmpC) < 0.4;
-        dh = tmpC.sub(b.pos).len(); touching = dh < 0.52;
+        dh = tmpC.sub(b.pos).len(); touching = dh < 0.42 + 0.14 * gk.attrs.keeper;
       } else {
         dh = Math.hypot(b.pos.x - gk.pos.x, b.pos.z - cz);
         touching = b.pos.y < 2.45 + gk.pos.y && dh < (b.pos.y > 0.7 + gk.pos.y ? 0.85 : 0.6);
       }
       if (touching && spd > 3) {
         gk.ai.saveCd = this.time + 0.5;
-        const skill = gk.attrs.keeper; // from close by there is hardly time to react
-        const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.32 + (dh > 0.35 ? 0.03 : 0);
+        const skill = gk.attrs.keeper; // from close by there is hardly time to react: the best need the least of it
+        const late = this.cage || !this.lastKick.shot ? 0 : clamp(0.95 - (this.time - this.lastKick.time), 0, 0.6) * 0.32 * clamp(1.85 - 1.6 * skill, 0.3, 1) + (dh > 0.35 ? 0.03 : 0);
         const pSave = (this.cage ? 0.8 : 1) * clamp(skill * 1.12 - Math.max(0, spd - 18) * 0.011 + (dh < 0.35 ? 0.15 : 0) + 0.1, 0.15, 0.98) - late;
         // No dice: what gets through the gloves is hit hard, from close, or just within their reach.
         if (pSave >= (this.cage ? 0.64 : 0.8)) {

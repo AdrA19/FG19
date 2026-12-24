@@ -435,10 +435,10 @@ function keeperThink(m, team, gk, dt) {
   // the hands, and beyond it to sweep up a long ball behind the defence.
   const ballInBox = Math.abs(b.pos.x - gx) < BOX_DEPTH && Math.abs(b.pos.z) < BOX_W / 2;
   if (!b.owner && m.state === 'play' && Math.hypot(b.pos.x - gx, b.pos.z) < 35 && b.vel.lenXZ() < 16) {
-    const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < (m.cage ? 3.4 : BOX_DEPTH - 0.5) && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
+    const mine = interceptPoint(m, gk, tmp), depth = Math.abs(tmp.x - gx), hands = depth < (m.cage ? 4.5 : BOX_DEPTH - 0.5) && Math.abs(tmp.z) < BOX_W / 2 - 0.5;
     const first = (list) => list.reduce((s, p) => (p === gk || p.stun > 0 ? s : Math.min(s, interceptPoint(m, p, tmp2))), 9);
-    const theirs = first(m.opponents(team.id)), ours = first(team.players);
-    const go = hands && m.headedIn(1 - team.id) ? true : hands && ballInBox ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0) && !(ours < mine - 0.3 && ours < theirs - 0.8)
+    const theirs = first(m.opponents(team.id)), ours = first(hands ? team.players.filter((q) => !q.isHuman) : team.players); // you may not be going for it
+    const go = hands && m.headedIn(1 - team.id) ? true : hands ? mine < theirs + (tmp.y > 1.3 ? 0.3 : 0.2) && !(ours < mine - 0.3 && ours < theirs - 0.8)
       : !m.cage && depth < 24 && mine < theirs - 0.8 && mine < ours - 0.3;
     if (go && mine < 3) { moveTo(gk, tmp.x, tmp.z, { sprint: true, arrive: 0.5 }); return; }
   }
@@ -452,11 +452,14 @@ function keeperThink(m, team, gk, dt) {
     return;
   }
   if (foe && ballInBox && range < 16) {
-    const t = team.players.some((p) => p !== gk && p.stun <= 0 && p.pos.distXZ(b.pos) < 1.6) ? 0.4 : 0.6;
+    // Once they are close, all the way: at the ball, before they can pick a corner.
+    const d = gk.pos.distXZ(b.pos), close = d < (m.cage ? 3 : 4.5) || range < (m.cage ? 3 : 8), helped = team.players.some((p) => p !== gk && p.stun <= 0 && p.pos.distXZ(b.pos) < 1.6);
+    const t = close && (!helped || d < 2) ? 1 : helped ? 0.4 : 0.6;
     moveTo(gk, gx + (b.pos.x - gx) * t, b.pos.z * t, { sprint: true, arrive: 0.6, face: faceToward(gk, b.pos.x, b.pos.z) });
-    if (gk.pos.distXZ(b.pos) < 2 && m.rng() < dt * (4 + 7 * gk.attrs.keeper)) { // at the feet, and down for it if that wasn't enough
-      m.tackle(gk);
-      if (b.owner === foe && gk.onGround && gk.stun <= 0) leapAt(gk, { t: 0.2, side: (b.pos.z - gk.pos.z) * Math.cos(gk.yaw) - (b.pos.x - gk.pos.x) * Math.sin(gk.yaw), y: 0.2 });
+    gk.ai.close = d < 1.45 ? (gk.ai.close || 0) + dt : 0;
+    if (gk.ai.close > (m.managed(gk.team) ? m.diff : m.keeperDiff).react * 0.6 && gk.tackleCd <= 0 && gk.stun <= 0 && gk.onGround) { // down at their feet, with the hands
+      m.smother(gk); gk.ai.close = 0;
+      if (gk.tackleCd > 0) leapAt(gk, { t: 0.2, side: (b.pos.z - gk.pos.z) * Math.cos(gk.yaw) - (b.pos.x - gk.pos.x) * Math.sin(gk.yaw), y: 0.2 });
     }
     return;
   }

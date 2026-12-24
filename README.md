@@ -47,7 +47,7 @@ While you hold a kick, an orange line shows where the ball will go (it goes exac
 
 **Your own clubs:** the *Clubs* page changes any club's name, short name, logo, team colours, kit colours and pattern, or gives it home, away and goalkeeper kits from files (the flat 512 x 512 kit sheets of Dream League Soccer, old or new layout); drag them onto the page or pick them. *Add chants* there gives a club sound files its fans sing when it plays at home. Reset one club or all of them there. It all stays in your browser, and a friend you play online sees your club the way you made it.
 
-**Keepers:** when a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
+**Keepers:** they come for loose balls in their box and go down at your feet for the ball when you get close: a cut or a skill move at that moment takes you round them. The better they are, the more they stop from close by. When a keeper picks the ball up, the other team walks off, as at a free kick, and can't come close until the ball is gone.
 
 **99 players:** after your first match for a club, a random player of it is 99 at everything, for good. In the cage they come straight into your five. Win the final of either cup, or finish first in a league season, and you get more, by the opponent level of that last match: one on Normal, one on Pro (two with a 25% chance), two on World class, none on Amateur (not on Auto play). You can change the name, skin, face, hair, eyes and boots of these players on the Clubs page or straight from the full-time screen.
 
