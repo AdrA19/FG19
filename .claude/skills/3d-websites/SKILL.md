@@ -48,12 +48,5 @@ description: How to design and build interactive websites with live 3D (Three.js
 - The canvas has a short description for screen readers; what changes in the scene is also said in text.
 - Sound only after a click, with a way to turn it off.
 
-## In this repo
-- FG 19 is one offline file: no new libraries, no files from the internet. Three.js is in `vendor/`.
-- The home page shows a live match behind the menus (`startDemo` in `src/main.js`, `.home` in `style.css`, `game.html`).
-- Keep the colours and fonts of the menus. The user hates clutter, things on top of each other, glow and lag.
-- Follow fg19-speed for limits. Ask shaders about light and textures about surfaces.
-- `main` holds only the finished game; a separate site goes where the user says.
-
 ## Before you call it done
 Read it once as a visitor on a slow phone, once with the keyboard only, once with reduced motion, and once with no WebGL. Say which of these you really tried and which you only read in the code.
