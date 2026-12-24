@@ -40,6 +40,7 @@ function pie(title, parts, cash) {
   return `<div><h4>${title}: ${cash(all)}</h4><div class="pie"><svg viewBox="0 0 100 100" role="img" aria-label="${title}: ${shown.map(([, name, v]) => `${name} ${share(v)}`).join(', ')}">${slices}</svg>
     <ul>${shown.map(([k, name, v]) => `<li><i class="s${SLICE[k]}"></i><span>${name}</span><b>${cash(v)}</b><small>${share(v)}</small></li>`).join('')}</ul></div></div>`;
 }
+const CUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H17V10A5 5 0 0 1 7 10ZM7 6H4A3 3 0 0 0 7 10M17 6H20A3 3 0 0 1 17 10M12 15V19M8 20H16"/></svg>', BALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11zM12 8V3M16 11l4.6-1.7M14.5 15.5l3 4M9.5 15.5l-3 4M8 11L3.4 9.3"/></svg>';
 const ARROW = '<svg class="to" viewBox="0 0 20 12" aria-label="then"><path d="M1 6h16M12 1l5 5-5 5"/></svg>';
 /** What to train: name, what it does, a small picture. */
 const FOCUS = [
@@ -131,19 +132,19 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const chosen = c.level || ui, boost = boostFor(chosen.difficulty, chosen.keeper), called = (k) => LEVELS.find(([v]) => v === k)[1];
   const home = () => {
     if (c.sacked) return `<div class="lg-grid"><div><h3>You’ve been sacked</h3><p class="note">The board wanted: ${goalText(c.goal).toLowerCase()}. That didn’t work out this time.</p>${act('reset', '', 'Start a new career', 'primary')}</div>${news()}</div>`;
-    const f = nextMatch(c), cup = f && f.kind !== 'league', label = !f ? '' : cup ? `${cupName(c, f.kind)}, ${roundName(f.b).toLowerCase()}` : `Round ${l.round + 1}`, side = (club, where) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>${where}, overall ${Math.round(strength(squadOf(c, club)))}</small></div>`;
-    const main = f ? `<h3>${cup ? label : 'Next match'}</h3><div class="versus">${side(f.home, 'Home')}<span>v</span>${side(f.away, 'Away')}</div>
-        ${cup ? `<p class="note">${rules(f)}</p>` : ''}${act('play', '', cup ? 'Play the cup match' : `Play round ${l.round + 1}`, 'primary')}${act('skip', '', 'Skip it, just give me a result')}`
+    const f = nextMatch(c), cup = f && f.kind !== 'league', side = (club) => `<div>${crest(club)}<b>${CLUBS[club].name}</b><small>Overall ${Math.round(strength(squadOf(c, club)))}</small></div>`;
+    const main = f ? `<div class="comp ${f.kind}">${cup ? CUP : BALL}<div><h3>${cup ? cupName(c, f.kind) : leagueName(c)}</h3><p>${[cup ? roundName(f.b) : `Round ${l.round + 1} of ${l.rounds.length}`, f.kind !== 'league' && stake(f), f.home === us ? 'Home' : 'Away'].filter(Boolean).join(' · ')}</p></div></div>
+        <div class="versus">${side(f.home)}<span>v</span>${side(f.away)}</div>${act('play', '', 'Play', 'primary')}${act('skip', '', boost > 1 ? 'Skip (counts as Normal level)' : 'Skip')}`
       : `<h3>${position(l) === 1 ? `${CLUBS[us].name} are champions!` : `You finished ${ordinal(position(l))}`}</h3>${position(l) <= 3 ? `<div class="medal-won">${medalIcon(position(l))}</div>` : ''}<p class="note">${CLUBS[table(l)[0].club].name} won the league. Titles so far: ${l.titles}. ${c.past.at(-1) ? prizes(c.past.at(-1)) : ''} You can choose a new level. Players get a year older, contracts of one season run out, and the transfer window opens again.</p>
         <div class="row"><label>Season length</label>${seg('legs', [1, 2].map((v) => [v, `${(inLeague(c).length - 1) * v} matches`]), pick.legs)}</div>${act('next', '', `Start season ${l.season + 1}`, 'primary')}`;
-    const win = budget(c, boost), level = `<h3 class="more">Your level</h3>
-      ${c.level ? `<p class="note">Opponents: <b>${called(chosen.difficulty)}</b>. Opponent keeper: <b>${called(chosen.keeper)}</b>. Fixed until this season is over.</p>` : `<p class="note"><b>Choose well: you pick this once a season.</b> It is fixed from your next kick-off until the season is over.</p>
+    const level = `<h3 class="more">Your level</h3>
+      ${c.level ? `<dl class="season level">${[['Opponents', called(chosen.difficulty)], ['Their keeper', called(chosen.keeper)], ['Growth and money', `${boost}x`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : `<p class="note"><b>You pick this once a season.</b></p>
       <div class="row"><label>Opponents</label>${seg('difficulty', LEVELS, ui.difficulty)}</div>
       <div class="row"><label>Opponent keeper</label>${seg('keeper', LEVELS, ui.keeper)}</div>`}
       <div class="row"><label>Half length</label>${seg('half', [[120, '2 min'], [240, '4 min'], [360, '6 min']], ui.half)}</div>
-      <p class="note">At this level everything goes <b>${boost}x</b> as fast as on Normal: how quickly your players get better, how soon stars want to join, and what you earn (a home win brings in <b>${cash(win.tv + win.gate + win.win)}</b>). Prices and wages stay the same. A match you skip counts as Normal at most.${!c.level && boost < boostFor(ui.difficulty, 'world') ? ` Put the opponent keeper on ${ui.difficulty === 'normal' ? 'Normal' : 'Pro'} or higher to get the full <b>${boostFor(ui.difficulty, 'world')}x</b>.` : ''}</p>`;
+      ${c.level ? '' : `<p class="note">Your players grow, stars join and money comes in <b>${boost}x</b> as fast.${boost < boostFor(ui.difficulty, 'world') ? ` With their keeper on ${ui.difficulty === 'normal' ? 'Normal' : 'Pro'} or higher: <b>${boostFor(ui.difficulty, 'world')}x</b>.` : ''}</p>`}`;
     return `<div class="lg-grid"><div>${press}${f && !c.level ? level : ''}${main}${f && c.level ? level : ''}
-      <h3 class="more">The board</h3><p class="note">They want: <b>${goalText(c.goal)}</b></p><div class="row"><label>How happy they are</label><div class="meter${c.board < 30 ? ' low' : ''}" title="${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></div></div>
+      <h3 class="more">The board wants</h3><p class="goal">${goalText(c.goal)}</p><div class="row"><label>How happy they are</label><div class="meter${c.board < 30 ? ' low' : ''}" title="${Math.round(c.board)} of 100"><i style="width:${c.board}%"></i></div></div>
       ${c.board < 30 ? '<p class="note">Careful: if this runs out, you’re sacked.</p>' : ''}</div>${news()}</div>`;
   };
   const zones = division(c) === 1 ? { up: 4, down: MOVERS } : { up: MOVERS };
@@ -153,7 +154,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
     return `<div><h3>News</h3><ul class="lg-list">${headlines(c, 4).map((t) => `<li><span>${t}</span></li>`).join('')}${c.news.slice(0, 5).map((n) => `<li class="ours"><span>${n.t}</span><small>S${n.s} R${n.r}</small></li>`).join('')}</ul>
       <h3 class="more">Table</h3>${tableHTML(l, { rows: 6, few: true, ...zones })}
       <h3 class="more">Your season${form.length ? lastFive(form) : ''}</h3><dl class="season">${seasonFacts(c).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      ${next.length ? `<h3 class="more">Coming up</h3><ul class="lg-list">${next.map(({ r, m }) => { const foe = m.home === us ? m.away : m.home; return `<li><span>${crest(foe)}${CLUBS[foe].name} <small>${m.home === us ? 'at home' : 'away'}${l.round ? `, ${ordinal(rows.findIndex((x) => x.club === foe) + 1)}` : ''}</small></span><small>Round ${r}</small></li>`; }).join('')}</ul>` : ''}</div>`;
+      ${next.length ? `<h3 class="more">Next in the league</h3><ul class="lg-list">${next.map(({ r, m }) => { const foe = m.home === us ? m.away : m.home; return `<li><span>${crest(foe)}${CLUBS[foe].name} <small>${m.home === us ? 'at home' : 'away'}${l.round ? `, ${ordinal(rows.findIndex((x) => x.club === foe) + 1)}` : ''}</small></span><small>Round ${r}</small></li>`; }).join('')}</ul>` : ''}</div>`;
   };
 
   const squad = () => {
@@ -239,11 +240,11 @@ export function careerScreen(el, c, ui, pick, places, face) {
       <h3 class="more">Your seasons</h3><div class="shelf">${season(l.round ? position(l) : 0, `Season ${l.season}`, 'Now')}${[...c.past].reverse().slice(0, 11).map((s) => season(s.place, `Season ${s.s}`, s.div === 2 ? `${ordinal(s.place)}, division 2` : s.place > 3 ? 'Finished' : '', prizes(s))).join('')}</div>`;
   };
 
-  /** What is at stake in a cup match. */
-  function rules(f) {
-    if (f.before) return `You ${f.before[0] > f.before[1] ? 'won' : f.before[0] < f.before[1] ? 'lost' : 'drew'} the first leg ${f.before.join('-')}. The goals of both legs count together. If that’s level, penalties decide.`;
-    if (f.golden) return 'Lose and you’re out. If it’s level at full time, penalties decide.';
-    return f.b.table && f.b.round < phaseOf(c, f.b).rounds.length ? `${f.b.round ? `You are ${ordinal(position(phaseOf(c, f.b)))} in the table. ` : ''}The first ${GO_ON} go on after six matches.` : 'You play them twice, at home and away. The goals of both legs count together.';
+  /** What is at stake in a cup match, in a few words. */
+  function stake(f) {
+    if (f.before) return `First leg ${f.before.join('-')}`;
+    if (f.golden) return roundName(f.b) === 'Final' ? '' : 'Lose and you’re out';
+    return f.b.table && f.b.round && f.b.round < phaseOf(c, f.b).rounds.length ? `${ordinal(position(phaseOf(c, f.b)))} in the table` : '';
   }
   /** One match of a cup: crests, names and the score. */
   function tieCard(b, round, m, i) {
@@ -287,7 +288,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const other = CAREER_LEAGUES.map((i) => [i, LEAGUES[i].name]);
   el.innerHTML = `<div class="row league-tabs"><label>League</label>${seg('league', other, pick.league)}</div>
     <div class="ca-head">${crest(us)}<div><h2>${CLUBS[us].name}</h2><p>${leagueName(c)}, season ${l.season}${finished(l) ? ' is over' : `, round ${l.round + 1} of ${l.rounds.length}`}${l.round ? `, ${ordinal(position(l))}` : ''}</p></div>
-      <dl><div><dt>To spend</dt><dd>${cash(spending(c))}</dd></div><div><dt>Overall</dt><dd>${Math.round(strength(mine(c)))}</dd></div><div><dt>Can sign up to</dt><dd>${reach(c)}</dd></div></dl>${act('fresh', '', 'New career')}</div>
+      <dl><div><dt>To spend</dt><dd>${cash(spending(c))}</dd></div><div><dt>Your team</dt><dd>${Math.round(strength(mine(c)))} <small>overall</small></dd></div><div><dt>Best player who will join</dt><dd>${reach(c)} <small>overall</small></dd></div></dl>${act('fresh', '', 'New career')}</div>
     <div class="seg ca-tabs">${TABS.map(([k, name]) => `<button data-set="tab" data-to="${k}"${ui.tab === k ? ' class="on"' : ''}>${name}${k === 'deals' && c.offers.length ? ` (${c.offers.length})` : ''}</button>`).join('')}</div>
     <div class="ca-body">${({ home, squad, tactics, deals, money, club, cups, table: standings })[ui.tab]()}</div>`;
 }
