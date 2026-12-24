@@ -19,7 +19,7 @@ A football game you play through your player's eyes, in the browser. Everything 
 
 Leave a match whenever you like: it waits for you, with the same score, players and cards.
 
-You can change every club's name, kit, logo and chants, save replays, pick the weather, and play in first person or from the stand.
+You can change every club's name, kit, logo and chants, save replays, and play in first person or from the stand.
 
 ## Controls
 
