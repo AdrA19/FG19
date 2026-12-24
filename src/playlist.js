@@ -1,6 +1,7 @@
 // Your own songs: MP3, M4A or MP4 files you add, kept in this browser
 // (IndexedDB) and played one after the other in place of the game's music. There
-// are two lists, each kept under a name of its own: your playlist and your meme songs.
+// are two lists that work the same, each kept under a name of its own: your playlist
+// and the meme songs. The second starts with a few that come with the game.
 const KINDS = /\.(mp3|m4a|mp4)$/i;
 
 const open = (name) => new Promise((ok, no) => {
@@ -27,14 +28,42 @@ function inOrder(songs, key) {
 }
 
 export class Playlist {
-  /** changed: called when the list, or the song that is on, is another. name: what it is kept under. */
-  constructor(changed, name = 'songs') {
+  /**
+   * changed: called when the list, or the song that is on, is another. name: what it is kept under.
+   * given: songs that come with the game, { id, name, file: a promise of it }. They make room for the
+   * first song of your own, come back when your last one goes, and you can take them out or put them back.
+   */
+  constructor(changed, name = 'songs', given = []) {
     this.changed = changed; this.name = name; this.order = `fg19.${name}.order`; // the ids, in the order you put them in
     this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = ''; this.last = null; // last: the id of the song to start with
     this.el = document.createElement('audio');
     this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
     this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
-    this.ready = store(name, 'readonly', (s) => s.getAll()).then((all) => { this.songs = [...inOrder(all, this.order), ...this.songs]; changed(); }).catch(() => { /* nothing kept here */ });
+    this.given = given; this.out = null; // out: the ids of those you took out; null: you never chose
+    try { const out = JSON.parse(localStorage.getItem(`fg19.${name}.out`)); if (Array.isArray(out)) this.out = out; } catch { /* none kept */ }
+    this.ready = this.load();
+  }
+  async load() {
+    const [all, theirs] = await Promise.all([
+      store(this.name, 'readonly', (s) => s.getAll()).catch(() => []), // nothing kept here
+      Promise.all(this.given.map(async (s) => ({ ...s, file: await s.file, given: true }))),
+    ]);
+    this.given = theirs.filter((s) => s.file);
+    if (!this.out) this.out = all.length || this.songs.length ? this.given.map((s) => s.id) : [];
+    this.songs = [...inOrder([...all, ...this.given.filter((s) => !this.out.includes(s.id))], this.order), ...this.songs];
+    this.changed();
+  }
+  /** Some of the game's songs are not in the list. */
+  get lacking() { return this.given.some((s) => !this.songs.includes(s)); }
+  /** Put them back in, or take them out. */
+  givenIn(on) {
+    this.songs = on ? [...this.songs, ...this.given.filter((s) => !this.songs.includes(s))] : this.songs.filter((s) => !s.given);
+    this.keepOut();
+    if (!on && this.now?.given) this.next(-1);
+  }
+  keepOut() {
+    this.out = this.given.filter((s) => !this.songs.includes(s)).map((s) => s.id);
+    try { localStorage.setItem(`fg19.${this.name}.out`, JSON.stringify(this.out)); } catch { /* only until you close the game */ }
   }
 
   /** Something in it can be played. */
@@ -44,7 +73,9 @@ export class Playlist {
     const good = [...files].filter((f) => KINDS.test(f.name)), wrong = files.length - good.length;
     let id = Math.max(Date.now(), ...this.songs.map((s) => s.id + 1));
     const fresh = good.map((f) => ({ id: id++, name: f.name.replace(KINDS, ''), file: f }));
+    const first = fresh.length > 0 && this.songs.every((s) => s.given);
     this.songs.push(...fresh);
+    if (first && this.songs.length > fresh.length) this.givenIn(false);
     this.note = wrong ? `${wrong} file${wrong > 1 ? 's were' : ' was'} left out: only MP3, M4A and MP4 work.` : '';
     this.changed();
     try { if (fresh.length) await store(this.name, 'readwrite', (s) => { for (const song of fresh) s.put(song); }); } catch {
@@ -56,9 +87,10 @@ export class Playlist {
   remove(song) {
     const i = this.songs.indexOf(song);
     this.songs = this.songs.filter((s) => s !== song);
+    if (song.given) this.keepOut(); else if (!this.songs.length && this.given.length) this.givenIn(true);
     if (song === this.now) this.next(i - 1);
     this.changed();
-    store(this.name, 'readwrite', (s) => s.delete(song.id)).catch(() => { /* it was never kept */ });
+    if (!song.given) store(this.name, 'readwrite', (s) => s.delete(song.id)).catch(() => { /* it was never kept */ });
   }
 
   /** Give a song another place in the list. */

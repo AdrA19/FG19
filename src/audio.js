@@ -14,7 +14,6 @@ const RHYTHMS = {
   english: { step: 0.2, line: [2, 0, 2, 0, 2, 2, 2, 0, 2, 2, 2, 2, 0, 1, 1, 0] },
   spanish: { step: 0.23, line: [1, 0, 2, 1, 0, 2, 1, 0, 2, 0, 2, 0] },
 };
-const MEME_SONGS = ['goofy', 'clumsy', 'comedy', 'cat'];
 const HERE = { vol: 1, pan: 0 };
 
 export class Audio {
@@ -27,7 +26,6 @@ export class Audio {
     this.clips = {}; // name: decoded versions
     this.last = {};
     this.beds = {}; this.said = {}; this.shouts = [];
-    this.songs = []; this.tunes = MEME_SONGS.map((f) => this.fetch(`songs/${f}`));
     // Fetched at once, so they are ready by the time there may be sound.
     this.files = Object.entries(SOUNDS).flatMap(([name, n]) => Array.from({ length: n }, (_, i) => ({ name, i, data: this.fetch(`${name}-${i + 1}`) })));
   }
@@ -69,7 +67,6 @@ export class Audio {
     for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
     this.music = new Music(ctx, this.master, white);
     this.nights = new Music(ctx, this.master, white); // the walk-out of European Nights
-    this.tunes.forEach((data, i) => data.then((d) => d && ctx.decodeAudioData(d)).then((b) => { this.songs[i] = b; }).catch(() => { /* this one stays silent */ }));
     for (const f of this.files) {
       f.data.then((d) => d && ctx.decodeAudioData(d)).then((buffer) => {
         if (!buffer) return;
@@ -139,7 +136,7 @@ export class Audio {
     if (s) { on.add(s); s.onended = () => on.delete(s); }
   }
   /** Back in the menus: none of them plays on. */
-  noMemes() { for (const s of this.memesOn || []) try { s.stop(); } catch { /* it had ended */ } this.memesOn?.clear(); this.memeSongs(0); }
+  noMemes() { for (const s of this.memesOn || []) try { s.stop(); } catch { /* it had ended */ } this.memesOn?.clear(); }
 
   // ---------------------------------------------------------------- the ball
   /** struck: hard, low and lofted kicks all sound the same, only louder the harder they are. The rest are touches. */
@@ -242,23 +239,6 @@ export class Audio {
     return { s, gain };
   }
 
-  /** Meme songs behind a match, one after the other, never the same twice running. They have the slider of the meme sounds. */
-  memeSongs(v) {
-    if (v && !this.song && this.on) {
-      const all = this.songs.filter((b) => b && b !== this.heard), buffer = all[Math.floor(Math.random() * all.length)];
-      if (!buffer) return;
-      const s = this.ctx.createBufferSource(), gain = this.ctx.createGain(), song = { s, gain, level: 0 };
-      s.buffer = this.heard = buffer; gain.gain.value = 0;
-      s.connect(gain).connect(this.jokes); s.start();
-      s.onended = () => { if (this.song === song) this.song = null; };
-      this.song = song;
-    }
-    if (!this.song || v === this.song.level) return;
-    const { s, gain } = this.song;
-    this.song.level = v;
-    gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
-    if (!v) { s.stop(this.ctx.currentTime + 0.4); this.song = null; }
-  }
   /** The samba of the cage, from the top each time it comes on. */
   samba(v) {
     const clip = this.clips.samba?.[0];

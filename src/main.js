@@ -73,7 +73,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
@@ -85,6 +85,7 @@ if ('volume' in settings) { // there used to be one slider over all the others: 
 if (!settings.shadersOff) { settings.shaders = 'off'; settings.shadersOff = true; } // they were on by themselves for a while, which is too much for many computers
 delete settings.weather; // there was a choice of it once
 if (settings.playlist) { if (!['both', 'home'].includes(settings.playlist)) settings.menuMusic = 'game'; delete settings.playlist; } // one setting for the menus and one for matches since
+settings.memeSongVolume ??= settings.memeVolume; // they shared one slider
 settings.cageHalf ||= settings.half; // the cage has shorter halves to choose from
 if (Number(settings.half) < 120) settings.half = 120;
 settings.keeper ||= settings.difficulty; // it used to be one setting
@@ -473,13 +474,14 @@ const playlist = new Playlist(() => {
   drawPlaylist($('songs'), playlist); $('playlist-note').textContent = playlist.note; $('playlist').classList.toggle('empty', !playlist.songs.length);
 });
 playlist.last = settings.song;
-/** Your own meme songs: with any in it, the ones that come with the game stay silent. */
+/** The meme songs: a second playlist, with four songs that come with the game. */
 const memeSongs = new Playlist(() => {
+  if (memeSongs.now && memeSongs.now.id !== settings.memeSong) { settings.memeSong = memeSongs.now.id; saveSettings(); }
   drawPlaylist($('meme-songs-list'), memeSongs); $('meme-songs-note').textContent = memeSongs.note; $('meme-songs').classList.toggle('empty', !memeSongs.songs.length);
-}, 'memesongs');
-memeSongs.shuffle = true;
-/** The meme songs, yours or the game's, this loud; 0 is off. */
-const playMemeSongs = (v) => { const own = memeSongs.some; audio.memeSongs(own ? 0 : v); memeSongs.setLevel(own ? v : 0, audio.ctx, audio.jokes); };
+  $('meme-songs-back').hidden = !memeSongs.lacking;
+}, 'memesongs', [['goofy', 'Goofy Attitude!'], ['clumsy', 'I am not clumsy!'], ['comedy', 'Comedy Funny Background Song'], ['cat', 'Catsong']]
+  .map(([file, name], i) => ({ id: i + 1, name, file: audio.fetch(`songs/${file}`).then((d) => d && new Blob([d], { type: 'audio/mpeg' })) })));
+memeSongs.last = settings.memeSong;
 const drawMemes = () => { memesList($('memes-list'), memes); $('memes-note').textContent = memes.note; };
 const memes = new Memes((clip) => audio.meme(clip), drawMemes, (f) => audio.fetch(f));
 let quietUntil = 0; // no music until the half-time, full-time or VAR sound is over. Your own songs always play on
@@ -501,13 +503,15 @@ function updateMusic() {
   const menus = !running || paused || (match.state === 'fulltime' && match.stateTime > 2.5);
   audio.music.chip = audio.nights.chip = pixelMode();
   const mine = playlist.some && settings[running || refGame ? 'matchMusic' : 'menuMusic'] === 'playlist', cage = running && match.cage;
-  const jokes = running && !tutorial && settings.matchMusic === 'meme';
+  const jokes = memeSongs.some && !(running && tutorial) && !refGame && settings[running ? 'matchMusic' : 'menuMusic'] === 'meme';
   playlist.shuffle = settings.shuffle; playlist.repeat = settings.repeat;
+  memeSongs.shuffle = settings.memeShuffle; memeSongs.repeat = settings.memeRepeat;
+  const meme = (v) => memeSongs.setLevel(v * settings.memeSongVolume, audio.ctx, audio.master);
   playlist.setLevel(mine ? settings.playlistVolume * (menus && !refGame ? 0.9 : 0.6) : 0, audio.ctx, audio.master); // nothing stops these or turns them down
-  if (refGame) { playMemeSongs(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // else only the crowd
+  if (refGame) { meme(0); audio.samba(0); audio.music.setLevel(0); audio.music.update(); return; } // else only the crowd
   const quiet = performance.now() < quietUntil || !!(intro?.on && intro.nights); // that walk-out has music of its own
   if (varHush && varFor <= 0 && match.state === 'play') varHush = false;
-  playMemeSongs(jokes && !varHush && !quiet ? (menus ? 0.25 : 0.5) : 0);
+  meme(jokes && !varHush && !quiet ? (!running ? 0.9 : menus ? 0.3 : 0.6) : 0);
   audio.samba(quiet || mine || jokes || !cage ? 0 : settings.music * (menus ? 0.6 : 0.9));
   audio.music.setLevel(quiet || mine || jokes || cage ? 0 : settings.music * (menus ? 0.8 : match.opts.practice ? 0.3 : 0));
   audio.music.update();
@@ -1696,12 +1700,14 @@ function initMenu() {
     const el = $(id);
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
-  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume');
+  bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume'); bind('meme-song-volume', 'memeSongVolume');
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   $('meme-songs-add').addEventListener('click', () => $('meme-songs-file').click());
   $('meme-songs-file').addEventListener('change', (e) => { memeSongs.add(e.target.files); e.target.value = ''; });
   $('meme-songs-next').addEventListener('click', () => memeSongs.next());
+  $('meme-songs-repeat').addEventListener('click', () => { settings.memeRepeat = !settings.memeRepeat; saveSettings(); syncSettings(); });
+  $('meme-songs-back').addEventListener('click', () => { memeSongs.givenIn(true); memeSongs.changed(); });
   let moment = null;
   drawMemes(); showMemes(); showTalk();
   $('memes').addEventListener('click', (e) => {
@@ -1747,8 +1753,8 @@ function syncTabs() {
   for (const p of parts) p.hidden = p.dataset.partOf !== on;
   for (const b of $('settings-tabs').children) { b.classList.toggle('on', b.dataset.part === on); b.setAttribute('aria-selected', String(b.dataset.part === on)); }
 }
-function syncSettings() { syncTabs(); drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function syncSettings() { syncTabs(); drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('meme-song-volume').value = settings.memeSongVolume; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('meme-songs-repeat').setAttribute('aria-pressed', String(settings.memeRepeat)); fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume'), $('meme-song-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.effects); audio.setJokes(settings.memeVolume); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
