@@ -31,6 +31,7 @@ import { Intro } from './intro.js';
 import { goalShout, missShout, saveShout, pick as pickShout } from './shouts.js';
 import { ENDINGS } from './memeLines.js';
 import { fun } from './fun.js';
+import { ACTIONS, bindKey, keyName, keyOf, myKeys, readKeys, resetKeys, withKeys } from './keys.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
 import { allowed, gameFolder } from './folder.js';
@@ -999,36 +1000,37 @@ function toggleTactics(on) {
 }
 
 addEventListener('keydown', (e) => {
-  if (refGame) { refGame.key(e); return; }
+  if (refGame) { refGame.key(e, keyOf(e)); return; }
   if (!running && tour.on && !/^(INPUT|SELECT)$/.test(e.target.tagName)) { tour.key(e.code); return; }
   if (!running) { if (e.code === 'Escape' && $('menu').dataset.screen !== 'home') show('home'); return; }
-  if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)) input.lock(true); // back from a pause: moving takes the mouse again
-  if (e.code === 'Tab' && !paused && !tacticsOpen && !beforeKickoff && !replay.on && match.state !== 'fulltime') e.preventDefault(); // playing, it locks on to the ball; in menus it still moves between buttons
+  const code = keyOf(e); // the game's own key for it
+  if (input.catching() && !input.noLock && !tacticsOpen && /^(Key[WASD]|Arrow|Shift|Space)/.test(code)) input.lock(true); // back from a pause: moving takes the mouse again
+  if ((e.code === 'Tab' || (code !== e.code && !e.ctrlKey && !e.metaKey)) && !paused && !tacticsOpen && !beforeKickoff && !replay.on && match.state !== 'fulltime') e.preventDefault(); // playing, it locks on to the ball; in menus it still moves between buttons
   if (e.repeat) return; // a key held down is one press
   if (match.state === 'fulltime' && !(replay.on && e.code !== 'Escape')) { if (e.code === 'Escape' && replay.on) endReplay(); return; }
   if (intro?.on && !paused) { if (!['Alt', 'Control', 'Meta', 'Shift'].includes(e.key)) { if (e.code === 'Tab') e.preventDefault(); skipIntro(); } return; }
-  if (lessonsOpen) { if (['Escape', 'KeyM'].includes(e.code)) openLessons(false); return; }
+  if (lessonsOpen) { if (e.code === 'Escape' || code === 'KeyM') openLessons(false); return; }
   if (beforeKickoff) { if (e.code === 'Escape' && !live()) show(origin()); return; }
-  if (e.code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
+  if (code === 'KeyT' && $('pause').classList.contains('hidden')) { toggleTactics(!tacticsOpen); return; }
   if (tacticsOpen) { if (e.code === 'Escape') toggleTactics(false); return; }
   if (replay.on) { // the match is standing still: only these keys mean anything
-    if (e.code === 'KeyV') nextAngle();
-    else if (e.code === 'KeyF' && !paused) filmReplay();
-    else if (['KeyR', 'Space', 'Enter'].includes(e.code) && !paused && !e.repeat) endReplay();
-    else if (e.code === 'KeyP') setPaused(!paused);
+    if (code === 'KeyV') nextAngle();
+    else if (code === 'KeyF' && !paused) filmReplay();
+    else if ((code === 'KeyR' || ['Space', 'Enter'].includes(e.code)) && !paused && !e.repeat) endReplay();
+    else if (code === 'KeyP') setPaused(!paused);
     else if (e.code === 'Escape') escape();
     return;
   }
-  if (e.code === 'KeyR' && !paused && !e.repeat) { watchReplay(); return; }
+  if (code === 'KeyR' && !paused && !e.repeat) { watchReplay(); return; }
   const digit = Number(/^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1] || 0) - 1;
   if (digit >= 0 && !paused) match.setTactics(0, { mentality: MENTALITY[digit].key });
   if (e.code === 'Escape') { escape(); return; }
-  if (e.code === 'KeyP') setPaused(!paused);
-  if (e.code === 'KeyB' && !paused) match.newBall();
-  if (e.code === 'KeyN' && !paused) tutorial?.skip();
-  if (e.code === 'KeyM' && !paused) openLessons(true);
-  if (e.code === 'KeyH') { $('controls-panel').classList.toggle('hidden'); tutorial?.event({ type: 'help' }); }
-  if (e.code === 'KeyV' && !paused) {
+  if (code === 'KeyP') setPaused(!paused);
+  if (code === 'KeyB' && !paused) match.newBall();
+  if (code === 'KeyN' && !paused) tutorial?.skip();
+  if (code === 'KeyM' && !paused) openLessons(true);
+  if (code === 'KeyH') { $('controls-panel').classList.toggle('hidden'); tutorial?.event({ type: 'help' }); }
+  if (code === 'KeyV' && !paused) {
     viewMode = viewMode === 'fps' ? 'broadcast' : 'fps';
     if (viewMode === 'fps') input.lock(); else input.unlock();
     camState.cut = true;
@@ -1086,7 +1088,12 @@ function show(screen) {
   if (fresh) { const before = world; clearViews(); demo = null; setVenue(); if (world === before) startDemo(); }
 }
 let canGet = false; // the game can be downloaded from here: see offerDownload
-function syncGet() { $('get').hidden = !canGet || !!settings.downloaded; for (const b of document.querySelectorAll('.file-buttons [data-get]')) b.hidden = !canGet; }
+const BUILD = window.fg19build || ''; // which version this is, made by single.mjs
+function syncGet() {
+  $('get').hidden = !canGet || settings.downloaded === BUILD; // back again as soon as there is a newer one
+  if (!$('get').disabled) $('get').textContent = settings.downloaded ? 'Download the new version' : 'Download the game';
+  for (const b of document.querySelectorAll('.file-buttons [data-get]')) b.hidden = !canGet;
+}
 function drawHome() {
   syncGet();
   if (!career) { const other = CAREER_LEAGUES.find((i) => careers[i]); if (other) openCareer(other); }
@@ -1639,7 +1646,37 @@ function setOption(key, v) {
   settings[key] = { true: true, false: false }[v] ?? v; saveSettings();
   for (const o of document.querySelectorAll(`.seg[data-opt="${key}"] button`)) o.classList.toggle('on', o.dataset.v === v);
 }
+/** Your keys, everywhere they are written. */
+function showKeys() {
+  for (const el of document.querySelectorAll('[data-k]')) el.textContent = withKeys(el.dataset.k);
+  for (const el of document.querySelectorAll('[data-bind]')) { el.textContent = keyName(el.dataset.bind, true); el.title = `${ACTIONS[el.dataset.bind]}: click to change`; el.classList.remove('waiting'); }
+  $('keys-reset').hidden = !Object.keys(myKeys()).length;
+}
+/** The Controls page: click a key, then press the one you want. */
+function initKeys() {
+  let action = null;
+  const say = (text) => { $('keys-note').textContent = text || 'Click a key to change it.'; };
+  const stop = (text) => { action = null; showKeys(); say(text); };
+  const take = (code, label) => {
+    const said = bindKey(action, code, label);
+    if (!said.ok) { say(said.text); return; } // and it goes on waiting
+    settings.keys = myKeys(); saveSettings(); input.releaseAll(); stop(said.text);
+  };
+  const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  addEventListener('keydown', (e) => { if (!action) return; swallow(e); if (e.repeat) return; if (e.code === 'Escape') stop(''); else take(e.code, e.key); }, true);
+  let after = 0; // the click that belongs to the button just pressed is no click on the page
+  addEventListener('mousedown', (e) => { if (!action || !e.isTrusted) return; swallow(e); after = performance.now() + 400; take(`Mouse${e.button}`, ''); }, true);
+  for (const type of ['mouseup', 'click', 'auxclick', 'contextmenu']) addEventListener(type, (e) => { if (performance.now() < after) { swallow(e); if (type !== 'mouseup') after = 0; } }, true);
+  document.querySelector('.sheet[data-for=controls]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bind]');
+    if (!b) return;
+    showKeys(); action = b.dataset.bind; b.classList.add('waiting'); b.textContent = 'Press a key…'; say(`Press the key or mouse button for: ${ACTIONS[action].toLowerCase()}. Esc: leave it as it is.`);
+  });
+  $('keys-reset').addEventListener('click', () => { resetKeys(); delete settings.keys; saveSettings(); stop('All keys are back to how they were.'); });
+  showKeys(); say('');
+}
 function initMenu() {
+  readKeys(settings.keys); initKeys();
   for (const seg of document.querySelectorAll('.seg[data-opt]')) {
     const key = seg.dataset.opt;
     for (const b of seg.querySelectorAll('button')) {
@@ -2475,7 +2512,7 @@ const mm = $('minimap').getContext('2d');
 const ACTION_LABEL = { shot: 'Hard', pass: 'Low', lob: 'Lofted', press: 'Pressure', slide: 'Slide', switch: 'Switch', call: 'Call', dive: 'Dive', lets: 'AI dives' };
 const actionBtns = [...document.querySelectorAll('.act')];
 /** How the hint names an action button: the key, or its label on touch. */
-const key = (slot) => (input.touch ? ACTION_LABEL[controller.actions[slot]] : ['L-click', 'R-click', 'C'][slot]);
+const key = (slot) => (input.touch ? ACTION_LABEL[controller.actions[slot]] : keyName(['Mouse0', 'Mouse2', 'KeyC'][slot]));
 function updateActions(h) {
   if (!h) return;
   const up = match.flick?.p === h, flick = up || match.ball.owner === h ? 'Flick' : 'Jump';
@@ -2509,7 +2546,7 @@ function notice(e) {
   $('booking').classList.toggle('red', e.color === 'red'); $('booking').classList.toggle('hurt', !card);
   $('bk-name').textContent = `${e.number} ${e.name}`;
   $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? pickShout(['Red card: sent off'], 'red') : pickShout(['Yellow card'], 'yellow'))
-    : !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : 'Injured: half as good. Press T to change them';
+    : !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : `Injured: half as good. Press ${keyName('KeyT', true)} to change them`;
   $('booking').classList.add('show');
 }
 /** Cards and the VAR banner: up for a moment, through replays too. */
@@ -2954,7 +2991,7 @@ async function offerDownload() {
       try {
         const data = await gameFolder(window.fg19copy(), (await allClips()).map((c) => ({ name: `${folderName(c)}/${fileName(c)}`, blob: c.blob })));
         await saveFile(data, 'FG 19.zip');
-        settings.downloaded = true; saveSettings();
+        settings.downloaded = BUILD || true; saveSettings();
         btn.textContent = 'Downloaded'; setTimeout(() => { btn.textContent = text; syncGet(); }, 2500);
       } catch { btn.textContent = 'Download was cancelled. Try again'; }
       btn.disabled = false;

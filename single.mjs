@@ -41,7 +41,7 @@ function build() {
   swap('<link rel="icon" href="icons/192.png">', `<link rel="icon" href="data:image/png;base64,${base64('icons/192.png')}">`);
   html = html.replace(/ {2}<script type="importmap">[\s\S]*?<\/script>\n/, '');
   swap('<link rel="stylesheet" href="style.css">', `<style data-fg>\n${css}</style>`);
-  swap('</head>', `  <script data-fg>window.fg19sounds = ${JSON.stringify(sounds)};</script>\n</head>`);
+  swap('</head>', `  <script data-fg>window.fg19build = ${JSON.stringify(stamp().match(/[0-9a-f]{16}/)[0])}; window.fg19sounds = ${JSON.stringify(sounds)};</script>\n</head>`);
   swap('<script type="module" src="src/main.js"></script>', `${COPY}\n<script type="module" id="game">\n${js}\n</script>`);
   writeFileSync('index.html', `${html.trimEnd()}\n${stamp()}\n`);
 }

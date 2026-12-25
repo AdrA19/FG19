@@ -1,6 +1,7 @@
 // Referee mode: two computer teams play and you walk the pitch with the whistle.
 // Nothing is given unless you give it. The match knows what really happened
 // (m.incident, see sim/referee.js), and you are marked on every decision.
+import { withKeys } from './keys.js';
 import { HALF_L, HALF_W, HEAD_H } from './sim/constants.js';
 import { refCall } from './sim/referee.js';
 import { crest } from './crest.js';
@@ -37,7 +38,7 @@ export class RefGame {
 
   help() {
     this.el.classList.toggle('free', this.tv); // then there is a button for it too
-    this.$('.ref-help').textContent = this.input.touch ? '' : `${this.tv ? '' : 'W A S D to walk, Shift to run, mouse to look. '}Click or Space: whistle. V: ${this.tv ? 'walk the pitch' : 'view from the stand'}. Esc: pause.`;
+    this.$('.ref-help').textContent = this.input.touch ? '' : `${this.tv ? '' : withKeys('{KeyW} {KeyA} {KeyS} {KeyD} to walk, {ShiftLeft} to run, mouse to look. ', true)}${withKeys('{Mouse0} or {Space}: whistle. {KeyV}: ', true)}${this.tv ? 'walk the pitch' : 'view from the stand'}. Esc: pause.`;
   }
   say(text, secs = 3, how = '') { const p = this.$('.ref-say'); p.textContent = text; p.className = `ref-say ${how}`; this.sayFor = secs; }
   get still() { return this.asking || this.paused || this.done; }
@@ -107,15 +108,16 @@ export class RefGame {
     this.el.classList.toggle('asking', on);
     if (on) this.$('.ref-panel button').focus({ preventScroll: true });
   }
-  key(e) {
+  /** code: the game's own key for the one pressed. */
+  key(e, code) {
     if (e.repeat) return;
     if (this.asking) {
       const pick = { Digit1: 'foul', Digit2: 'penalty', Digit3: 'offside', Digit4: 'on', Escape: 'on', KeyN: 'card-none', KeyY: 'card-yellow', KeyR: 'card-red' }[e.code];
       if (pick) { e.preventDefault(); this.act(pick); }
-    } else if (this.done) { if (e.code === 'Escape') this.leave(); } else if (e.code === 'Escape' || e.code === 'KeyP') { if (!this.paused || performance.now() - this.pausedAt > 250) this.pause(!this.paused); } // losing the mouse and Esc are one press
+    } else if (this.done) { if (e.code === 'Escape') this.leave(); } else if (e.code === 'Escape' || code === 'KeyP') { if (!this.paused || performance.now() - this.pausedAt > 250) this.pause(!this.paused); } // losing the mouse and Esc are one press
     else if (this.paused) { if (['Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); this.pause(false); } }
-    else if (e.code === 'Space') this.blow();
-    else if (e.code === 'KeyV' && !this.input.touch) { this.input.noLock = false; this.view(!this.tv); }
+    else if (code === 'Space') this.blow();
+    else if (code === 'KeyV' && !this.input.touch) { this.input.noLock = false; this.view(!this.tv); }
   }
   /** tv: from the stand, with the mouse free; else on the pitch. */
   view(tv) { this.tv = tv; this.at = null; this.help(); if (tv) this.input.unlock(); else this.catchMouse(); }

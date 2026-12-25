@@ -12,6 +12,8 @@ This is the `source` branch: what the game is made from. The `main` branch holds
 
 ## Controls
 
+These are the keys it comes with. Change any of them on the *Controls* page: click a key, then press the key or mouse button you want.
+
 | Key | Action |
 | --- | --- |
 | Mouse | First person: look and aim (click the game to lock the mouse). Broadcast: the cursor is your aim. Shots, passes and lofted balls go where you point; point at the goal to pick a corner, or at a teammate to pass to them (it is played ahead of them if they are running). Aim just past a post or over the bar and it still goes in under it |
@@ -98,7 +100,7 @@ Or play with one friend, each on your own device: open **Online**, press *Get a 
 
 The big comments (“VOLLEY!”, “ANKLES BROKEN!”) and what the two commentators said show again in replays and are in the saved videos. Press **Save** (F) while a replay runs and it goes to the *Replays* page when it ends: Replay 1, Replay 2 and so on, kept in this browser. Each one is a folder: open it to watch the side view, the one behind the goal and the player's eyes, and download all of them as one ZIP or each one by itself (`FG-19 replay 1 view-side`, `view-goal`, `view-eye`). The files are MP4 in Chrome, Edge and Safari, WebM in browsers that can't record MP4. In Chrome and Edge you can also choose a folder on your computer there, and every replay goes straight into it, in a folder of its own.
 
-*Download the game* on the website saves `FG 19.zip`. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far, each in its own folder.
+*Download the game* on the website saves `FG 19.zip`. Once you have it the button leaves the home page, and it is back as soon as there is a newer version. It unpacks to a folder `FG 19` with the game (`FG19.html`) and a folder `recordings` with the replays you have saved so far, each in its own folder.
 
 ## Graphics
 
@@ -168,6 +170,7 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `places.js`: who plays where in each formation
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/net/`: playing online. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
+- `src/keys.js`: your own keys, turned into the ones the game knows
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.
 - `vendor/`: Three.js r188 and its post-processing add-ons (bloom), MIT licensed, vendored so the game needs no CDN.

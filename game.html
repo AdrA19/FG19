@@ -25,7 +25,7 @@
   <canvas id="view"></canvas>
 
   <div id="replay-word" aria-hidden="true"></div>
-  <div id="replay"><b>Replay</b><div><button id="replay-save">Save<kbd>F</kbd></button><button id="replay-angle">Side view<kbd>V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
+  <div id="replay"><b>Replay</b><div><button id="replay-save">Save<kbd data-k="{KeyF}">F</kbd></button><button id="replay-angle">Side view<kbd data-k="{KeyV}">V</kbd></button><button id="replay-skip">Skip<kbd>Space</kbd></button></div></div>
   <div id="var" role="status"><b>VAR</b><span id="var-text"></span></div>
   <div id="cut"></div>
   <div id="intro"><b id="intro-title"></b><div id="intro-card"></div><small id="intro-skip"></small></div>
@@ -68,9 +68,9 @@
     <div id="tactic-tag"></div>
     <div id="actions">
       <div id="auto-on" class="hidden">Auto play</div>
-      <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd>C</kbd></button>
-      <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd>L-click</kbd></button>
-      <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd>R-click</kbd></button>
+      <button class="act" data-slot="2" tabindex="-1"><i></i><b></b><kbd data-k="{KeyC}">C</kbd></button>
+      <button class="act" data-slot="0" tabindex="-1"><i></i><b></b><kbd data-k="{Mouse0}">L-click</kbd></button>
+      <button class="act" data-slot="1" tabindex="-1"><i></i><b></b><kbd data-k="{Mouse2}">R-click</kbd></button>
       <button id="t-flick" tabindex="-1">Jump</button>
       <button id="t-skill" class="hidden" tabindex="-1">Skill</button>
     </div>
@@ -80,52 +80,52 @@
       <div id="t-curve" class="hidden"><button data-curl="-1" aria-pressed="false" aria-label="Curve left" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M18 21C19 12 14 7 5 7M9 3L5 7l4 4"/></svg></button><button data-curl="1" aria-pressed="false" aria-label="Curve right" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M6 21C5 12 10 7 19 7M15 3l4 4-4 4"/></svg></button></div>
     </div>
     <div id="controls-panel">
-      <h3>Controls <small>H to hide</small></h3>
-      <div class="ctl"><kbd>W A S D</kbd>Move</div>
+      <h3>Controls <small data-k="{KeyH} to hide">H to hide</small></h3>
+      <div class="ctl"><kbd data-k="{KeyW} {KeyA} {KeyS} {KeyD}">W A S D</kbd>Move</div>
       <div class="ctl"><kbd>Mouse</kbd><span class="fps-only">Look and aim</span><span class="cast-only">Aim at the cursor</span></div>
       <div class="ctl"><kbd>Scroll</kbd>Zoom</div>
-        <div class="ctl fps-only"><kbd>Tab</kbd>Lock on the ball</div>
-      <div class="ctl"><kbd>Shift</kbd>Sprint</div>
+        <div class="ctl fps-only"><kbd data-k="{Tab}">Tab</kbd>Lock on the ball</div>
+      <div class="ctl"><kbd data-k="{ShiftLeft}">Shift</kbd>Sprint</div>
       <div class="when" data-ctx="attack">
         <div class="group">You have the ball</div>
-        <div class="ctl"><kbd>L-click</kbd>Hard shot</div>
-        <div class="ctl"><kbd>R-click</kbd>Low pass</div>
-        <div class="ctl"><kbd>C</kbd>Lofted ball</div>
-        <div class="ctl"><kbd>Space</kbd>Flick up, then volley</div>
-        <div class="ctl"><kbd>F</kbd>Step-over</div>
-        <div class="ctl"><kbd>F + W</kbd>Rainbow flick</div>
-        <div class="ctl"><kbd>F + A/D</kbd>Roulette</div>
-        <div class="ctl"><kbd>F + S</kbd>Drag-back</div>
-        <div class="ctl"><kbd>Q / E</kbd>Hold to curve left / right</div>
-        <div class="ctl"><kbd>X</kbd>Close control</div>
+        <div class="ctl"><kbd data-k="{Mouse0}">L-click</kbd>Hard shot</div>
+        <div class="ctl"><kbd data-k="{Mouse2}">R-click</kbd>Low pass</div>
+        <div class="ctl"><kbd data-k="{KeyC}">C</kbd>Lofted ball</div>
+        <div class="ctl"><kbd data-k="{Space}">Space</kbd>Flick up, then volley</div>
+        <div class="ctl"><kbd data-k="{KeyF}">F</kbd>Step-over</div>
+        <div class="ctl"><kbd data-k="{KeyF} + {KeyW}">F + W</kbd>Rainbow flick</div>
+        <div class="ctl"><kbd data-k="{KeyF} + {KeyA}/{KeyD}">F + A/D</kbd>Roulette</div>
+        <div class="ctl"><kbd data-k="{KeyF} + {KeyS}">F + S</kbd>Drag-back</div>
+        <div class="ctl"><kbd data-k="{KeyQ} / {KeyE}">Q / E</kbd>Hold to curve left / right</div>
+        <div class="ctl"><kbd data-k="{KeyX}">X</kbd>Close control</div>
         <p>Hold for power. Another button cancels.</p>
       </div>
       <div class="when" data-ctx="support">
         <div class="group">Teammate has the ball</div>
-        <div class="ctl whole-team"><kbd>R-click</kbd>Switch player</div>
-        <div class="ctl solo-only"><kbd>R-click</kbd>Call for the ball</div>
-        <div class="ctl"><kbd>L-click</kbd>First-time shot</div>
-        <div class="ctl"><kbd>C</kbd>First-time lofted ball</div>
-        <div class="ctl"><kbd>Space</kbd>Jump, header</div>
+        <div class="ctl whole-team"><kbd data-k="{Mouse2}">R-click</kbd>Switch player</div>
+        <div class="ctl solo-only"><kbd data-k="{Mouse2}">R-click</kbd>Call for the ball</div>
+        <div class="ctl"><kbd data-k="{Mouse0}">L-click</kbd>First-time shot</div>
+        <div class="ctl"><kbd data-k="{KeyC}">C</kbd>First-time lofted ball</div>
+        <div class="ctl"><kbd data-k="{Space}">Space</kbd>Jump, header</div>
       </div>
       <div class="when" data-ctx="defend">
         <div class="group">Defending</div>
-        <div class="ctl"><kbd>L-click</kbd>Pressure (hold)</div>
-        <div class="ctl"><kbd>R-click</kbd>Slide tackle</div>
-        <div class="ctl whole-team"><kbd>C</kbd>Switch player</div>
-        <div class="ctl"><kbd>Space</kbd>Jump, header</div>
+        <div class="ctl"><kbd data-k="{Mouse0}">L-click</kbd>Pressure (hold)</div>
+        <div class="ctl"><kbd data-k="{Mouse2}">R-click</kbd>Slide tackle</div>
+        <div class="ctl whole-team"><kbd data-k="{KeyC}">C</kbd>Switch player</div>
+        <div class="ctl"><kbd data-k="{Space}">Space</kbd>Jump, header</div>
       </div>
       <div class="when" data-ctx="goal">
         <div class="group">You are in goal</div>
         <div class="ctl fps-only"><kbd>Mouse</kbd>Look to a side</div>
         <div class="ctl cast-only"><kbd>Mouse</kbd>Point in your goal</div>
-        <div class="ctl"><kbd>L-click</kbd>Dive there</div>
-        <div class="ctl"><kbd>A / D</kbd>Step left / right</div>
-        <div class="ctl"><kbd>R-click</kbd>You or the AI dives</div>
+        <div class="ctl"><kbd data-k="{Mouse0}">L-click</kbd>Dive there</div>
+        <div class="ctl"><kbd data-k="{KeyA} / {KeyD}">A / D</kbd>Step left / right</div>
+        <div class="ctl"><kbd data-k="{Mouse2}">R-click</kbd>You or the AI dives</div>
         <p>Watch the kicker: their body turns to the corner just before the kick.</p>
       </div>
       <div class="keys">
-        <span class="practice-only"><kbd>B</kbd> New ball</span><span><kbd>T</kbd> Tactics</span><span><kbd>G</kbd> Auto play</span><span><kbd>V</kbd> Camera</span><span><kbd>R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
+        <span class="practice-only"><kbd data-k="{KeyB}">B</kbd> New ball</span><span><kbd data-k="{KeyT}">T</kbd> Tactics</span><span><kbd data-k="{KeyG}">G</kbd> Auto play</span><span><kbd data-k="{KeyV}">V</kbd> Camera</span><span><kbd data-k="{KeyR}">R</kbd> Replay</span><span><kbd>Esc</kbd> Pause</span>
       </div>
     </div>
   </div>
@@ -284,7 +284,7 @@
           <div class="row"><label>Penalties against you</label>
             <div class="seg" data-opt="dives"><button data-v="me">I dive</button><button data-v="auto">AI keeper</button></div></div>
           <div class="row keys-only"><label>Sprint</label>
-            <div class="seg" data-opt="sprint"><button data-v="hold">Hold Shift</button><button data-v="press">Press once</button></div></div>
+            <div class="seg" data-opt="sprint"><button data-v="hold">Hold the key</button><button data-v="press">Press once</button></div></div>
           <p class="note keys-only">Do 1 to 5 not work while you sprint? Some keyboards can’t take that many keys at once. Pick “Press once”.</p>
           <div class="row"><label for="sens">Look sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"></div>
           <div class="row"><label>Invert up and down</label>
@@ -394,33 +394,35 @@
           <p class="note">Hold a kick for more power, then let go to strike. Another button calls it off. The buttons at the top: keep looking at the ball, Auto play, the camera, a replay, tactics and pause.</p>
         </div>
         <div class="keys-only">
+        <p class="note" id="keys-note" role="status"></p><button id="keys-reset" class="secondary" hidden>Put all keys back</button>
         <table class="controls">
-          <tr><td>W A S D</td><td>Move</td></tr>
+          <tr><td><button data-bind="KeyW"></button> <button data-bind="KeyA"></button> <button data-bind="KeyS"></button> <button data-bind="KeyD"></button></td><td>Move</td></tr>
           <tr><td>Mouse</td><td>First person: look and aim. Broadcast: kicks go to the cursor</td></tr>
           <tr><td>Scroll wheel</td><td>Zoom in and out. Broadcast zooms in on your player</td></tr>
-          <tr><td>Shift</td><td>Sprint. Hold it, or press it once: you choose in Settings</td></tr>
+          <tr><td><button data-bind="ShiftLeft"></button></td><td>Sprint. Hold it, or press it once: you choose in Settings</td></tr>
         </table>
         <table class="controls">
           <tr><th></th><th>With the ball</th><th>Teammate has it</th><th>Defending</th></tr>
-          <tr><td>Left click / J</td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold: teammates press too, add Shift to sprint), tackle (tap)</td></tr>
-          <tr><td>Right click / K</td><td>Low pass</td><td>Switch player (One player: call for the ball)</td><td>Slide tackle</td></tr>
-          <tr><td>C / L / middle click</td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
-          <tr><td>Q / E</td><td>Hold with a kick to curve it left / right</td><td></td><td></td></tr>
-          <tr><td>Space</td><td>Flick the ball up: kick before it lands to volley, or press again to keep it up</td><td>Jump and head the ball</td><td>Jump and head the ball</td></tr>
-          <tr><td>F</td><td>Step-over. With W: rainbow flick. With A or D: roulette. With S: drag-back</td><td></td><td></td></tr>
-          <tr><td>X</td><td>Close control</td><td></td><td></td></tr>
+          <tr><td><button data-bind="Mouse0"></button></td><td>Hard shot</td><td>First-time shot</td><td>Pressure (hold: teammates press too, add Sprint to run faster), tackle (tap)</td></tr>
+          <tr><td><button data-bind="Mouse2"></button></td><td>Low pass</td><td>Switch player (One player: call for the ball)</td><td>Slide tackle</td></tr>
+          <tr><td><button data-bind="KeyC"></button></td><td>Lofted ball</td><td>First-time lofted ball</td><td>Switch player</td></tr>
+          <tr><td><button data-bind="KeyQ"></button> <button data-bind="KeyE"></button></td><td>Hold with a kick to curve it left / right</td><td></td><td></td></tr>
+          <tr><td><button data-bind="Space"></button></td><td>Flick the ball up: kick before it lands to volley, or press again to keep it up</td><td>Jump and head the ball</td><td>Jump and head the ball</td></tr>
+          <tr><td><button data-bind="KeyF"></button></td><td>Step-over. While you run forward: rainbow flick. To a side: roulette. Back: drag-back</td><td></td><td></td></tr>
+          <tr><td><button data-bind="KeyX"></button></td><td>Close control</td><td></td><td></td></tr>
         </table>
         <p class="note">Hold a kick for more power, then let go to strike.</p>
         <table class="controls">
           <tr><td>1 – 5</td><td>Mentality, from park the bus to all-out attack</td></tr>
-          <tr><td>T</td><td>Tactics</td></tr>
-          <tr><td>V</td><td>First person / broadcast camera</td></tr>
-          <tr><td>G</td><td>Auto play: the computer plays for you. Move or kick and it switches off, or press it again</td></tr>
-          <tr><td>Tab</td><td>First person: keep looking at the ball, until you press it again. You can look away for a moment, and with the ball at your feet you look around freely</td></tr>
-          <tr><td>R</td><td>Replay the last few seconds. During a replay, F saves it with every view to the Replays page, V changes the view and R, Space or a click skips it</td></tr>
-          <tr><td>B</td><td>New ball (practice)</td></tr>
-          <tr><td>H</td><td>Show or hide the controls panel</td></tr>
-          <tr><td>Esc / P</td><td>Pause</td></tr>
+          <tr><td><button data-bind="KeyT"></button></td><td>Tactics</td></tr>
+          <tr><td><button data-bind="KeyV"></button></td><td>First person / broadcast camera</td></tr>
+          <tr><td><button data-bind="KeyG"></button></td><td>Auto play: the computer plays for you. Move or kick and it switches off, or press it again</td></tr>
+          <tr><td><button data-bind="Tab"></button></td><td>First person: keep looking at the ball, until you press it again. You can look away for a moment, and with the ball at your feet you look around freely</td></tr>
+          <tr><td><button data-bind="KeyR"></button></td><td>Replay the last few seconds. During a replay, the skill key saves it with every view to the Replays page, the camera key changes the view, and Space or a click skips it</td></tr>
+          <tr><td><button data-bind="KeyB"></button></td><td>New ball (practice)</td></tr>
+          <tr><td><button data-bind="KeyH"></button></td><td>Show or hide the controls panel</td></tr>
+          <tr><td>Esc / <button data-bind="KeyP"></button></td><td>Pause</td></tr>
+          <tr><td><button data-bind="KeyN"></button> <button data-bind="KeyM"></button></td><td>Tutorial: the next lesson, all lessons</td></tr>
         </table>
         </div>
     </section>

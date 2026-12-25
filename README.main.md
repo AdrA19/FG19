@@ -23,6 +23,8 @@ You can change every club's name, kit, logo and chants, save replays, and play i
 
 ## Controls
 
+These are the keys it comes with. Change any of them on the *Controls* page: click a key, then press the key or mouse button you want.
+
 | Key | What it does |
 | --- | --- |
 | Mouse | Look and aim |

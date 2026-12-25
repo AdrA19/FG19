@@ -1,4 +1,8 @@
-// Raw keyboard / mouse / touch state with pointer lock support.
+// Raw keyboard / mouse / touch state with pointer lock support. What was pressed is
+// noted as the game's own key for it: see keys.js.
+import { gameKey, keyOf } from './keys.js';
+
+const BUTTON = /^Mouse(\d)$/;
 export class Input {
   constructor(el) {
     this.el = el;
@@ -14,20 +18,21 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.target.closest?.('button, input, select')) e.preventDefault(); // no page scroll
-      if (!e.repeat && !(e.code === 'Tab' && (e.altKey || e.ctrlKey || e.metaKey))) this.pressed.add(e.code); // Alt+Tab is for leaving
-      this.keys.add(e.code); this.shift(e);
+      const leaving = e.code === 'Tab' && (e.altKey || e.ctrlKey || e.metaKey); // Alt+Tab
+      this.press(keyOf(e), !e.repeat && !leaving); this.shift(e);
       if (e.code === 'Escape') this.esc = true;
     });
     addEventListener('keyup', (e) => {
-      this.keys.delete(e.code); this.released.add(e.code); this.shift(e);
+      this.letGo(keyOf(e)); this.shift(e);
       if (e.code === 'Escape') { this.esc = false; if (this.later) { this.later = false; this.lock(true); } }
     });
     addEventListener('blur', () => { this.esc = false; this.releaseAll(); });
     // The click that only catches the mouse is not a shot. (Where it can't be caught, every click plays.)
     this.catching = () => false; this.noLock = false;
     document.addEventListener('pointerlockerror', () => { if (!this.quiet && !this.tells) this.noLock = true; }); // tells: the request itself says how it went, see lock
-    el.addEventListener('mousedown', (e) => { if (this.catching() && !this.noLock) { e.preventDefault(); return; } this.mouse.buttons.add(e.button); this.mouse.pressed.add(e.button); e.preventDefault(); });
-    addEventListener('mouseup', (e) => { if (this.mouse.buttons.has(e.button)) this.mouse.released.add(e.button); this.mouse.buttons.delete(e.button); });
+    el.addEventListener('mousedown', (e) => { if (this.catching() && !this.noLock) { e.preventDefault(); return; } this.click(e.button, true); e.preventDefault(); });
+    this.clicked = new Set(); // buttons that went down on the pitch
+    addEventListener('mouseup', (e) => { if (e.button > 2) e.preventDefault(); if (this.clicked.has(e.button)) this.click(e.button, false); }); // the side buttons would leave the page
     // Anywhere on the page: a right-click menu mid-match would swallow held buttons.
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
@@ -48,8 +53,27 @@ export class Input {
 
   /** Every key and mouse event tells if Shift is down: that puts right what was missed while you were in a menu, a replay or another window. */
   shift(e) {
-    if (!e.shiftKey) { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); }
-    else if (!this.keys.has('ShiftLeft') && !this.keys.has('ShiftRight')) this.keys.add('ShiftLeft');
+    const is = gameKey('ShiftLeft');
+    if (!e.isTrusted || !is || BUTTON.test(is)) return;
+    if (!e.shiftKey) this.keys.delete(is); else this.keys.add(is);
+  }
+  /** One of the game's keys goes down. first: just now, not held. */
+  press(key, first = true) {
+    if (!key) return;
+    const b = BUTTON.exec(key);
+    if (!b) { if (first) this.pressed.add(key); this.keys.add(key); } else if (first) { this.mouse.pressed.add(Number(b[1])); this.mouse.buttons.add(Number(b[1])); }
+  }
+  letGo(key) {
+    if (!key) return;
+    const b = BUTTON.exec(key);
+    if (!b) { this.keys.delete(key); this.released.add(key); } else if (this.mouse.buttons.delete(Number(b[1]))) this.mouse.released.add(Number(b[1]));
+  }
+  /** A mouse button. One that stands for a key is passed on as that key, so that everybody hears of it. */
+  click(button, on) {
+    const key = gameKey(`Mouse${button}`);
+    if (on) this.clicked.add(button); else this.clicked.delete(button);
+    if (!key) return;
+    if (BUTTON.test(key)) { if (on) this.press(key); else this.letGo(key); } else dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: key }));
   }
 
   /** On-screen buttons act as extra keys. */
@@ -59,7 +83,7 @@ export class Input {
   }
 
   releaseAll() {
-    this.keys.clear(); this.mouse.buttons.clear();
+    this.keys.clear(); this.mouse.buttons.clear(); this.clicked?.clear();
     this.dropped = true; // nobody let go of these on purpose: the controller must not kick
     this.stick.x = this.stick.y = 0; this.stick.sprint = this.stick.close = false; this.curl = 0;
   }
