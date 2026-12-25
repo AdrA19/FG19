@@ -482,32 +482,33 @@ button.link { background: none; border: 0; padding: 8px 0; font: 600 15px var(--
 /* Cards, VAR and the bench */
 .bk { flex: none; display: inline-block; width: 11px; height: 15px; border-radius: 2px; background: #f2c230; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); }
 .bk.red, #booking.red .bk { background: #c8322b; }
-@media (max-height: 480px) { .touch #toast, #replay-word { top: 58px; font-size: 26px; padding: 4px 18px; } .touch #hint { padding: 3px 10px; } .touch #booking { padding: 5px 12px 5px 10px; } .touch #booking b { font-size: 15px; } .touch #booking .bk { width: 21px; height: 30px; } .touch #booking.hurt .bk { width: 28px; height: 28px; } }
+@media (max-height: 480px) { .touch #toast, #replay-word { top: 58px; font-size: 26px; padding: 4px 18px; } .touch #hint { padding: 3px 10px; } .touch #notices > div { padding: 5px 12px 5px 10px; } .touch #notices b { font-size: 15px; } .touch #booking .bk { width: 21px; height: 30px; } .touch #injury .bk { width: 24px; height: 24px; } }
 body:not(.own-match) .own-rules { display: none; } /* league, cage and practice have rules of their own */
 /* Injured: a red cross */
-.hurt:not(#booking) { flex: none; display: inline-block; width: 15px; height: 15px; border-radius: 3px; background: linear-gradient(#c8322b 0 0) center / 9px 3px no-repeat, linear-gradient(#c8322b 0 0) center / 3px 9px no-repeat, #fff; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); vertical-align: -2px; }
+.hurt { flex: none; display: inline-block; width: 15px; height: 15px; border-radius: 3px; background: linear-gradient(#c8322b 0 0) center / 9px 3px no-repeat, linear-gradient(#c8322b 0 0) center / 3px 9px no-repeat, #fff; box-shadow: 0 0 0 1px rgba(25, 25, 25, 0.35); vertical-align: -2px; }
 #pc-card { margin-left: auto; } #pc-card.hidden + #pc-hurt { margin-left: auto; }
 .tok .hurt, .squad .hurt { position: absolute; top: 26px; right: 5px; z-index: 1; } .tok .bk + .hurt, .squad .bk + .hurt { right: 22px; }
-#booking.hurt .bk { width: 36px; height: 36px; transform: none; background: linear-gradient(#c8322b 0 0) center / 22px 7px no-repeat, linear-gradient(#c8322b 0 0) center / 7px 22px no-repeat, #fff; }
+#injury .bk { width: 36px; height: 36px; transform: none; background: linear-gradient(#c8322b 0 0) center / 22px 7px no-repeat, linear-gradient(#c8322b 0 0) center / 7px 22px no-repeat, #fff; }
 #player-card.sent-off #stamina { visibility: hidden; }
-#booking { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 14px; border-radius: 8px; background: var(--glass); color: var(--slate); box-shadow: var(--card-shadow); visibility: hidden; font-family: var(--font); white-space: nowrap; }
-#booking.show { visibility: inherit; }
+#notices { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#notices > div { display: none; align-items: center; gap: 14px; padding: 10px 18px 10px 14px; border-radius: 8px; background: var(--glass); color: var(--slate); box-shadow: var(--card-shadow); font-family: var(--font); white-space: nowrap; }
+#notices > .show { display: flex; }
 #booking .bk { width: 30px; height: 42px; border-radius: 4px; transform: rotate(8deg); }
-#booking b { display: block; font-size: 18px; }
-#booking span { font-size: 14px; color: var(--text-3); }
+#notices b { display: block; font-size: 18px; }
+#notices span { font-size: 14px; color: var(--text-3); }
 #var { position: fixed; left: 50%; top: calc(64px * var(--ui, 1)); transform: translateX(-50%) scale(var(--ui, 1)); transform-origin: 50% 0; z-index: 5; display: flex; align-items: stretch; border-radius: 8px; overflow: hidden; font: 600 18px var(--font); color: var(--slate); background: var(--glass); box-shadow: var(--card-shadow); white-space: nowrap; visibility: hidden; }
 #var.show { visibility: visible; }
 #var b { padding: 9px 14px; background: var(--slate); color: var(--ivory); letter-spacing: 0.06em; }
 #var.done b { background: var(--orange); color: #fff; }
 #var span { padding: 9px 16px; }
-#var.show ~ #hud #booking { top: 122px; }
-.touch #booking { top: 60px; } .touch #var { font-size: 14px; top: calc(54px * var(--ui, 1)); } .touch #var.show ~ #hud #booking { top: 104px; }
+#var.show ~ #hud #notices { top: 122px; }
+.touch #notices { top: 60px; } .touch #var { font-size: 14px; top: calc(54px * var(--ui, 1)); } .touch #var.show ~ #hud #notices { top: 104px; }
 #tactics-tabs { margin: 0 0 14px; } #tactics-tabs button { flex: 1; text-align: center; }
 #tactics:not([data-tab=plan]) #game-tactics, #tactics:not([data-tab=players]) #game-squad, #tactics:not([data-tab=settings]) #game-settings { display: none; }
 #game-squad h3 { margin: 16px 0 6px; font-size: 15px; }
 #game-squad .note { margin: 0 0 4px; font-size: 14px; }
 .squad { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; }
-#booking.show ~ #toast { top: max(24%, 200px); }
+#notices:has(.show) ~ #toast { top: max(24%, 200px); } #notices:has(.show + .show) ~ #toast { top: max(24%, 268px); } .touch #notices:has(.show + .show) ~ #toast { top: 190px; }
 
 /* The team on a pitch, beside the game plan or the bench */
 .team-sheet { width: min(1140px, 96vw); padding: 22px 28px; }

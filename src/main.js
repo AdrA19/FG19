@@ -548,7 +548,8 @@ let running = false, paused = false;
 let replay = null, goalAt = null, missAt = -1; // goalAt: { time, scorer } of a goal still to be shown again; missAt: the last shot that went wide
 let varAt = null; // { time, player, line } of what the video referee is looking at
 let statsOf = null; // whose numbers the player card shows
-let bookingFor = 0, booked = null, waiting = [], varFor = 0; // seconds the card or injury (more may be waiting) and the VAR banner stay up
+let bookingFor = 0, booked = null, varFor = 0; // seconds the card and the VAR banner stay up
+let injuryFor = 0, injuries = []; // the same for an injury, and more that are waiting
 const camState = { pos: new THREE.Vector3(0, 30, 60), look: new THREE.Vector3(), cut: true, rush: 0, dive: new THREE.Vector3(), tilt: 0 }; // cut: jump straight there next frame
 const ballQuat = new THREE.Quaternion();
 
@@ -1822,8 +1823,8 @@ initMenu();
 let toastTimer = 0, toastNext = null; // toastNext: [text, dur], after the one that is on
 /** Nothing of the last match stays on the screen: not in the menus, and not in the next one. */
 function tidy() {
-  count = 0; toastTimer = hintHold = bookingFor = varFor = 0; toastNext = null; waiting = []; varAt = null; feetCamOn = false;
-  for (const id of ['toast', 'booking', 'var']) $(id).classList.remove('show');
+  count = 0; toastTimer = hintHold = bookingFor = varFor = injuryFor = 0; toastNext = null; injuries = []; varAt = null; feetCamOn = false;
+  for (const id of ['toast', 'booking', 'injury', 'var']) $(id).classList.remove('show');
   $('var').classList.remove('done');
   for (const id of ['toast', 'hint', 'curl-ind', 'count']) $(id).textContent = '';
   for (const id of ['net-trouble', 'feetcam-frame', 'auto-on', 'powerbar']) $(id).classList.add('hidden');
@@ -1922,7 +1923,6 @@ function handleEvents() {
       case 'switch': controller.takeOver(); if (match.state === 'play') startGlide(); break; // before this frame is drawn
       case 'reset': controller.yaw = match.human.yaw; controller.pitch = -0.08; break;
       case 'card': {
-        if (bookingFor > 0 && booked.type === 'injury') waiting.unshift(booked); // the card first
         notice(e); official?.book(e);
         toKeep.push({ of: match.cards.at(-1), time: foulAt, focus: match.players.find((p) => p.team === e.team && p.name === e.name), about: `${e.color === 'red' ? 'Red' : 'Yellow'} card for ${e.name}` });
         audio.notes(e.color === 'red' ? [64, 58] : [69, 66], 0.14, 0.14);
@@ -1931,7 +1931,7 @@ function handleEvents() {
       }
       case 'medic': medic?.call(e); break;
       case 'injury':
-        if (bookingFor > 0) waiting.push(e); else notice(e);
+        if (injuryFor > 0) injuries.push(e); else hurtNotice(e);
         statsOf = null; // not what they were
         audio.ooh();
         break;
@@ -2539,20 +2539,27 @@ function updateActions(h) {
     if (isNew(slot, fill)) el.style.setProperty('--p', fill);
   }
 }
-/** A card or an injury, at the top of the screen. */
+/** A card, at the top of the screen. */
 function notice(e) {
-  const card = e.type === 'card';
-  booked = e; bookingFor = card ? 3 : 4;
-  $('booking').classList.toggle('red', e.color === 'red'); $('booking').classList.toggle('hurt', !card);
+  booked = e; bookingFor = 3;
+  $('booking').classList.toggle('red', e.color === 'red');
   $('bk-name').textContent = `${e.number} ${e.name}`;
-  $('bk-text').textContent = card ? (e.second ? 'Second yellow: sent off' : e.color === 'red' ? pickShout(['Red card: sent off'], 'red') : pickShout(['Yellow card'], 'yellow'))
-    : !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : `Injured: half as good. Press ${keyName('KeyT', true)} to change them`;
+  $('bk-text').textContent = e.second ? 'Second yellow: sent off' : e.color === 'red' ? pickShout(['Red card: sent off'], 'red') : pickShout(['Yellow card'], 'yellow');
   $('booking').classList.add('show');
+}
+/** Somebody is hurt: under the card, if there is one too. */
+function hurtNotice(e) {
+  injuryFor = 6;
+  $('in-name').textContent = `${e.number} ${e.name}`;
+  $('in-text').textContent = !e.bad ? 'Hurt: half as good for 40 seconds' : e.team !== 0 || !match.teams[0].subs || !match.teams[0].bench.length ? 'Injured: half as good' : input.touch ? 'Injured: half as good. Open Tactics to change them' : `Injured: half as good. Press ${keyName('KeyT', true)} to change them`;
+  $('injury').classList.add('show');
 }
 /** Cards and the VAR banner: up for a moment, through replays too. */
 function updateReferee(dt) {
   if (paused) return;
-  if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) { if (waiting.length) notice(waiting.shift()); else $('booking').classList.remove('show'); }
+  if (!replay.on && bookingFor > 0 && (bookingFor -= dt) <= 0) $('booking').classList.remove('show');
+  // An injury is there until you have had the time to read it: a VAR check of the tackle, with its replay over everything, doesn't count.
+  if (!replay.on && match.state !== 'var' && injuryFor > 0 && (injuryFor -= dt) <= 0) { if (injuries.length) hurtNotice(injuries.shift()); else $('injury').classList.remove('show'); }
   if (varFor > 0 && (varFor -= dt) <= 0) $('var').classList.remove('show');
 }
 /** Only what is new goes to the page: the same words again can make the browser lay everything out once more. */
