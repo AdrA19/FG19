@@ -9,7 +9,7 @@ import { shirt, ordinal, tableHTML, miniTable, lastFive, resultsHTML, comingHTML
 import { headlines } from './sim/headlines.js';
 import {
   CAREER_LEAGUES, START_MONEY, BASE_MAX, UPGRADES, mine, strength, goalText, windowOpen, windowText, lineup, lineOf, reach, valueOf, find, blocked, talkOf, wageAsked, CLAUSES, YEARS,
-  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, forecast, BOOKS, captainOf, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, stepsOf, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
+  upgradeCost, budget, spending, keptBack, wageBill, wageBudget, forecast, BOOKS, captainOf, proneOf, PRONE, boostFor, nextMatch, division, leagueName, inLeague, squadOf, cupName, roundName, stepsOf, cupDone, tieIn, phaseOf, firstLeg, total, GO_ON, pressAsks, SCOUT_COST, MOVERS, prizeMoney, careerScorers,
 } from './sim/career.js';
 import { through } from './sim/shootout.js';
 
@@ -105,6 +105,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
   const facts = (list) => `<dl>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const button = (p, act, on, cls) => ({ tag: 'button', cls: `${on ? ' on' : ''}${cls || ''}`, attrs: ` data-act="${act}" data-id="${p.id}" aria-expanded="${!!on}"` });
 
+  const risk = (p) => { const n = proneOf(c, p); return `<span class="stars5 risk" title="How easily they get hurt">${'✚'.repeat(n)}<i>${'✚'.repeat(5 - n)}</i></span> ${PRONE[n - 1]}`; };
   const mood = (t) => `<span class="stars5" title="Patience">${'●'.repeat(t.left)}<i>${'●'.repeat(Math.max(0, 3 - t.left))}</i></span>`;
   const status = (text) => `<p class="note" role="status">${text}</p>`;
   /** Talking to someone about a contract. */
@@ -163,7 +164,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const card = (p, at) => {
       const on = ui.pick === p.id;
       return `${playerCard(p, { at, price: cash(valueOf(p)), face: face(p, us), more: `${p.l ? '<small>For sale</small>' : p.u ? '<small>Wants to leave</small>' : p === captainOf(c) ? '<small>Captain</small>' : !p.o && p.x < valueOf(p) * 1.6 ? '<small>Low clause</small>' : ''}`, ...button(p, 'pick', on, ui.swap === p.id ? ' swap' : '') })}
-        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['At the club', p.o ? 'From the start' : p.y ? `${p.y} season${p.y === 1 ? '' : 's'}` : 'New'], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
+        ${on ? `<div class="pinfo">${facts([['Position', p.p], ['Age', p.a], ['Potential', stars(p)], ['Injury prone', risk(p)], ['Matches', p.m], ['Goals', p.g], ['Mood', feels(p)], ['At the club', p.o ? 'From the start' : p.y ? `${p.y} season${p.y === 1 ? '' : 's'}` : 'New'], ['Contract', `${p.c} season${p.c === 1 ? '' : 's'}`], ['Wage a week', pay(p.w)], ['Buyout clause', cash(p.x)]])}
         ${p.inj || p.ban ? `<p class="note">${p.inj ? 'Injured' : 'Suspended'} for ${p.inj || p.ban} more match${(p.inj || p.ban) > 1 ? 'es' : ''}.</p>` : ''}<div class="file-buttons">${act('swap', p.id, 'Swap with…')}${act('captain', p.id, p === captainOf(c) ? 'Remove as captain' : 'Make captain')}${act('sale', p.id, p.l ? 'Not for sale' : 'Put up for sale')}${act('terms', p.id, ui.terms === p.id ? 'Stop talking' : 'Talk about a new contract')}${act('release', p.id, 'Let go for free')}</div>${ui.terms === p.id ? `<div class="talks">${talkOf(c, p.id) ? termsForm(p, talkOf(c, p.id)) : status(ui.note || blocked(c, p.id))}</div>` : ''}</div>` : ''}`;
     };
     const group = (title, list) => (list.length ? `<h3 class="more">${title}</h3><div class="pcards">${list.join('')}</div>` : '');
@@ -182,7 +183,7 @@ export function careerScreen(el, c, ui, pick, places, face) {
     const card = ({ p, club, left }) => {
       const on = ui.deal === p.id;
       return `${playerCard(p, { price: club === null ? 'Free' : cash(valueOf(p)), face: face(p, club), more: left ? `<small>${left} match${left > 1 ? 'es' : ''} left</small>` : '', ...button(p, 'deal', on) })}
-        ${on ? `<div class="pinfo">${facts([['Club', club === null ? (left ? 'Found by your scout' : 'Free agent') : CLUBS[club].name], ['Age', p.a], ['Potential', stars(p)], ['Goals', p.g], ...(club === null ? [] : [['Buyout clause', cash(p.x)]])])}
+        ${on ? `<div class="pinfo">${facts([['Club', club === null ? (left ? 'Found by your scout' : 'Free agent') : CLUBS[club].name], ['Age', p.a], ['Potential', stars(p)], ['Injury prone', risk(p)], ['Goals', p.g], ...(club === null ? [] : [['Buyout clause', cash(p.x)]])])}
         <div class="talks">${talks(p, club)}</div></div>` : ''}`;
     };
     return `<p class="note">${windowText(c)} ${open ? '' : 'Free agents can always join.'} Pay a player’s buyout clause and their club can’t say no. Other clubs can do the same to you.</p><p class="note">Your spending budget is <b>${cash(spending(c))}</b>. You pay <b>${cash(wageBill(c) / 1000)}</b> in wages a week and may go up to <b>${cash(wageBudget(c) / 1000)}</b>. Players rated up to <b>${reach(c)}</b> will come to you, and every win raises that.</p>

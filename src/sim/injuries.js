@@ -15,9 +15,11 @@ export function impact(by, on, slide) {
   const dx = by.pos.x - on.pos.x, dz = by.pos.z - on.pos.z, behind = Math.cos(on.yaw) * dx + Math.sin(on.yaw) * dz < -0.4 * Math.hypot(dx, dz);
   return (Math.hypot(by.vel.x - on.vel.x, by.vel.z - on.vel.z) - 5) / 9 + (behind ? 0.12 : 0) - (slide ? 0 : 0.35);
 }
+/** In a career some get hurt more easily than others: 1 to 5 (see proneOf in career.js), 3 for everybody elsewhere. */
+const prone = (m, p) => m.prone?.(p.squad) ?? 3;
 /** `force`: how hard it was; see impact. No luck in it. */
 export function injure(m, p, force) {
-  force -= AGAIN * (m.hurts || 0);
+  force += 0.05 * (prone(m, p) - 3) - AGAIN * (m.hurts || 0);
   if (!m.opts.injuries || m.cage || m.opts.practice || p.hurt === 'injury' || force < HURTS) return null;
   m.hurts = (m.hurts || 0) + 1;
   p.hurt = force >= BAD ? 'injury' : 'knock';
@@ -34,7 +36,7 @@ export function injure(m, p, force) {
 export function strains(m) {
   for (const p of m.players) {
     p.worn = p.role !== ROLE.GK && p.input.sprint && p.fit < 0.5 && p.breath < 0.08 ? (p.worn || 0) + 1 : 0;
-    if (p.worn >= WORN) { p.worn = 0; injure(m, p, HURTS); }
+    if (p.worn >= WORN + 3 - prone(m, p)) { p.worn = 0; injure(m, p, HURTS - 0.05 * (prone(m, p) - 3) + 0.01); } // only ever a knock
   }
 }
 

@@ -29,6 +29,23 @@ const any = (rng, list) => list[Math.floor(rng() * list.length)];
 
 export { lineOf };
 
+export const PRONE = ['Very low', 'Low', 'Average', 'High', 'Very high'];
+/** How easily somebody gets hurt, 1 to 5. They are born with it, and from 33 on it is one more. */
+export function proneOf(c, p) {
+  const rng = makeRng(((c.seed + p.id * 104729) >>> 0) || 1);
+  for (let i = 0; i < 8; i++) rng();
+  const v = rng();
+  return Math.min(5, (v < 0.12 ? 1 : v < 0.4 ? 2 : v < 0.72 ? 3 : v < 0.9 ? 4 : 5) + (p.a >= 33 ? 1 : 0));
+}
+/** The same for a match on the pitch: by their id. */
+export const proneIn = (c) => (id) => proneOf(c, find(c, id)?.p || { id, a: 26 });
+/** One of the team, for a match nobody plays: twice as prone, about twice as likely. */
+function whoIsHurt(c, rng, eleven) {
+  const odds = eleven.map((p) => [0.4, 0.7, 1, 1.5, 2.2][proneOf(c, p) - 1]);
+  let at = rng() * odds.reduce((s, v) => s + v, 0);
+  return eleven[Math.max(0, odds.findIndex((v) => (at -= v) < 0))];
+}
+
 const wageFor = (r) => Math.max(2, Math.round(8 * 1.125 ** (r - 62)));
 /** What someone is worth, in millions. */
 export function valueOf(p) {
@@ -686,7 +703,7 @@ export function playCareer(c, at, result = null, boost = 1) {
   const played = result ? new Set(result.played) : new Set(eleven.map((p) => p.id)), star = result && find(c, result.best)?.p;
   if (star) star.b++;
   for (const p of c.free) { p.inj = Math.max(0, p.inj - 1); p.ban = Math.max(0, p.ban - 1); }
-  const hurt = result ? result.hurt : rng() < 0.12 ? [any(rng, eleven).id] : [], regular = [...mine(c)].sort((x, y) => y.r - x.r).slice(0, 14);
+  const hurt = result ? result.hurt : rng() < 0.12 ? [whoIsHurt(c, rng, eleven).id] : [], regular = [...mine(c)].sort((x, y) => y.r - x.r).slice(0, 14);
   const lead = leads(c), captain = captainOf(c);
   for (const p of mine(c)) {
     const on = played.has(p.id);
@@ -694,7 +711,7 @@ export function playCareer(c, at, result = null, boost = 1) {
     if (on) p.m++;
     p.h = clamp(p.h + (on ? 3 : p.inj || p.ban ? 0 : regular.includes(p) ? -5 : p.a <= 20 ? 0 : -2) + (win ? 1 : drew ? 0 : -1) + (p === star ? 5 : 0) + (p === captain ? 0 : lead), 0, 100);
     if (p.h < 25 && !p.u) { p.u = true; tell(c, `${p.n} is unhappy at the club and asks to leave.`); } else if (p.h >= 50 && p.u) { p.u = false; tell(c, `${p.n} is happy here again.`); }
-    if (hurt.includes(p.id)) { p.inj = 1 + Math.floor(rng() * 4); tell(c, `${p.n} is injured and misses ${p.inj} match${p.inj > 1 ? 'es' : ''}.`); }
+    if (hurt.includes(p.id)) { p.inj = 1 + Math.floor(rng() * (1 + proneOf(c, p))); tell(c, `${p.n} is injured and misses ${p.inj} match${p.inj > 1 ? 'es' : ''}.`); }
     if (result?.red.includes(p.id)) { p.ban = 2; tell(c, `${p.n} is suspended for 2 matches.`); }
   }
   if (kind === 'league') for (const [id, squad] of Object.entries(c.squads)) for (const p of squad) grow(c, p, Number(id) === us ? played.has(p.id) : teams[id].includes(p), Number(id) === us, boost);

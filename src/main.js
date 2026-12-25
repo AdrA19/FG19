@@ -42,7 +42,7 @@ import { EACH } from './sim/shootout.js';
 import { Playlist, drawPlaylist } from './playlist.js';
 import { newLeague, nextSeason, isLeague, leaguesToFile, leaguesFromFile, finished, fixture, playRound, position, topScorers } from './sim/league.js';
 import { homeLeague, leagueScreen, ordinal } from './leagueUI.js';
-import { newCareer, nextCareerSeason, readCareer, sameNames, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
+import { newCareer, nextCareerSeason, readCareer, sameNames, proneIn, playCareer, lineup, matchSquads, trade, bid, talkOf, wageAsked, offerTerms, askMore, forSale, answer, release, upgrade, find, boostFor, valueOf, showFaces, nextMatch, cupName, roundName, tellPress, sendScout, CAREER_LEAGUES } from './sim/career.js';
 import { careerScreen, careerTile, careerView } from './careerUI.js';
 import { RefGame } from './refmode.js';
 import { Kept, keptBox, keptLine, pack, plain, unpack } from './kept.js';
@@ -79,6 +79,7 @@ const settings = Object.assign(
   { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeMusic: 'on', memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
+if (!Object.keys(loadSettings()).length) settings.welcome = true; // the first time here: see welcome
 if ('volume' in settings) { // there used to be one slider over all the others: as loud as it was
   const was = (v) => Math.round(v * settings.volume * 20) / 20;
   settings.playlistVolume = settings.music = was(settings.music);
@@ -694,6 +695,7 @@ function startMatch(forLeague = false, plan = false, lesson = null, friendly = n
   if (back) Object.assign(opts, back.opts, { tactics: structuredClone(back.match.teams.map((t) => t.tactics)) }); // as it was: nothing from the menus
   prize = medal = ranked = null; awarded = []; careerLine = ''; keepSoon = false;
   match = duel && !net.host ? net.copy(opts) : new Match(opts);
+  if (careerGame) match.prone = proneIn(career);
   if (back) unpack(match, structuredClone(back.match));
   running = true; syncCage(); calmDown(); // nobody still cheers for the last match
   world.setClubs?.(board().map((t) => t.club));
@@ -846,6 +848,21 @@ function startTutorial() {
   const fresh = tutorial.list.findIndex((l) => !settings.learned.includes(l.name));
   tutorial.go(Math.max(0, fresh));
   if (settings.learned.length) openLessons(true);
+}
+/** Somebody new is asked once whether they would like the tutorial. */
+function welcome() {
+  if (!settings.welcome) return;
+  const el = $('welcome'), done = (learn) => {
+    if (!settings.welcome) return;
+    delete settings.welcome; saveSettings();
+    el.classList.add('hidden'); removeEventListener('keydown', key, true);
+    if (learn) startTutorial();
+  };
+  const key = (e) => { if (e.code === 'Escape') { e.stopPropagation(); done(false); } };
+  el.classList.remove('hidden');
+  addEventListener('keydown', key, true);
+  $('welcome-yes').addEventListener('click', () => done(true)); $('welcome-no').addEventListener('click', () => done(false));
+  $('welcome-yes').focus();
 }
 let lessonsOpen = false;
 /** The list of lessons: the game waits and you have your mouse back. */
@@ -2916,7 +2933,7 @@ requestAnimationFrame(frame);
 
 // Hooks for automated testing / debugging.
 window.__touchline = { get match() { return match; }, get controller() { return controller; }, input, startMatch, show, get league() { return league; }, get demo() { return demo; }, get tutorial() { return tutorial; }, get net() { return net; }, get replay() { return replay; }, settings, setView: (v) => { viewMode = v; } };
-if (new URLSearchParams(location.search).has('autostart')) startMatch(); else show('home');
+if (new URLSearchParams(location.search).has('autostart')) startMatch(); else { show('home'); welcome(); }
 
 // The packed game (single.mjs) is one file for the website, the artifact and your own disk.
 if (window.fg19copy && location.protocol !== 'file:') {
