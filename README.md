@@ -170,6 +170,7 @@ After a foul, or when the ball goes behind, play runs on for a moment before the
   - `places.js`: who plays where in each formation
   - `ai.js` / `tactics.js`: team shape, pressing, passing choices, runs, goalkeeping, set pieces, game plans
 - `src/net/`: playing online. The match runs in the browser of the one who made the game (`host.js`); the friend's browser shows a copy (`guest.js`) in which their own player moves at once and the rest follows. `link.js` connects the two.
+- `src/loading.js`: the loading screen, while the page comes in and before matches, with a tip
 - `src/keys.js`: your own keys, turned into the ones the game knows
 - `src/render/`: Three.js stadium, players and animation. `src/controller.js`: first-person and broadcast controls.
 - `sounds/`: recordings of real crowds and the game's own ball, boot, net and whistle sounds; [sounds/README.md](sounds/README.md) has the sources and licences. `src/audio.js` plays them from where they happen on the pitch.

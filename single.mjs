@@ -23,7 +23,9 @@ window.fg19copy = (() => {
   const head = [...document.querySelectorAll('head > meta[charset], head > meta[name=viewport], title, head > link[rel=icon], head > [data-fg]')].map((e) => e.outerHTML).join('\\n');
   const body = document.body.cloneNode(true);
   for (const e of body.querySelectorAll('script')) e.remove();
-  return () => '<!DOCTYPE html>\\n<html lang="en">\\n<head>\\n' + head + '\\n</head>\\n<body>\\n' + body.innerHTML + '\\n' + document.getElementById('game').outerHTML + '\\n</body>\\n</html>\\n';
+  body.querySelector('#loading').removeAttribute('style'); // its bar has moved since
+  const sounds = [...document.querySelectorAll('body > script[data-fg]')].map((e) => e.outerHTML).join('\\n');
+  return () => '<!DOCTYPE html>\\n<html lang="en">\\n<head>\\n' + head + '\\n</head>\\n<body>\\n' + body.innerHTML + '\\n' + sounds + '\\n' + document.getElementById('game').outerHTML + '\\n</body>\\n</html>\\n';
 })();
 </script>`;
 
@@ -41,8 +43,16 @@ function build() {
   swap('<link rel="icon" href="icons/192.png">', `<link rel="icon" href="data:image/png;base64,${base64('icons/192.png')}">`);
   html = html.replace(/ {2}<script type="importmap">[\s\S]*?<\/script>\n/, '');
   swap('<link rel="stylesheet" href="style.css">', `<style data-fg>\n${css}</style>`);
-  swap('</head>', `  <script data-fg>window.fg19build = ${JSON.stringify(stamp().match(/[0-9a-f]{16}/)[0])}; window.fg19sounds = ${JSON.stringify(sounds)};</script>\n</head>`);
-  swap('<script type="module" src="src/main.js"></script>', `${COPY}\n<script type="module" id="game">\n${js}\n</script>`);
+  swap('</head>', `  <script data-fg>window.fg19build = ${JSON.stringify(stamp().match(/[0-9a-f]{16}/)[0])}; window.fg19sounds = {};</script>\n</head>`);
+  // Most of the page is sounds. They come after what is seen, in pieces, and each one moves the bar of the loading screen on.
+  const pieces = [[]], all = Object.values(sounds).reduce((n, v) => n + v.length, 0);
+  let size = 0, done = 0;
+  for (const pair of Object.entries(sounds)) { if (size > 3e5) { pieces.push([]); size = 0; } pieces.at(-1).push(pair); size += pair[1].length; }
+  const loading = pieces.map((list) => {
+    done += list.reduce((n, [, v]) => n + v.length, 0);
+    return `<script data-fg>Object.assign(window.fg19sounds, ${JSON.stringify(Object.fromEntries(list))}); window.fg19load?.(${(0.05 + 0.75 * done / all).toFixed(2)});</script>`;
+  }).join('\n');
+  swap('<script type="module" src="src/main.js"></script>', `${loading}\n${COPY}\n<script type="module" id="game">\n${js}\n</script>`);
   writeFileSync('index.html', `${html.trimEnd()}\n${stamp()}\n`);
 }
 

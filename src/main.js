@@ -31,6 +31,7 @@ import { Intro } from './intro.js';
 import { goalShout, missShout, saveShout, pick as pickShout } from './shouts.js';
 import { ENDINGS } from './memeLines.js';
 import { fun } from './fun.js';
+import { behindLoading, loaded } from './loading.js';
 import { ACTIONS, bindKey, keyName, keyOf, myKeys, readKeys, resetKeys, withKeys } from './keys.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
@@ -68,7 +69,7 @@ import { defaultTactics, slotsOf, positionName, playerAt, describe, MENTALITY, S
 
 const $ = (id) => document.getElementById(id);
 let errorGoes = 0;
-window.addEventListener('error', (e) => { const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); clearTimeout(errorGoes); errorGoes = setTimeout(() => el.classList.add('hidden'), 8000); }); // long enough to read, then out of the way
+window.addEventListener('error', (e) => { loaded(); const el = $('error'); el.textContent = String(e.message || e); el.classList.remove('hidden'); clearTimeout(errorGoes); errorGoes = setTimeout(() => el.classList.add('hidden'), 8000); }); // long enough to read, then out of the way
 
 // ------------------------------------------------------------------ settings
 const SETTINGS_KEY = 'touchline.settings.v1';
@@ -613,8 +614,7 @@ function returnTo(slot, lose = false) {
     for (const id of ['home', 'away']) $(`club-${id}`).value = settings[id];
     nameClubs();
   }
-  startMatch(kind, false, null, null, k);
-  if (lose) forfeit();
+  behindLoading(lose ? 'One moment…' : 'Back to your match…', () => { startMatch(kind, false, null, null, k); if (lose) forfeit(); });
 }
 /** Give the match up: 3-0 to them, or what it was if that is worse, and enough to lose both legs together. Cards and injuries count all the same. */
 function forfeit() {
@@ -661,7 +661,8 @@ document.addEventListener('click', (e) => {
 /** Pick your side and plan first, then kick off. Practice starts at once, and a match you left goes on. */
 function prepareMatch(forLeague = false) {
   if ((forLeague || settings.mode !== 'practice') && keptIn(slotFor(forLeague))) { returnTo(slotFor(forLeague)); return; } // never a new one over it: finish it, or forfeit
-  startMatch(forLeague, !!forLeague || settings.mode !== 'practice');
+  const practice = !forLeague && settings.mode === 'practice';
+  behindLoading(practice ? 'Getting the practice pitch ready…' : 'Getting the match ready…', () => startMatch(forLeague, !practice));
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders', or 'goal' to be the keeper. back: a match you left (kept.js). */
 function startMatch(forLeague = false, plan = false, lesson = null, friendly = null, back = null) {
@@ -851,6 +852,7 @@ function startTutorial() {
   tutorial.go(Math.max(0, fresh));
   if (settings.learned.length) openLessons(true);
 }
+const learnToPlay = () => behindLoading('Getting the practice pitch ready…', startTutorial);
 /** Somebody new is asked once whether they would like the tutorial. */
 function welcome() {
   if (!settings.welcome) return;
@@ -858,7 +860,7 @@ function welcome() {
     if (!settings.welcome) return;
     delete settings.welcome; saveSettings();
     el.classList.add('hidden'); removeEventListener('keydown', key, true);
-    if (learn) startTutorial();
+    if (learn) learnToPlay();
   };
   const key = (e) => { if (e.code === 'Escape') { e.stopPropagation(); done(false); } };
   el.classList.remove('hidden');
@@ -1582,7 +1584,7 @@ function initLeague() {
     if (action) $('menu').scrollTop = 0;
   });
   for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => show(b.dataset.go));
-  for (const b of document.querySelectorAll('[data-learn]')) b.addEventListener('click', startTutorial);
+  for (const b of document.querySelectorAll('[data-learn]')) b.addEventListener('click', learnToPlay);
   $('lesson').querySelector('.ls-skip').addEventListener('click', () => tutorial?.skip());
   $('lesson').querySelector('.ls-menu').addEventListener('click', () => openLessons(true));
   $('pause-lessons').addEventListener('click', () => openLessons(true));
@@ -2971,13 +2973,14 @@ function refFrame(dt) {
   });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) refGame?.pause(true); });
-$('ref-go').addEventListener('click', startReferee);
+$('ref-go').addEventListener('click', () => behindLoading('Getting the match ready…', startReferee));
 $('ref-other').addEventListener('click', () => drawRefPage(true));
 requestAnimationFrame(frame);
 
 // Hooks for automated testing / debugging.
 window.__touchline = { get match() { return match; }, get controller() { return controller; }, input, startMatch, show, get league() { return league; }, get demo() { return demo; }, get tutorial() { return tutorial; }, get net() { return net; }, get replay() { return replay; }, settings, setView: (v) => { viewMode = v; } };
 if (new URLSearchParams(location.search).has('autostart')) startMatch(); else { show('home'); welcome(); }
+requestAnimationFrame(() => requestAnimationFrame(loaded)); // the first picture is there
 
 // The packed game (single.mjs) is one file for the website, the artifact and your own disk.
 if (window.fg19copy && location.protocol !== 'file:') {
