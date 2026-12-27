@@ -614,7 +614,7 @@ function returnTo(slot, lose = false) {
     for (const id of ['home', 'away']) $(`club-${id}`).value = settings[id];
     nameClubs();
   }
-  behindLoading(lose ? 'One moment…' : 'Back to your match…', () => { startMatch(kind, false, null, null, k); if (lose) forfeit(); });
+  behindLoading(lose ? 'One moment' : 'Back to your match', () => { startMatch(kind, false, null, null, k); if (lose) forfeit(); });
 }
 /** Give the match up: 3-0 to them, or what it was if that is worse, and enough to lose both legs together. Cards and injuries count all the same. */
 function forfeit() {
@@ -662,7 +662,7 @@ document.addEventListener('click', (e) => {
 function prepareMatch(forLeague = false) {
   if ((forLeague || settings.mode !== 'practice') && keptIn(slotFor(forLeague))) { returnTo(slotFor(forLeague)); return; } // never a new one over it: finish it, or forfeit
   const practice = !forLeague && settings.mode === 'practice';
-  behindLoading(practice ? 'Getting the practice pitch ready…' : 'Getting the match ready…', () => startMatch(forLeague, !practice));
+  behindLoading(practice ? 'Getting the practice pitch ready' : 'Getting the match ready', () => startMatch(forLeague, !practice));
 }
 /** lesson: who to practise against in the tutorial, 'keeper' or 'defenders', or 'goal' to be the keeper. back: a match you left (kept.js). */
 function startMatch(forLeague = false, plan = false, lesson = null, friendly = null, back = null) {
@@ -852,7 +852,7 @@ function startTutorial() {
   tutorial.go(Math.max(0, fresh));
   if (settings.learned.length) openLessons(true);
 }
-const learnToPlay = () => behindLoading('Getting the practice pitch ready…', startTutorial);
+const learnToPlay = () => behindLoading('Getting the practice pitch ready', startTutorial);
 /** Somebody new is asked once whether they would like the tutorial. */
 function welcome() {
   if (!settings.welcome) return;
@@ -2973,7 +2973,7 @@ function refFrame(dt) {
   });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) refGame?.pause(true); });
-$('ref-go').addEventListener('click', () => behindLoading('Getting the match ready…', startReferee));
+$('ref-go').addEventListener('click', () => behindLoading('Getting the match ready', startReferee));
 $('ref-other').addEventListener('click', () => drawRefPage(true));
 requestAnimationFrame(frame);
 

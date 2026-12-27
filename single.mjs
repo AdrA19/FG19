@@ -44,6 +44,7 @@ function build() {
   html = html.replace(/ {2}<script type="importmap">[\s\S]*?<\/script>\n/, '');
   swap('<link rel="stylesheet" href="style.css">', `<style data-fg>\n${css}</style>`);
   swap('</head>', `  <script data-fg>window.fg19build = ${JSON.stringify(stamp().match(/[0-9a-f]{16}/)[0])}; window.fg19sounds = {};</script>\n</head>`);
+  swap('<script data-fg src="src/loadingScene.js"></script>', `<script data-fg>\n${read('src/loadingScene.js')}</script>`);
   // Most of the page is sounds. They come after what is seen, in pieces, and each one moves the bar of the loading screen on.
   const pieces = [[]], all = Object.values(sounds).reduce((n, v) => n + v.length, 0);
   let size = 0, done = 0;

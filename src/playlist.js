@@ -2,6 +2,7 @@
 // (IndexedDB) and played one after the other in place of the game's music. There
 // are two lists that work the same, each kept under a name of its own: your playlist
 // and the meme songs. The second starts with a few that come with the game.
+const FADE = 0.7; // seconds: one song out, and then the next one in
 const KINDS = /\.(mp3|m4a|mp4)$/i;
 
 const open = (name) => new Promise((ok, no) => {
@@ -35,10 +36,15 @@ export class Playlist {
    */
   constructor(changed, name = 'songs', given = []) {
     this.changed = changed; this.name = name; this.order = `fg19.${name}.order`; // the ids, in the order you put them in
-    this.songs = []; this.now = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = ''; this.last = null; // last: the id of the song to start with
+    this.songs = []; this.now = null; this.on = null; this.level = 0; this.shuffle = false; this.repeat = false; this.note = ''; this.last = null; // last: the id of the song to start with
     this.el = document.createElement('audio');
-    this.el.addEventListener('ended', () => { if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
-    this.el.addEventListener('error', () => { if (!this.now) return; this.now.bad = true; this.next(); });
+    // now: the song you chose; on: the one you still hear, for a moment longer.
+    this.el.addEventListener('timeupdate', () => { // towards the end it goes quiet
+      const left = this.el.duration - this.el.currentTime;
+      if (left < FADE && !this.swap && !this.repeat && !this.ending && this.level) { this.ending = true; this.fade(0); }
+    });
+    this.el.addEventListener('ended', () => { if (this.swap) return; if (this.repeat && this.now) { this.el.currentTime = 0; this.run(); } else this.next(); });
+    this.el.addEventListener('error', () => { if (!this.on) return; this.on.bad = true; if (this.on === this.now) this.next(); });
     this.given = given; this.out = null; // out: the ids of those you took out; null: you never chose
     try { const out = JSON.parse(localStorage.getItem(`fg19.${name}.out`)); if (Array.isArray(out)) this.out = out; } catch { /* none kept */ }
     this.ready = this.load();
@@ -101,16 +107,30 @@ export class Playlist {
     this.changed();
   }
 
-  /** Put a song on. Without one: silence. */
+  /** Put a song on: the one before fades out first. Without one: silence. */
   play(song) {
-    if (this.url) URL.revokeObjectURL(this.url);
-    this.now = song; this.url = null;
-    if (song) {
-      this.url = URL.createObjectURL(song.file);
-      this.el.src = this.url;
-      if (this.level) this.run();
-    } else { this.el.pause(); this.el.removeAttribute('src'); }
+    this.now = song;
+    if (this.level && this.on && !this.el.paused && !this.el.ended) { if (!this.swap) { this.fade(0); this.swap = setTimeout(() => this.start(), FADE * 1000); } } else this.start();
     this.changed();
+  }
+  /** Now for the song that was chosen, from silence. */
+  start() {
+    clearTimeout(this.swap); this.swap = null; this.ending = false;
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.on = this.now; this.url = null;
+    if (!this.now) { this.el.pause(); this.el.removeAttribute('src'); return; }
+    this.url = URL.createObjectURL(this.now.file);
+    this.el.src = this.url;
+    if (this.level && !this.asleep) this.run();
+    this.fade(this.level, true);
+  }
+  /** To another loudness, little by little. */
+  fade(v, fromSilence = false) {
+    if (!this.gain) return;
+    const { gain } = this.gain, t = this.ctx.currentTime;
+    gain.cancelScheduledValues(t);
+    if (fromSilence) gain.setValueAtTime(0, t);
+    gain.setTargetAtTime(v, t, FADE / 4);
   }
   /** The one after the song that is on, or after place `from`. */
   next(from = this.songs.indexOf(this.now)) {
@@ -123,18 +143,19 @@ export class Playlist {
   /** How loud, 0 = paused. Call it as often as you like. */
   setLevel(v, ctx, out) {
     if (v && !this.gain) {
-      this.gain = ctx.createGain(); this.gain.gain.value = 0;
+      this.ctx = ctx; this.gain = ctx.createGain(); this.gain.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.gain).connect(out);
     }
     if (v && !this.now) { const last = this.songs.find((s) => s.id === this.last && !s.bad); if (last) this.play(last); else this.next(); } // on with the one you heard last
     if (v === this.level) return;
     const was = this.level;
     this.level = v;
-    this.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
-    if (!v) this.el.pause(); else if (!was) this.run();
+    clearTimeout(this.quiet);
+    if (!this.swap && !(v && this.ending)) this.fade(v);
+    if (!v) this.quiet = setTimeout(() => this.el.pause(), FADE * 1000); else if (!was) this.run();
   }
   /** The page is out of sight, or back. */
-  sleep(on) { if (on) this.el.pause(); else if (this.level && this.now) this.run(); }
+  sleep(on) { this.asleep = on; if (on) this.el.pause(); else if (this.level && this.now) this.run(); }
 }
 
 /** Drag a row by its handle, or use the arrow keys on it. The other rows step aside; it stays, so the pointer isn't lost. */
