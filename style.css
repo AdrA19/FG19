@@ -260,10 +260,10 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #loading { --done: 0.03; position: fixed; inset: 0; z-index: 18; overflow: hidden; background: #191919; color: #FAF9F5; font-family: var(--font); transition: opacity 0.3s; }
 #loading[hidden] { display: none; } #loading.done { opacity: 0; pointer-events: none; }
 :root[data-font=pixel] #loading:not(.again) { font-family: "JetBrains Mono", "Courier New", monospace; }
-#loading canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#loading canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } #loading.blocky canvas { image-rendering: pixelated; }
 #ld-clouds { animation: ld-drift 50s linear infinite alternate; } @keyframes ld-drift { to { transform: translateX(6%); } }
 .ld-flight { position: absolute; left: var(--x0); top: var(--y0); width: 0; height: 0; transform: translate(calc(var(--dx) * var(--done)), calc(var(--dy) * var(--done) - var(--up) * 4 * var(--done) * (1 - var(--done)))); transition: transform 0.4s linear; }
-#loading #ld-ball { left: auto; top: auto; width: auto; height: auto; transform-origin: 50% 50%; animation: ld-spin 0.9s steps(8) infinite; } @keyframes ld-spin { from { transform: translate(-50%, -50%) scale(var(--big)); } to { transform: translate(-50%, -50%) scale(var(--big)) rotate(360deg); } }
+#loading #ld-ball { left: auto; top: auto; width: auto; height: auto; transform-origin: 50% 50%; animation: ld-spin 0.9s linear infinite; } #loading.blocky #ld-ball { animation-timing-function: steps(8); } @keyframes ld-spin { from { transform: translate(-50%, -50%) scale(var(--big)); } to { transform: translate(-50%, -50%) scale(var(--big)) rotate(360deg); } }
 .ld-title { position: absolute; left: max(7.2%, env(safe-area-inset-left)); top: 8.5%; }
 .ld-title b { display: block; font-size: clamp(52px, min(9vw, 17vh), 150px); font-weight: 700; line-height: 1; letter-spacing: -0.01em; } .ld-title span { display: block; margin-top: 0.7em; font-size: clamp(14px, 1.1vw, 21px); opacity: 0.8; } :root[data-look=light] .ld-title { color: #191919; }
 .ld-foot { position: absolute; left: max(7.2%, env(safe-area-inset-left)); right: max(7.2%, env(safe-area-inset-right)); bottom: 5.5%; font-size: clamp(14px, 1vw, 18px); }
