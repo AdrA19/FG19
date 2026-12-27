@@ -256,8 +256,8 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #result-stats { table-layout: fixed; width: 100%; }
 #result-stats td { width: 33.33%; }
 #result-stats td:nth-child(2) { color: var(--muted); font-family: var(--font); font-weight: 400; }
-/* Loading: the picture is painted in src/loadingScene.js, the same in both themes */
-#loading { --done: 0.03; position: fixed; inset: 0; z-index: 18; overflow: hidden; background: #132a36; color: #F4EFE6; font-family: var(--font); transition: opacity 0.3s; }
+/* Loading: the picture is painted in src/loadingScene.js, in the colours of the theme */
+#loading { --done: 0.03; position: fixed; inset: 0; z-index: 18; overflow: hidden; background: #191919; color: #FAF9F5; font-family: var(--font); transition: opacity 0.3s; }
 #loading[hidden] { display: none; } #loading.done { opacity: 0; pointer-events: none; }
 :root[data-font=pixel] #loading:not(.again) { font-family: "JetBrains Mono", "Courier New", monospace; }
 #loading canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -265,11 +265,11 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 .ld-flight { position: absolute; left: var(--x0); top: var(--y0); width: 0; height: 0; transform: translate(calc(var(--dx) * var(--done)), calc(var(--dy) * var(--done) - var(--up) * 4 * var(--done) * (1 - var(--done)))); transition: transform 0.4s linear; }
 #loading #ld-ball { left: auto; top: auto; width: auto; height: auto; transform-origin: 50% 50%; animation: ld-spin 0.9s steps(8) infinite; } @keyframes ld-spin { from { transform: translate(-50%, -50%) scale(var(--big)); } to { transform: translate(-50%, -50%) scale(var(--big)) rotate(360deg); } }
 .ld-title { position: absolute; left: max(7.2%, env(safe-area-inset-left)); top: 8.5%; }
-.ld-title b { display: block; font-size: clamp(52px, min(9vw, 17vh), 150px); font-weight: 700; line-height: 1; letter-spacing: -0.01em; } .ld-title span { display: block; margin-top: 0.7em; font-size: clamp(14px, 1.1vw, 21px); color: #cfd2c8; }
+.ld-title b { display: block; font-size: clamp(52px, min(9vw, 17vh), 150px); font-weight: 700; line-height: 1; letter-spacing: -0.01em; } .ld-title span { display: block; margin-top: 0.7em; font-size: clamp(14px, 1.1vw, 21px); opacity: 0.8; } :root[data-look=light] .ld-title { color: #191919; }
 .ld-foot { position: absolute; left: max(7.2%, env(safe-area-inset-left)); right: max(7.2%, env(safe-area-inset-right)); bottom: 5.5%; font-size: clamp(14px, 1vw, 18px); }
 .ld-foot > div:first-child { display: flex; justify-content: space-between; font-size: 1.15em; font-weight: 700; }
-.ld-bar { height: 6px; margin: 12px 0; background: rgba(244, 239, 230, 0.28); overflow: hidden; } .ld-bar i { display: block; height: 100%; background: #F4EFE6; transform: scaleX(var(--done)); transform-origin: 0 50%; transition: transform 0.4s linear; }
-#loading #ld-tip { margin: 0; line-height: 1.5; min-height: 1.5em; font-size: 0.92em; color: #cfd2c8; }
+.ld-bar { height: 6px; margin: 12px 0; background: rgba(250, 249, 245, 0.2); overflow: hidden; } .ld-bar i { display: block; height: 100%; background: var(--orange); transform: scaleX(var(--done)); transform-origin: 0 50%; transition: transform 0.4s linear; }
+#loading #ld-tip { margin: 0; line-height: 1.5; min-height: 1.5em; font-size: 0.92em; color: #B0AEA5; }
 @media (max-width: 620px) { #loading #ld-tip { min-height: 3em; } }
 #error { position: fixed; bottom: 10px; left: 10px; right: 10px; background: var(--orange-press); color: var(--light); padding: 10px; font-family: var(--font); z-index: 20; white-space: pre-wrap; }
 .tactics-form .row { margin: 8px 0; }
