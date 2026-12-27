@@ -107,13 +107,22 @@
     for (let i = Math.ceil(-half * 0.9); i <= half * 0.9; i++) if (BAYER[Math.abs(i * 7) % 16] > 0.55) { if (blocky) box(cx + i, roof(cx + i) + 9 * u, 1, 1, lamp); else dot(cx + i, roof(cx + i) + 9.4 * u, 0.42 * Math.max(u, 0.8), lamp); } // people with their lights on
 
     // The near side: a dark rise of grass with the one who kicked it, and the goal.
-    const rise = (x) => ground + H * 0.022 * Math.sin(x / W * 7.2 + 2.4), grass = '#191919', mx = W * 0.105, my = rise(mx) + 1, at = (x, y) => [mx + x * u, my - y * u], limb = (w, ...points) => line(points.map((p) => at(...p)), w * u, grass);
+    const rise = (x) => ground + H * 0.022 * Math.sin(x / W * 7.2 + 2.4), grass = '#191919', mx = W * 0.105, my = rise(mx) + 1, at = (x, y) => [mx + x * u, my - y * u];
     land(rise, grass);
-    limb(3.4, [-3.4, 1.2], [-2.6, 9.6], [-0.4, 18]); limb(2, [-3.4, 1], [0, 0.9]); // the leg they stand on
-    limb(3.6, [-0.4, 18], [7.4, 19.4]); limb(2.9, [7.4, 19.4], [15, 22.2]); limb(2, [15, 22.2], [17, 25.2]); // the one that kicked, swung through
-    limb(5.6, [-0.6, 19.4], [-3.2, 29.6]); // leaning back a little
-    limb(2.3, [-3.6, 31], [-10, 28.6], [-15, 33]); limb(2.3, [-3, 31], [2.6, 26.4], [8, 29]); limb(2.4, [-3.6, 31], [-4, 35]);
-    dot(...at(-4.2, 38), 3.7 * u, grass);
+    // A leg or an arm: [x, y, how thick] at each joint, in one flowing curve. A knee is always a little in front of the line from hip to foot.
+    const flesh = (...joints) => {
+      const j = [joints[0], ...joints, joints.at(-1)];
+      for (let i = 1; i < j.length - 2; i++) for (let k = 0; k <= 60; k++) {
+        const t = k / 60, [x, y, w] = [0, 1, 2].map((c) => { const [a, b, d, e] = [j[i - 1][c], j[i][c], j[i + 1][c], j[i + 2][c]]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); });
+        dot(...at(x, y), Math.max(blocky ? 1 : 0, w * u / 2), grass);
+      }
+    };
+    flesh([-1, 18.8, 5.4], [-0.6, 14.8, 5], [0.2, 10.6, 3.4], [-1, 6.6, 3.2], [-2.4, 2.4, 1.9]); flesh([-2.5, 1.9, 2.1], [-0.4, 1.3, 2.2], [1.9, 0.9, 1.5]); // the leg they stand on, and its boot
+    flesh([-0.4, 19.2, 5.6], [2.8, 17.6, 5.2], [6.6, 15.4, 3.6], [10, 12.8, 3.3], [13.2, 10.6, 1.9]); flesh([13.1, 10.5, 2.1], [15.2, 10.4, 2.2], [17.6, 11.2, 1.5]); // the one that has just struck the ball
+    flesh([-0.7, 19, 5.8], [-1.5, 23.6, 5], [-2.9, 28, 6.2], [-3.7, 30.6, 6.4]); // the body, leaning back a little
+    flesh([-5.4, 31.2, 3.2], [-9, 29.6, 2.6], [-12, 27.2, 2.1], [-15.8, 26.6, 1.6]); flesh([-2, 31.4, 3.2], [1.6, 30.2, 2.6], [4.8, 29.4, 2.1], [8.6, 31.4, 1.6]); // the arms, one back and one forward
+    flesh([-3.8, 32, 3], [-3.4, 34.8, 2.7]);
+    dot(...at(-3, 37.4), 3.4 * u, grass);
     const gx = W * 0.885, gy = rise(gx) + 1, white = '#faf9f5', { net } = look, gw = 27 * u, gh = 25 * u, thin = blocky ? 1 : 0.5 * u;
     for (let i = 1; i < 7; i++) line([[gx + gw * i / 7, gy - gh], [gx + gw * i / 7 + 3 * u, gy]], thin, net);
     for (let j = 1; j < 6; j++) line([[gx, gy - gh * j / 6], [gx + gw, gy - gh * j / 6]], thin, net);
@@ -142,7 +151,7 @@
       o.beginPath(); o.arc(0, 0, 15, 0, 7); o.fillStyle = '#faf9f5'; o.fill(); o.fillStyle = o.strokeStyle = '#191919'; o.fill(new Path2D(PATCHES)); o.lineWidth = 1.2; o.stroke(new Path2D(SEAMS)); o.stroke();
     }
     // It leaves from the foot, and ends up in the net.
-    const path = { '--x0': mx + 22 * u, '--y0': my - 27 * u, '--dx': gx + gw * 0.5 - mx - 22 * u, '--dy': gy - gh * 0.45 - my + 27 * u, '--up': H * 0.42 };
+    const path = { '--x0': mx + 22 * u, '--y0': my - 15 * u, '--dx': gx + gw * 0.5 - mx - 22 * u, '--dy': gy - gh * 0.45 - my + 15 * u, '--up': H * 0.42 };
     for (const [k, v] of Object.entries(path)) el.style.setProperty(k, `${Math.round(v * px)}px`);
     el.style.setProperty('--big', px / fine); // how big one of the ball's pixels is
   };
