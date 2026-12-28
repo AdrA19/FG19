@@ -352,8 +352,8 @@ function keepUp(secs) {
   tried = { ...before, took, edges };
   setPace(edges ? { sharp, samples: 2 } : { sharp: sharp * 0.84, samples });
 }
-/** How big a pixel or a letter is. Until you choose: what suits the screen, about 270 rows of pixels or 105 of letters. */
-const pixelSize = () => clamp(Number(settings.pixelSize) || Math.round(innerHeight / 270), 2, 14), letterSize = () => clamp(Number(settings.asciiSize) || Math.max(7, Math.round(innerHeight / 105)), 6, 30);
+/** How big a pixel or a letter is. Until you choose: what suits the screen, about 270 rows of pixels or 115 of letters. */
+const pixelSize = () => clamp(Number(settings.pixelSize) || Math.round(innerHeight / 270), 2, 14), letterSize = () => clamp(Number(settings.asciiSize) || Math.max(7, Math.round(innerHeight / 115)), 6, 30);
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
   const square = pixelSize();
