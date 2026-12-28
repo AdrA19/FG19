@@ -911,11 +911,12 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
       let s = {}; try { s = JSON.parse(localStorage.getItem('touchline.settings.v1')) || s; } catch { /* first visit */ }
       let t = s.theme;
       if (s.pixel === 'on' || s.ascii === 'on') document.documentElement.dataset.font = 'pixel'; // for the loading screen; the rest gets it from main.js
+      if (s.ascii === 'on') document.documentElement.dataset.draw = 'ascii';
       if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.look = t;
     })();
   </script>
-  <script data-fg>window.fg19build = "bf61ff3c2556d7bd"; window.fg19sounds = {};</script>
+  <script data-fg>window.fg19build = "0c33db5b317bd856"; window.fg19sounds = {};</script>
 </head>
 <body>
   <div id="loading" role="status">
@@ -966,14 +967,44 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
   /** Another tip than the last one. */
   window.fg19tip = () => { last = (last + 1 + Math.floor(Math.random() * (TIPS.length - 1))) % TIPS.length; document.getElementById('ld-tip').textContent = TIPS[last]; };
 
+  // ASCII mode: the smooth picture with letters over it, like render/ascii.js does for the match.
+  const SOME = '.\'`,:-~;!=+ilv?rczLCtJ7YaoXU5mkbZOQ08#%&B@$', FONT = '"JetBrains Mono", "Courier New", monospace';
+  /** From thin to thick, by how much of its box each one covers. */
+  const sorted = () => {
+    const g = Object.assign(document.createElement('canvas'), { width: 24, height: 40 }).getContext('2d', { willReadFrequently: true }), covers = {};
+    g.font = `700 36px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const ch of SOME) { g.fillStyle = '#000'; g.fillRect(0, 0, 24, 40); g.fillStyle = '#fff'; g.fillText(ch, 12, 21); covers[ch] = g.getImageData(0, 0, 24, 40).data.reduce((n, v, i) => (i % 4 ? n : n + v), 0); }
+    return [...SOME].sort((a, b) => covers[a] - covers[b]);
+  };
+  /** onDark: light letters on a darker picture; else dark ink on a light one. */
+  const write = (g, onDark) => {
+    const c = g.canvas, dpr = c.width / innerWidth, high = 13 * dpr, wide = 7 * dpr, cols = Math.ceil(c.width / wide), rows = Math.ceil(c.height / high), ramp = sorted();
+    const { left, top, right, bottom } = document.querySelector('.ld-title').getBoundingClientRect(); // nothing behind the title
+    const s = Object.assign(document.createElement('canvas'), { width: cols * 2, height: rows * 2 }).getContext('2d', { willReadFrequently: true });
+    s.imageSmoothingQuality = 'high'; s.drawImage(c, 0, 0, c.width, c.height, 0, 0, c.width / wide * 2, c.height / high * 2);
+    const { data: d } = s.getImageData(0, 0, cols * 2, rows * 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (onDark) { g.fillStyle = 'rgba(12,10,9,0.4)'; g.fillRect(0, 0, c.width, c.height); }
+    g.font = `700 ${Math.round(high * 0.92)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (x * 7 > left - 16 && x * 7 < right + 10 && y * 13 > top - 16 && y * 13 < bottom + 4) continue;
+      const at = [0, 1, 2, 3].map((i) => ((y * 2 + (i >> 1)) * cols * 2 + x * 2 + (i & 1)) * 4), m = [0, 1, 2].map((q) => at.reduce((n, k) => n + d[k + q], 0) / 4), l = at.map((k) => (0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2]) / 255);
+      const light = (l[0] + l[1] + l[2] + l[3]) / 4, gx = (l[1] + l[3] - l[0] - l[2]) / 2, gy = (l[0] + l[1] - l[2] - l[3]) / 2, ax = Math.abs(gx), ay = Math.abs(gy), thick = onDark ? light ** 0.75 : 1 - light;
+      const edge = Math.hypot(gx, gy) > 0.13;
+      if (!edge && (onDark ? light < 0.115 : thick < 0.06)) continue; // nothing there but the page
+      g.fillStyle = `rgb(${m.map((v) => Math.min(255, Math.round(onDark ? v * 1.35 + 15 : v * 0.74)))})`;
+      g.fillText(edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : ramp[Math.min(ramp.length - 1, Math.floor(thick * ramp.length))], (x + 0.5) * wide, (y + 0.53) * high);
+    }
+  };
+
   /** Paint it, if it isn't there already as it should be. All sizes are in big pixels; without pixel mode the same things are drawn smooth, as fine as the screen can. */
   window.fg19scene = () => {
     const el = document.getElementById('loading'), root = document.documentElement.dataset, name = root.look === 'light' ? 'light' : 'dark', look = LOOKS[name];
-    const blocky = el.classList.contains('again') ? document.body.classList.contains('pixel') : root.font === 'pixel'; // before the game is there, from the settings
+    const again = el.classList.contains('again'), written = again ? document.body.classList.contains('ascii') : root.draw === 'ascii', blocky = !written && (again ? document.body.classList.contains('pixel') : root.font === 'pixel'); // before the game is there, from the settings
     const px = Math.max(2, Math.round(Math.min(innerWidth, innerHeight) / 270)), W = Math.ceil(innerWidth / px), H = Math.ceil(innerHeight / px), fine = blocky ? 1 : px * Math.min(devicePixelRatio || 1, 2);
-    if (was === `${W} ${H} ${name} ${blocky}` || !W || !H) return;
-    was = `${W} ${H} ${name} ${blocky}`;
-    el.classList.toggle('blocky', blocky);
+    if (was === `${W} ${H} ${name} ${blocky} ${written}` || !W || !H) return;
+    was = `${W} ${H} ${name} ${blocky} ${written}`;
+    el.classList.toggle('blocky', blocky || written);
     const make = (id, w, h) => { const c = document.getElementById(id); c.width = Math.round(w * fine); c.height = Math.round(h * fine); const g = c.getContext('2d'); g.scale(fine, fine); return g; };
     const g = make('ld-scene', W, H), u = Math.min(H, W * 0.75) / 240; // u: how big a thing is, on a screen 240 pixels high
 
@@ -1070,9 +1101,12 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
       }
       s.fill();
     }
+    if (written) { // the clouds stay where they are: letters over letters can't be read
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.canvas, 0, 0); s.canvas.width = 1; write(g, name === 'dark');
+    }
     // The ball.
     const n = Math.max(9, Math.round(11 * u)), o = make('ld-ball', n, n), m = (n - 1) / 2;
-    if (blocky) {
+    if (blocky || written) {
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         const far = Math.hypot(x - m, y - m) / (m + 0.4), turn = Math.atan2(y - m, x - m), patch = far < 0.36 || (far > 0.74 && Math.cos(turn * 5 + 1.57) > 0.35);
         if (far <= 1) { o.fillStyle = patch ? '#191919' : x + y > n * 1.25 ? '#d6d3c9' : '#faf9f5'; o.fillRect(x, y, 1, 1); }
@@ -1089,6 +1123,7 @@ body:has(.overlay:not(.hidden)) :is(#hud, #replay) { visibility: hidden; } #net-
   /** How much is there, 0 to 1. */
   window.fg19load = (k) => { document.getElementById('loading').style.setProperty('--done', k); document.getElementById('ld-much').textContent = `${Math.round(k * 100)}%`; };
   window.fg19tip(); window.fg19scene(); window.fg19load(0.03);
+  if (document.documentElement.dataset.draw === 'ascii') document.fonts?.load(`700 12px ${FONT}`).then(() => { if (!document.getElementById('loading').hidden) { was = ''; window.fg19scene(); } }).catch(() => { /* in another font, then */ });
   addEventListener('resize', () => { if (!document.getElementById('loading').hidden) window.fg19scene(); });
 })();
 </script>
@@ -6696,4 +6731,4 @@ uniform sampler2D knit; uniform float dirt; uniform vec3 cloth1;`).replace("#inc
 </script>
 </body>
 </html>
-<!-- made by single.mjs from bf61ff3c2556d7bd -->
+<!-- made by single.mjs from 0c33db5b317bd856 -->

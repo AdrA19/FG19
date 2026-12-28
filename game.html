@@ -15,6 +15,7 @@
       let s = {}; try { s = JSON.parse(localStorage.getItem('touchline.settings.v1')) || s; } catch { /* first visit */ }
       let t = s.theme;
       if (s.pixel === 'on' || s.ascii === 'on') document.documentElement.dataset.font = 'pixel'; // for the loading screen; the rest gets it from main.js
+      if (s.ascii === 'on') document.documentElement.dataset.draw = 'ascii';
       if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.look = t;
     })();
