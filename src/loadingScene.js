@@ -48,9 +48,9 @@
   const letters = () => { const there = !!document.fonts?.check('700 12px "JetBrains Mono"'); if (!ramp || there !== inFont) { ramp = sorted(); inFont = there; } return ramp; };
   /**
    * Any picture in letters, for the menus: `cols` by `rows` of them, each `wide` by `high`, onto `g`. Behind them
-   * the picture itself, faint. solid: it fills its box, like a face; else what is empty stays empty. onDark: the page.
+   * the picture itself, faint. marks: [[red, green, blue], letter] for each colour, where the letter says which it is. solid: it fills its box, like a face; else what is empty stays empty. onDark: the page.
    */
-  window.fg19ascii = (pic, g, cols, rows, wide, high, { solid = true, onDark = true, behind = 0.4 } = {}) => {
+  window.fg19ascii = (pic, g, cols, rows, wide, high, { solid = true, onDark = true, behind = 0.4, marks = null } = {}) => {
     const s = Object.assign(document.createElement('canvas'), { width: cols * 2, height: rows * 2 }).getContext('2d', { willReadFrequently: true }), all = letters();
     s.imageSmoothingQuality = 'high'; s.drawImage(pic, 0, 0, cols * 2, rows * 2);
     const { data: d } = s.getImageData(0, 0, cols * 2, rows * 2);
@@ -61,11 +61,12 @@
       const at = [0, 1, 2, 3].map((i) => ((y * 2 + (i >> 1)) * cols * 2 + x * 2 + (i & 1)) * 4), a = at.map((k) => d[k + 3] / 255), full = a[0] + a[1] + a[2] + a[3];
       if (full < 0.9) continue;
       const m = [0, 1, 2].map((q) => at.reduce((n, k, i) => n + d[k + q] * a[i], 0) / full), light = (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255, l = solid ? at.map((k) => (0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2]) / 255) : a;
-      const gx = (l[1] + l[3] - l[0] - l[2]) / 2, gy = (l[0] + l[1] - l[2] - l[3]) / 2, ax = Math.abs(gx), ay = Math.abs(gy), edge = Math.hypot(gx, gy) > (solid ? 0.15 : 0.4);
+      const gx = (l[1] + l[3] - l[0] - l[2]) / 2, gy = (l[0] + l[1] - l[2] - l[3]) / 2, ax = Math.abs(gx), ay = Math.abs(gy), edge = Math.hypot(gx, gy) > (solid ? 0.15 : 0.4), off = (to) => (to[0] - m[0]) ** 2 + (to[1] - m[1]) ** 2 + (to[2] - m[2]) ** 2;
+      const mark = marks?.reduce((a, b) => (off(b[0]) < off(a[0]) ? b : a))[1];
       // Never so dark, or on a light page so light, that it is lost.
       const k = solid ? 1.4 : onDark ? Math.max(1.15, 0.45 / Math.max(light, 0.05)) : Math.min(0.9, 0.55 / Math.max(light, 0.05)), plus = solid || onDark ? 14 : 0;
       g.fillStyle = `rgb(${m.map((v) => Math.min(255, Math.round(v * k + plus)))})`;
-      g.fillText(edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : all[Math.min(all.length - 1, Math.floor((solid ? light ** 0.75 : 0.4 + 0.6 * (onDark ? light : 1 - light)) * all.length))], (x + 0.5) * wide, (y + 0.53) * high);
+      g.fillText(mark || (edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : all[Math.min(all.length - 1, Math.floor((solid ? light ** 0.75 : 0.4 + 0.6 * (onDark ? light : 1 - light)) * all.length))]), (x + 0.5) * wide, (y + 0.53) * high);
     }
   };
   /** onDark: light letters on a darker picture; else dark ink on a light one. */

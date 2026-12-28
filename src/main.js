@@ -2602,7 +2602,7 @@ const energy = { of: null, at: 0, low: false }; // what the energy bar shows: of
 function updateHUD(dt) {
   const [a, b] = board();
   write('sb-score', `${a.score} - ${b.score}${match.opts.before ? ` (${bothLegs()})` : ''}`);
-  write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  T to change`);
+  write('tactic-tag', `Plan: ${describe(match.teams[0].tactics, match.cage)}  ·  ${keyName('KeyT')} to change`);
   write('sb-clock', match.keeping ? `Saved ${match.keeping.saved} of ${match.keeping.saved + match.keeping.goals}` : match.opts.practice ? 'Practice' : match.state === 'halftime' ? 'HT' : match.state === 'fulltime' ? 'FT' : match.clockText);
   drawPens([a, b]);
   const h = match.human;
@@ -2611,11 +2611,11 @@ function updateHUD(dt) {
   $('crosshair').classList.toggle('hidden', !fps);
   $('powerbar').classList.toggle('hidden', fps || !controller.charge);
   const pw = controller.power;
-  if (isNew('power', pw)) { $('power-ring').style.strokeDashoffset = String(163.4 * (1 - pw)); $('powerfill').style.width = `${pw * 100}%`; }
+  if (isNew('power', pw)) { $('power-ring').style.strokeDashoffset = String(163.4 * (1 - pw)); $('powerfill').style.width = `${pw * 100}%`; $('crosshair').dataset.power = pw ? `[${'='.repeat(Math.round(pw * 10)).padEnd(10, ' ')}]` : ''; }
   $('crosshair').classList.toggle('hot', pw > 0.85 && controller.charge?.action === 'shot');
   $('crosshair').classList.toggle('reach', !!(h && match.canReach(h)));
   const { curl } = controller;
-  write('curl-ind', [fps && controller.locked && 'locked on the ball', curl < 0 ? '⟲ curve left' : curl > 0 && 'curve right ⟳'].filter(Boolean).join('\n'));
+  write('curl-ind', [fps && controller.locked && 'locked on the ball', curl < 0 ? `${asciiMode() ? '<<' : '⟲'} curve left` : curl > 0 && `curve right ${asciiMode() ? '>>' : '⟳'}`].filter(Boolean).join('\n'));
   $('auto-on').classList.toggle('hidden', !controller.auto);
   if (isNew('auto', !!controller.auto)) $('t-auto').setAttribute('aria-pressed', String(!!controller.auto));
   if (isNew('lock', !!controller.locked)) $('t-lock').setAttribute('aria-pressed', String(!!controller.locked));
