@@ -35,47 +35,15 @@
   /** Another tip than the last one. */
   window.fg19tip = () => { last = (last + 1 + Math.floor(Math.random() * (TIPS.length - 1))) % TIPS.length; document.getElementById('ld-tip').textContent = TIPS[last]; };
 
-  // For ASCII mode, here and in the menus: letters from thin to thick.
-  const RAMP = ' .,:;~=+*coa#%@&$';
-  /**
-   * Write a picture in letters: `cols` by `rows` of them, each `wide` by `high`, onto `g`.
-   * solid: with a darker colour behind each letter; else only the letters. onDark: what is behind them then.
-   */
-  window.fg19ascii = (pic, g, cols, rows, wide, high, { solid = true, onDark = true } = {}) => {
-    const c = document.createElement('canvas'), s = c.getContext('2d', { willReadFrequently: true });
-    c.width = cols * 2; c.height = rows * 2;
-    s.imageSmoothingQuality = 'high'; s.drawImage(pic, 0, 0, c.width, c.height);
-    const { data: d } = s.getImageData(0, 0, c.width, c.height), of = (r, gr, b) => (0.3 * r + 0.59 * gr + 0.11 * b) / 255;
-    g.font = `700 ${Math.round(high * 0.92)}px "JetBrains Mono", "Courier New", monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const m = [0, 0, 0], l = []; let full = 0;
-      for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const k = ((y * 2 + j) * c.width + x * 2 + i) * 4, a = d[k + 3] / 255;
-        full += a / 4; for (let q = 0; q < 3; q++) m[q] += d[k + q] * a; l.push(solid ? of(d[k], d[k + 1], d[k + 2]) : a);
-      }
-      if (full < 0.2) continue;
-      for (let q = 0; q < 3; q++) m[q] /= full * 4;
-      const light = of(...m), gx = (l[1] + l[3] - l[0] - l[2]) / 2, gy = (l[0] + l[1] - l[2] - l[3]) / 2, ax = Math.abs(gx), ay = Math.abs(gy);
-      const edge = Math.hypot(gx, gy) > (solid ? 0.16 : 0.4), ch = edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : RAMP[Math.min(RAMP.length - 1, Math.max(1, Math.floor((solid ? light ** 0.8 : 0.45 + 0.55 * light) * RAMP.length)))];
-      const bare = solid && light < 0.115 && !edge; // as dark as the page itself: nothing there
-      let k = 1.55; // and never so dark, or so light, that it is lost on the page
-      if (!solid) k = onDark ? Math.max(1.1, 0.42 / Math.max(light, 0.04)) : Math.min(1, 0.6 / Math.max(light, 0.04));
-      if (solid) { g.fillStyle = `rgb(${m.map((v) => Math.round(v * Math.max(0.5, Math.min(1, 1 - (light - 0.115) * 5))))})`; g.fillRect(x * wide, y * high, wide, high); }
-      if (bare) continue;
-      g.fillStyle = `rgb(${m.map((v) => Math.min(255, Math.round(v * k + (solid || onDark ? 12 : 0))))})`;
-      g.fillText(ch, (x + 0.5) * wide, (y + 0.53) * high);
-    }
-  };
-
   /** Paint it, if it isn't there already as it should be. All sizes are in big pixels; without pixel mode the same things are drawn smooth, as fine as the screen can. */
   window.fg19scene = () => {
     const el = document.getElementById('loading'), root = document.documentElement.dataset, name = root.look === 'light' ? 'light' : 'dark', look = LOOKS[name];
-    const again = el.classList.contains('again'), written = again ? document.body.classList.contains('ascii') : root.draw === 'ascii', blocky = !written && (again ? document.body.classList.contains('pixel') : root.font === 'pixel'); // before the game is there, from the settings
+    const blocky = el.classList.contains('again') ? document.body.classList.contains('pixel') : root.font === 'pixel'; // before the game is there, from the settings
     const px = Math.max(2, Math.round(Math.min(innerWidth, innerHeight) / 270)), W = Math.ceil(innerWidth / px), H = Math.ceil(innerHeight / px), fine = blocky ? 1 : px * Math.min(devicePixelRatio || 1, 2);
-    if (was === `${W} ${H} ${name} ${blocky} ${written}` || !W || !H) return;
-    was = `${W} ${H} ${name} ${blocky} ${written}`;
-    el.classList.toggle('blocky', blocky); el.classList.toggle('written', written);
-    const make = (id, w, h) => { const c = written ? document.createElement('canvas') : document.getElementById(id); c.width = Math.round(w * fine); c.height = Math.round(h * fine); const g = c.getContext('2d'); g.scale(fine, fine); return g; };
+    if (was === `${W} ${H} ${name} ${blocky}` || !W || !H) return;
+    was = `${W} ${H} ${name} ${blocky}`;
+    el.classList.toggle('blocky', blocky);
+    const make = (id, w, h) => { const c = document.getElementById(id); c.width = Math.round(w * fine); c.height = Math.round(h * fine); const g = c.getContext('2d'); g.scale(fine, fine); return g; };
     const g = make('ld-scene', W, H), u = Math.min(H, W * 0.75) / 240; // u: how big a thing is, on a screen 240 pixels high
 
     const sharp = blocky ? Math.round : (v) => v, least = blocky ? 1 : 0;
@@ -182,20 +150,10 @@
       o.translate(n / 2, n / 2); o.scale(n / 32, n / 32);
       o.beginPath(); o.arc(0, 0, 15, 0, 7); o.fillStyle = '#faf9f5'; o.fill(); o.fillStyle = o.strokeStyle = '#191919'; o.fill(new Path2D(PATCHES)); o.lineWidth = 1.2; o.stroke(new Path2D(SEAMS)); o.stroke();
     }
-    if (written) { // the clouds stay where they are: letters over letters can't be read
-      const dpr = Math.min(devicePixelRatio || 1, 2), show = (id, pic, w, h, solid) => {
-        const c = document.getElementById(id), high = 11, cols = Math.ceil(w / 6), rows = Math.ceil(h / high);
-        c.width = cols * 6 * dpr; c.height = rows * high * dpr;
-        window.fg19ascii(pic, c.getContext('2d'), cols, rows, 6 * dpr, high * dpr, { solid });
-      };
-      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.canvas, 0, 0);
-      show('ld-scene', g.canvas, innerWidth, innerHeight, true); document.getElementById('ld-clouds').width = 1;
-      show('ld-ball', o.canvas, Math.max(40, n * px), Math.max(42, n * px), false);
-    }
     // It leaves from the foot, and ends up in the net.
     const path = { '--x0': mx + 22 * u, '--y0': my - 15 * u, '--dx': gx + gw * 0.5 - mx - 22 * u, '--dy': gy - gh * 0.45 - my + 15 * u, '--up': H * 0.42 };
     for (const [k, v] of Object.entries(path)) el.style.setProperty(k, `${Math.round(v * px)}px`);
-    el.style.setProperty('--big', written ? 1 / Math.min(devicePixelRatio || 1, 2) : px / fine); // how big one of the ball's pixels is
+    el.style.setProperty('--big', px / fine); // how big one of the ball's pixels is
   };
   /** How much is there, 0 to 1. */
   window.fg19load = (k) => { document.getElementById('loading').style.setProperty('--done', k); document.getElementById('ld-much').textContent = `${Math.round(k * 100)}%`; };

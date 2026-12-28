@@ -55,12 +55,6 @@ body[data-view=broadcast] #view { cursor: url("data:image/svg+xml,%3Csvg xmlns=%
 body:not(.pixel) .pixel-only, .ascii .pixel-only, body:not(.ascii) .ascii-only { display: none; }
 /* How big you want it: scale.js */
 #menu, .overlay > .panel, #tour > div:not(.pointer), .ref-panel, .tok.ghost { zoom: var(--menu, 1); }
-/* ASCII mode: the boxes are lines, the buttons brackets, the headings marked as in a text file */
-.ascii :is(#menu, .overlay, #hud, #tour, #ref) :is(button, div, section, aside, input, select, span, i, u, img, p, li) { border-radius: 0 !important; box-shadow: none !important; }
-.ascii :is(.panel, .seg, #home-league, .career-tile, .modes button, .pcard, .tok, .squad button, table.league, select, input[type=text], #scoreboard, #player-card, #controls-panel, #notices > div) { border: 1px dashed var(--muted) !important; }
-.ascii #menu :is(.primary, .secondary)::before, .ascii .overlay :is(.primary, .secondary)::before { content: "[ "; } .ascii #menu :is(.primary, .secondary)::after, .ascii .overlay :is(.primary, .secondary)::after { content: " ]"; }
-.ascii :is(#menu, .overlay) h2::before { content: "# "; color: var(--orange); } .ascii :is(#menu, .overlay) h3::before { content: "## "; color: var(--orange); }
-.ascii :is(.ld-bar i, .bars s, .tok s, .squad s, #stamina-fill, #powerfill, .meter i) { -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); }
 .pixel #controls-panel { width: 256px; font-size: 11.5px; }
 .pixel .act { font-size: 11px; }
 .pixel #hint { font-size: 13px; }
@@ -271,7 +265,7 @@ table.controls td:first-child { white-space: nowrap; font-family: var(--font); f
 #loading canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } #loading.blocky canvas { image-rendering: pixelated; }
 #ld-clouds { animation: ld-drift 50s linear infinite alternate; } @keyframes ld-drift { to { transform: translateX(6%); } }
 .ld-flight { position: absolute; left: var(--x0); top: var(--y0); width: 0; height: 0; transform: translate(calc(var(--dx) * var(--done)), calc(var(--dy) * var(--done) - var(--up) * 4 * var(--done) * (1 - var(--done)))); transition: transform 0.4s linear; }
-#loading #ld-ball { left: auto; top: auto; width: auto; height: auto; transform-origin: 50% 50%; animation: ld-spin 0.9s linear infinite; } #loading.blocky #ld-ball { animation-timing-function: steps(8); } #loading.written #ld-ball { animation: none; transform: translate(-50%, -50%) scale(var(--big)); } #loading.written .ld-bar i { mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px); } @keyframes ld-spin { from { transform: translate(-50%, -50%) scale(var(--big)); } to { transform: translate(-50%, -50%) scale(var(--big)) rotate(360deg); } }
+#loading #ld-ball { left: auto; top: auto; width: auto; height: auto; transform-origin: 50% 50%; animation: ld-spin 0.9s linear infinite; } #loading.blocky #ld-ball { animation-timing-function: steps(8); } @keyframes ld-spin { from { transform: translate(-50%, -50%) scale(var(--big)); } to { transform: translate(-50%, -50%) scale(var(--big)) rotate(360deg); } }
 .ld-title { position: absolute; left: max(7.2%, env(safe-area-inset-left)); top: 8.5%; }
 .ld-title b { display: block; font-size: clamp(52px, min(9vw, 17vh), 150px); font-weight: 700; line-height: 1; letter-spacing: -0.01em; } .ld-title span { display: block; margin-top: 0.7em; font-size: clamp(14px, 1.1vw, 21px); opacity: 0.8; } :root[data-look=light] .ld-title { color: #191919; }
 .ld-foot { position: absolute; left: max(7.2%, env(safe-area-inset-left)); right: max(7.2%, env(safe-area-inset-right)); bottom: 5.5%; font-size: clamp(14px, 1vw, 18px); }
