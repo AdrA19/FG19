@@ -17,7 +17,7 @@ const names = (touch) => (touch
  * the screen that lights up; `on` who you practise against ('goal': you are the keeper).
  */
 function chapters({ touch, solo, fps }) {
-  const n = names(touch), saw = (type, ok = () => true) => (t) => (t.seen.some((e) => e.type === type && ok(e)) ? 1 : 0);
+  const letters = !!globalThis.document?.body?.classList?.contains('ascii'), n = names(touch), saw = (type, ok = () => true) => (t) => (t.seen.some((e) => e.type === type && ok(e)) ? 1 : 0);
   const kicked = (...kinds) => saw('kick', (e) => e.player.team === 0 && kinds.includes(e.kind));
   const lost = (t, team, secs, again) => { t.lost = t.match.ball.owner?.team === team ? 0 : t.lost + t.dt; if (t.lost > secs) { t.lost = 0; again(); } };
   const mine = (t) => lost(t, 0, 5, () => t.match.newBall()), theirs = (t) => lost(t, 1, 1.6, () => t.give(1, 9));
@@ -32,9 +32,10 @@ function chapters({ touch, solo, fps }) {
     ['Welcome', [
       read('How this works', `The tutorial has two parts. First short lessons here on the practice pitch: do what this card says and the next one starts. Then a tour of the menus. ${touch ? k('Lessons, exit') : key('KeyM')} shows all lessons, and lets you leave. ${touch ? 'Tap' : 'Press'} ${touch ? k('Next') : key('KeyN')} to go on.`),
       read('You', 'This is who you are now: name, position and number. The green bar is your energy. It goes down when you sprint and tackle, and fills up when you walk.', '#player-card'),
-      read('The map', 'The whole pitch from above. The dots are the players of both teams and the ball. If you can’t see the ball, the orange arrow shows which way it is.', '#minimap'),
+      read('The map', `The whole pitch from above. ${letters ? 'O is your team, X is theirs, @ is you and * is the ball' : 'The dots are the players of both teams and the ball'}. If you can’t see the ball, the orange arrow shows which way it is.`, '#minimap'),
       read('Three buttons', `Three buttons do nearly everything. What they do changes: with the ball you kick, without it you defend. ${touch ? '' : `They are ${key('Mouse0')}, ${key('Mouse2')} and ${key('KeyC')}.`}`, '#actions'),
       !touch && read('If you forget', 'All the buttons for what you are doing right now are in this list.', '#controls-panel'),
+      !touch && read('Your own keys', 'Don’t like a button? In the menu, go to Settings, then Controls. Click a key there and press the key or mouse button you want. If that one was taken, the two swap. These lessons always show the keys you chose.'),
     ]],
     ['Getting around', [
       fps && { name: 'Look around', text: `${n.look} to look. You see through your player’s eyes, and the crosshair is where you aim. Look down and you see yourself.`, do: (t) => (t.sum += Math.abs(t.turned)) / 2.5 },
@@ -93,10 +94,11 @@ function chapters({ touch, solo, fps }) {
     ['The match', [
       read('Offside and VAR', 'Don’t pass to a teammate who is behind the last defender. VAR checks the close ones, and penalties, and shows you the picture with the line.'),
       read('Cards', 'Bad tackles get a yellow, very bad ones a red. The referee on the pitch comes over and shows it. Two yellows make a red, and then you play on with one player fewer. In the league a red costs two matches. Cards show here, on the player card.', '#player-card'),
-      read('Injuries', 'They are rare: only a very hard tackle hurts someone, or sprinting on and on late in the match with no energy left. After each one, the next takes a harder hit. A red cross shows who it is, on both teams. They are only half as good at everything. After 40 seconds with a knock the medic runs on, and then they are fine again. After an injury, change them: they also miss the next match in a league, and sometimes more in a career. In single matches you can turn injuries and VAR off.'),
+      read('Injuries', 'They are rare: only a very hard tackle hurts someone, or sprinting on and on late in the match with no energy left. After each one, the next takes a harder hit. A message at the top says who it is and how bad, and a red cross stays over them, on both teams. They are only half as good at everything. In single matches you can turn injuries and VAR off.'),
+      read('Knock or injury', 'A knock lasts 40 seconds. Then the medic runs on, sees to them, and they are fine again. An injury lasts until you change the player: they also miss the next match in a league, and sometimes more in a career. In a career some players get hurt more easily: look at the crosses next to “Injury prone”.'),
       read('Time', 'Every half has added time, and the referee waits until an attack is over: nobody blows while you are about to score. If a cup match is level at the end, there is a penalty shoot-out: five kicks each, then one each until somebody misses.', '#scoreboard'),
-      read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. If you fall, it says “They broke your ankles!”. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
-      read('Goalkeepers', `The computer plays your keeper, except at penalties. If you don’t want to dive yourself, ${touch ? 'press AI dives' : 'right-click'} then and the AI does it. You can dribble round their keeper, or even break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone. To train in goal: Practice, Goalkeeping.`),
+      read('Your own ankles', 'Opponents go for your ankles too: they run at you, then cut the other way. They don’t always manage it. Don’t rush at them or tackle too early. Stand your ground, then take the ball.'),
+      read('Goalkeepers', `The computer plays your keeper, except at penalties. If you don’t want to dive yourself, ${touch ? 'press AI dives' : `press ${key('Mouse2')}`} then and the AI does it. You can dribble round their keeper, or even break their ankles. In 11v11 that takes a very good cut, and a step-over first helps. In the cage it is as easy as with anyone. To train in goal: Practice, Goalkeeping.`),
       read('Leaving a match', 'Leave in the middle and the match waits for you: same score, same players, same cards. Your team is locked until you finish it, so no swaps, transfers or new tactics. Or you forfeit it, and that is a defeat.'),
       read('Full time', 'The score sheet shows who scored and who got cards. Click a goal or a card to see it again, with the celebration.'),
     ]],
@@ -107,7 +109,7 @@ function chapters({ touch, solo, fps }) {
     ['Menus', [
       { name: 'Pause and settings', text: `${touch ? `Tap ${k('Pause')}` : `Press ${k('Esc')} or ${key('KeyP')}`} to pause. All settings are there. ${touch ? 'Then resume.' : `${k('Esc')} again takes you back.`}`, do: saw('pause') },
       !touch && { name: 'Controls panel', text: `Press ${key('KeyH')} to hide or show the list of buttons at the side.`, do: saw('help') },
-      read('Next: the menus', 'You know how to play now. Go on for a tour of the menus: leagues, cups, online, your own clubs and kits, replays and settings.'),
+      read('Next: the menus', 'You know how to play now. Go on for a tour of the menus: careers, leagues, cups, online, your own clubs and kits, replays, music and how the game looks.'),
     ]],
   ].map(([name, list]) => [name, list.filter(Boolean)]);
 }
