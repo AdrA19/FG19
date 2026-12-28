@@ -17,7 +17,7 @@ const names = (touch) => (touch
  * the screen that lights up; `on` who you practise against ('goal': you are the keeper).
  */
 function chapters({ touch, solo, fps }) {
-  const n = names(touch), saw = (type, ok = () => true) => (t) => (t.seen.some((e) => e.type === type && ok(e)) ? 1 : 0);
+  const letters = !!globalThis.document?.body?.classList?.contains('ascii'), n = names(touch), saw = (type, ok = () => true) => (t) => (t.seen.some((e) => e.type === type && ok(e)) ? 1 : 0);
   const kicked = (...kinds) => saw('kick', (e) => e.player.team === 0 && kinds.includes(e.kind));
   const lost = (t, team, secs, again) => { t.lost = t.match.ball.owner?.team === team ? 0 : t.lost + t.dt; if (t.lost > secs) { t.lost = 0; again(); } };
   const mine = (t) => lost(t, 0, 5, () => t.match.newBall()), theirs = (t) => lost(t, 1, 1.6, () => t.give(1, 9));
@@ -32,7 +32,7 @@ function chapters({ touch, solo, fps }) {
     ['Welcome', [
       read('How this works', `The tutorial has two parts. First short lessons here on the practice pitch: do what this card says and the next one starts. Then a tour of the menus. ${touch ? k('Lessons, exit') : key('KeyM')} shows all lessons, and lets you leave. ${touch ? 'Tap' : 'Press'} ${touch ? k('Next') : key('KeyN')} to go on.`),
       read('You', 'This is who you are now: name, position and number. The green bar is your energy. It goes down when you sprint and tackle, and fills up when you walk.', '#player-card'),
-      read('The map', `The whole pitch from above. The dots are the players of both teams and the ball. If you can’t see the ball, the orange arrow shows which way it is.`, '#minimap'),
+      read('The map', `The whole pitch from above. ${letters ? 'O is your team, X is theirs, @ is you and * is the ball' : 'The dots are the players of both teams and the ball'}. If you can’t see the ball, the orange arrow shows which way it is.`, '#minimap'),
       read('Three buttons', `Three buttons do nearly everything. What they do changes: with the ball you kick, without it you defend. ${touch ? '' : `They are ${key('Mouse0')}, ${key('Mouse2')} and ${key('KeyC')}.`}`, '#actions'),
       !touch && read('If you forget', 'All the buttons for what you are doing right now are in this list.', '#controls-panel'),
       !touch && read('Your own keys', 'Don’t like a button? In the menu, go to Settings, then Controls. Click a key there and press the key or mouse button you want. If that one was taken, the two swap. These lessons always show the keys you chose.'),

@@ -34,6 +34,7 @@ import { fun } from './fun.js';
 import { behindLoading, loaded } from './loading.js';
 import { setSize } from './scale.js';
 import { AsciiPass } from './render/ascii.js';
+import { asciiUI } from './asciiUI.js';
 import { ACTIONS, bindKey, keyName, keyOf, myKeys, readKeys, resetKeys, withKeys } from './keys.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
@@ -304,7 +305,7 @@ function applyQuality() {
   t.dispose();
   plainCopy.enabled = bloom.enabled && !shaders() && t.samples > 0;
   document.body.classList.toggle('pixel', pixelMode() || asciiMode()); // menus and texts are the same in both
-  document.body.classList.toggle('ascii', asciiMode());
+  if (document.body.classList.contains('ascii') !== asciiMode()) { document.body.classList.toggle('ascii', asciiMode()); asciiUI(asciiMode()); }
   world.setStands(shaders());
   const map = shaders() ? 4096 : high ? 2048 : settings.graphics === 'low' ? 1536 : 1024;
   world.sun.shadow.mapSize.set(map, map);
@@ -376,7 +377,9 @@ document.fonts?.load('700 12px "JetBrains Mono"').then(() => { if (!asciiMode())
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
+  const was = document.documentElement.dataset.look;
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
+  if (was !== document.documentElement.dataset.look) asciiUI(asciiMode(), true);
   applyAir();
 }
 // The hour in the picture (0 day to 1 night). A match in the light theme starts in the afternoon and ends under floodlights.
@@ -2714,6 +2717,13 @@ function updateHUD(dt) {
 const controlsPanel = $('controls-panel');
 
 const court = document.createElement('canvas'); // the lines and words of the map, which stay the same
+/** The little map in letters: O and X for the teams, @ is you, + somebody hurt and * the ball. */
+function letterMap(X, Z) {
+  mm.textAlign = 'center'; mm.textBaseline = 'middle'; mm.lineJoin = 'round'; mm.strokeStyle = 'rgba(25,25,25,0.85)'; mm.lineWidth = 3;
+  const put = (ch, { x, z }, colour, size) => { mm.font = `700 ${size}px "JetBrains Mono", monospace`; mm.strokeText(ch, X(x), Z(z)); mm.fillStyle = colour; mm.fillText(ch, X(x), Z(z)); };
+  for (const p of match.players) { const { club } = match.teams[p.team], me = p === match.human; put(p.hurt ? '+' : me ? '@' : p.team ? 'X' : 'O', p.pos, p.hurt ? '#ff6b61' : me ? '#D97757' : p.role === 'GK' ? club.gk : club.shirt, me ? 16 : 12); }
+  put('*', match.ball.pos, '#FAF9F5', 17);
+}
 let courtOf = '', mapAt = 0;
 function drawMinimap() {
   const now = performance.now();
@@ -2725,7 +2735,7 @@ function drawMinimap() {
   const flip = match.teams[0].attackDir;
   const X = (x) => pad + (x * flip + HALF_L) * sx;
   const Z = (z) => pad + (z * flip + HALF_W) * sz;
-  const is = `${HALF_L} ${settings.sides} ${pixelMode() || asciiMode()}`;
+  const is = `${HALF_L} ${settings.sides} ${pixelMode()} ${asciiMode()}`;
   if (is !== courtOf) {
     courtOf = is; court.width = W; court.height = H;
     const g = court.getContext('2d');
@@ -2735,7 +2745,7 @@ function drawMinimap() {
       g.font = `700 11px ${pixelMode() || asciiMode() ? 'monospace' : 'sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillStyle = 'rgba(250,249,245,0.95)'; g.fillText('YOUR HALF', W * 0.27, H - 11); g.fillText('THEIR HALF', W * 0.73, H - 11);
     }
-    g.strokeStyle = 'rgba(250,249,245,0.7)'; g.lineWidth = 1;
+    g.strokeStyle = 'rgba(250,249,245,0.7)'; g.lineWidth = 1; g.setLineDash(asciiMode() ? [5, 3] : []);
     g.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
     g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), H - pad); g.stroke();
     g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * sx, 0, Math.PI * 2); g.stroke();
@@ -2746,6 +2756,7 @@ function drawMinimap() {
   }
   mm.clearRect(0, 0, W, H);
   mm.drawImage(court, 0, 0);
+  if (asciiMode()) { letterMap(X, Z); return; }
   for (const p of match.players) {
     const club = match.teams[p.team].club;
     if (p.hurt) { // a red cross on a white square

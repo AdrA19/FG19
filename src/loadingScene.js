@@ -44,9 +44,33 @@
     for (const ch of SOME) { g.fillStyle = '#000'; g.fillRect(0, 0, 24, 40); g.fillStyle = '#fff'; g.fillText(ch, 12, 21); covers[ch] = g.getImageData(0, 0, 24, 40).data.reduce((n, v, i) => (i % 4 ? n : n + v), 0); }
     return [...SOME].sort((a, b) => covers[a] - covers[b]);
   };
+  let ramp = null, inFont = false; // sorted again once the right font is there
+  const letters = () => { const there = !!document.fonts?.check('700 12px "JetBrains Mono"'); if (!ramp || there !== inFont) { ramp = sorted(); inFont = there; } return ramp; };
+  /**
+   * Any picture in letters, for the menus: `cols` by `rows` of them, each `wide` by `high`, onto `g`. Behind them
+   * the picture itself, faint. solid: it fills its box, like a face; else what is empty stays empty. onDark: the page.
+   */
+  window.fg19ascii = (pic, g, cols, rows, wide, high, { solid = true, onDark = true, behind = 0.4 } = {}) => {
+    const s = Object.assign(document.createElement('canvas'), { width: cols * 2, height: rows * 2 }).getContext('2d', { willReadFrequently: true }), all = letters();
+    s.imageSmoothingQuality = 'high'; s.drawImage(pic, 0, 0, cols * 2, rows * 2);
+    const { data: d } = s.getImageData(0, 0, cols * 2, rows * 2);
+    g.save(); g.globalAlpha = solid ? 1 : behind; g.drawImage(pic, 0, 0, cols * wide, rows * high); g.restore();
+    if (solid) { g.fillStyle = 'rgba(12,10,9,0.42)'; g.fillRect(0, 0, cols * wide, rows * high); }
+    g.font = `700 ${Math.round(high * 0.95)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const at = [0, 1, 2, 3].map((i) => ((y * 2 + (i >> 1)) * cols * 2 + x * 2 + (i & 1)) * 4), a = at.map((k) => d[k + 3] / 255), full = a[0] + a[1] + a[2] + a[3];
+      if (full < 0.9) continue;
+      const m = [0, 1, 2].map((q) => at.reduce((n, k, i) => n + d[k + q] * a[i], 0) / full), light = (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255, l = solid ? at.map((k) => (0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2]) / 255) : a;
+      const gx = (l[1] + l[3] - l[0] - l[2]) / 2, gy = (l[0] + l[1] - l[2] - l[3]) / 2, ax = Math.abs(gx), ay = Math.abs(gy), edge = Math.hypot(gx, gy) > (solid ? 0.15 : 0.4);
+      // Never so dark, or on a light page so light, that it is lost.
+      const k = solid ? 1.4 : onDark ? Math.max(1.15, 0.45 / Math.max(light, 0.05)) : Math.min(0.9, 0.55 / Math.max(light, 0.05)), plus = solid || onDark ? 14 : 0;
+      g.fillStyle = `rgb(${m.map((v) => Math.min(255, Math.round(v * k + plus)))})`;
+      g.fillText(edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : all[Math.min(all.length - 1, Math.floor((solid ? light ** 0.75 : 0.4 + 0.6 * (onDark ? light : 1 - light)) * all.length))], (x + 0.5) * wide, (y + 0.53) * high);
+    }
+  };
   /** onDark: light letters on a darker picture; else dark ink on a light one. */
   const write = (g, onDark) => {
-    const c = g.canvas, dpr = c.width / innerWidth, high = 13 * dpr, wide = 7 * dpr, cols = Math.ceil(c.width / wide), rows = Math.ceil(c.height / high), ramp = sorted();
+    const c = g.canvas, dpr = c.width / innerWidth, high = 13 * dpr, wide = 7 * dpr, cols = Math.ceil(c.width / wide), rows = Math.ceil(c.height / high), all = letters();
     const { left, top, right, bottom } = document.querySelector('.ld-title').getBoundingClientRect(); // nothing behind the title
     const s = Object.assign(document.createElement('canvas'), { width: cols * 2, height: rows * 2 }).getContext('2d', { willReadFrequently: true });
     s.imageSmoothingQuality = 'high'; s.drawImage(c, 0, 0, c.width, c.height, 0, 0, c.width / wide * 2, c.height / high * 2);
@@ -61,7 +85,7 @@
       const edge = Math.hypot(gx, gy) > 0.13;
       if (!edge && (onDark ? light < 0.115 : thick < 0.06)) continue; // nothing there but the page
       g.fillStyle = `rgb(${m.map((v) => Math.min(255, Math.round(onDark ? v * 1.35 + 15 : v * 0.74)))})`;
-      g.fillText(edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : ramp[Math.min(ramp.length - 1, Math.floor(thick * ramp.length))], (x + 0.5) * wide, (y + 0.53) * high);
+      g.fillText(edge ? (ax > 2.4 * ay ? '|' : ay > 2.4 * ax ? '-' : gx * gy > 0 ? '\\' : '/') : all[Math.min(all.length - 1, Math.floor(thick * all.length))], (x + 0.5) * wide, (y + 0.53) * high);
     }
   };
 
@@ -72,7 +96,7 @@
     const px = Math.max(2, Math.round(Math.min(innerWidth, innerHeight) / 270)), W = Math.ceil(innerWidth / px), H = Math.ceil(innerHeight / px), fine = blocky ? 1 : px * Math.min(devicePixelRatio || 1, 2);
     if (was === `${W} ${H} ${name} ${blocky} ${written}` || !W || !H) return;
     was = `${W} ${H} ${name} ${blocky} ${written}`;
-    el.classList.toggle('blocky', blocky || written);
+    el.classList.toggle('blocky', blocky); el.classList.toggle('written', written);
     const make = (id, w, h) => { const c = document.getElementById(id); c.width = Math.round(w * fine); c.height = Math.round(h * fine); const g = c.getContext('2d'); g.scale(fine, fine); return g; };
     const g = make('ld-scene', W, H), u = Math.min(H, W * 0.75) / 240; // u: how big a thing is, on a screen 240 pixels high
 
@@ -174,7 +198,7 @@
     }
     // The ball.
     const n = Math.max(9, Math.round(11 * u)), o = make('ld-ball', n, n), m = (n - 1) / 2;
-    if (blocky || written) {
+    if (blocky) {
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         const far = Math.hypot(x - m, y - m) / (m + 0.4), turn = Math.atan2(y - m, x - m), patch = far < 0.36 || (far > 0.74 && Math.cos(turn * 5 + 1.57) > 0.35);
         if (far <= 1) { o.fillStyle = patch ? '#191919' : x + y > n * 1.25 ? '#d6d3c9' : '#faf9f5'; o.fillRect(x, y, 1, 1); }
@@ -182,6 +206,17 @@
     } else {
       o.translate(n / 2, n / 2); o.scale(n / 32, n / 32);
       o.beginPath(); o.arc(0, 0, 15, 0, 7); o.fillStyle = '#faf9f5'; o.fill(); o.fillStyle = o.strokeStyle = '#191919'; o.fill(new Path2D(PATCHES)); o.lineWidth = 1.2; o.stroke(new Path2D(SEAMS)); o.stroke();
+    }
+    const title = el.querySelector('.ld-title b'); title.removeAttribute('style');
+    if (written) { // the ball and the name in letters too
+      const ball = Object.assign(document.createElement('canvas'), { width: o.canvas.width, height: o.canvas.height }); ball.getContext('2d').drawImage(o.canvas, 0, 0);
+      const cols = 9, rows = 5; o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, ball.width, ball.height);
+      window.fg19ascii(ball, o, cols, rows, ball.width / cols, ball.height / rows, { solid: false, onDark: true, behind: 0.75 });
+      const { width, height } = title.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), name_ = Object.assign(document.createElement('canvas'), { width: width * dpr, height: height * dpr }), t = name_.getContext('2d'), look_ = getComputedStyle(title);
+      t.font = `${look_.fontWeight} ${parseFloat(look_.fontSize) * dpr}px ${look_.fontFamily}`; t.textBaseline = 'middle'; t.fillStyle = look_.color; t.fillText('FG 19', 0, name_.height * 0.54);
+      const high = Math.max(8, Math.round(height / 13)), lines = Math.round(height / high), wide = Math.max(5, Math.round(high * 0.55)), across = Math.round(width / wide), out = Object.assign(document.createElement('canvas'), { width: name_.width, height: name_.height });
+      window.fg19ascii(name_, out.getContext('2d'), across, lines, out.width / across, out.height / lines, { solid: false, onDark: name === 'dark', behind: 0.45 });
+      title.style.background = `url(${out.toDataURL()}) 0 0 / 100% 100% no-repeat`; title.style.color = 'transparent';
     }
     // It leaves from the foot, and ends up in the net.
     const path = { '--x0': mx + 22 * u, '--y0': my - 15 * u, '--dx': gx + gw * 0.5 - mx - 22 * u, '--dy': gy - gh * 0.45 - my + 15 * u, '--up': H * 0.42 };
