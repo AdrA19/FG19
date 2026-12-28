@@ -115,8 +115,8 @@ In Settings and on the pause screen:
 - If your computer can't keep up, the game first smooths edges a little less and then draws fewer pixels, and remembers that for each graphics level.
 - **Low (circles)**: simple round people, a round crowd and plain colours, with simple shadows, for slower computers. Kits from a file show on the players here and in ultra low (blocks) too.
 - **Ultra low (blocks)**: the whole game is built from plain coloured boxes, for slow computers and phones.
-- **Pixel mode**: big square pixels and fewer colours. **Pixel size** sets how big: 2x, 3x, 4x, 6x or 8x, or Auto to suit your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
-- **ASCII mode**: everything written in letters, in colour: the match, badges, shirts, faces, icons, the little map and the loading screen (`src/render/ascii.js` for the picture, `src/asciiUI.js` for the menus). **Letter size** sets how big: smaller ones show more. It takes the place of pixel mode while it is on.
+- **Pixel mode**: big square pixels and fewer colours. **Pixel size**, a slider while it is on, sets how big: 2x to 14x, at first what suits your screen. It works with any of the four. Text switches from Source Serif 4 to JetBrains Mono.
+- **ASCII mode**: everything written in letters, in colour: the match, badges, shirts, faces, icons, the little map and the loading screen (`src/render/ascii.js` for the picture, `src/asciiUI.js` for the menus). **Letter size**, a slider while it is on, sets how big: smaller ones show more. It takes the place of pixel mode while it is on.
 - **Interface size**: menus, texts and buttons from 75% to 150%. Bigger only as far as everything still fits (`src/scale.js`).
 
 ## Ball control

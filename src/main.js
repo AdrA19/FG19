@@ -353,15 +353,17 @@ function keepUp(secs) {
   tried = { ...before, took, edges };
   setPace(edges ? { sharp, samples: 2 } : { sharp: sharp * 0.84, samples });
 }
+/** How big a pixel or a letter is. Until you choose: what suits the screen, about 270 rows of pixels or 105 of letters. */
+const pixelSize = () => clamp(Number(settings.pixelSize) || Math.round(innerHeight / 270), 2, 14), letterSize = () => clamp(Number(settings.asciiSize) || Math.max(7, Math.round(innerHeight / 105)), 6, 30);
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
-  const square = Number(settings.pixelSize) || Math.max(2, Math.round(innerHeight / 270)); // auto: about 270 rows
+  const square = pixelSize();
   const ratio = pixelMode() ? 1 / square : asciiMode() ? Math.min(devicePixelRatio, 2) : (settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1) * sharp;
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
   // Same whole-pixel size as the canvas.
   composer.setPixelRatio(1);
-  if (asciiMode()) composer.setSize(...ascii.fit(canvas.width, canvas.height, Math.round((Number(settings.asciiSize) || Math.max(7, Math.round(innerHeight / 105))) * ratio))); // a few dots for each letter are enough
+  if (asciiMode()) composer.setSize(...ascii.fit(canvas.width, canvas.height, Math.round(letterSize() * ratio))); // a few dots for each letter are enough
   else composer.setSize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -1710,7 +1712,6 @@ function initMenu() {
         if (key === 'ascii' && asciiMode()) setOption('pixel', 'off');
         if (key === 'uiSize') { setSize(settings.uiSize); feetRect = null; }
         if (key === 'graphics' || key === 'pixel' || key === 'ascii' || key === 'shaders') { applyQuality(); applyTheme(); }
-        if (key === 'pixelSize' || key === 'asciiSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
         if (key === 'mode' || key === 'practiceOn' || key === 'practiceVs') { syncMode(); drawPlay(); if (!running) setVenue(); }
         if (key === 'venue' && !running) startDemo();
@@ -1777,6 +1778,9 @@ function initMenu() {
     el.addEventListener('input', () => { settings[key] = conv(el[prop]); fillSliders(); saveSettings(); applySettings(); });
   };
   bind('sens', 'sensitivity'); bind('music', 'music'); bind('effects', 'effects'); bind('playlist-volume', 'playlistVolume'); bind('meme-volume', 'memeVolume'); bind('meme-song-volume', 'memeSongVolume');
+  let sizing = 0; // once a picture is enough, however fast you drag
+  for (const [id, key] of [['pixel-size', 'pixelSize'], ['ascii-size', 'asciiSize']]) $(id).addEventListener('input', (e) => { settings[key] = Number(e.target.value); showSizes(); saveSettings(); cancelAnimationFrame(sizing); sizing = requestAnimationFrame(resize); });
+  addEventListener('resize', showSizes);
   $('songs-add').addEventListener('click', () => $('songs-file').click());
   $('songs-file').addEventListener('change', (e) => { playlist.add(e.target.files); e.target.value = ''; });
   $('meme-songs-add').addEventListener('click', () => $('meme-songs-file').click());
@@ -1829,8 +1833,10 @@ function syncTabs() {
   for (const p of parts) p.hidden = p.dataset.partOf !== on;
   for (const b of $('settings-tabs').children) { b.classList.toggle('on', b.dataset.part === on); b.setAttribute('aria-selected', String(b.dataset.part === on)); }
 }
-function syncSettings() { syncTabs(); drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('meme-song-volume').value = settings.memeSongVolume; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('meme-songs-repeat').setAttribute('aria-pressed', String(settings.memeRepeat)); fillSliders(); }
-function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume'), $('meme-song-volume')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
+function syncSettings() { syncTabs(); drawPositions();  $('sens').value = settings.sensitivity; $('music').value = settings.music; $('effects').value = settings.effects; $('playlist-volume').value = settings.playlistVolume; $('meme-volume').value = settings.memeVolume; $('meme-song-volume').value = settings.memeSongVolume; $('songs-repeat').setAttribute('aria-pressed', String(settings.repeat)); $('meme-songs-repeat').setAttribute('aria-pressed', String(settings.memeRepeat)); showSizes(); }
+/** The sliders of pixel and ASCII mode. */
+function showSizes() { for (const [id, size, unit] of [['pixel-size', pixelSize(), 'x'], ['ascii-size', letterSize(), '']]) { $(id).value = size; $(`${id}-is`).textContent = `${size}${unit}`; } fillSliders(); }
+function fillSliders() { for (const el of [$('sens'), $('music'), $('effects'), $('playlist-volume'), $('meme-volume'), $('meme-song-volume'), $('pixel-size'), $('ascii-size')]) el.style.setProperty('--f', `${100 * (el.value - el.min) / (el.max - el.min)}%`); }
 function applySettings() { audio.setVolume(settings.effects); audio.setJokes(settings.memeVolume); }
 document.body.classList.toggle('pro', settings.switching === 'off');
 initMenu();
