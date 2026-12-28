@@ -66,6 +66,7 @@ export const STOPS = [
   ['settings', '#settings-form .row:has([data-opt=view])', 'View', 'First person looks through your player’s eyes. Broadcast is the view from the stand, like on TV.'],
   ['settings', '#settings-form .row:has([data-opt=switching])', 'Who you play as', 'Smart makes you whoever is closest to the ball. Manual only changes when you press Switch. With One player you keep one position all match and call for the ball.'],
   ['settings', '#settings-form .row:has([data-opt=sprint])', 'Sprint', 'Hold the sprint key, or press it once. Pick “Press once” if 1 to 5 don’t work while you sprint.', true],
+  ['settings', '#settings-form .row:has([data-opt=ascii])', 'How it looks', 'Light or dark, big pixels, or everything written in letters: ASCII mode. Under it you make the menus and texts bigger or smaller.'],
   ['settings', '#settings-form .row:has([data-opt=graphics])', 'If the game is slow', 'Go down to Medium, Low or Ultra low, and turn the shaders off. The game also draws a little less by itself when it can’t keep up.'],
   ['settings', '#settings-form .row:has(#music)', 'Sound', 'Music, effects, your playlist, the meme songs and the meme sounds each have their own slider. Below them you choose what plays in the menus and in matches: meme songs, your playlist or only the stadium.'],
   ['settings', '#settings-form .row:has([data-opt=commentary])', 'Commentators', 'Two fans comment on every match at the side of the screen, one for each club, and in replays too. Here you turn them off.'],
@@ -136,7 +137,7 @@ export class Tour {
     const menu = document.getElementById('menu'), r = what?.getBoundingClientRect();
     if (!r) return;
     const top = 84, card = this.el.querySelector('div').getBoundingClientRect(), room = (card.left > innerWidth / 2 ? innerHeight : card.top) - top;
-    menu.scrollTop += r.top - top - Math.max(0, (room - r.height) / 2);
+    menu.scrollTop += (r.top - top - Math.max(0, (room - r.height) / 2)) / hud.menu;
   }
   /** Another page was opened: by you, so go on from there. */
   went(page) {

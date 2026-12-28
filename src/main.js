@@ -32,6 +32,9 @@ import { goalShout, missShout, saveShout, pick as pickShout } from './shouts.js'
 import { ENDINGS } from './memeLines.js';
 import { fun } from './fun.js';
 import { behindLoading, loaded } from './loading.js';
+import { setSize } from './scale.js';
+import { AsciiPass } from './render/ascii.js';
+import { asciiUI } from './asciiUI.js';
 import { ACTIONS, bindKey, keyName, keyOf, myKeys, readKeys, resetKeys, withKeys } from './keys.js';
 import { Hands } from './render/hands.js';
 import { Film, videoType, VIEWS, saveClip, saveFile, clipsScreen, allClips, fileName, folderName, nextNumber } from './clips.js';
@@ -78,7 +81,7 @@ const SETTINGS_KEY = 'touchline.settings.v1';
 function putAside(key) { try { const text = localStorage.getItem(key); if (text) localStorage.setItem(`${key}.old`, text); } catch { /* no room */ } }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
 const settings = Object.assign(
-  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeMusic: 'on', memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
+  { sensitivity: 1, sprint: 'hold', touchCam: true, replays: true, sides: true, graphics: 'high', pixel: 'off', pixelSize: 'auto', ascii: 'off', asciiSize: 'auto', uiSize: 100, invertY: false, theme: 'auto', mode: 'match', practiceOn: 'full', practiceVs: 'keeper', practiceKicks: 'both', music: 0.3, effects: 0.6, playlistVolume: 0.5, menuMusic: 'playlist', matchMusic: 'meme', settingsTab: 'game', shuffle: false, repeat: false, memeMusic: 'on', memeShuffle: true, memeRepeat: false, view: 'fps', switching: 'smart', autoPlay: 'off', commentary: 'on', dives: 'me', touchSize: 'normal', memes: 'off', memeVolume: 0.6, position: 'ST', spot: 9, half: 240, venue: 'home', var: 'on', injuries: 'on', difficulty: 'pro', home: 20, away: 19 },
   loadSettings(),
 );
 if (!Object.keys(loadSettings()).length) settings.welcome = true; // the first time here: see welcome
@@ -278,10 +281,12 @@ const retro = new ShaderPass({
     }`,
 });
 composer.addPass(retro);
-const pixelMode = () => settings.pixel === 'on', shaders = () => settings.shaders === 'on';
+const ascii = new AsciiPass();
+composer.addPass(ascii);
+const asciiMode = () => settings.ascii === 'on', pixelMode = () => settings.pixel === 'on' && !asciiMode(), shaders = () => settings.shaders === 'on';
 /** Draw what the camera sees. */
 function picture() {
-  if (settings.graphics !== 'high' && !pixelMode() && !shaders()) { renderer.render(scene, camera); return; }
+  if (settings.graphics !== 'high' && !pixelMode() && !asciiMode() && !shaders()) { renderer.render(scene, camera); return; }
   composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; // the scene always goes into the one with smooth edges
   composer.render();
 }
@@ -289,17 +294,18 @@ let samples = 4; // for smooth edges, where the canvas can't do it by itself
 function applyQuality() {
   recallPace();
   const high = settings.graphics === 'high';
-  bloom.enabled = high;
+  bloom.enabled = high && !asciiMode();
   shade.enabled = shaders(); shade.sun = world.sun;
-  retro.enabled = pixelMode();
-  shade.still = pixelMode();
+  retro.enabled = pixelMode(); ascii.enabled = asciiMode();
+  shade.still = pixelMode() || asciiMode();
   // Smooth before shrinking to big pixels, or thin pitch lines break up. Only the target the scene is drawn in: see picture().
   const t = composer.renderTarget2;
-  t.samples = pixelMode() ? 4 : high && devicePixelRatio >= 2 ? 0 : samples;
+  t.samples = pixelMode() || asciiMode() ? 4 : high && devicePixelRatio >= 2 ? 0 : samples;
   if (!shaders()) { t.depthTexture?.dispose(); t.depthTexture = null; } else t.depthTexture ||= new THREE.DepthTexture(t.width, t.height);
   t.dispose();
-  plainCopy.enabled = high && !shaders() && t.samples > 0;
-  document.body.classList.toggle('pixel', pixelMode());
+  plainCopy.enabled = bloom.enabled && !shaders() && t.samples > 0;
+  document.body.classList.toggle('pixel', pixelMode() || asciiMode()); // the letters are the same
+  if (document.body.classList.contains('ascii') !== asciiMode()) { document.body.classList.toggle('ascii', asciiMode()); asciiUI(asciiMode()); }
   world.setStands(shaders());
   const map = shaders() ? 4096 : high ? 2048 : settings.graphics === 'low' ? 1536 : 1024;
   world.sun.shadow.mapSize.set(map, map);
@@ -327,7 +333,7 @@ function setPace(to) {
   settings.pace[paceOf()] = { sharp, samples, size: screenSize() }; saveSettings();
 }
 function keepUp(secs) {
-  if (pixelMode() || secs > 0.25 || match.time < 2) return; // the first seconds of a match are never like the rest
+  if (pixelMode() || asciiMode() || secs > 0.25 || match.time < 2) return; // the first seconds of a match are never like the rest
   if (usual && secs > 3 * usual && ++odd < 10) return; // a hiccup says nothing
   odd = 0;
   spell.n++; spell.t += secs;
@@ -350,23 +356,28 @@ function keepUp(secs) {
 function resize() {
   // One pixel-mode square is a whole number of screen pixels.
   const square = Number(settings.pixelSize) || Math.max(2, Math.round(innerHeight / 270)); // auto: about 270 rows
-  const ratio = pixelMode() ? 1 / square : (settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1) * sharp;
+  const ratio = pixelMode() ? 1 / square : asciiMode() ? Math.min(devicePixelRatio, 2) : (settings.graphics === 'high' ? Math.min(devicePixelRatio, 2) : 1) * sharp;
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight, false);
   // Same whole-pixel size as the canvas.
   composer.setPixelRatio(1);
-  composer.setSize(canvas.width, canvas.height);
+  if (asciiMode()) composer.setSize(...ascii.fit(canvas.width, canvas.height, Math.round((Number(settings.asciiSize) || Math.max(7, Math.round(innerHeight / 105))) * ratio))); // a few dots for each letter are enough
+  else composer.setSize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 matchMedia('(orientation: portrait) and (max-width: 600px)').addEventListener('change', (e) => { if (e.matches && input.touch && !paused && !live()) setPaused(true); }); // turned upright
+setSize(settings.uiSize);
 applyQuality();
+document.fonts?.load('700 12px "JetBrains Mono"').then(() => { if (!asciiMode()) return; const { x, y } = ascii.uniforms.cell.value; ascii.letters(x, y, true); }).catch(() => { /* another font, then */ });
 // Light mode plays by day, dark mode at night. Auto follows the device.
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark.matches);
+  const was = document.documentElement.dataset.look;
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
+  if (was !== document.documentElement.dataset.look) asciiUI(asciiMode(), true);
   applyAir();
 }
 // The hour in the picture (0 day to 1 night). A match in the light theme starts in the afternoon and ends under floodlights.
@@ -815,7 +826,7 @@ function warmUp() {
   if (blocky() !== 'blocks') hands.build();
   for (const v of views) if (v.p.team === 0) v.prepare();
   scene.add(hands.root, pathLine, varLine);
-  const filmed = settings.graphics === 'high' || pixelMode() || shaders(); // through the composer: other programs than straight to the screen
+  const filmed = settings.graphics === 'high' || pixelMode() || asciiMode() || shaders(); // through the composer: other programs than straight to the screen
   if (filmed && settings.touchCam) { renderer.setRenderTarget(null); renderer.compile(scene, feetCam); }
   renderer.setRenderTarget(filmed ? composer.renderTarget2 : null);
   renderer.compile(scene, camera);
@@ -1695,8 +1706,11 @@ function initMenu() {
         if (key === 'var' && running && !leagueGame && !cupGame && !duel) match.opts.var = settings.var === 'on';
         if (key === 'injuries' && running && !leagueGame && !cupGame && !duel) match.opts.injuries = settings.injuries === 'on';
         if (key === 'graphics') setVenue();
-        if (key === 'graphics' || key === 'pixel' || key === 'shaders') { applyQuality(); applyTheme(); }
-        if (key === 'pixelSize') resize();
+        if (key === 'pixel' && pixelMode() === false && settings.pixel === 'on') setOption('ascii', 'off'); // one or the other
+        if (key === 'ascii' && asciiMode()) setOption('pixel', 'off');
+        if (key === 'uiSize') { setSize(settings.uiSize); feetRect = null; }
+        if (key === 'graphics' || key === 'pixel' || key === 'ascii' || key === 'shaders') { applyQuality(); applyTheme(); }
+        if (key === 'pixelSize' || key === 'asciiSize') resize();
         if (key === 'switching') { document.body.classList.toggle('pro', settings.switching === 'off'); if (running) applySwitching(); drawPositions(); }
         if (key === 'mode' || key === 'practiceOn' || key === 'practiceVs') { syncMode(); drawPlay(); if (!running) setVenue(); }
         if (key === 'venue' && !running) startDemo();
@@ -2267,7 +2281,7 @@ function startFilm() {
   const clip = { title: `${a.club.name} ${a.score} - ${b.score} ${b.club.name}`, about: `${replay.about}${match.opts.practice ? '' : `, ${replay.when || match.minuteText}`}`, at: Date.now() };
   const films = [];
   try {
-    while (films.length < ANGLES.length) films.push(new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode(), font: getComputedStyle($('replay-word')).fontFamily }));
+    while (films.length < ANGLES.length) films.push(new Film({ source: canvas, sound: audio.stream(), caption: match.opts.practice ? 'FG 19' : `${scoreLine()}   ${replay.about}`, sharp: pixelMode() || asciiMode(), font: getComputedStyle($('replay-word')).fontFamily }));
     filming = { films, clip, turn: 0 };
   } catch { for (const f of films) f.stop(); /* filmReplay tells */ }
 }
@@ -2435,7 +2449,7 @@ function syncScene(dt) {
   world.ballMesh.visible = !mine;
   // Looks smaller from the broadcast camera, still resting on the grass. Only
   // the picture: the ball in the sim (and so what counts as a touch) is the same.
-  drawBall(match.ball, fps || pixelMode() ? 1 : 0.75, dt);
+  drawBall(match.ball, asciiMode() ? 1.3 : fps || pixelMode() ? 1 : 0.75, dt); // a letter is a big thing to be seen in
   if (match.human === controller.lastHuman) controller.refreshPath(); else controller.path.length = 0;
   drawPath(controller.path);
   // Pass-target ring
@@ -2697,6 +2711,13 @@ function updateHUD(dt) {
 const controlsPanel = $('controls-panel');
 
 const court = document.createElement('canvas'); // the lines and words of the map, which stay the same
+/** The little map in letters: O and X for the teams, @ is you, + somebody hurt and * the ball. */
+function letterMap(X, Z) {
+  mm.textAlign = 'center'; mm.textBaseline = 'middle'; mm.lineJoin = 'round'; mm.strokeStyle = 'rgba(25,25,25,0.85)'; mm.lineWidth = 3;
+  const put = (ch, { x, z }, colour, size) => { mm.font = `700 ${size}px "JetBrains Mono", monospace`; mm.strokeText(ch, X(x), Z(z)); mm.fillStyle = colour; mm.fillText(ch, X(x), Z(z)); };
+  for (const p of match.players) { const { club } = match.teams[p.team], me = p === match.human; put(p.hurt ? '+' : me ? '@' : p.team ? 'X' : 'O', p.pos, p.hurt ? '#ff6b61' : me ? '#D97757' : p.role === 'GK' ? club.gk : club.shirt, me ? 16 : 12); }
+  put('*', match.ball.pos, '#FAF9F5', 17);
+}
 let courtOf = '', mapAt = 0;
 function drawMinimap() {
   const now = performance.now();
@@ -2708,17 +2729,17 @@ function drawMinimap() {
   const flip = match.teams[0].attackDir;
   const X = (x) => pad + (x * flip + HALF_L) * sx;
   const Z = (z) => pad + (z * flip + HALF_W) * sz;
-  const is = `${HALF_L} ${settings.sides} ${pixelMode()}`;
+  const is = `${HALF_L} ${settings.sides} ${pixelMode()} ${asciiMode()}`;
   if (is !== courtOf) {
     courtOf = is; court.width = W; court.height = H;
     const g = court.getContext('2d');
     // Your half is always the left one: tinted, and named.
     if (settings.sides) {
       g.fillStyle = 'rgba(217,119,87,0.4)'; g.fillRect(pad, pad, W / 2 - pad, H - pad * 2);
-      g.font = `700 11px ${pixelMode() ? 'monospace' : 'sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.font = `700 11px ${pixelMode() || asciiMode() ? 'monospace' : 'sans-serif'}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillStyle = 'rgba(250,249,245,0.95)'; g.fillText('YOUR HALF', W * 0.27, H - 11); g.fillText('THEIR HALF', W * 0.73, H - 11);
     }
-    g.strokeStyle = 'rgba(250,249,245,0.7)'; g.lineWidth = 1;
+    g.strokeStyle = 'rgba(250,249,245,0.7)'; g.lineWidth = 1; g.setLineDash(asciiMode() ? [5, 3] : []);
     g.strokeRect(X(-HALF_L * flip), Z(-HALF_W * flip), HALF_L * 2 * sx, HALF_W * 2 * sz);
     g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), H - pad); g.stroke();
     g.beginPath(); g.arc(X(0), Z(0), CIRCLE_R * sx, 0, Math.PI * 2); g.stroke();
@@ -2729,6 +2750,7 @@ function drawMinimap() {
   }
   mm.clearRect(0, 0, W, H);
   mm.drawImage(court, 0, 0);
+  if (asciiMode()) { letterMap(X, Z); return; }
   for (const p of match.players) {
     const club = match.teams[p.team].club;
     if (p.hurt) { // a red cross on a white square
@@ -2920,7 +2942,8 @@ function frame(now) {
     renderer.setScissor(x, y, w, hh);
     renderer.setViewport(x, y, w, hh);
     renderer.shadowMap.autoUpdate = false;
-    renderer.render(scene, feetCam);
+    const ratio = renderer.getPixelRatio();
+    if (asciiMode()) ascii.inset(renderer, scene, feetCam, x * ratio, y * ratio, w * ratio, hh * ratio); else renderer.render(scene, feetCam);
     renderer.shadowMap.autoUpdate = true;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);

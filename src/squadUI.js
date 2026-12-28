@@ -1,6 +1,7 @@
 // The team sheet: your players on a small pitch, in their positions, and the
 // bench beside it. Drag anyone to where you want them to play. Pick one, then
 // another (or drop one on the other), and they trade places.
+import { hud } from './scale.js';
 import { positionName, slotsOf, slotAt } from './sim/tactics.js';
 import { SQUAD_NUMBERS, squadNames, squadNumbers } from './sim/teams.js';
 import { startersOf } from './sim/places.js';
@@ -92,7 +93,7 @@ function draggable(node, { make, over, drop }) {
       node.classList.add('lifted');
     }
     const [x, y] = at(e);
-    ghost.style.left = `${x}px`; ghost.style.top = `${y}px`;
+    ghost.style.left = `${x / hud.menu}px`; ghost.style.top = `${y / hud.menu}px`;
     over(ghost, x, y, e);
   });
   node.addEventListener('pointerup', (e) => { if (ghost) { const [x, y] = at(e); stop(); drop(x, y, e); } else from = null; });
